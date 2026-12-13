@@ -1,0 +1,21 @@
+---
+extends: default
+
+rules:
+  line-length:
+    max: 200
+    level: warning
+  document-start: enable
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+  comments:
+    min-spaces-from-content: 2
+  indentation:
+    spaces: 2
+    indent-sequences: consistent
+
+ignore: |
+  .git/
+  venv/
+  .venv/

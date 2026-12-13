@@ -1,0 +1,36 @@
+# Python / tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ansible/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets - never commit (spec §9 hygiene); the lab-only credential set is documented, not stored as key files
+.env
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.vault
+
+# Third-party / user-local inputs that must not enter the repository (spec §3)
+REF-EXPORT.yaml
+node_definitions.json
+*.pkt
+*.iso
+*.qcow2
+*.bin
+# Cisco exam PDF and v1.1 course material are linked, never stored
+200-301*.pdf
+v1.1-material/
