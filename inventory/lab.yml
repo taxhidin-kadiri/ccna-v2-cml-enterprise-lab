@@ -881,7 +881,7 @@ nodes:
     zone: internet
     platform: ctr-dnsmasq
     boot: {wave: 4, order: 14}
-    layout: {x: -160, y: -800}
+    layout: {x: -200, y: -880}
     leaf_ids: ["4.4"]
     interfaces:
       - {slot: 0, desc: "to INET", ipv4: 203.0.113.53/27, gw4: 203.0.113.33, ipv6: "2001:db8:f:53::53/64", gw6: "fe80::1"}
@@ -892,7 +892,7 @@ nodes:
     zone: internet
     platform: ctr-nginx
     boot: {wave: 4, order: 15}
-    layout: {x: 160, y: -800}
+    layout: {x: 200, y: -880}
     leaf_ids: ["4.3", "4.4", "1.6"]
     interfaces:
       - {slot: 0, desc: "to INET", ipv4: 203.0.113.80/27, gw4: 203.0.113.65, ipv6: "2001:db8:f:80::80/64", gw6: "fe80::1"}
@@ -904,7 +904,7 @@ nodes:
     zone: soho
     platform: iol
     boot: {wave: 1, order: 4}
-    layout: {x: 480, y: -800}
+    layout: {x: 640, y: -800}
     profiles: {aaa: local-aaa, syslog: soho, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["4.5", "4.3", "1.7", "3.2.a", "3.2.b"]
     loopback0: {ipv4: 10.0.0.31/32}
@@ -941,7 +941,7 @@ nodes:
     zone: soho
     platform: alpine
     boot: {wave: 5, order: 13}
-    layout: {x: 640, y: -800}
+    layout: {x: 800, y: -800}
     leaf_ids: ["1.6", "4.3", "4.5"]
     interfaces:
       - {slot: 0, desc: "to SOHO1", ipv4: dhcp}
@@ -1132,7 +1132,7 @@ nodes:
     zone: hq-access
     platform: iol-l2
     boot: {wave: 3, order: 1}
-    layout: {x: -480, y: -160}
+    layout: {x: -420, y: -160}
     profiles: {aaa: hq-tacacs, syslog: hq-access, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["2.2.a", "2.2.c", "2.5.b", "2.5.c", "2.5.d", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
     ip_routing: false
@@ -1157,7 +1157,7 @@ nodes:
     zone: hq-access
     platform: iol-l2
     boot: {wave: 3, order: 2}
-    layout: {x: 0, y: -160}
+    layout: {x: 180, y: -160}
     profiles: {aaa: hq-tacacs, syslog: hq-access, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["2.2.a", "2.2.c", "2.5.b", "2.5.c", "2.5.d", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
     ip_routing: false
@@ -1183,7 +1183,7 @@ nodes:
     zone: hq-access
     platform: iol-l2
     boot: {wave: 3, order: 3}
-    layout: {x: 480, y: -160}
+    layout: {x: 840, y: -160}
     profiles: {aaa: hq-tacacs, syslog: hq-access, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["2.2.a", "2.2.b", "2.5.b", "2.5.c", "4.7.a", "4.7.b", "4.7.c", "4.7.e"]
     ip_routing: false
@@ -1208,7 +1208,7 @@ nodes:
     zone: dc
     platform: iol-l2
     boot: {wave: 2, order: 3}
-    layout: {x: -1040, y: -320}
+    layout: {x: -760, y: -240}
     profiles: {aaa: hq-tacacs, syslog: hq-l3switch, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["2.1.a", "2.1.c", "2.1.d", "2.2.d", "3.3.a", "3.3.b"]
     ip_routing: true
@@ -1246,7 +1246,7 @@ nodes:
     zone: dc
     platform: ubuntu
     boot: {wave: 4, order: 1}
-    layout: {x: -1400, y: -160}
+    layout: {x: -1400, y: -80}
     leaf_ids: ["4.4", "1.6"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.53/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::53/64", gw6: "fe80::1"}
@@ -1258,7 +1258,7 @@ nodes:
     zone: dc
     platform: ubuntu
     boot: {wave: 4, order: 2}
-    layout: {x: -1280, y: -160}
+    layout: {x: -1280, y: -80}
     leaf_ids: ["4.4"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.54/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::54/64", gw6: "fe80::1"}
@@ -1270,7 +1270,7 @@ nodes:
     zone: dc
     platform: ctr-tacplus
     boot: {wave: 4, order: 3}
-    layout: {x: -1160, y: -160}
+    layout: {x: -1160, y: -80}
     leaf_ids: ["4.1"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.49/24, gw4: 10.10.50.1}
@@ -1281,7 +1281,7 @@ nodes:
     zone: dc
     platform: ctr-radius
     boot: {wave: 4, order: 4}
-    layout: {x: -1040, y: -160}
+    layout: {x: -1040, y: -80}
     leaf_ids: ["4.1", "1.5.c"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.18/24, gw4: 10.10.50.1}
@@ -1292,7 +1292,7 @@ nodes:
     zone: dc
     platform: ctr-syslog
     boot: {wave: 4, order: 5}
-    layout: {x: -920, y: -160}
+    layout: {x: -920, y: -80}
     leaf_ids: ["5.6"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.51/24, gw4: 10.10.50.1}
@@ -1303,7 +1303,7 @@ nodes:
     zone: dc
     platform: ctr-dnsmasq
     boot: {wave: 4, order: 6}
-    layout: {x: -1400, y: -40}
+    layout: {x: -1400, y: 40}
     leaf_ids: ["1.7"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.67/24, gw4: 10.10.50.1}
@@ -1318,7 +1318,7 @@ nodes:
     zone: dc
     platform: ctr-nginx
     boot: {wave: 4, order: 7}
-    layout: {x: -1280, y: -40}
+    layout: {x: -1280, y: 40}
     leaf_ids: ["4.4", "1.6"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.80/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::80/64", gw6: "fe80::1"}
@@ -1329,7 +1329,7 @@ nodes:
     zone: dc
     platform: ubuntu
     boot: {wave: 4, order: 8}
-    layout: {x: -1160, y: -40}
+    layout: {x: -1160, y: 40}
     leaf_ids: ["4.2"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.22/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::22/64", gw6: "fe80::1"}
@@ -1341,7 +1341,7 @@ nodes:
     zone: dc
     platform: ubuntu
     boot: {wave: 4, order: 9}
-    layout: {x: -1040, y: -40}
+    layout: {x: -1040, y: 40}
     leaf_ids: ["5.5", "5.3"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.30/24, gw4: 10.10.50.1}
@@ -1353,7 +1353,7 @@ nodes:
     zone: dc
     platform: alpine
     boot: {wave: 4, order: 10}
-    layout: {x: -920, y: -40}
+    layout: {x: -920, y: 40}
     leaf_ids: ["4.4"]
     interfaces:
       - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.25/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::25/64", gw6: "fe80::1"}
@@ -1364,7 +1364,7 @@ nodes:
     zone: dc
     platform: ubuntu
     boot: {wave: 4, order: 11}
-    layout: {x: -1280, y: -320}
+    layout: {x: -1000, y: -240}
     leaf_ids: ["1.2", "2.2.d", "2.1.c"]
     interfaces:
       - {slot: 0, desc: "bond0 member to DCSW1 Po10", bond: bond0}
@@ -1387,7 +1387,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 1}
-    layout: {x: -720, y: 0}
+    layout: {x: -660, y: 0}
     leaf_ids: ['1.3', '1.6', '1.7']
     interfaces: [{slot: 0, desc: ACC1, ipv4: dhcp, ipv6: slaac}]
   - name: PC2
@@ -1397,7 +1397,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 2}
-    layout: {x: -600, y: 0}
+    layout: {x: -540, y: 0}
     leaf_ids: ['1.3', '1.6']
     interfaces: [{slot: 0, desc: ACC1, ipv4: dhcp, ipv6: slaac}]
   - name: PHONE1
@@ -1407,7 +1407,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 3}
-    layout: {x: -480, y: 0}
+    layout: {x: -420, y: 0}
     leaf_ids: [2.2.c, '1.7']
     interfaces: [{slot: 0, desc: ACC1 voice port, ipv4: dhcp, subinterfaces: [{vlan: 20, ipv4: dhcp}]}]
   - name: PRN1
@@ -1417,7 +1417,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 4}
-    layout: {x: -360, y: 0}
+    layout: {x: -300, y: 0}
     leaf_ids: ['1.3', 2.2.a, 4.7.e]
     interfaces: [{slot: 0, desc: ACC1, ipv4: 10.10.30.10/24, gw4: 10.10.30.1}]
   - name: IOT1
@@ -1427,7 +1427,7 @@ nodes:
     zone: hq-hosts
     platform: server
     boot: {wave: 5, order: 5}
-    layout: {x: -240, y: 0}
+    layout: {x: -180, y: 0}
     leaf_ids: [2.2.a, '1.3']
     interfaces: [{slot: 0, desc: ACC1, ipv4: 10.10.30.20/24, gw4: 10.10.30.1}]
   - name: PC3
@@ -1437,7 +1437,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 6}
-    layout: {x: -120, y: 0}
+    layout: {x: -60, y: 0}
     leaf_ids: ['1.6', '4.4']
     interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp, ipv6: slaac}]
   - name: PC4
@@ -1447,7 +1447,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 7}
-    layout: {x: 0, y: 0}
+    layout: {x: 60, y: 0}
     leaf_ids: ['1.6', '2.4']
     interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp, ipv6: slaac}]
   - name: PHONE2
@@ -1457,7 +1457,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 8}
-    layout: {x: 120, y: 0}
+    layout: {x: 180, y: 0}
     leaf_ids: [2.2.c]
     interfaces: [{slot: 0, desc: ACC2 voice port, ipv4: dhcp, subinterfaces: [{vlan: 20, ipv4: dhcp}]}]
   - name: GUEST1
@@ -1467,7 +1467,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 9}
-    layout: {x: 240, y: 0}
+    layout: {x: 300, y: 0}
     leaf_ids: ['1.6', '1.7', '4.6']
     interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp}]
   - name: V6HOST1
@@ -1477,7 +1477,7 @@ nodes:
     zone: hq-hosts
     platform: alpine
     boot: {wave: 5, order: 10}
-    layout: {x: -60, y: 160}
+    layout: {x: 420, y: 0}
     leaf_ids: ['1.4', 4.7.d]
     interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp, ipv6: slaac-eui64}]
   - name: ROGUE1
@@ -1487,7 +1487,7 @@ nodes:
     zone: hq-hosts
     platform: kali
     boot: {wave: 5, order: 11}
-    layout: {x: 60, y: 160}
+    layout: {x: 540, y: 0}
     leaf_ids: [4.7.a, 4.7.b, 4.7.d]
     interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp}]
     fallback_platform: alpine
@@ -1500,7 +1500,7 @@ nodes:
     ram_mib: 1024
     ram_reason: browser for the WLC GUI; nominal 512 MiB is tight
     boot: {wave: 4, order: 12}
-    layout: {x: 720, y: 0}
+    layout: {x: 900, y: 0}
     leaf_ids: ['4.1', '4.2', '5.3']
     interfaces: [{slot: 0, desc: ACC3 MGMT VLAN 99, ipv4: 10.10.99.10/24, gw4: 10.10.99.1}]
   - name: NMS1
@@ -1510,7 +1510,7 @@ nodes:
     zone: hq-hosts
     platform: ctr-nettools
     boot: {wave: 4, order: 16}
-    layout: {x: 840, y: 0}
+    layout: {x: 1020, y: 0}
     leaf_ids: ['5.4']
     interfaces: [{slot: 0, desc: ACC3 MGMT VLAN 99, ipv4: 10.10.99.161/24, gw4: 10.10.99.1}]
   # ---------------------------------------------------------------- wireless
@@ -1524,7 +1524,7 @@ nodes:
     vcpus: 4
     ram_reason: "cml-9800: the default 2 vCPU/6 GB Ultra-Low profile does not support local-mode APs; local mode needs 4 vCPU/8 GB"
     boot: {wave: 6, order: 1}
-    layout: {x: -560, y: -320}
+    layout: {x: -600, y: -360}
     profiles: {aaa: wlc-local-radius, syslog: wlc, snmp: none, ntp: client, mgmt: company}
     leaf_ids: ["1.5.a", "1.5.b", "1.5.c", "1.5.d", "2.2.e", "5.3"]
     interfaces:
@@ -1540,7 +1540,7 @@ nodes:
     platform: wireless-ap
     image_variant: vAP
     boot: {wave: 6, order: 2}
-    layout: {x: 400, y: 0}
+    layout: {x: 660, y: 0}
     leaf_ids: ["2.2.b", "1.5.a", "1.5.b"]
     interfaces:
       - {slot: 0, desc: "ACC3 access port VLAN 99", ipv4: dhcp}
@@ -1552,7 +1552,7 @@ nodes:
     platform: wireless-ap
     image_variant: default
     boot: {wave: 6, order: 3}
-    layout: {x: 560, y: 0}
+    layout: {x: 780, y: 0}
     leaf_ids: ["2.2.b", "1.5.a", "1.5.c"]
     interfaces:
       - {slot: 0, desc: "ACC3 trunk (60,70,99 tagged)", subinterfaces: [{vlan: 99, ipv4: 10.10.99.21/24, gw4: 10.10.99.1}, {vlan: 60, bridge_only: true}, {vlan: 70, bridge_only: true}]}
@@ -1563,7 +1563,7 @@ nodes:
     zone: wireless
     platform: wireless-client
     boot: {wave: 6, order: 4}
-    layout: {x: 400, y: 160}
+    layout: {x: 660, y: 160}
     leaf_ids: ['1.6', 1.5.c]
     interfaces: []
     wireless: {ap: AP1, ssid: CORP-WIFI, ipv4: dhcp}
@@ -1574,7 +1574,7 @@ nodes:
     zone: wireless
     platform: wireless-client
     boot: {wave: 6, order: 5}
-    layout: {x: 560, y: 160}
+    layout: {x: 780, y: 160}
     leaf_ids: ['1.6', 1.5.c]
     interfaces: []
     wireless: {ap: AP2, ssid: GUEST-AP2, ipv4: dhcp}
@@ -1586,7 +1586,7 @@ nodes:
     zone: branch1
     platform: iol
     boot: {wave: 3, order: 5}
-    layout: {x: 880, y: -480}
+    layout: {x: 1160, y: -640}
     profiles: {aaa: branch-radius, syslog: branch-router, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["3.2.d", "3.3.a", "3.3.b", "3.3.c", "3.4", "1.7", "2.1.a"]
     loopback0: {ipv4: 10.0.0.11/32, ipv6: "2001:db8:0:1::11/128"}
@@ -1624,7 +1624,7 @@ nodes:
     zone: branch1
     platform: iol
     boot: {wave: 3, order: 4}
-    layout: {x: 1040, y: -480}
+    layout: {x: 1360, y: -640}
     profiles: {aaa: branch-radius, syslog: branch-router, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["3.2.d", "3.3.a", "3.3.b", "3.3.c", "3.4", "1.7"]
     loopback0: {ipv4: 10.0.0.12/32, ipv6: "2001:db8:0:1::12/128"}
@@ -1650,7 +1650,7 @@ nodes:
     zone: branch1
     platform: iol-l2
     boot: {wave: 3, order: 6}
-    layout: {x: 960, y: -320}
+    layout: {x: 1260, y: -400}
     profiles: {aaa: branch-radius, syslog: branch-switch, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["2.1.b", "2.2.a", "2.2.c", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
     ip_routing: false
@@ -1673,7 +1673,7 @@ nodes:
     zone: branch1
     platform: alpine
     boot: {wave: 5, order: 14}
-    layout: {x: 840, y: -160}
+    layout: {x: 1140, y: -240}
     leaf_ids: ['1.7', '3.4']
     interfaces: [{slot: 0, desc: BR1-SW1, ipv4: dhcp, ipv6: slaac}]
   - name: BR1-PC2
@@ -1683,7 +1683,7 @@ nodes:
     zone: branch1
     platform: alpine
     boot: {wave: 5, order: 15}
-    layout: {x: 960, y: -160}
+    layout: {x: 1260, y: -240}
     leaf_ids: ['1.6']
     interfaces: [{slot: 0, desc: BR1-SW1, ipv4: dhcp, ipv6: slaac}]
   - name: BR1-PHONE1
@@ -1693,7 +1693,7 @@ nodes:
     zone: branch1
     platform: alpine
     boot: {wave: 5, order: 16}
-    layout: {x: 1080, y: -160}
+    layout: {x: 1380, y: -240}
     leaf_ids: [2.2.c]
     interfaces: [{slot: 0, desc: BR1-SW1 voice port, ipv4: dhcp, subinterfaces: [{vlan: 20, ipv4: dhcp}]}]
   # ---------------------------------------------------------------- Branch-2
@@ -1704,7 +1704,7 @@ nodes:
     zone: branch2
     platform: iol
     boot: {wave: 3, order: 7}
-    layout: {x: 1440, y: -480}
+    layout: {x: 1720, y: -480}
     profiles: {aaa: branch-radius, syslog: branch-router, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["3.1", "3.2.a", "3.2.b", "3.2.d", "1.3", "1.4", "1.7", "4.3", "2.1.a"]
     loopback0: {ipv4: 10.0.0.21/32, ipv6: "2001:db8:0:1::21/128"}
@@ -1736,7 +1736,7 @@ nodes:
     zone: branch2
     platform: iol-l2
     boot: {wave: 3, order: 8}
-    layout: {x: 1440, y: -320}
+    layout: {x: 1720, y: -320}
     profiles: {aaa: branch-radius, syslog: branch-switch, snmp: company, ntp: client, mgmt: company}
     leaf_ids: ["2.1.b", "2.2.a", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
     ip_routing: false
@@ -1759,7 +1759,7 @@ nodes:
     zone: branch2
     platform: alpine
     boot: {wave: 5, order: 17}
-    layout: {x: 1280, y: -160}
+    layout: {x: 1540, y: -160}
     leaf_ids: ['1.3', 3.2.a]
     interfaces: [{slot: 0, desc: BR2-SW1, ipv4: dhcp, ipv6: slaac}]
   - name: BR2-PC2
@@ -1769,7 +1769,7 @@ nodes:
     zone: branch2
     platform: alpine
     boot: {wave: 5, order: 18}
-    layout: {x: 1400, y: -160}
+    layout: {x: 1660, y: -160}
     leaf_ids: ['1.6']
     interfaces: [{slot: 0, desc: BR2-SW1, ipv4: dhcp, ipv6: slaac}]
   - name: BR2-PRN1
@@ -1779,7 +1779,7 @@ nodes:
     zone: branch2
     platform: alpine
     boot: {wave: 5, order: 19}
-    layout: {x: 1520, y: -160}
+    layout: {x: 1780, y: -160}
     leaf_ids: ['1.3', 2.2.a]
     interfaces: [{slot: 0, desc: BR2-SW1, ipv4: 10.22.30.10/24, gw4: 10.22.30.1}]
   - name: BR2-V6HOST1
@@ -1789,7 +1789,7 @@ nodes:
     zone: branch2
     platform: alpine
     boot: {wave: 5, order: 20}
-    layout: {x: 1640, y: -160}
+    layout: {x: 1900, y: -160}
     leaf_ids: ['1.4', 3.2.b]
     interfaces: [{slot: 0, desc: BR2-SW1, ipv6: '2001:db8:22:10::10/64', gw6: 'fe80::1'}]
   # ------------------------------------------------------------ WAN emulation
@@ -1800,7 +1800,7 @@ nodes:
     zone: wan
     platform: wan-emulator
     boot: {wave: 1, order: 9}
-    layout: {x: 640, y: -480}
+    layout: {x: 760, y: -480}
     leaf_ids: ["2.4", "1.1"]
     conditioning: {delay_ms: 30, jitter_ms: 5, loss_pct: 0, golden: true}
     interfaces:
@@ -1814,7 +1814,7 @@ nodes:
     zone: oob
     platform: ext-connector
     boot: {wave: 1, order: 7}
-    layout: {x: -1400, y: -640}
+    layout: {x: -1400, y: -480}
     leaf_ids: []
     config: {mode: nat}
     interfaces:
@@ -1826,7 +1826,7 @@ nodes:
     zone: oob
     platform: unmanaged-switch
     boot: {wave: 1, order: 8}
-    layout: {x: -1400, y: -480}
+    layout: {x: -1400, y: -320}
     leaf_ids: []
     interfaces:
       - {slot: 0, desc: "EXT-NAT1"}

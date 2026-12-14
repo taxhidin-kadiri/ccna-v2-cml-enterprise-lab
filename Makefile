@@ -3,29 +3,33 @@
 # lands; they never claim a PASS. Replace the stub, keep the target name.
 .DEFAULT_GOAL := help
 PYTHON ?= python3
+STAGE ?= 1
 YAMLLINT_PATHS := .github ansible inventory cml configs services design
 
-.PHONY: help deps build validate lint determinism docs
+.PHONY: help deps design build validate lint determinism docs
 
 help:
-	@echo "Targets: deps build validate lint determinism docs"
+	@echo "Targets: deps design build validate lint determinism docs (STAGE=$(STAGE))"
 
 deps:  ## install pinned Python packages; collections come from the ansible package
 	$(PYTHON) -m pip install -r requirements.txt
 	@ansible-galaxy collection install -r ansible/requirements.yml \
 	  || echo "NOTE: Galaxy unreachable; using collections bundled in ansible==15.1.0"
 
-build:  ## STUB until Stage 2 (S2-1): generator/build.py
-	@echo "STUB: build not implemented yet (Stage 2, S2-1). Nothing was generated."
+design:  ## render design/ (CSVs, topology.svg, LLD.md, PENDING-REF-EXPORT.md) from inventory/lab.yml
+	$(PYTHON) generator/build.py design
 
-validate:  ## STUB until Stage 2 (S2-3): generator/validate.py
-	@echo "STUB: validate not implemented yet (Stage 2, S2-3). No spec §9 gate was run."
+build: design  ## Stage 1 renders design/ only; S2-1 adds device configs and both CML topology files
+	@echo "NOTE: device configs and CML YAML are rendered from Stage 2 (S2-1)."
+
+validate:  ## spec §9 gates; writes reports/validation-stage$(STAGE).md; exit 1 on any FAIL
+	$(PYTHON) generator/validate.py --stage $(STAGE) --report reports/validation-stage$(STAGE).md
 
 lint:  ## yamllint is live; ansible-lint joins when playbooks exist (Stage 2)
 	yamllint --strict -c .yamllint $(YAMLLINT_PATHS)
 
-determinism:  ## STUB until Stage 2 (S2-1)
-	@echo "STUB: determinism not implemented yet (Stage 2, S2-1)."
+determinism:  ## two builds byte-identical and no diff against committed generated files
+	$(PYTHON) generator/validate.py --only G34,G35
 
 docs:  ## STUB until Stage 5
 	@echo "STUB: docs not implemented yet (Stage 5)."

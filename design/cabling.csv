@@ -1,0 +1,73 @@
+link,a_node,a_slot,a_interface,a_label_status,b_node,b_slot,b_interface,b_label_status,purpose,a_platform,b_platform,iol_to_iol
+L01,CORE1,0,Ethernet0/0,expected,CORE2,0,Ethernet0/0,expected,Po1 L2 LACP trunk member 1,iol-l2,iol-l2,yes
+L02,CORE1,1,Ethernet0/1,expected,CORE2,1,Ethernet0/1,expected,Po1 L2 LACP trunk member 2,iol-l2,iol-l2,yes
+L03,CORE1,2,Ethernet0/2,expected,DCSW1,0,Ethernet0/0,expected,CORE1 Po2 / DCSW1 Po1 L3 LACP member 1,iol-l2,iol-l2,yes
+L04,CORE1,3,Ethernet0/3,expected,DCSW1,1,Ethernet0/1,expected,CORE1 Po2 / DCSW1 Po1 L3 LACP member 2,iol-l2,iol-l2,yes
+L05,CORE2,2,Ethernet0/2,expected,DCSW1,2,Ethernet0/2,expected,CORE2 Po2 / DCSW1 Po2 L3 LACP member 1,iol-l2,iol-l2,yes
+L06,CORE2,3,Ethernet0/3,expected,DCSW1,3,Ethernet0/3,expected,CORE2 Po2 / DCSW1 Po2 L3 LACP member 2,iol-l2,iol-l2,yes
+L07,CORE1,4,Ethernet1/0,expected,ACC1,0,Ethernet0/0,expected,Trunk CORE1 - ACC1,iol-l2,iol-l2,yes
+L08,CORE1,5,Ethernet1/1,expected,ACC2,0,Ethernet0/0,expected,Trunk CORE1 - ACC2,iol-l2,iol-l2,yes
+L09,CORE1,6,Ethernet1/2,expected,ACC3,0,Ethernet0/0,expected,Trunk CORE1 - ACC3,iol-l2,iol-l2,yes
+L10,CORE2,4,Ethernet1/0,expected,ACC1,1,Ethernet0/1,expected,Trunk CORE2 - ACC1,iol-l2,iol-l2,yes
+L11,CORE2,5,Ethernet1/1,expected,ACC2,1,Ethernet0/1,expected,Trunk CORE2 - ACC2,iol-l2,iol-l2,yes
+L12,CORE2,6,Ethernet1/2,expected,ACC3,1,Ethernet0/1,expected,Trunk CORE2 - ACC3,iol-l2,iol-l2,yes
+L13,CORE1,7,Ethernet1/3,expected,EDGE1,1,Ethernet0/1,expected,VLAN 900 access port to EDGE1,iol-l2,iol,yes
+L14,CORE2,7,Ethernet1/3,expected,EDGE2,1,Ethernet0/1,expected,VLAN 900 access port to EDGE2,iol-l2,iol,yes
+L15,CORE1,8,Ethernet2/0,expected,WLC1,1,GigabitEthernet2,expected,WLC1 appliance trunk,iol-l2,cat9800cl,no
+L16,DCSW1,4,Ethernet1/0,expected,HV1,0,slot0,PENDING-REF-EXPORT,Po10 LACP trunk member 1 (bond0),iol-l2,ubuntu,no
+L17,DCSW1,5,Ethernet1/1,expected,HV1,1,slot1,PENDING-REF-EXPORT,Po10 LACP trunk member 2 (bond0),iol-l2,ubuntu,no
+L18,DCSW1,6,Ethernet1/2,expected,DNS1,0,slot0,PENDING-REF-EXPORT,Server port DNS1,iol-l2,ubuntu,no
+L19,DCSW1,7,Ethernet1/3,expected,DNS2,0,slot0,PENDING-REF-EXPORT,Server port DNS2,iol-l2,ubuntu,no
+L20,DCSW1,8,Ethernet2/0,expected,TACACS1,0,eth0,expected,Server port TACACS1,iol-l2,ctr-tacplus,no
+L21,DCSW1,9,Ethernet2/1,expected,RADIUS1,0,eth0,expected,Server port RADIUS1,iol-l2,ctr-radius,no
+L22,DCSW1,10,Ethernet2/2,expected,SYSLOG1,0,eth0,expected,Server port SYSLOG1,iol-l2,ctr-syslog,no
+L23,DCSW1,11,Ethernet2/3,expected,DHCP-EXT1,0,eth0,expected,Server port DHCP-EXT1,iol-l2,ctr-dnsmasq,no
+L24,DCSW1,12,Ethernet3/0,expected,WEB1,0,eth0,expected,Server port WEB1,iol-l2,ctr-nginx,no
+L25,DCSW1,13,Ethernet3/1,expected,SFTP1,0,slot0,PENDING-REF-EXPORT,Server port SFTP1,iol-l2,ubuntu,no
+L26,DCSW1,14,Ethernet3/2,expected,ANSIBLE1,0,slot0,PENDING-REF-EXPORT,Server port ANSIBLE1,iol-l2,ubuntu,no
+L27,DCSW1,15,Ethernet3/3,expected,MAIL1,0,slot0,PENDING-REF-EXPORT,Server port MAIL1,iol-l2,alpine,no
+L28,ACC1,2,Ethernet0/2,expected,PC1,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L29,ACC1,3,Ethernet0/3,expected,PC2,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L30,ACC1,4,Ethernet1/0,expected,PHONE1,0,slot0,PENDING-REF-EXPORT,Phone port (voice VLAN),iol-l2,alpine,no
+L31,ACC1,5,Ethernet1/1,expected,PRN1,0,slot0,PENDING-REF-EXPORT,Printer port,iol-l2,alpine,no
+L32,ACC1,6,Ethernet1/2,expected,IOT1,0,slot0,PENDING-REF-EXPORT,IoT port,iol-l2,server,no
+L33,ACC2,2,Ethernet0/2,expected,PC3,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L34,ACC2,3,Ethernet0/3,expected,PC4,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L35,ACC2,4,Ethernet1/0,expected,PHONE2,0,slot0,PENDING-REF-EXPORT,Phone port (voice VLAN),iol-l2,alpine,no
+L36,ACC2,5,Ethernet1/1,expected,GUEST1,0,slot0,PENDING-REF-EXPORT,Guest port,iol-l2,alpine,no
+L37,ACC2,6,Ethernet1/2,expected,V6HOST1,0,slot0,PENDING-REF-EXPORT,Desktop port (IPv6 host),iol-l2,alpine,no
+L38,ACC2,7,Ethernet1/3,expected,ROGUE1,0,slot0,PENDING-REF-EXPORT,Desktop port (validation host),iol-l2,kali,no
+L39,ACC3,2,Ethernet0/2,expected,AP1,0,slot0,PENDING-REF-EXPORT,Controller-based AP access port,iol-l2,wireless-ap,no
+L40,ACC3,3,Ethernet0/3,expected,AP2,0,slot0,PENDING-REF-EXPORT,Standalone AP trunk,iol-l2,wireless-ap,no
+L41,ACC3,4,Ethernet1/0,expected,ADMIN1,0,slot0,PENDING-REF-EXPORT,Management host port,iol-l2,desktop,no
+L42,ACC3,5,Ethernet1/1,expected,NMS1,0,eth0,expected,Management host port,iol-l2,ctr-nettools,no
+L43,ISP1,0,Ethernet0/0,expected,EDGE1,0,Ethernet0/0,expected,Provider A access,iol,iol,yes
+L44,EDGE1,2,Ethernet0/2,expected,BR1-R1,0,Ethernet0/0,expected,WAN EDGE1 - BR1-R1,iol,iol,yes
+L45,EDGE1,3,Ethernet0/3,expected,WEB-DMZ,0,eth0,expected,DMZ,iol,ctr-nginx,no
+L46,ISP2,0,Ethernet0/0,expected,EDGE2,0,Ethernet0/0,expected,Provider B access,iol,iol,yes
+L47,EDGE2,2,Ethernet0/2,expected,WAN-EMU1,0,slot0,PENDING-REF-EXPORT,WAN EDGE2 - BR1-R2 (EDGE2 side of WAN-EMU1),iol,wan-emulator,no
+L48,WAN-EMU1,1,slot1,PENDING-REF-EXPORT,BR1-R2,0,Ethernet0/0,expected,WAN EDGE2 - BR1-R2 (BR1-R2 side of WAN-EMU1),wan-emulator,iol,no
+L49,EDGE2,3,Ethernet0/3,expected,BR2-R1,0,Ethernet0/0,expected,Private WAN EDGE2 - BR2-R1 (/31),iol,iol,yes
+L50,BR1-R1,1,Ethernet0/1,expected,BR1-SW1,0,Ethernet0/0,expected,Router-on-a-stick trunk,iol,iol-l2,yes
+L51,BR1-R2,1,Ethernet0/1,expected,BR1-SW1,1,Ethernet0/1,expected,Router-on-a-stick trunk,iol,iol-l2,yes
+L52,BR1-SW1,2,Ethernet0/2,expected,BR1-PC1,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L53,BR1-SW1,3,Ethernet0/3,expected,BR1-PC2,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L54,BR1-SW1,4,Ethernet1/0,expected,BR1-PHONE1,0,slot0,PENDING-REF-EXPORT,Phone port (voice VLAN),iol-l2,alpine,no
+L55,ISP2,1,Ethernet0/1,expected,BR2-R1,1,Ethernet0/1,expected,Provider B access for Branch-2 (DHCP),iol,iol,yes
+L56,BR2-R1,2,Ethernet0/2,expected,BR2-SW1,0,Ethernet0/0,expected,Router-on-a-stick trunk,iol,iol-l2,yes
+L57,BR2-SW1,1,Ethernet0/1,expected,BR2-PC1,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L58,BR2-SW1,2,Ethernet0/2,expected,BR2-PC2,0,slot0,PENDING-REF-EXPORT,Desktop port,iol-l2,alpine,no
+L59,BR2-SW1,3,Ethernet0/3,expected,BR2-PRN1,0,slot0,PENDING-REF-EXPORT,Printer port,iol-l2,alpine,no
+L60,BR2-SW1,4,Ethernet1/0,expected,BR2-V6HOST1,0,slot0,PENDING-REF-EXPORT,Desktop port (IPv6 only),iol-l2,alpine,no
+L61,INET,0,Ethernet0/0,expected,ISP1,1,Ethernet0/1,expected,Internet core - Provider A,iol,iol,yes
+L62,INET,1,Ethernet0/1,expected,ISP2,2,Ethernet0/2,expected,Internet core - Provider B,iol,iol,yes
+L63,INET,2,Ethernet0/2,expected,PUB-DNS,0,eth0,expected,Public DNS segment,iol,ctr-dnsmasq,no
+L64,INET,3,Ethernet0/3,expected,PUB-WEB,0,eth0,expected,Public web segment,iol,ctr-nginx,no
+L65,INET,4,Ethernet1/0,expected,SOHO1,0,Ethernet0/0,expected,SOHO broadband,iol,iol,yes
+L66,SOHO1,1,Ethernet0/1,expected,REMOTE1,0,slot0,PENDING-REF-EXPORT,SOHO LAN,iol,alpine,no
+L67,OOB-SW1,0,slot0,PENDING-REF-EXPORT,EXT-NAT1,0,slot0,PENDING-REF-EXPORT,OOB uplink to the CML NAT connector,unmanaged-switch,ext-connector,no
+L68,OOB-SW1,1,slot1,PENDING-REF-EXPORT,DNS1,1,slot1,PENDING-REF-EXPORT,OOB DNS1,unmanaged-switch,ubuntu,no
+L69,OOB-SW1,2,slot2,PENDING-REF-EXPORT,DNS2,1,slot1,PENDING-REF-EXPORT,OOB DNS2,unmanaged-switch,ubuntu,no
+L70,OOB-SW1,3,slot3,PENDING-REF-EXPORT,SFTP1,1,slot1,PENDING-REF-EXPORT,OOB SFTP1,unmanaged-switch,ubuntu,no
+L71,OOB-SW1,4,slot4,PENDING-REF-EXPORT,ANSIBLE1,1,slot1,PENDING-REF-EXPORT,OOB ANSIBLE1,unmanaged-switch,ubuntu,no
+L72,OOB-SW1,5,slot5,PENDING-REF-EXPORT,HV1,2,slot2,PENDING-REF-EXPORT,OOB HV1,unmanaged-switch,ubuntu,no
