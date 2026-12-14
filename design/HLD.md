@@ -45,7 +45,8 @@ The company is fictional: Example Corp, internal domain `corp.example`, public d
 | Auxiliary nodes (Linux, containers, wireless clients, WAN emulator, plumbing) | 40 | 0 | 33152 | 39 |
 | **Total** | **60** | **20** | **62848** | **62** |
 
-- Counted devices: 20 of COUNTED_LIMIT 20. The Wireless AP is counted as the spec says, although the CML FAQ lists it as not counted (D-105). Kali is not counted per the CML FAQ. Container licensing is undocumented for paid editions (D-104): a 3-step owner test decides it, and the fallback (Ubuntu + package at 1536 MiB) keeps RAM at 72832 MiB in the worst case.
+- Counted devices: 20 of COUNTED_LIMIT 60 (the owner's licence, D-129). The Wireless AP is counted as the spec says, although the CML FAQ lists it as not counted (D-105). Kali is not counted per the CML FAQ, and container counting is undocumented (D-104): even if Kali and all nine containers count, the lab needs 30 of 60. The node mix stays 20 counted + 40 auxiliary as spec §6 fixes it.
+- Container fallback (spec §5, image missing or unstable): Ubuntu + package at 1536 MiB each; with all nine replaced RAM is 72832 MiB, still inside the budget.
 - RAM: 62848 MiB of RAM_BUDGET 76800 MiB (75 GiB), 13952 MiB headroom.
 - vCPU: 62 on a 32-vCPU host, so the lab boots in six waves in the spec §7 order: providers, Internet and edges; core and DC; access and branches; servers; clients; wireless. No wave exceeds 20 vCPU (LLD §1).
 
@@ -113,5 +114,5 @@ The management VLAN 99 carries the switch SVIs, WLC1, the APs, ADMIN1 and NMS1. 
 ## 14. Open items for Stage 2
 
 - REF-EXPORT.yaml: schema version, node and image definition IDs, interface labels, configuration format, boot priority field ([PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md)).
-- Owner tests and confirmations: the 3-step container licence test (D-104), COUNTED_LIMIT (the "60 nodes" remark), the SOHO1 reserved slot with 10.23.0.0/16.
+- Owner confirmations: the SOHO1 reserved slot and the IP-plan additions (D-108, D-109), the base-state management approach (D-124). The licence question is closed (COUNTED_LIMIT 60, D-129).
 - The first CML test turns Expected features into Verified or Unsupported ([feature-support.md](feature-support.md)).

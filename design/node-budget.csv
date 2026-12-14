@@ -2,13 +2,13 @@ name,role,site,zone,platform,image_family,node_definition,counted,licence_note,r
 INET,internet-core,INTERNET,internet,iol,IOL,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,1,1,5,3.1 3.2.b 2.4,
 ISP1,provider-a,INTERNET,internet,iol,IOL,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,1,2,2,3.2.a 3.2.b 4.3,
 ISP2,provider-b,INTERNET,internet,iol,IOL,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,1,3,3,1.7 3.2.a,
-PUB-DNS,public-dns,INTERNET,internet,ctr-dnsmasq,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",512,1,4,14,1,4.4,fallback ubuntu if licence counts
-PUB-WEB,public-web,INTERNET,internet,ctr-nginx,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",256,1,4,15,1,4.3 4.4 1.6,fallback ubuntu if licence counts
+PUB-DNS,public-dns,INTERNET,internet,ctr-dnsmasq,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",512,1,4,14,1,4.4,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
+PUB-WEB,public-web,INTERNET,internet,ctr-nginx,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",256,1,4,15,1,4.3 4.4 1.6,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
 SOHO1,soho-router,SOHO,soho,iol,IOL,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,1,4,2,4.5 4.3 1.7 3.2.a 3.2.b,
 REMOTE1,teleworker-pc,SOHO,soho,alpine,ALPINE,PENDING-REF-EXPORT,no,not counted (spec §2),512,1,5,13,1,1.6 4.3 4.5,
 EDGE1,hq-edge,HQ,hq-edge,iol,IOL,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,1,5,4,1.7 3.1 3.2.a 3.2.b 3.2.c 3.3.a 3.3.b 3.3.c 3.3.d 4.3 4.6,
 EDGE2,hq-edge,HQ,hq-edge,iol,IOL,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,1,6,4,3.1 3.2.b 3.2.c 3.3.a 3.3.b 3.3.c 4.3 4.5,
-WEB-DMZ,dmz-web,HQ,dmz,ctr-nginx,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",256,1,4,13,1,4.3 4.4 4.6,fallback ubuntu if licence counts
+WEB-DMZ,dmz-web,HQ,dmz,ctr-nginx,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",256,1,4,13,1,4.3 4.4 4.6,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
 CORE1,hq-core,HQ,hq-core,iol-l2,IOL-L2,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,2,1,9,2.1.a 2.1.b 2.1.c 2.1.d 2.2.e 2.5.a 2.5.b 2.5.d 3.3.c 3.4 1.7 4.6,
 CORE2,hq-core,HQ,hq-core,iol-l2,IOL-L2,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,2,2,8,2.1.a 2.1.b 2.1.c 2.1.d 2.5.a 2.5.b 2.5.d 3.3.c 3.4 1.7 4.6,
 ACC1,hq-access,HQ,hq-access,iol-l2,IOL-L2,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,3,1,7,2.2.a 2.2.c 2.5.b 2.5.c 2.5.d 4.7.a 4.7.b 4.7.c 4.7.d 4.7.e,
@@ -17,11 +17,11 @@ ACC3,hq-access,HQ,hq-access,iol-l2,IOL-L2,PENDING-REF-EXPORT,yes,counted (spec �
 DCSW1,dc-switch,HQ,dc,iol-l2,IOL-L2,PENDING-REF-EXPORT,yes,counted (spec §2),1024,1,2,3,16,2.1.a 2.1.c 2.1.d 2.2.d 3.3.a 3.3.b,
 DNS1,dns-primary,HQ,dc,ubuntu,UBUNTU,PENDING-REF-EXPORT,no,not counted (spec §2),2048,1,4,1,2,4.4 1.6,
 DNS2,dns-secondary,HQ,dc,ubuntu,UBUNTU,PENDING-REF-EXPORT,no,not counted (spec §2),2048,1,4,2,2,4.4,
-TACACS1,aaa-tacacs,HQ,dc,ctr-tacplus,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",512,1,4,3,1,4.1,fallback ubuntu if licence counts
-RADIUS1,aaa-radius,HQ,dc,ctr-radius,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",512,1,4,4,1,4.1 1.5.c,fallback ubuntu if licence counts
-SYSLOG1,syslog,HQ,dc,ctr-syslog,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",512,1,4,5,1,5.6,fallback ubuntu if licence counts
-DHCP-EXT1,dhcp-external,HQ,dc,ctr-dnsmasq,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",512,1,4,6,1,1.7,fallback ubuntu if licence counts
-WEB1,intranet-web,HQ,dc,ctr-nginx,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",256,1,4,7,1,4.4 1.6,fallback ubuntu if licence counts
+TACACS1,aaa-tacacs,HQ,dc,ctr-tacplus,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",512,1,4,3,1,4.1,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
+RADIUS1,aaa-radius,HQ,dc,ctr-radius,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",512,1,4,4,1,4.1 1.5.c,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
+SYSLOG1,syslog,HQ,dc,ctr-syslog,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",512,1,4,5,1,5.6,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
+DHCP-EXT1,dhcp-external,HQ,dc,ctr-dnsmasq,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",512,1,4,6,1,1.7,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
+WEB1,intranet-web,HQ,dc,ctr-nginx,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",256,1,4,7,1,4.4 1.6,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
 SFTP1,file-server,HQ,dc,ubuntu,UBUNTU,PENDING-REF-EXPORT,no,not counted (spec §2),2048,1,4,8,2,4.2,
 ANSIBLE1,automation,HQ,dc,ubuntu,UBUNTU,PENDING-REF-EXPORT,no,not counted (spec §2),2048,1,4,9,2,5.5 5.3,
 MAIL1,mail,HQ,dc,alpine,ALPINE,PENDING-REF-EXPORT,no,not counted (spec §2),512,1,4,10,1,4.4,
@@ -36,9 +36,9 @@ PC4,desktop,HQ,hq-hosts,alpine,ALPINE,PENDING-REF-EXPORT,no,not counted (spec §
 PHONE2,ip-phone,HQ,hq-hosts,alpine,ALPINE,PENDING-REF-EXPORT,no,not counted (spec §2),512,1,5,8,1,2.2.c,
 GUEST1,guest,HQ,hq-hosts,alpine,ALPINE,PENDING-REF-EXPORT,no,not counted (spec §2),512,1,5,9,1,1.6 1.7 4.6,
 V6HOST1,ipv6-host,HQ,hq-hosts,alpine,ALPINE,PENDING-REF-EXPORT,no,not counted (spec §2),512,1,5,10,1,1.4 4.7.d,
-ROGUE1,validation,HQ,hq-hosts,kali,KALI,PENDING-REF-EXPORT,no,not counted (cml-faq §3 third-party VM list),4096,2,5,11,1,4.7.a 4.7.b 4.7.d,RAM/vCPU placeholder until node_definitions.json; fallback platform alpine
+ROGUE1,validation,HQ,hq-hosts,kali,KALI,PENDING-REF-EXPORT,no,"not counted (cml-faq §3 third-party VM list); undocumented in spec §2, no constraint with the limit (D-106)",4096,2,5,11,1,4.7.a 4.7.b 4.7.d,RAM/vCPU placeholder until node_definitions.json; fallback platform alpine
 ADMIN1,admin-workstation,HQ,hq-hosts,desktop,DESKTOP,PENDING-REF-EXPORT,no,not counted (spec §2),1024,1,4,12,1,4.1 4.2 5.3,resource override: browser for the WLC GUI; nominal 512 MiB is tight
-NMS1,nms,HQ,hq-hosts,ctr-nettools,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; container licensing unconfirmed (D-104, 3-step test)",512,1,4,16,1,5.4,fallback ubuntu if licence counts
+NMS1,nms,HQ,hq-hosts,ctr-nettools,CONTAINER,PENDING-REF-EXPORT,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",512,1,4,16,1,5.4,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
 WLC1,wlc,HQ,wireless,cat9800cl,CAT9800-CL,PENDING-REF-EXPORT,yes,counted (spec §2),8192,4,6,1,1,1.5.a 1.5.b 1.5.c 1.5.d 2.2.e 5.3,resource override: cml-9800: the default 2 vCPU/6 GB Ultra-Low profile does not support local-mode APs; local mode needs 4 vCPU/8 GB
 AP1,ap-controller-based,HQ,wireless,wireless-ap,WIRELESS-AP,PENDING-REF-EXPORT,yes,counted (spec §2); cml-faq §3 lists Wireless AP as not counted (D-105),2048,1,6,2,1,2.2.b 1.5.a 1.5.b,
 AP2,ap-standalone,HQ,wireless,wireless-ap,WIRELESS-AP,PENDING-REF-EXPORT,yes,counted (spec §2); cml-faq §3 lists Wireless AP as not counted (D-105),2048,1,6,3,1,2.2.b 1.5.a 1.5.c,
@@ -59,7 +59,7 @@ BR2-V6HOST1,ipv6-host,BR2,branch2,alpine,ALPINE,PENDING-REF-EXPORT,no,not counte
 WAN-EMU1,wan-emulator,INFRA,wan,wan-emulator,WAN-EMULATOR,PENDING-REF-EXPORT,no,not counted (spec §2),512,1,1,9,2,2.4 1.1,
 EXT-NAT1,external-connector,OOB,oob,ext-connector,EXTERNAL-CONNECTOR,PENDING-REF-EXPORT,no,not counted (spec §2 plumbing),0,0,1,7,1,,
 OOB-SW1,oob-switch,OOB,oob,unmanaged-switch,UNMANAGED-SWITCH,PENDING-REF-EXPORT,no,not counted (spec §2 plumbing),0,0,1,8,6,,
-TOTAL,summary,,,,,,20,60 nodes; counted limit 20,62848,62,,,72,,RAM budget 76800 MiB; host vCPU 32 (boot in waves)
+TOTAL,summary,,,,,,20,60 nodes; counted limit 60,62848,62,,,72,,RAM budget 76800 MiB; host vCPU 32 (boot in waves)
 WAVE-1,summary,,,,,,,9 nodes,6656,7,1,,,,
 WAVE-2,summary,,,,,,,3 nodes,3072,3,2,,,,
 WAVE-3,summary,,,,,,,8 nodes,8192,8,3,,,,

@@ -135,8 +135,12 @@ def g_count(lab):
 def g_counted(lab):
     c = [n["name"] for n in lab.nodes if lab.counted(n)]
     lim = lab.limits["counted_limit"]
-    return result([] if len(c) <= lim else [f"{len(c)} counted > {lim}"],
-                  info=[f"{len(c)} counted (limit {lim}): {', '.join(c)}"])
+    worst = lab.totals()["counted_worst"]
+    probs = [] if len(c) <= lim else [f"{len(c)} counted > {lim}"]
+    if worst > lim:
+        probs.append(f"worst case {worst} counted (Kali and every container also counted) > {lim}")
+    return result(probs, info=[f"{len(c)} counted (limit {lim}): {', '.join(c)}",
+                               f"worst case if Kali and every container also count (undocumented, spec §2): {worst}"])
 
 
 @gate("G06", "YAML", "Unique node IDs and labels")
@@ -213,10 +217,10 @@ def g_ram(lab):
     lim, strict = lab.limits["ram_budget_mib"], lab.limits["ram_budget_strict_mib"]
     probs = [] if t <= strict else [f"{t} MiB > {strict} MiB"]
     if worst > strict:
-        probs.append(f"worst case with every licence-unconfirmed node on its fallback platform: {worst} MiB > {strict} MiB")
+        probs.append(f"worst case with every container on its Ubuntu fallback: {worst} MiB > {strict} MiB")
     return result(probs, info=[
         f"{t} MiB ({t / 1024:.1f} GiB) <= {lim} MiB budget (strict reading {strict} MiB)",
-        f"worst case (D-104 licence fallback, {tt['fallback_nodes']} containers on Ubuntu): {worst} MiB",
+        f"worst case (spec §5 fallback, {tt['fallback_nodes']} containers on Ubuntu): {worst} MiB",
     ])
 
 

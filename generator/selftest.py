@@ -57,6 +57,7 @@ def m_relay(d): svi(node(d, "CORE1"), 10)["helper"] = ["10.10.50.67"]
 def m_opt82(d): svi(node(d, "CORE2"), 30)["relay_trusted"] = False
 def m_ramworst(d): d["platforms"]["ctr-dnsmasq"]["fallback_ram_mib"] = 4096
 def m_nodes(d): d["nodes"].pop(-1)
+def m_licence(d): d["limits"]["counted_limit"] = 25   # 20 counted fit, the worst case of 30 does not
 
 
 CASES = [
@@ -65,7 +66,7 @@ CASES = [
     ("trunk", m_trunk, "G19"), ("gw", m_gw, "G15"), ("link", m_link, "G08"), ("secret", m_secret, "G36"),
     ("public", m_public, "G18"), ("fhrp", m_fhrp, "G15"), ("lacp", m_lacp, "G28"), ("vlanhost", m_vlanhost, "G19"),
     ("floating", m_floating, "G23"), ("relay", m_relay, "G16"), ("opt82", m_opt82, "G16"),
-    ("ramworst", m_ramworst, "G10"), ("nodes", m_nodes, "G04"),
+    ("ramworst", m_ramworst, "G10"), ("nodes", m_nodes, "G04"), ("licence", m_licence, "G05"),
 ]
 
 

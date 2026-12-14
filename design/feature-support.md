@@ -108,7 +108,7 @@ Images on the owner's CML are not confirmed yet (REF-EXPORT.yaml pending, see [P
 | F73 | Net-Tools SNMP polling (snmpget, snmpwalk) | 5.4 | Expected | cml-containers (Net-Tools Dockerfile) | Ubuntu + snmp |
 | F74 | SNMP trap receiver | 5.4 | Unsupported | Net-Tools ships no snmptrapd | traps read from a CML link packet capture |
 | F75 | Configuration survives a full Docker storage | - | Unsupported | cml-rn-211 known issue (fixed in 2.11.1) | every container config is rendered from services/ into its node config |
-| F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | 3-step owner test; fallback Ubuntu + package at 1536 MiB each (all nine: 72832 MiB total, inside RAM_BUDGET) |
+| F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | no constraint since COUNTED_LIMIT 60 (D-129): worst case 30 counted. Ubuntu + package at 1536 MiB stays the spec §5 fallback for a missing or unstable container image (all nine: 72832 MiB total, inside RAM_BUDGET) |
 
 ## Linux VMs (Ubuntu, Alpine, Desktop, Server, Kali, WAN Emulator)
 
@@ -123,7 +123,7 @@ Images on the owner's CML are not confirmed yet (REF-EXPORT.yaml pending, see [P
 | F83 | lldpd on Linux servers | 2.3 | Expected | lldpd documentation | CDP/LLDP on switches only |
 | F84 | Alpine DHCP client, SLAAC, VLAN subinterface for phones | 1.6, 1.7, 2.2.c | Expected | Alpine busybox/iproute2 | phones as untagged hosts in VLAN 20 |
 | F85 | Kali tools for rogue DHCP, ARP and RA tests (ROGUE1) | 4.7.a, 4.7.b, 4.7.d | Expected | cml-faq (Kali node) | Alpine: busybox udhcpd and arping; rogue RA as SAMPLE |
-| F86 | Kali licence not counted | - | Expected | cml-faq Section 3 (third-party VMs) | - |
+| F86 | Kali licence not counted | - | Expected | cml-faq Section 3 (third-party VMs) | no constraint since COUNTED_LIMIT 60 (D-129) |
 | F87 | Desktop browser for the WLC1 GUI (ADMIN1) | 5.3 | Expected | cml-faq (Desktop) | CLI only |
 | F88 | WAN Emulator delay, jitter and loss as a transparent bridge (WAN-EMU1) | 1.1, 2.4 | Expected | cml-vm-images (WAN Emulator) | direct link EDGE2-BR1-R2, impairment as SAMPLE |
 | F89 | Tiny Core Server node with a static address (IOT1) | 2.2.a, 1.3 | Expected | cml-faq (Server) | Alpine |

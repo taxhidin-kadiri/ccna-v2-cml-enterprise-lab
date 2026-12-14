@@ -23,7 +23,7 @@ meta:
 
 limits:
   nodes_total: 60
-  counted_limit: 20          # COUNTED_LIMIT (spec §2); change only on the owner's licence report
+  counted_limit: 60          # COUNTED_LIMIT (spec §2): 60 since the owner's licence report of 2026-12-14 (D-129)
   ram_budget_mib: 76800      # RAM_BUDGET 75 GB read as 75 x 1024 MiB (CML node RAM unit is MiB)
   ram_budget_strict_mib: 75000
   host_vcpu: 32
@@ -194,6 +194,7 @@ platforms:
     description: "Kali Linux Xfce desktop (validation host only)"
     image_family: KALI
     counted: false           # cml-faq Section 3: third-party VMs, incl. Kali, do not count outside CML-Free
+    licence_unconfirmed: true  # spec §2: Kali counting is undocumented; G05 counts it in the worst case (D-106)
     kind: linux
     node_definition: PENDING-REF-EXPORT
     image_definition: PENDING-REF-EXPORT
@@ -245,7 +246,7 @@ platforms:
   ctr-tacplus:
     description: "Tacacs+ container (tac_plus F4.0.4.32)"
     image_family: CONTAINER
-    counted: false           # licence counting of containers is undocumented for paid editions (D-104)
+    counted: false           # container counting is undocumented for paid editions (D-104); no constraint with COUNTED_LIMIT 60 (D-129)
     licence_unconfirmed: true
     kind: container
     node_definition: PENDING-REF-EXPORT
@@ -259,7 +260,7 @@ platforms:
     max_interfaces: 4
     interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
     fallback_platform: ubuntu
-    fallback_ram_mib: 1536   # Ubuntu sized for one small service; all nine containers on fallback stay inside RAM_BUDGET (G10)
+    fallback_ram_mib: 1536   # spec §5 fallback (image missing or unstable): Ubuntu sized for one small service; all nine stay inside RAM_BUDGET (G10)
   ctr-radius:
     description: "FreeRADIUS container (3.2.7)"
     image_family: CONTAINER

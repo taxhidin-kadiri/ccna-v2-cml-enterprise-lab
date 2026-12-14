@@ -14,9 +14,10 @@ Conventions:
 | Item | Value | Limit |
 | --- | --- | --- |
 | Nodes | 60 | exactly 60 |
-| Counted devices | 20 | COUNTED_LIMIT 20 |
+| Counted devices | 20 | COUNTED_LIMIT 60 |
+| Counted devices if Kali and every container also count (undocumented, spec §2) | 30 | COUNTED_LIMIT 60 |
 | RAM (all nodes) | 62848 MiB (61.4 GiB) | RAM_BUDGET 76800 MiB (75 GiB) |
-| RAM if the 9 containers move to their Ubuntu fallback (D-104) | 72832 MiB (71.1 GiB) | RAM_BUDGET 76800 MiB (75 GiB) |
+| RAM if the 9 containers move to their Ubuntu fallback (spec §5) | 72832 MiB (71.1 GiB) | RAM_BUDGET 76800 MiB (75 GiB) |
 | vCPU (all nodes) | 62 | host 32 vCPU, so boot in waves |
 | Links | 72 | one link per interface |
 

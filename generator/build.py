@@ -57,9 +57,9 @@ def licence_note(lab, node):
     if p == "wireless-ap":
         return "counted (spec §2); cml-faq §3 lists Wireless AP as not counted (D-105)"
     if p == "kali":
-        return "not counted (cml-faq §3 third-party VM list)"
+        return "not counted (cml-faq §3 third-party VM list); undocumented in spec §2, no constraint with the limit (D-106)"
     if lab.plat(node).get("licence_unconfirmed"):
-        return "assumed not counted; container licensing unconfirmed (D-104, 3-step test)"
+        return "assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)"
     if lab.counted(node):
         return "counted (spec §2)"
     if lab.kind(node) == "plumbing":
@@ -87,8 +87,9 @@ def node_budget(lab):
             notes.append("RAM/vCPU placeholder until node_definitions.json")
         if n.get("fallback_platform"):
             notes.append(f"fallback platform {n['fallback_platform']}")
-        if lab.plat(n).get("licence_unconfirmed"):
-            notes.append(f"fallback {lab.plat(n).get('fallback', 'ubuntu')} if licence counts")
+        if "fallback_ram_mib" in lab.plat(n):
+            notes.append(f"fallback {lab.plat(n)['fallback_platform']} at {lab.plat(n)['fallback_ram_mib']} MiB "
+                         "if the container image is missing or unstable (spec §5)")
         links = sum(1 for link in lab.links if n["name"] in (link["a"][0], link["b"][0]))
         rows.append([
             n["name"], n["role"], n["site"], n["zone"], n["platform"],
@@ -699,7 +700,9 @@ def pending_context(lab):
         plats.append({"name": name, "family": p["image_family"], "expected_id": p.get("node_definition_expected", "-"),
                       "pattern": (p.get("interface_label") or {}).get("expected_pattern") or "-",
                       "files": ", ".join(p.get("config_files_expected", [])) or "-",
-                      "fallback": p.get("fallback", "-") if p.get("licence_unconfirmed") else "-",
+                      "fallback": p.get("fallback_platform") or ", ".join(sorted(
+                          {n["fallback_platform"] for n in lab.nodes if n["platform"] == name and n.get("fallback_platform")}
+                      )) or "-",
                       "count": len(used), "used": ", ".join(used)})
     return {"lab": lab, "items": items, "groups": groups, "plats": plats, "meta": lab.meta,
             "env": lab.data["environment"]}

@@ -353,13 +353,18 @@ class Lab:
             "vcpus": sum(self.vcpus(n) for n in self.nodes),
             "ram_worst_mib": sum(self.fallback_ram(n) for n in self.nodes),
             "fallback_nodes": sum(1 for n in self.nodes if self.fallback_ram(n) != self.ram(n)),
+            "counted_worst": sum(1 for n in self.nodes if self.counted(n) or self.licence_undocumented(n)),
         }
 
+    def licence_undocumented(self, n):
+        """Spec §2 leaves the licence counting of Kali and the container node types undocumented."""
+        return bool(self.plat(n).get("licence_unconfirmed"))
+
     def fallback_ram(self, n):
-        """RAM of a node after the licence fallback (D-104): a licence-unconfirmed node moves to its fallback platform."""
+        """RAM of a node on its spec §5 fallback platform (container image missing or unstable -> Ubuntu + package)."""
         p = self.plat(n)
-        if p.get("licence_unconfirmed") and p.get("fallback_platform"):
-            return p.get("fallback_ram_mib", self.platforms[p["fallback_platform"]]["ram_mib"])
+        if p.get("fallback_platform") and "fallback_ram_mib" in p:
+            return p["fallback_ram_mib"]
         return self.ram(n)
 
 

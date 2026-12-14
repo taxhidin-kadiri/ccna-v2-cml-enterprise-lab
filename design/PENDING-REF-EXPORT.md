@@ -23,16 +23,16 @@ This is the one place that lists every design value which must be copied from th
 | alpine | ALPINE | 18 | - | - | - | - |
 | desktop | DESKTOP | 1 | - | - | - | - |
 | server | SERVER | 1 | - | - | - | - |
-| kali | KALI | 1 | - | - | - | - |
+| kali | KALI | 1 | - | - | - | alpine |
 | wan-emulator | WAN-EMULATOR | 1 | - | - | - | - |
 | ext-connector | EXTERNAL-CONNECTOR | 1 | - | - | - | - |
 | unmanaged-switch | UNMANAGED-SWITCH | 1 | - | - | - | - |
-| ctr-tacplus | CONTAINER | 1 | tacplus | eth{n0} | boot.sh, tac_plus.conf | - |
-| ctr-radius | CONTAINER | 1 | radius | eth{n0} | boot.sh, radiusd.conf, users | - |
-| ctr-syslog | CONTAINER | 1 | syslog | eth{n0} | boot.sh, syslog-ng.conf | - |
-| ctr-nettools | CONTAINER | 1 | net-tools | eth{n0} | boot.sh | - |
-| ctr-dnsmasq | CONTAINER | 2 | dnsmasq | eth{n0} | boot.sh, dnsmasq.conf, hosts | - |
-| ctr-nginx | CONTAINER | 3 | nginx | eth{n0} | boot.sh, environment, mounts | - |
+| ctr-tacplus | CONTAINER | 1 | tacplus | eth{n0} | boot.sh, tac_plus.conf | ubuntu |
+| ctr-radius | CONTAINER | 1 | radius | eth{n0} | boot.sh, radiusd.conf, users | ubuntu |
+| ctr-syslog | CONTAINER | 1 | syslog | eth{n0} | boot.sh, syslog-ng.conf | ubuntu |
+| ctr-nettools | CONTAINER | 1 | net-tools | eth{n0} | boot.sh | ubuntu |
+| ctr-dnsmasq | CONTAINER | 2 | dnsmasq | eth{n0} | boot.sh, dnsmasq.conf, hosts | ubuntu |
+| ctr-nginx | CONTAINER | 3 | nginx | eth{n0} | boot.sh, environment, mounts | ubuntu |
 
 Expected values come from the cited sources in `inventory/lab.yml` (`sources`) and are used only after REF-EXPORT.yaml confirms them. If a platform is missing from the owner's CML, Stage 2 applies the spec §5 fallback recorded in DECISIONS.md: a missing container type becomes Ubuntu with the equivalent package, Kali becomes Alpine, and a failing wireless node moves its WLAN tasks to Packet Tracer or a SAMPLE-output exercise.
 
