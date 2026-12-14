@@ -208,10 +208,16 @@ def g_labels(lab):
 # =========================================================================== resources
 @gate("G10", "Resources", "Total RAM within RAM_BUDGET")
 def g_ram(lab):
-    t = lab.totals()["ram_mib"]
+    tt = lab.totals()
+    t, worst = tt["ram_mib"], tt["ram_worst_mib"]
     lim, strict = lab.limits["ram_budget_mib"], lab.limits["ram_budget_strict_mib"]
     probs = [] if t <= strict else [f"{t} MiB > {strict} MiB"]
-    return result(probs, info=[f"{t} MiB ({t / 1024:.1f} GiB) <= {lim} MiB budget (strict reading {strict} MiB)"])
+    if worst > strict:
+        probs.append(f"worst case with every licence-unconfirmed node on its fallback platform: {worst} MiB > {strict} MiB")
+    return result(probs, info=[
+        f"{t} MiB ({t / 1024:.1f} GiB) <= {lim} MiB budget (strict reading {strict} MiB)",
+        f"worst case (D-104 licence fallback, {tt['fallback_nodes']} containers on Ubuntu): {worst} MiB",
+    ])
 
 
 @gate("G11", "Resources", "Total vCPU recorded in design/node-budget.csv")
@@ -546,6 +552,22 @@ def g_dhcp(lab):
     for server, p, net, _ in pools:
         if str(net) not in served:
             probs.append(f"{server} pool {p['name']}: no connected interface or relay reaches it")
+    # Option 82 (T25 is the fault): a VLAN whose access switch inserts option 82 needs a trusted relay or server interface.
+    insert = {}
+    for n in lab.nodes:
+        l2s = n.get("l2_security") or {}
+        if l2s.get("option82") == "insert":
+            for v in l2s.get("dhcp_snooping_vlans", []):
+                insert.setdefault((n["site"], v), []).append(n["name"])
+    nopt82 = 0
+    for i in lab.all_l3():
+        sw = insert.get((lab.node[i.node]["site"], i.vlan)) if i.vlan is not None else None
+        if not sw or i.ipv4 is None:
+            continue
+        if i.helper or any(srv == i.node and net == i.ipv4.network for srv, _, net, _ in pools):
+            nopt82 += 1
+            if not i.relay_trusted:
+                probs.append(f"{i.node} {i.name}: VLAN {i.vlan} carries option 82 from {', '.join(sw)} but relay information is not trusted")
     nclients = 0
     for n, ifname, src, s, how in client_subnets(lab):
         if src.get("ipv4") != "dhcp":
@@ -562,7 +584,8 @@ def g_dhcp(lab):
             pi = [x for x in lab.l3_interfaces(lab.node[peer]) if x.slot == pslot and x.ipv4 is not None]
             if not pi or str(pi[0].ipv4.network) not in served:
                 probs.append(f"{i.node} {i.name}: IOS DHCP client has no server on its link")
-    return result(probs, info=[f"{len(pools)} pools, {nclients} DHCP clients, all served"])
+    return result(probs, info=[f"{len(pools)} pools, {nclients} DHCP clients, all served",
+                               f"{nopt82} relay interfaces receive option 82 and trust it"])
 
 
 def reverse_name(net):
@@ -1413,6 +1436,8 @@ def g_public(lab):
     for f in repo_files():
         if f.suffix in (".svg",):
             continue
+        if f.parent.name == "reports" and f.name.startswith("validation-stage"):
+            continue  # gate reports written by this script quote the findings of the previous run
         t = text_of(f)
         if t is None:
             continue
@@ -1498,6 +1523,11 @@ def g_docs(lab):
             if ip.startswith(("0.", "255.")):
                 continue
             nref += 1
+            try:
+                ipaddress.ip_address(ip)
+            except ValueError:
+                probs.append(f"{path.relative_to(ROOT)}: {ip} is not a valid IPv4 address")
+                continue
             if m.group(2):
                 try:
                     net = ipaddress.ip_network(f"{ip}/{m.group(2)}", strict=False)
@@ -1576,6 +1606,7 @@ def write_report(path, stage, lab, results):
     lines += ["## Tool versions", "", "| Tool | Version |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in versions()]
     lines += ["", "## Commands", "", "```text", "make deps", "make design", "make lint", "make determinism",
+              "make selftest   # injects known faults into a scratch copy; each must make its gate FAIL",
               f"make validate   # python generator/validate.py --stage {stage} --report {path}", "```", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8", newline="\n")
 

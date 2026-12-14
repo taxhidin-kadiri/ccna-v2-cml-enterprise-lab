@@ -351,7 +351,16 @@ class Lab:
             "counted": sum(1 for n in self.nodes if self.counted(n)),
             "ram_mib": sum(self.ram(n) for n in self.nodes),
             "vcpus": sum(self.vcpus(n) for n in self.nodes),
+            "ram_worst_mib": sum(self.fallback_ram(n) for n in self.nodes),
+            "fallback_nodes": sum(1 for n in self.nodes if self.fallback_ram(n) != self.ram(n)),
         }
+
+    def fallback_ram(self, n):
+        """RAM of a node after the licence fallback (D-104): a licence-unconfirmed node moves to its fallback platform."""
+        p = self.plat(n)
+        if p.get("licence_unconfirmed") and p.get("fallback_platform"):
+            return p.get("fallback_ram_mib", self.platforms[p["fallback_platform"]]["ram_mib"])
+        return self.ram(n)
 
 
 def load(root=ROOT):

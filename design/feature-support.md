@@ -41,6 +41,7 @@ Images on the owner's CML are not confirmed yet (REF-EXPORT.yaml pending, see [P
 | F27 | NETCONF/RESTCONF | 5.3 | Unsupported | cml-iol | Ansible over SSH CLI (network_cli) |
 | F28 | Layer-2 switching on IOL | - | Unsupported | cml-iol | switching runs on IOL-L2 |
 | F29 | IP MTU change for an OSPF MTU-mismatch ticket | 1.1, 3.3.a | Expected | S-OSPF | SAMPLE output if IOL ignores the MTU in DBD exchange |
+| F90 | L3 port-channel (802.3ad link bundling) on an IOL router | 2.1.c | Expected | S-LINKBUNDLE | not used: every port-channel in the design is on IOL-L2 |
 
 ## IOL-L2 (switches: CORE1, CORE2, DCSW1, ACC1, ACC2, ACC3, BR1-SW1, BR2-SW1)
 
@@ -107,7 +108,7 @@ Images on the owner's CML are not confirmed yet (REF-EXPORT.yaml pending, see [P
 | F73 | Net-Tools SNMP polling (snmpget, snmpwalk) | 5.4 | Expected | cml-containers (Net-Tools Dockerfile) | Ubuntu + snmp |
 | F74 | SNMP trap receiver | 5.4 | Unsupported | Net-Tools ships no snmptrapd | traps read from a CML link packet capture |
 | F75 | Configuration survives a full Docker storage | - | Unsupported | cml-rn-211 known issue (fixed in 2.11.1) | every container config is rendered from services/ into its node config |
-| F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | 3-step owner test; fallback Ubuntu + package (RAM +1.5 GiB each) |
+| F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | 3-step owner test; fallback Ubuntu + package at 1536 MiB each (all nine: 72832 MiB total, inside RAM_BUDGET) |
 
 ## Linux VMs (Ubuntu, Alpine, Desktop, Server, Kali, WAN Emulator)
 
@@ -133,6 +134,7 @@ Ids starting with `cml-` are listed with URL and retrieval date under `sources` 
 
 | ID | Document |
 | --- | --- |
+| S-LINKBUNDLE | Carrier Ethernet Configuration Guide (Cisco IOS): IEEE 802.3ad link bundling, https://www.cisco.com/en/US/docs/ios/cether/configuration/guide/ce_lnkbndl.html (no IOS XE 17 page was found; the design does not depend on F90) |
 | S-NAT | IP Addressing Configuration Guide, IOS XE 17.x: Configuring NAT for IP address conservation, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-addressing/b-ip-addressing/m_iadnat-addr-consv-xe.html |
 | S-OSPF | IP Routing: OSPF Configuration Guide, IOS XE 17, https://cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_ospf/configuration/xe-17/iro-xe-17-book/iro-cfg.html |
 | S-OSPFV3 | IP Routing Configuration Guide, IOS XE 17.x: OSPFv3, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-routing/b-ip-routing/m_ip6-route-ospfv3-xe.html |

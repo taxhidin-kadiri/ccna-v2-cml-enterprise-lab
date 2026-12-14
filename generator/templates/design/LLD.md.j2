@@ -16,6 +16,7 @@ Conventions:
 | Nodes | {{ totals.nodes }} | exactly {{ limits.nodes_total }} |
 | Counted devices | {{ totals.counted }} | COUNTED_LIMIT {{ limits.counted_limit }} |
 | RAM (all nodes) | {{ totals.ram_mib }} MiB ({{ '%.1f' % (totals.ram_mib / 1024) }} GiB) | RAM_BUDGET {{ limits.ram_budget_mib }} MiB (75 GiB) |
+| RAM if the {{ totals.fallback_nodes }} containers move to their Ubuntu fallback (D-104) | {{ totals.ram_worst_mib }} MiB ({{ '%.1f' % (totals.ram_worst_mib / 1024) }} GiB) | RAM_BUDGET {{ limits.ram_budget_mib }} MiB (75 GiB) |
 | vCPU (all nodes) | {{ totals.vcpus }} | host {{ limits.host_vcpu }} vCPU, so boot in waves |
 | Links | {{ lab.links | length }} | one link per interface |
 

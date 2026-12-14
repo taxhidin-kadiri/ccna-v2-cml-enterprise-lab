@@ -259,6 +259,7 @@ platforms:
     max_interfaces: 4
     interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
     fallback_platform: ubuntu
+    fallback_ram_mib: 1536   # Ubuntu sized for one small service; all nine containers on fallback stay inside RAM_BUDGET (G10)
   ctr-radius:
     description: "FreeRADIUS container (3.2.7)"
     image_family: CONTAINER
@@ -276,6 +277,7 @@ platforms:
     max_interfaces: 4
     interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
     fallback_platform: ubuntu
+    fallback_ram_mib: 1536
   ctr-syslog:
     description: "Syslog NG container (4.8.1)"
     image_family: CONTAINER
@@ -293,6 +295,7 @@ platforms:
     max_interfaces: 4
     interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
     fallback_platform: ubuntu
+    fallback_ram_mib: 1536
   ctr-nettools:
     description: "Net-Tools container (snmp client tools, dnsutils, nmap, termshark)"
     image_family: CONTAINER
@@ -310,6 +313,7 @@ platforms:
     max_interfaces: 4
     interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
     fallback_platform: ubuntu
+    fallback_ram_mib: 1536
   ctr-dnsmasq:
     description: "Dnsmasq container (DNS and DHCP, 2.91)"
     image_family: CONTAINER
@@ -327,6 +331,7 @@ platforms:
     max_interfaces: 4
     interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
     fallback_platform: ubuntu
+    fallback_ram_mib: 1536
   ctr-nginx:
     description: "Nginx container (1.31.8)"
     image_family: CONTAINER
@@ -344,6 +349,7 @@ platforms:
     max_interfaces: 4
     interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
     fallback_platform: ubuntu
+    fallback_ram_mib: 1536
 
 sites:
   # Address blocks per site. Every subnet must sit inside one block of its site (validate.py).
@@ -1523,6 +1529,9 @@ nodes:
     ram_mib: 8192
     vcpus: 4
     ram_reason: "cml-9800: the default 2 vCPU/6 GB Ultra-Low profile does not support local-mode APs; local mode needs 4 vCPU/8 GB"
+    known_issue_workaround: >-
+      cml-rn-211: a wiped 9800 can lose its wireless management address and trustpoint;
+      the day-0 config carries the release-notes EEM applet that imports the trustpoint (copied in Stage 2, F60)
     boot: {wave: 6, order: 1}
     layout: {x: -600, y: -360}
     profiles: {aaa: wlc-local-radius, syslog: wlc, snmp: none, ntp: client, mgmt: company}
