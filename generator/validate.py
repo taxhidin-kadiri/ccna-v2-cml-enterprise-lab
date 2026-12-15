@@ -29,6 +29,7 @@ import ipaddress
 import os
 import platform
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -2293,14 +2294,117 @@ MODULE_COMMANDS = [
     (r"^show storm-control( \S+)?$", r"^ storm-control broadcast "),
     (r"^show ipv6 nd raguard policy (?P<pol>\S+)$", r"^ipv6 nd raguard policy {pol}$"),
     (r"^show interfaces status err-disabled$", r"^ switchport mode "),
+    # S3-5 Domain 5 modules (D-205)
+    (r"^show snmp( user| group| community)?$", r"^snmp-server "),
+    (r"^send log [0-7] .+$", r"^logging host "),
+    (r"^show version \| include \S+$", None),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",
                   "wpa_cli", "ansible-playbook", "ssh", "lldpcli",
-                  "scp", "sftp", "ls", "arping", "named-checkzone", "rndc"}   # S3-4 (D-200)
+                  "scp", "sftp", "ls", "arping", "named-checkzone", "rndc",   # S3-4 (D-200)
+                  "ansible", "ansible-inventory", "ansible-doc", "tail", "grep", "snmpget", "snmpwalk",
+                  "tshark"}   # S3-5 (D-205)
+# S3-5 (D-206): ad-hoc `ansible` commands in the module documents. The module must be one of these and every key of
+# `-a` one of its options (ansible-doc of cisco.ios 11.7.1, the collection ansible==15.1.0 bundles and
+# ansible/requirements.yml pins); host patterns and `-e collect_target=` must resolve in ansible/inventory/hosts.yml.
+ADHOC_MODULES = {
+    "cisco.ios.ios_command": {"commands", "wait_for", "match", "retries", "interval"},
+    "cisco.ios.ios_config": {"lines", "parents", "src", "before", "after", "match", "replace", "multiline_delimiter",
+                             "backup", "backup_options", "running_config", "defaults", "save_when", "diff_against",
+                             "diff_ignore_lines", "intended_config", "content"},
+    "cisco.ios.ios_facts": {"gather_subset", "gather_network_resources", "available_network_resources"},
+}
+ADHOC_FLAGS = {"--check", "-C", "-o", "--one-line", "--list-hosts", "--graph", "--list"}
+ADHOC_VALUE_OPTS = {"-m", "-a", "-t", "--tree", "-l", "--limit", "-f", "-e"}
 FENCES = {"text", "console", "ios"}
 README_SECTIONS = ("## Blueprint", "## Devices", "## Topology excerpt", "## Start state", "## Tasks", "## Success criteria")
 IOS_FRAME = {"configure terminal", "end"}
+
+
+def ansible_inventory_names():
+    """(hosts, groups) of the generated lab inventory ansible/inventory/hosts.yml (S3-5, D-206)."""
+    p = ROOT / "ansible" / "inventory" / "hosts.yml"
+    data = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
+    hosts, groups = set(), {"all", "ungrouped"}
+
+    def walk(name, node):
+        groups.add(name)
+        node = node or {}
+        hosts.update((node.get("hosts") or {}).keys())
+        for g, sub in (node.get("children") or {}).items():
+            walk(g, sub)
+
+    for top, node in (data or {}).items():
+        walk(top, node)
+    return hosts, groups
+
+
+def pattern_problem(pattern, hosts, groups):
+    """None when every part of an Ansible host pattern (`a,b`, `a:b`, `a:&b`, `a:!b`) is an inventory host or group."""
+    if pattern == "localhost":
+        return None
+    for part in re.split(r"[,:]", pattern):
+        name = part.lstrip("&!")
+        if name not in hosts | groups:
+            return f"host pattern {pattern!r}: {name or '(empty)'} is not a host or group of ansible/inventory/hosts.yml"
+    return None
+
+
+def adhoc_problems(words, hosts, groups):
+    """Problems of one `ansible`, `ansible-inventory` or `ansible-doc` command line of a module document (S3-5, D-206):
+    known options only, host patterns that resolve in the lab inventory, a module of ADHOC_MODULES and `-a` keys that
+    are options of that module."""
+    tool, args, probs = words[0], words[1:], []
+    if tool == "ansible-doc":
+        for mod in (a for a in args if not a.startswith("-")):
+            if mod not in ADHOC_MODULES:
+                probs.append(f"ansible-doc {mod}: not a module the documents use (ADHOC_MODULES)")
+        return probs
+    pattern = module = margs = None
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ADHOC_VALUE_OPTS:
+            if i + 1 >= len(args):
+                probs.append(f"{tool}: {a} without a value")
+                break
+            v = args[i + 1]
+            if a == "-m":
+                module = v
+            elif a == "-a":
+                margs = v
+            elif a in ("-l", "--limit"):
+                probs.append(pattern_problem(v, hosts, groups))
+            i += 2
+            continue
+        if a.startswith("-"):
+            if a not in ADHOC_FLAGS:
+                probs.append(f"{tool}: option {a} is not one the module documents use (ADHOC_FLAGS)")
+        elif pattern is None:
+            pattern = a
+        else:
+            probs.append(f"{tool}: unexpected argument {a!r}")
+        i += 1
+    if tool == "ansible-inventory":
+        if pattern:
+            probs.append(pattern_problem(pattern, hosts, groups))
+        return [p for p in probs if p]
+    if pattern is None:
+        probs.append("ansible: no host pattern")
+    else:
+        probs.append(pattern_problem(pattern, hosts, groups))
+    if module is None:
+        if "--list-hosts" not in args:
+            probs.append("ansible: no -m module (the lab documents always name the module)")
+    elif module not in ADHOC_MODULES:
+        probs.append(f"ansible -m {module}: not a module the documents use (ADHOC_MODULES)")
+    elif margs is not None:
+        for tok in shlex.split(margs):
+            key = tok.split("=", 1)[0]
+            if "=" not in tok or key not in ADHOC_MODULES[module]:
+                probs.append(f"ansible -m {module}: {key!r} is not an option of the module (ansible-doc)")
+    return [p for p in probs if p]
 
 
 def module_command_problem(dev, cmd, cfg):
@@ -2390,7 +2494,8 @@ def g_modules(lab):
     for n in lab.nodes:
         if lab.is_cisco(n):
             all_ifs |= cfg_ifnames(golden_cfg(n["name"]))
-    n_cmd = n_lin = n_sample = n_replay = n_checks = n_addr = 0
+    n_cmd = n_lin = n_sample = n_replay = n_checks = n_addr = n_adhoc = 0
+    inv_hosts, inv_groups = ansible_inventory_names()
     for m in ready:
         base = f"labs/{m['dir']}"
         tdir = ROOT / "generator" / "templates" / mdocs.TEMPLATE_DIR / m["id"]
@@ -2512,6 +2617,17 @@ def g_modules(lab):
                                 mod = re.search(r"-e module=(\S+)", lm["cmd"])
                                 if mod and mod.group(1) not in {x["id"] for x in reg} | {"golden"}:
                                     probs.append(f"{rel}: unknown module {mod.group(1)}")
+                                # S3-5 (D-206): targets of collect_show.yml and --limit must resolve in the inventory
+                                for tm in re.finditer(r"(?:-e collect_target=|--limit |-l )(\S+)", lm["cmd"]):
+                                    p3 = pattern_problem(tm.group(1).strip("'\""), inv_hosts, inv_groups)
+                                    if p3:
+                                        probs.append(f"{rel}: {p3}")
+                            if word in ("ansible", "ansible-inventory", "ansible-doc"):
+                                n_adhoc += 1
+                                try:
+                                    probs += [f"{rel}: {x}" for x in adhoc_problems(shlex.split(lm["cmd"]), inv_hosts, inv_groups)]
+                                except ValueError as exc:
+                                    probs.append(f"{rel}: `{lm['cmd']}`: {exc}")
                         else:
                             probs.append(f"{rel}: console line without a known device prompt: {line[:70]}")
                 else:   # ios
@@ -2554,7 +2670,8 @@ def g_modules(lab):
                              f"(missing {missing or 'child lines'}, extra {extra})")
     return result(sorted(set(probs)), info=[
         f"{len(ready)} ready modules ({', '.join(m['id'] for m in ready)}); {n_checks} module checks PASS on their SAMPLE "
-        f"and FAIL on empty output; {n_cmd} device and {n_lin} host commands, {n_addr} address references, "
+        f"and FAIL on empty output; {n_cmd} device and {n_lin} host commands ({n_adhoc} ad-hoc Ansible commands checked "
+        f"against the inventory and the module options), {n_addr} address references, "
         f"{n_sample} output blocks labelled SAMPLE; {n_replay} solution replays turn the start state into golden"])
 
 

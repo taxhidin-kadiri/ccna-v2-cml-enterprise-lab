@@ -26,6 +26,10 @@ DOCS = ("README.md", "verify.md", "solution.md")
 TEMPLATE_DIR = "labs/modules"
 
 
+# Syslog severity keywords of IOS `logging trap` / `logging buffered`, index = severity number (RFC 5424) (S3-5).
+SEVERITIES = ["emergencies", "alerts", "critical", "errors", "warnings", "notifications", "informational", "debugging"]
+
+
 # One-line reasons for configuration lines the solutions take from the golden configs (first match wins).
 # {0}, {1}, ... are the regex groups. Modules add rules here instead of hand-writing the same reason twice.
 WHY = [
@@ -183,7 +187,21 @@ WHY = [
     (r"^ipv6 nd raguard policy (\S+)$", "RA guard policy {0}"),
     (r"^device-role host$", "Role host: router advertisements arriving on these ports are dropped"),
     (r"^device-role router$", "Role router: router advertisements are allowed (uplinks toward the gateways)"),
-]
+    # S3-5 Domain 5 (D-205): syslog and SNMP
+    (r"^logging facility (local(\d))$", "Facility {0} (code 16 + {1}) in every message to the server: SYSLOG1 files the messages by facility"),
+    (r"^logging source-interface (\S+)$", "Send syslog from {0}: SYSLOG1 knows the device by this one address whichever path a message takes"),
+    (r"^logging host (\S+)$", "Send the messages to the syslog server SYSLOG1 {0} (UDP 514); sending starts with this line"),
+    (r"^snmp-server community (\S+) RO (\S+)$", "SNMPv2c read-only community (lab-only); only the sources ACL {1} permits may use it, and it crosses the network in clear text"),
+    (r"^snmp-server group (\S+) v3 priv access (\S+)$", "SNMPv3 group {0} with security level priv (authentication and encryption); only the sources of ACL {1}"),
+    (r"^snmp-server user (\S+) (\S+) v3 auth sha \S+ priv aes 128 \S+$", "SNMPv3 user {0} in group {1}: HMAC-SHA authentication and AES-128 encryption with the lab-only keys; `show running-config` never shows this line (`show snmp user` does)"),
+    (r"^snmp-server location (.+)$", "sysLocation the manager reads: {0}"),
+    (r"^snmp-server contact (.+)$", "sysContact the manager reads: {0}"),
+    (r"^snmp-server enable traps snmp$", "Send the standard SNMP traps (authentication failure, link up and down, cold and warm start)"),
+    (r"^snmp-server enable traps config$", "Send a trap when the configuration changes (CISCO-CONFIG-MAN-MIB ciscoConfigManEvent)"),
+    (r"^snmp-server host (\S+) version 2c \S+$", "Send the enabled traps to the manager NMS1 {0} (UDP 162) as SNMPv2c traps with the community"),
+] + [(rf"^logging trap {kw}$", f"Send severities 0 to {n} ({kw}) to the server; less severe messages (higher numbers) are not sent to it")
+     for n, kw in enumerate(SEVERITIES)]
+
 
 
 # Route kinds of the inventory (`static_routes[].kind`, blueprint 3.2.a-d) as reason prefixes (S3-3).
@@ -428,6 +446,40 @@ class ModuleContext:
         return {"zone": fwd["name"], "serial": self.lab.meta["dns_serial"], "zones": [z["name"] for z in zones],
                 "axfr": len(fwd["records"]) + 2,     # AXFR: the SOA, every record, the SOA again
                 "rec": rec, "ptr": ptr, "public": self.lab.data["dns"]["public"]["records"]}
+
+    def syslog(self, name):
+        """Syslog profile of a device (S3-5, M24): host, facility, trap, buffered, console, source, source_ip,
+        severity number of the trap level and the facility code (RFC 5424: local0-local7 = 16-23)."""
+        import devices
+        s = devices.syslog_ctx(self.lab, self.lab.node[name])
+        if s.get("host"):
+            s["source_ip"] = golden.source_ip(self.lab, self.lab.node[name], s["source"])
+            s["trap_num"] = SEVERITIES.index(s["trap"])
+            s["facility_code"] = 16 + int(s["facility"][-1])
+        return s
+
+    def snmp(self, name):
+        """SNMP context of a device as the golden template renders it (S3-5, M24), or None."""
+        import devices
+        return devices.snmp_ctx(self.lab, self.lab.node[name])
+
+    def ansible_groups(self):
+        """{group: [hosts]} of the generated Ansible inventory (S3-5, M23), in inventory order."""
+        import services
+        return services.ansible_hosts(self.lab)[1]
+
+    def ansible_host(self, name):
+        """Ansible inventory row of a device: {name, addr, src, user, aaa, kind, site} (S3-5, M23; no password)."""
+        import services
+        row = next(h for h in services.ansible_hosts(self.lab)[0] if h["name"] == name)
+        return {k: v for k, v in row.items() if k != "password"}
+
+    def ansible_cfg(self):
+        """Settings of the Ansible control node (inventory services.ansible_control)."""
+        return self.lab.data["services"]["ansible_control"]
+
+    def sftp_dir(self, sub):
+        return f"{self.lab.data['services']['sftp']['root']}/{sub}"
 
     def rid(self, name):
         return self.lab.node[name]["ospf"]["router_id"]
