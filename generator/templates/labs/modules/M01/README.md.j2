@@ -1,0 +1,68 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set wan_e = c.label('EDGE2', 2) %}{% set wan_b = c.label('BR1-R2', 0) %}
+{% set pc1 = c.label('ACC1', 2) %}{% set pc2 = c.label('ACC1', 3) %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+IOL and IOL-L2 have no physical layer: interface counters stay at zero and speed or duplex cannot be
+mismatched (`design/feature-support.md` F24, F54: Unsupported). This module therefore combines hands-on
+work on interface state and path impairment (WAN-EMU1, F88 Expected) with fault-analysis exercises on
+SAMPLE output.
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+WAN-EMU1 is a CML WAN Emulator node: a transparent bridge between EDGE2 and BR1-R2 that adds delay,
+jitter and loss (golden: {{ c.node('WAN-EMU1').conditioning.delay_ms }} ms delay, {{ c.node('WAN-EMU1').conditioning.jitter_ms }} ms jitter, {{ c.node('WAN-EMU1').conditioning.loss_pct }} % loss).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['EDGE2', 'WAN-EMU1', 'BR1-R2', 'ACC1']) }}
+
+## Start state
+
+Golden: module_start only records that EDGE2, BR1-R2 and ACC1 are in the golden state (devices left in
+another module's state go back to golden).
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+Write your answers in a copy of the table in task 1; `solution.md` has the reference answers.
+
+1. **Document the interfaces of the two paths.** For the WAN path EDGE2 {{ wan_e }} - WAN-EMU1 - BR1-R2 {{ wan_b }}
+   and the access path ACC1 {{ pc1 }} - PC1, record for each interface: status and protocol, duplex and speed
+   as reported, MTU, the description, and the input errors, CRC, collisions and late collisions counters.
+   State in one sentence why WAN-EMU1 does not appear as a CDP or LLDP neighbour of EDGE2 even though it is
+   cabled to {{ wan_e }}.
+2. **Set a baseline.** Clear the counters of the four Cisco interfaces of task 1, then send 200 pings of
+   1400 bytes from EDGE2 to BR1-R2 ({{ c.ip4('BR1-R2', wan_b) }}) and record the success rate and the
+   minimum/average/maximum round-trip time. Explain the round-trip time from the golden WAN-EMU1 settings.
+3. **Separate path loss from interface errors.** Change WAN-EMU1 to 5 % loss (its console text UI, or
+   **Edit Config** `LOSS="5.0"` and restart the node). Repeat the 200 pings and read the counters again.
+   Decide, from the counters only, whether the loss is caused by EDGE2 {{ wan_e }} or BR1-R2 {{ wan_b }}, and
+   write down which tools you would use next to locate it. Then restore the golden setting (`LOSS="0.0"`).
+4. **Interpret interface states.** Shut down ACC1 {{ pc1 }} (PC1), read the interface status line, check
+   what PC1 reports for its link (`ip link show eth0`), then bring the port back. Write the status/protocol
+   pair for: administratively shut down, no cable or peer down, err-disabled, and working.
+5. **Diagnose physical faults from SAMPLE output.** `verify.md` section 5 shows three SAMPLE outputs of ACC1
+   {{ pc2 }} (PC2) taken in three different faults. For each one name the fault (duplex mismatch, damaged or
+   too long cable, speed mismatch), the side that is misconfigured or broken where that can be told, and the
+   fix.
+6. **Choose cables.** For the links EDGE2 {{ c.label('EDGE2', 0) }} - ISP2, CORE1 - CORE2 (port-channel members),
+   ACC1 {{ pc1 }} - PC1 and DCSW1 - HV1, choose the cable type you would use in a real building (copper
+   straight-through or crossover with or without Auto-MDIX, multimode or single-mode fibre) and give the
+   distance limit that drives the choice. Say which pins carry data for 100BASE-TX and for 1000BASE-T.
+
+## Success criteria
+
+- The interface table of task 1 is complete; every interface of both paths is up/up with zero input errors.
+- Task 3: you show that 5 % loss on WAN-EMU1 makes pings fail while the error counters of EDGE2 and BR1-R2
+  stay at zero, and the emulator is back at `LOSS="0.0"` (pings 100 %).
+- Task 4: ACC1 {{ pc1 }} is up/up again and PC1 has its DHCP address back.
+- Task 5 and 6 answers match `solution.md`.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

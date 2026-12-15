@@ -194,6 +194,7 @@ module. To give up and restore, use the console (section 5).
 | `ipv6` | IPv6 addresses, OSPFv3 and IPv6 FHRP groups on the named interfaces |
 | `wlans` | WLANs, policy profiles and their policy-tag entries (wireless beta) |
 | `descriptions` | interface descriptions replaced by the given (drifted) text |
+| `ipv4_addresses` | IPv4 address or mask of the named interfaces replaced by the given (faulty) value |
 
 ## 5. Console fallback
 

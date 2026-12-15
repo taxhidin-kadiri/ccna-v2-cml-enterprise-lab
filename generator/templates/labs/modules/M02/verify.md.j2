@@ -1,0 +1,100 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set hv = c.node('HV1') %}{% set vm1 = hv.vms[0] %}{% set vm2 = hv.vms[1] %}
+{% set gw = c.l3('HV1', 'bond0.50').gw4 %}
+{% set n0 = c.label('HV1', 0) %}{% set n1 = c.label('HV1', 1) %}
+{% set m0 = c.label('DCSW1', 4) %}{% set m1 = c.label('DCSW1', 5) %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Kernel and processes (task 2)
+
+```console
+labadmin@HV1:~$ uname -r
+TACACS1:/# uname -r
+SYSLOG1:/# uname -r
+TACACS1:/# ps
+```
+
+SAMPLE (not captured from a device): HV1 prints the kernel of its Ubuntu 24.04 image (a `6.8.0-...-generic`
+release); TACACS1 and SYSLOG1 print the same release as each other, the kernel of the CML server; `ps` in a
+container lists only a few processes (its service and the shell), no init system of its own.
+
+```text
+6.8.0-90-generic
+```
+
+## 2. The virtual network inside HV1 (task 3)
+
+```console
+labadmin@HV1:~$ cat /proc/net/bonding/bond0
+labadmin@HV1:~$ ip -br link show
+labadmin@HV1:~$ bridge link show
+labadmin@HV1:~$ ip netns list
+labadmin@HV1:~$ sudo ip -n {{ vm1.name }} -br address show
+```
+
+SAMPLE (not captured from a device), key lines of `/proc/net/bonding/bond0`:
+
+```text
+Bonding Mode: IEEE 802.3ad Dynamic link aggregation
+MII Status: up
+Slave Interface: {{ n0 }}
+MII Status: up
+Slave Interface: {{ n1 }}
+MII Status: up
+```
+
+SAMPLE (not captured from a device), key lines of `bridge link show`:
+
+```text
+4: bond0.50@bond0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 master br50 state forwarding priority 32 cost 100
+7: {{ vm1.name }}-br@if6: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 master br50 state forwarding priority 32 cost 2
+9: {{ vm2.name }}-br@if8: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 master br50 state forwarding priority 32 cost 2
+```
+
+SAMPLE (not captured from a device), `ip -n {{ vm1.name }} -br address show`:
+
+```text
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+{{ vm1.name }}-eth0@if7     UP             {{ vm1.ipv4 }}
+```
+
+## 3. VM reachability (task 4)
+
+```console
+labadmin@HV1:~$ sudo ip netns exec {{ vm1.name }} ping -c 3 {{ vm2.ipv4 | replace('/24', '') }}
+labadmin@HV1:~$ sudo ip netns exec {{ vm1.name }} ping -c 3 {{ gw }}
+labadmin@ANSIBLE1:~/lab$ ping -c 3 {{ vm1.ipv4 | replace('/24', '') }}
+labadmin@ANSIBLE1:~/lab$ ping -c 3 {{ vm2.ipv4 | replace('/24', '') }}
+```
+
+SAMPLE (not captured from a device), each ping:
+
+```text
+3 packets transmitted, 3 received, 0% packet loss, time 2003ms
+```
+
+## 4. The VMs seen from DCSW1 (task 5)
+
+On **DCSW1**:
+
+```console
+DCSW1# show etherchannel summary
+DCSW1# show interfaces trunk
+DCSW1# show mac address-table interface Port-channel10
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+10     Po10(SU)        LACP      Et1/0(P)    Et1/1(P)
+Po10        on               802.1q         trunking      999
+Po10        50,999
+  50    5254.0012.0a01    DYNAMIC     Po10
+  50    5254.0012.0b02    DYNAMIC     Po10
+  50    5254.0012.0c03    DYNAMIC     Po10
+```
+
+Three MAC addresses in VLAN 50 behind one port-channel: HV1's bridge br50, {{ vm1.name }}-eth0 and {{ vm2.name }}-eth0
+(the MAC values differ in your lab; compare them with `ip link` on HV1). The member names on DCSW1 are {{ m0 }} and {{ m1 }}.
+
+{{ mod.automated(c) }}
