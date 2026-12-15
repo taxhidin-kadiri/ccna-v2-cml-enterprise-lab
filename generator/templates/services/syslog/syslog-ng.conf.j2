@@ -32,8 +32,13 @@ destination d_facility { file("{{ c.cfg.log_dir }}/facility-${FACILITY}.log" tem
 destination d_host { file("{{ c.cfg.log_dir }}/host-${HOST}.log" template(t_lab)); };
 destination d_warnings { file("{{ c.cfg.log_dir }}/warnings.log" template(t_lab)); };
 destination d_stdout { file("/dev/stdout" template(t_lab)); };
+{% if c.relay %}
+# verify_golden (S2-3): copy of every message to the UDP listener the playbook runs on {{ c.relay.node }}
+# while it checks syslog arrival; UDP, so nothing queues when nobody listens (beyond v2.0 plumbing).
+destination d_verify { network("{{ c.relay.ip }}" transport("udp") port({{ c.relay.port }}) template(t_lab)); };
+{% endif %}
 
-log { source(s_lab); destination(d_all); destination(d_facility); destination(d_host); destination(d_stdout); };
+log { source(s_lab); destination(d_all); destination(d_facility); destination(d_host); destination(d_stdout);{% if c.relay %} destination(d_verify);{% endif %} };
 log { source(s_lab); filter(f_warnings); destination(d_warnings); };
 
 # Expected senders (facility, trap level, source interface) from inventory profiles.syslog:

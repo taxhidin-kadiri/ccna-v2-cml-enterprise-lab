@@ -769,7 +769,7 @@ def refexport_digest():
 
 # --------------------------------------------------------------------- configs and CML files (S2-1)
 STATES = ("golden", "base")
-LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory")
+LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory", "ansible/playbooks/vars")
 CML_FILES = {state: f"cml/{'ccna-v2-ent60'}-{state}.yaml" for state in STATES}
 
 

@@ -14,6 +14,7 @@ files: base differs from golden only on the Cisco devices (D-136).
 """
 from __future__ import annotations
 
+import base64
 import ipaddress
 
 import services
@@ -97,9 +98,12 @@ def ubuntu_services(lab, env, node, ctx):
     staged = []
     for f in services.node_files(lab, env, node):
         rel = f"{f['dir']}/{f['name']}"
+        content = f["content"].rstrip("\n")
+        if f.get("encoding") == "b64":
+            content = base64.encodebytes(f["content"].encode("utf-8")).decode("ascii").rstrip("\n")
         staged.append({"staged": rel, "path": f"{cfg['stage_dir']}/{rel}", "target": f["target"], "mode": f["mode"],
                        "owner": f["owner"] if not f["target"].startswith("~/") else f"{ctx['user']['username']}:{ctx['user']['username']}",
-                       "content": f["content"].rstrip("\n")})
+                       "content": content, "encoding": f.get("encoding")})
     oob = [n["dev"] for n in ctx["nics"] if n["oob"]]
     bctx = {"v": lab.meta["inventory_version"], "node": node["name"], "services": names, "stage": cfg["stage_dir"],
             "status": cfg["status"], "log": cfg["log"], "user": ctx["user"]["username"], "oob_dev": oob[0],
@@ -107,8 +111,8 @@ def ubuntu_services(lab, env, node, ctx):
             "files": staged, "sftp": lab.data["services"]["sftp"], "ansible": lab.data["services"]["ansible_control"],
             "collections": [f"{c['name']} {c['version']}" for c in services.lab_collections()]}
     script = env.get_template("services/ubuntu/lab-bootstrap.sh.j2").render(c=bctx)
-    write = [{"path": s["path"], "mode": "0644", "content": s["content"]} for s in staged]
-    write.append({"path": cfg["bootstrap"], "mode": "0755", "content": script.rstrip("\n")})
+    write = [{"path": s["path"], "mode": "0644", "content": s["content"], "encoding": s["encoding"]} for s in staged]
+    write.append({"path": cfg["bootstrap"], "mode": "0755", "content": script.rstrip("\n"), "encoding": None})
     return {"services": names, "stage": cfg["stage_dir"], "bootstrap": cfg["bootstrap"], "status": cfg["status"],
             "write": write, "script": script}
 

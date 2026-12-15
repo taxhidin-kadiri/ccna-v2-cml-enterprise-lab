@@ -12,6 +12,8 @@ Two layers:
 """
 from __future__ import annotations
 
+import base64
+
 import ipaddress
 import os
 import re
@@ -82,7 +84,8 @@ class Checker:
         n = 0
         for node in self.lab.nodes:
             for f in services.node_files(self.lab, self.env, node):
-                rel = f"services/{f['dir']}/{node['name']}/{f['name']}"
+                rel = f["repo_path"] if f["repo_path"] and f["name"] not in ("ansible.cfg", "hosts.yml") \
+                    else f"services/{f['dir']}/{node['name']}/{f['name']}"
                 text = self.read(rel)
                 if text is None:
                     self.probs.append(f"{rel} missing: run make build")
@@ -91,7 +94,8 @@ class Checker:
                     if node["platform"] == "ubuntu":
                         ud = yaml.safe_load(self.node_file(node["name"], "user-data", state) or "") or {}
                         stage = self.lab.data["services"]["ubuntu"]["stage_dir"]
-                        wf = {w["path"]: w["content"] for w in ud.get("write_files", [])}
+                        wf = {w["path"]: (base64.b64decode(w["content"]).decode("utf-8") if w.get("encoding") == "b64"
+                                          else w["content"]) for w in ud.get("write_files", [])}
                         got = wf.get(f"{stage}/{f['dir']}/{f['name']}")
                         ok = got is not None and got.rstrip("\n") == text.rstrip("\n")
                     elif f["cml_file"]:
