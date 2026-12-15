@@ -3,7 +3,7 @@
 <title>CCNA 200-301 v2.0 enterprise lab, 60 nodes</title>
 <rect x="-1510" y="-1050" width="3520" height="1420" fill="#ffffff"/>
 <text x="-1490" y="-1016" font-size="26" font-weight="bold">CCNA 200-301 v2.0 enterprise lab, 60 nodes</text>
-<text x="-1490" y="-990" font-size="15">Generated from inventory/lab.yml v0.2.0 by generator/build.py. Do not edit. Interface labels: design/cabling.csv.</text>
+<text x="-1490" y="-990" font-size="15">Generated from inventory/lab.yml v0.3.0 by generator/build.py. Do not edit. Interface labels: design/cabling.csv.</text>
 <g id="links" stroke-linecap="round">
 <line x1="-240.0" y1="-323.0" x2="240.0" y2="-323.0" stroke="#455a64" stroke-width="2"/>
 <line x1="-240.0" y1="-317.0" x2="240.0" y2="-317.0" stroke="#455a64" stroke-width="2"/>

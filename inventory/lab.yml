@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.2.0"
-  stage: S1-1
+  inventory_version: "0.3.0"
+  stage: S2-1
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -518,6 +518,7 @@ credentials:
   wlan_psk_ap2_corp: "LabOnly-CorpWiFi-2027"
   wlan_8021x_user: {username: wifi-user1, password: "LabOnly-WiFiUser-2027"}
   linux_user: {username: labadmin, password: "LabOnly-Admin-2027"}
+  wlc_ssc_password: "LabOnly-WlcCert-2027"   # WLC1 self-signed certificate for AP join (wireless config vwlc-ssc, D-144)
 
 profiles:
   aaa:
@@ -582,7 +583,7 @@ profiles:
       vty_transport: ssh
       exec_timeout_min: 15
       banner: LAB-ONLY device of Example Corp (fictional). Authorized lab users only.
-    provider: {domain: null, name_servers: [], ssh_version: 2, rsa_modulus: 2048, vty_acl: null, vty_transport: ssh, exec_timeout_min: 15, banner: "LAB-ONLY simulated provider router."}
+    provider: {domain: example.net, name_servers: [], ssh_version: 2, rsa_modulus: 2048, vty_acl: null, vty_transport: ssh, exec_timeout_min: 15, banner: "LAB-ONLY simulated provider router."}
 
 # Edge and uplink port profiles (spec §6 switching intents). Interfaces
 # reference a profile and may override allowed_vlans or access_vlan.
@@ -1576,8 +1577,8 @@ nodes:
     function: 'Validation host: proves DHCP snooping, DAI and RA guard block rogue DHCP, ARP and RA'
     site: HQ
     zone: hq-hosts
-    platform: alpine           # spec §6 fallback: Kali is not in REF-EXPORT.yaml (D-131)
-    preferred_platform: kali   # switch back when a Kali node appears in a new REF-EXPORT.yaml
+    platform: alpine           # spec §6 fallback, final: the owner confirmed on 2026-12-15 that the CML has no Kali image (D-131, D-136)
+    preferred_platform: kali   # kept for traceability only; no Kali image exists on the owner's CML
     boot: {wave: 5, order: 11}
     layout: {x: 540, y: 0}
     leaf_ids: [4.7.a, 4.7.b, 4.7.d]

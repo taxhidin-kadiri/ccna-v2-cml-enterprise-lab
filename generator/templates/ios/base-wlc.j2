@@ -1,0 +1,38 @@
+{#- Catalyst 9800-CL, base state (D-124): hostname, local admin, console/VTY, SSH v2, VLAN 99 management
+    SVI, default gateway and the uplink trunk that carries VLAN 99. -#}
+{% import 'ios/_macros.j2' as m %}
+{{ m.header(c) }}
+platform console serial
+!
+{{ m.identity(c, lookup=false) }}
+crypto key generate rsa general-keys modulus {{ c.mgmt.rsa_modulus }}
+ip ssh version {{ c.mgmt.ssh_version }}
+no ip http server
+!
+vlan 99
+ name MGMT
+vlan 999
+ name NATIVE
+!
+{% for i in c.interfaces %}
+{% if i.kind == 'svi' %}
+interface {{ i.name }}
+ description Management (base state)
+ ip address {{ i.ipv4 }}
+ no shutdown
+!
+{% elif i.kind == 'phys' %}
+interface {{ i.name }}
+ description {{ i.desc }}
+ switchport mode trunk
+ switchport trunk native vlan {{ i.l2.native_vlan }}
+ switchport trunk allowed vlan 99,999
+ no shutdown
+!
+{% endif %}
+{% endfor %}
+ip route 0.0.0.0 0.0.0.0 {{ c.default_gateway }}
+!
+{{ m.banner(c) }}
+{{ m.lines(c, base=true) }}
+end

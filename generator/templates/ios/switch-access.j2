@@ -1,0 +1,23 @@
+{#- IOL-L2 access switches (roles: hq-access, branch1-access, branch2-access). Golden state. -#}
+{% import 'ios/_macros.j2' as m %}
+{{ m.header(c) }}
+{{ m.identity(c) }}
+no ip routing
+ip default-gateway {{ c.default_gateway }}
+!
+{{ m.aaa(c) }}
+{{ m.ssh(c) }}
+{{ m.switching(c) }}
+{% for i in c.interfaces %}
+{{ m.interface(i, switch=true) }}
+{% endfor %}
+{{ m.acls(c) }}
+{{ m.logging(c) }}
+{{ m.login_logging(c) }}
+{{ m.snmp(c) }}
+{{ m.ntp(c) }}
+lldp run
+!
+{{ m.banner(c) }}
+{{ m.lines(c) }}
+end

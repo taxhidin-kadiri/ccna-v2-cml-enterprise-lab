@@ -2,12 +2,16 @@
 """Render generated files from inventory/lab.yml (spec §8: never hand-edit them).
 
 Usage:
-    python generator/build.py design [--out DIR]
+    python generator/build.py design [--out DIR]   # design/ (Stage 1)
+    python generator/build.py lab [--out ROOT]     # configs/ and cml/ (Stage 2, S2-1)
+    python generator/build.py all                  # both
 
-Stage 1 implements the `design` target: design/node-budget.csv, ip-plan.csv,
-cabling.csv, topology.svg, LLD.md and PENDING-REF-EXPORT.md (REF-EXPORT lock
-status). Stage 2 (S2-1)
-adds the device configs and the two CML topology files to this script.
+`design`: design/node-budget.csv, ip-plan.csv, cabling.csv, topology.svg, LLD.md
+and PENDING-REF-EXPORT.md (REF-EXPORT lock status).
+`lab`: configs/golden/ and configs/base/ (one <NODE>.cfg per Cisco device, one
+<NODE>/<file> per configuration file of the other nodes) and the two CML topology
+files cml/ccna-v2-ent60-golden.yaml and cml/ccna-v2-ent60-base.yaml, whose
+embedded configurations are byte-identical to the files under configs/.
 Output is deterministic: sorted, no timestamps, LF line endings.
 """
 from __future__ import annotations
@@ -22,6 +26,9 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cml  # noqa: E402
+import devices  # noqa: E402
+import hosts  # noqa: E402
 import model  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -750,6 +757,86 @@ def refexport_digest():
             "defs": src["node_definitions"], "links": src["links"]}
 
 
+# --------------------------------------------------------------------- configs and CML files (S2-1)
+STATES = ("golden", "base")
+LAB_DIRS = ("configs/golden", "configs/base", "cml")
+CML_FILES = {state: f"cml/{'ccna-v2-ent60'}-{state}.yaml" for state in STATES}
+
+
+def jinja_env():
+    return Environment(loader=FileSystemLoader(str(TEMPLATES)), undefined=StrictUndefined,
+                       trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True)
+
+
+def tidy_ios(text):
+    """Drop empty lines and repeated '!' separators left by optional template blocks; strip line ends."""
+    out = []
+    for line in text.splitlines():
+        line = line.rstrip()
+        if not line or (line == "!" and out and out[-1] == "!"):
+            continue
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def tidy(text):
+    return "\n".join(line.rstrip() for line in text.strip("\n").splitlines()) + "\n"
+
+
+def node_configs(lab, state, env):
+    """{node name: [(configuration file name, content)]} for one lab state."""
+    out = {}
+    for n in lab.nodes:
+        if lab.is_cisco(n):
+            ctx = devices.context(lab, n, state)
+            text = tidy_ios(env.get_template(ctx["template"]).render(c=ctx))
+            out[n["name"]] = [(lab.plat(n)["config_files"][0], text)]
+        else:
+            out[n["name"]] = [(f, c if f == "default" else tidy(c)) for f, c in hosts.files(lab, env, n)]
+    return out
+
+
+def render_lab_files(lab):
+    """{repo-relative path: text} for configs/ and cml/."""
+    import refexport  # noqa: E402
+    digest = refexport.load()
+    if digest is None:
+        raise SystemExit("design/ref-export-digest.yml missing: run make ref-digest REF_EXPORT=<path>")
+    env = jinja_env()
+    files = {}
+    for state in STATES:
+        cfgs = node_configs(lab, state, env)
+        for n in lab.nodes:
+            entries = cfgs[n["name"]]
+            if lab.is_cisco(n):
+                files[f"configs/{state}/{n['name']}.cfg"] = entries[0][1]
+            else:
+                for fname, content in entries:
+                    files[f"configs/{state}/{n['name']}/{fname}"] = content
+        files[CML_FILES[state]] = cml.dump(cml.topology(lab, digest, state, cfgs))
+    return dict(sorted(files.items()))
+
+
+def write_lab_files(lab, root):
+    """Write configs/ and cml/ under root and remove stale generated files there."""
+    root = Path(root)
+    files = render_lab_files(lab)
+    for d in LAB_DIRS:
+        base = root / d
+        if base.is_dir():
+            for f in sorted(base.rglob("*"), reverse=True):
+                rel = str(f.relative_to(root))
+                if f.is_file() and rel not in files:
+                    f.unlink()
+                elif f.is_dir() and not any(f.iterdir()):
+                    f.rmdir()
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+    return sorted(files)
+
+
 # --------------------------------------------------------------------- main
 def render_design(lab, out_dir):
     out_dir = Path(out_dir)
@@ -771,12 +858,19 @@ def render_design(lab, out_dir):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("target", choices=["design"], help="what to render")
-    ap.add_argument("--out", default=str(model.ROOT / "design"), help="output directory (default: design/)")
+    ap.add_argument("target", choices=["design", "lab", "all"], help="what to render")
+    ap.add_argument("--out", help="output directory: design/ for design, the repository root for lab")
     args = ap.parse_args(argv)
     lab = model.load()
-    written = render_design(lab, args.out)
-    print(f"rendered {len(written)} files into {args.out}: {', '.join(written)}")
+    if args.target in ("design", "all"):
+        out = args.out if args.target == "design" and args.out else str(model.ROOT / "design")
+        written = render_design(lab, out)
+        print(f"rendered {len(written)} files into {out}: {', '.join(written)}")
+    if args.target in ("lab", "all"):
+        out = args.out if args.target == "lab" and args.out else str(model.ROOT)
+        written = write_lab_files(lab, out)
+        n_cfg = sum(1 for w in written if w.startswith("configs/"))
+        print(f"rendered {n_cfg} configuration files and {len(written) - n_cfg} CML topology files under {out}")
     return 0
 
 
