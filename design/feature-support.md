@@ -1,0 +1,160 @@
+# Feature support per image
+
+Every feature the design uses, classified on the image that runs it (spec §5, project rule "never invent feature support").
+
+- **Verified**: listed as tested on this image by Cisco for CML 2.11 (source cml-iol, cml-iol-l2), or proven in the owner's CML test. No owner test has run yet; the first one is the Stage 2 CML test.
+- **Expected**: documented for IOS XE 17.x (or for the Linux/container software) but not in the CML test list for this image. Stage 2 proves it in CML; on failure the fallback applies and this file changes.
+- **Unsupported**: documented as not available on the image, or physically impossible on virtual gear. The fallback is the design.
+
+Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every design platform except Kali is present (D-131), each with the default image of its node definition; the image versions are read at the first boot in Stage 2 ([PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md)). The CML 2.11 FAQ lists IOL and IOL-L2 as release 26.02.01, while the spec names IOS XE 17.x (D-103): Stage 2 uses only commands documented for both trains.
+
+## IOL (routers: EDGE1, EDGE2, BR1-R1, BR1-R2, BR2-R1, ISP1, ISP2, INET, SOHO1)
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F01 | CDP | 2.3 | Verified | cml-iol test table | - |
+| F02 | Single-area OSPFv2 | 3.3.a-d | Verified | cml-iol test table | - |
+| F03 | Static NAT | 4.3 | Verified | cml-iol test table | - |
+| F04 | HSRP | 3.4 | Verified | cml-iol test table | - (HSRP is used on the IOL-L2 cores; IOL routers run VRRP) |
+| F05 | DHCP server and relay | 1.7 | Verified | cml-iol test table ("DHCP") | - |
+| F06 | Routed 802.1Q subinterfaces (router-on-a-stick) | 2.1.a, 2.1.b | Verified | cml-iol test table | - |
+| F07 | PAT (`ip nat inside source list ... overload`) | 4.3 | Expected | S-NAT | none needed: static NAT is Verified; PAT uses the same NAT engine |
+| F08 | OSPFv3 (single area, point-to-point and broadcast) | 3.3.a-d | Expected | S-OSPFV3 | concept + SAMPLE for IPv6 adjacencies; IPv4 OSPF stays |
+| F09 | IPv4/IPv6 static, host and floating routes | 3.2.a-d | Expected | S-STATIC (IOS XE routing guide) | - (core IOS function) |
+| F10 | VRRPv3 for IPv4 and IPv6 (`fhrp version vrrp v3`) | 3.4 | Expected | S-VRRPV3 | BR1 moves to HSRP; the HSRP/VRRP comparison moves to the HQ cores |
+| F11 | IOS DHCP client on a routed interface (`ip address dhcp`) | 1.7 | Expected | S-DHCP | static 192.0.2.10/29 on BR2-R1 plus a SAMPLE DHCP client exercise |
+| F12 | IPv6 SLAAC and modified EUI-64 on a router interface | 1.4 | Expected | S-IPV6 | - |
+| F13 | Standard/extended, numbered/named IPv4 ACLs **inbound** | 4.6 | Expected | S-ACL | - |
+| F14 | Outbound ACL on an interface toward another IOL node | 4.6 | Unsupported | cml-rn-211 known issue (ARP dropped) | design applies every ACL inbound (G27 enforces it) |
+| F15 | IPsec static VTI with IKEv2 PSK (SOHO1-EDGE2), beyond v2.0 plumbing for 4.5 | 4.5 | Expected | S-VTI | if IPsec does not come up on IOL, Tunnel0 and the 10.0.0.0/8 route through it are removed from SOHO1/EDGE2, SOHO1 keeps Internet access through PAT, and 4.5 ("describe") becomes concept + SAMPLE output |
+| F16 | AAA client: TACACS+ and RADIUS with local fallback | 4.1 | Expected | S-TACACS, S-RADIUS | local accounts only, AAA servers shown with SAMPLE output |
+| F17 | SSH v2 server, RSA 2048 keys | 4.1, 5.5 | Expected | S-SSH | client-side algorithm overrides on ANSIBLE1 (see F81) |
+| F18 | SCP server (`ip scp server enable`) | 4.2 | Expected | S-SCP | copy to and from SFTP1 with `copy sftp:` initiated on the router |
+| F19 | SNMPv2c with ACL and SNMPv3 authPriv agent | 5.4 | Expected | S-SNMP | - |
+| F20 | Syslog to a remote host with facility, severity and source interface | 5.6 | Expected | S-SYSLOG | - |
+| F21 | NTP master and client, beyond v2.0 plumbing | - | Expected | IOS XE basic system management | local clocks; timestamps compared relative |
+| F22 | LLDP | 2.3 | Expected | IOS XE LLDP guide | CDP (Verified) |
+| F23 | Configure replace from a file staged by SCP/SFTP | lab states | Expected | S-CFGREPLACE | copy the file to startup-config and reload, or console paste (spec §7) |
+| F24 | Interface counters for CRC, collisions, duplex and speed faults | 1.1 | Unsupported | cml-iol (no physical layer; L1 signalling disabled) | SAMPLE output exercises (T02, M01) |
+| F25 | Link loss when a CML link is set OFF | 3.2.d, 3.4 | Unsupported | cml-iol: "no link loss", interface stays UP | failover tests use `shutdown` on the interface |
+| F26 | EEM applets | - | Unsupported | cml-iol | not used on IOL |
+| F27 | NETCONF/RESTCONF | 5.3 | Unsupported | cml-iol | Ansible over SSH CLI (network_cli) |
+| F28 | Layer-2 switching on IOL | - | Unsupported | cml-iol | switching runs on IOL-L2 |
+| F29 | IP MTU change for an OSPF MTU-mismatch ticket | 1.1, 3.3.a | Expected | S-OSPF | SAMPLE output if IOL ignores the MTU in DBD exchange |
+| F90 | L3 port-channel (802.3ad link bundling) on an IOL router | 2.1.c | Expected | S-LINKBUNDLE | not used: every port-channel in the design is on IOL-L2 |
+
+## IOL-L2 (switches: CORE1, CORE2, DCSW1, ACC1, ACC2, ACC3, BR1-SW1, BR2-SW1)
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F30 | CDP | 2.3 | Verified | cml-iol-l2 test table | - |
+| F31 | SVIs and inter-VLAN routing | 2.1.d | Verified | cml-iol-l2 test table ("SVI") | - |
+| F32 | Routed port (`no switchport`) | 2.1.a | Verified | cml-iol-l2 test table | - |
+| F33 | L2 port-channel with LACP | 2.1.c | Verified | cml-iol-l2 test table | - |
+| F34 | L3 port-channel with LACP (CORE1/CORE2 Po2, DCSW1 Po1/Po2) | 2.1.c, 3.3.b | Expected | S-ETHERCHANNEL | routed single links between the cores and DCSW1; L3 LACP shown as SAMPLE |
+| F35 | Spanning tree (per-VLAN) | 2.5.a, 2.5.b | Verified | cml-iol-l2 test table | - |
+| F36 | Rapid PVST+ mode, root primary/secondary, per-VLAN priority | 2.5.a, 2.5.b | Expected | S-STP | PVST+ (Verified) with the same roots |
+| F37 | PortFast, BPDU guard, root guard, loop guard | 2.5.c, 2.5.d | Expected | S-STP | SAMPLE output for the guard that fails |
+| F38 | Port security (maximum, violation shutdown, err-disable) | 4.7.e | Verified | cml-iol-l2 test table | - |
+| F39 | Port security sticky MAC and violation restrict | 4.7.e | Expected | S-PORTSEC | shutdown mode only |
+| F40 | Err-disable autorecovery | 4.7.e | Verified | cml-iol-l2 test table ("Autorecovery") | - |
+| F41 | DHCP snooping on untrusted ports | 4.7.a | Verified | cml-iol-l2 test table | - |
+| F42 | DHCP snooping option 82 insertion and relay trust on the core | 4.7.a, 1.7 | Expected | S-DHCPSNOOP, S-RELAY | `no ip dhcp snooping information option` on the access switches |
+| F43 | Dynamic ARP inspection | 4.7.b | Expected | S-DAI | SAMPLE output with the ROGUE1 test described |
+| F44 | Storm control (broadcast level, trap action) | 4.7.c | Expected | S-STORM | configuration exercise with SAMPLE counters |
+| F45 | IPv6 RA guard policies | 4.7.d | Expected | S-FHS | SAMPLE output with the ROGUE1 test described |
+| F46 | HSRP version 2 for IPv4 | 3.4 | Verified | cml-iol-l2 test table ("HSRP") | - |
+| F47 | HSRP for IPv6 (virtual link-local FE80::1) | 3.4, 1.4 | Expected | S-HSRP6 | static IPv6 gateway FE80::1 on one core only |
+| F48 | VRRPv3 on SVIs (VLAN 20, 40, 70) | 3.4 | Expected | S-VRRPV3 | HSRP on every HQ VLAN; VRRP stays at BR1 on IOL |
+| F49 | OSPFv2/OSPFv3 on SVIs and routed port-channels | 3.3.a-d | Expected | cml-iol-l2 ("Layer-3 control plane present"), S-OSPF | static routes between the cores and DCSW1 (would remove DCSW1 from 3.3) |
+| F50 | DHCP relay (`ip helper-address`) on SVIs | 1.7 | Verified | cml-iol-l2 test table ("DHCP") | - |
+| F51 | Inbound ACLs on SVIs (GUEST-IN) | 4.6 | Expected | S-ACL | ACL on EDGE1 inbound instead |
+| F52 | Voice VLAN on access ports | 2.2.c | Expected | S-VOICE | tagged VLAN 20 on a trunk to the phone |
+| F53 | PoE | 2.2.c | Unsupported | no power on virtual ports | SAMPLE `show power inline` output |
+| F54 | Speed/duplex mismatch symptoms | 1.1 | Unsupported | cml-iol-l2 (L1 signalling disabled) | SAMPLE output |
+| F55 | Link loss when a CML link is set OFF | 2.5.b, 3.4 | Unsupported | cml-iol-l2 | `shutdown` on the interface |
+| F56 | EEM, NETCONF, RESTCONF | 5.3 | Unsupported | cml-iol-l2 | Ansible over SSH CLI |
+| F57 | SNMP, syslog, AAA client, SSH, SCP, LLDP, configure replace | 4.1, 4.2, 5.4, 5.6, 2.3 | Expected | same sources as F16-F23 | same fallbacks as F16-F23 |
+
+## Catalyst 9800-CL (WLC1), wireless beta
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F58 | Local-mode AP join (AP1) with 4 vCPU / 8 GB (Small profile) | 2.2.b, 1.5 | Expected | cml-9800 (Ultra-Low 2 vCPU/6 GB has no local mode) | Packet Tracer (WLC+Config.pkt, Day 58 Wireless LANs) or SAMPLE |
+| F59 | WLANs with WPA2-PSK and 802.1X to RADIUS1 | 1.5.c | Expected | cml-9800, S-9800 | PSK only; 802.1X as SAMPLE |
+| F60 | Day-0 EEM applet that re-imports the trustpoint after a wipe | - | Expected | cml-rn-211 known issue workaround | re-create the trustpoint by hand |
+| F61 | High availability (SSO) | - | Unsupported | cml-9800 | not used |
+| F62 | Controller as an L2 host (no STP participation); PortFast trunk on CORE1 | 2.2.e | Expected | S-9800BP (STP on uplink ports) | remove BPDU guard from pp-appliance-trunk if CORE1 sees BPDUs |
+| F63 | Web GUI from ADMIN1 | 5.3 | Expected | cml-9800 | CLI only |
+
+## Wireless AP and Wireless Client nodes (AP1 vAP, AP2 host AP, WCL1, WCL2), beta
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F64 | vAP image on the Wireless AP node joining WLC1 | 2.2.b | Expected | cml-faq, cml-vm-images | Packet Tracer or SAMPLE |
+| F65 | Standalone host AP: two SSIDs bridged to VLAN 60/70 over 802.1Q | 2.2.b, 1.5.a, 1.5.c | Expected | cml-vm-images (Wireless AP node) | switch-side trunk only, WLAN part SAMPLE |
+| F66 | Wireless client WPA2-PSK and WPA2/WPA3-Enterprise (wpa_supplicant) | 1.6, 1.5.c | Expected | cml-vm-images (Wireless Client node) | PSK only |
+| F67 | RF behaviour: RSSI, interference, channel overlap | 1.5.b, 1.5.d | Unsupported | virtual radios | SAMPLE output exercises |
+
+## Containers (TACACS1, RADIUS1, SYSLOG1, DHCP-EXT1, PUB-DNS, WEB1, WEB-DMZ, PUB-WEB, NMS1)
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F68 | tac_plus with two users and privilege levels | 4.1 | Expected | cml-containers (Tacacs+ template) | Ubuntu + tacacs+ package |
+| F69 | FreeRADIUS for device login and 802.1X | 4.1, 1.5.c | Expected | cml-containers (FreeRADIUS template) | Ubuntu + freeradius |
+| F70 | Syslog NG, one file per facility | 5.6 | Expected | cml-containers (Syslog NG template) | Ubuntu + syslog-ng |
+| F71 | Dnsmasq as DHCP server behind a relay and as public DNS | 1.7, 4.4 | Expected | cml-containers (Dnsmasq template) | Ubuntu + dnsmasq |
+| F72 | Nginx web sites | 4.3, 4.4 | Expected | cml-containers (Nginx template) | Ubuntu + nginx (known issue: Nginx container may stop) |
+| F73 | Net-Tools SNMP polling (snmpget, snmpwalk) | 5.4 | Expected | cml-containers (Net-Tools Dockerfile) | Ubuntu + snmp |
+| F74 | SNMP trap receiver | 5.4 | Unsupported | Net-Tools ships no snmptrapd | traps read from a CML link packet capture |
+| F75 | Configuration survives a full Docker storage | - | Unsupported | cml-rn-211 known issue (fixed in 2.11.1) | every container config is rendered from services/ into its node config |
+| F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | no constraint since COUNTED_LIMIT 60 (D-129): worst case 29 counted. Ubuntu + package at 1536 MiB stays the spec §5 fallback for a missing or unstable container image (all nine: 69248 MiB total, inside RAM_BUDGET) |
+
+## Linux VMs (Ubuntu, Alpine, Desktop, Server, WAN Emulator; Kali not available)
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F77 | Ubuntu cloud-init package installs over the OOB NIC | 4.4, 4.2, 5.5 | Expected | spec §5, cml-free (External Connector NAT) | pre-built packages on SFTP1 |
+| F78 | BIND9 primary/secondary with zone transfer (DNS1, DNS2) | 4.4 | Expected | BIND9 documentation | Dnsmasq with static records (no transfer) |
+| F79 | OpenSSH SFTP/SCP server (SFTP1) | 4.2 | Expected | Ubuntu OpenSSH | - |
+| F80 | Ansible control node with pinned ansible-core and cisco.ios (ANSIBLE1) | 5.5 | Expected | requirements.txt pins | run playbooks from the owner's PC |
+| F81 | Ubuntu OpenSSH client to IOS XE SSH (host key and KEX algorithms) | 4.1, 5.5 | Expected | S-SSHALG | per-host `HostKeyAlgorithms`/`KexAlgorithms` overrides on ANSIBLE1 |
+| F82 | Linux bonding 802.3ad + 802.1Q + network namespaces (HV1) | 1.2, 2.2.d | Expected | Ubuntu netplan | single NIC access port (loses 2.1.c on HV1) |
+| F83 | lldpd on Linux servers | 2.3 | Expected | lldpd documentation | CDP/LLDP on switches only |
+| F84 | Alpine DHCP client, SLAAC, VLAN subinterface for phones | 1.6, 1.7, 2.2.c | Expected | Alpine busybox/iproute2 | phones as untagged hosts in VLAN 20 |
+| F85 | Rogue DHCP, ARP and RA tests from ROGUE1 (Alpine fallback, D-131) | 4.7.a, 4.7.b, 4.7.d | Expected | spec §6 fallback; busybox applets udhcpd and arping, if the CML Alpine image ships them (checked at the first boot in Stage 2) | rogue DHCP or ARP as SAMPLE output when an applet is missing; the rogue RA test is SAMPLE output |
+| F86 | Kali node (ROGUE1) | 4.7.a, 4.7.b, 4.7.d | Unsupported | not in the owner's REF-EXPORT.yaml (2026-12-14) | Alpine (F85); switch back when a Kali node appears in a new export (D-131) |
+| F87 | Desktop browser for the WLC1 GUI (ADMIN1) | 5.3 | Expected | cml-faq (Desktop) | CLI only |
+| F88 | WAN Emulator delay, jitter and loss as a transparent bridge (WAN-EMU1) | 1.1, 2.4 | Expected | cml-vm-images (WAN Emulator) | direct link EDGE2-BR1-R2, impairment as SAMPLE |
+| F89 | Tiny Core Server node with a static address (IOT1) | 2.2.a, 1.3 | Expected | cml-faq (Server) | Alpine |
+| F91 | Node staging: CML starts nodes by `priority`, highest first (boot waves, D-133) | - | Expected | REF-EXPORT.yaml keys; cml-community S4E4 sample | start the waves by hand (D-123) |
+
+## Sources
+
+Ids starting with `cml-` are listed with URL and retrieval date under `sources` in `inventory/lab.yml`. The others:
+
+| ID | Document |
+| --- | --- |
+| S-LINKBUNDLE | Carrier Ethernet Configuration Guide (Cisco IOS): IEEE 802.3ad link bundling, https://www.cisco.com/en/US/docs/ios/cether/configuration/guide/ce_lnkbndl.html (no IOS XE 17 page was found; the design does not depend on F90) |
+| S-NAT | IP Addressing Configuration Guide, IOS XE 17.x: Configuring NAT for IP address conservation, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-addressing/b-ip-addressing/m_iadnat-addr-consv-xe.html |
+| S-OSPF | IP Routing: OSPF Configuration Guide, IOS XE 17, https://cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_ospf/configuration/xe-17/iro-xe-17-book/iro-cfg.html |
+| S-OSPFV3 | IP Routing Configuration Guide, IOS XE 17.x: OSPFv3, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-routing/b-ip-routing/m_ip6-route-ospfv3-xe.html |
+| S-STATIC | IP Routing Configuration Guide, IOS XE 17.x (static routes chapter of the same book as S-OSPFV3) |
+| S-VRRPV3 | Network Services Configuration Guide, IOS XE 17.x: FHRP VRRPv3, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ntw-servs/b-network-services/m_fhrp-vrrpv3-xe.html |
+| S-HSRP6 | Network Services Configuration Guide, IOS XE 17.x: HSRP for IPv6, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ntw-servs/b-network-services/m_ip6-fhrp-hsrp-xe.html |
+| S-DHCP | IP Addressing Configuration Guide, IOS XE 17.x: DHCP server, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-addressing/b-ip-addressing/m_config-dhcp-server-xe.html |
+| S-RELAY | DHCP relay agent, IOS XE, https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipaddr_dhcp/configuration/xe-16/dhcp-xe-16-book/dhcp-relay-agent-xe.html |
+| S-IPV6 | IP Addressing Configuration Guide, IOS XE 17.x (IPv6 addressing chapter of the S-NAT book) |
+| S-ACL | Security Configuration Guide, IOS XE 17.x (IP access lists) |
+| S-VTI | Security and VPN Configuration Guide, IOS XE 17.x: IPsec virtual tunnel interfaces, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/sec-vpn/b-security-vpn/m_sec-ipsec-virt-tunnl-0.html |
+| S-TACACS | Security and VPN Configuration Guide, IOS XE 17.x: TACACS+, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/sec-vpn/b-security-vpn/m_sec-cfg-tacacs-0.html |
+| S-RADIUS | Catalyst 9300 Security Configuration Guide, IOS XE 17.17: RADIUS (same guide family as S-DAI) |
+| S-SSH, S-SSHALG | Security and VPN Configuration Guide, IOS XE 17.x: Secure Shell algorithms, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/sec-vpn/b-security-vpn/m_sec-secure-shell-algorithm-ccc.html |
+| S-SCP | Security and VPN Configuration Guide, IOS XE 17.x: Secure Copy (same book as S-SSH) |
+| S-SNMP, S-SYSLOG | Network Management Configuration Guide, IOS XE 17.x (SNMP and system message logging) |
+| S-CFGREPLACE | System Management Configuration Guide, IOS XE 17.x: Configuration replace and rollback, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/syst-mgmt/b-system-management/m_cm-config-rollback-0.html |
+| S-ETHERCHANNEL, S-STP, S-PORTSEC, S-VOICE, S-STORM | Catalyst 9300 Layer 2 Configuration Guide, IOS XE 17.17, https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-17/configuration_guide/lyr2/b_1717_lyr2_9300_cg.pdf (Catalyst syntax; IOL-L2 support is what Stage 2 proves) |
+| S-DAI, S-DHCPSNOOP | Catalyst 9300 Security Configuration Guide, IOS XE 17.17: Dynamic ARP inspection and DHCP snooping |
+| S-FHS | Catalyst 9300 IPv6 First Hop Security (RA guard), IOS XE 17.15 |
+| S-9800 | Catalyst 9800-CL in CML 2.11 (cml-9800) and the Catalyst 9800 configuration guides |
+| S-9800BP | Cisco Catalyst 9800 Series Configuration Best Practices, section "Spanning Tree Protocol (STP) setting on uplink ports", https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-series-wireless-controllers/guide-c07-743627.html (the controller acts as an L2 host; enable PortFast or PortFast trunk on the switch) |

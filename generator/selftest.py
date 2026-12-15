@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Self-test of the spec §9 gates: inject one known fault per case into a scratch
+copy of the repository and confirm that the expected gate FAILs.
+
+Usage: python generator/selftest.py [--keep]
+Exit code 1 if any injected fault is not caught. The repository itself is never changed.
+"""
+import argparse
+import copy
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def node(d, name):
+    return next(n for n in d["nodes"] if n["name"] == name)
+
+
+def itf(n, slot):
+    return next(i for i in n["interfaces"] if i["slot"] == slot)
+
+
+def svi(n, vlan):
+    return next(s for s in n["svis"] if s["vlan"] == vlan)
+
+
+# A public address outside the plan and the documentation ranges, built at run time:
+# G37 forbids such literals anywhere in the repository, and this test only needs it in a scratch copy.
+OUTSIDE_PLAN = ".".join(("8", "8", "8", "1"))
+
+
+# Each case: (name, mutation, gate that must FAIL)
+def m_dup_ip(d): itf(node(d, "DNS2"), 0)["ipv4"] = "10.10.50.53/24"
+def m_stp(d): node(d, "CORE1")["stp"]["priority"] = {"28672": [10, 30, 70, 99, 900, 998, 999], "24576": [20, 40, 60]}
+def m_native(d): d["port_profiles"]["pp-downlink"]["native_vlan"] = 1
+def m_ospf(d): itf(node(d, "EDGE1"), 2).pop("ospf")
+def m_aclout(d): itf(node(d, "EDGE1"), 2)["acl_out"] = "GUEST-IN"
+def m_dhcp(d): node(d, "EDGE1")["dhcp_server"]["pools"][2]["exclude"] = ["10.10.30.1-10.10.30.5"]
+def m_dns(d): d["dns"]["internal"]["zones"][0]["records"][0]["a"] = "10.10.50.99"
+def m_static(d): node(d, "EDGE1")["static_routes"][0]["next_hop"] = "198.51.100.9"
+def m_trunk(d): itf(node(d, "CORE1"), 4)["allowed_vlans"] = [10, 20, 99, 999]
+def m_gw(d): itf(node(d, "PRN1"), 0)["gw4"] = "10.10.30.254"
+def m_link(d): d["links"][1]["b"] = ["CORE2", 0]
+def m_secret(d): d["credentials"]["enable_secret"] = "cisco123"
+def m_public(d): itf(node(d, "INET"), 1)["ipv4"] = OUTSIDE_PLAN + "/30"
+def m_fhrp(d): svi(node(d, "CORE2"), 10)["fhrp"]["priority"] = 110
+def m_lacp(d): node(d, "CORE1")["port_channels"][1]["lacp"] = "passive"
+def m_vlanhost(d): itf(node(d, "ACC1"), 5)["profile"] = "pp-desktop"   # PRN1 static VLAN 30 address lands in VLAN 10
+def m_floating(d): node(d, "BR1-R1")["static_routes"][0]["distance"] = 90
+def m_relay(d): svi(node(d, "CORE1"), 10)["helper"] = ["10.10.50.67"]
+def m_opt82(d): svi(node(d, "CORE2"), 30)["relay_trusted"] = False
+def m_ramworst(d): d["platforms"]["ctr-dnsmasq"]["fallback_ram_mib"] = 6144   # two nodes: worst case 69248 -> 78464 MiB
+def m_nodes(d): d["nodes"].pop(-1)
+def m_licence(d): d["limits"]["counted_limit"] = 25   # 20 counted fit, the worst case of 29 does not
+def m_schema(d): d["environment"]["topology_schema_version"] = "0.3.2"   # release-notes value, not the export
+def m_nodedef(d): d["platforms"]["iol"]["node_definition"] = "iol"   # not a node definition in REF-EXPORT
+def m_label(d): d["platforms"]["ubuntu"]["interface_label"]["pattern"] = "eth{n0}"   # export says ens2
+def m_ext(d): d["platforms"]["iol-l2"]["interface_label"]["extension_sources"] = []   # slots 4-15 undocumented
+def m_kali(d): node(d, "ROGUE1")["platform"] = "kali"   # platform missing from REF-EXPORT
+
+
+CASES = [
+    ("dup_ip", m_dup_ip, "G14"), ("stp", m_stp, "G21"), ("native", m_native, "G20"), ("ospf", m_ospf, "G22"),
+    ("aclout", m_aclout, "G27"), ("dhcp", m_dhcp, "G16"), ("dns", m_dns, "G17"), ("static", m_static, "G23"),
+    ("trunk", m_trunk, "G19"), ("gw", m_gw, "G15"), ("link", m_link, "G08"), ("secret", m_secret, "G36"),
+    ("public", m_public, "G18"), ("fhrp", m_fhrp, "G15"), ("lacp", m_lacp, "G28"), ("vlanhost", m_vlanhost, "G19"),
+    ("floating", m_floating, "G23"), ("relay", m_relay, "G16"), ("opt82", m_opt82, "G16"),
+    ("ramworst", m_ramworst, "G10"), ("nodes", m_nodes, "G04"), ("licence", m_licence, "G05"),
+    ("schema", m_schema, "G01"), ("nodedef", m_nodedef, "G02"), ("label", m_label, "G09"),
+    ("ext", m_ext, "G09"), ("kali", m_kali, "G02"),
+]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--keep", action="store_true", help="keep the scratch directory")
+    args = ap.parse_args()
+    base = yaml.safe_load((ROOT / "inventory" / "lab.yml").read_text(encoding="utf-8"))
+    scratch = Path(tempfile.mkdtemp(prefix="selftest-"))
+    caught = 0
+    try:
+        for name, fn, gid in CASES:
+            dst = scratch / name
+            shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__"))
+            d = copy.deepcopy(base)
+            fn(d)
+            (dst / "inventory" / "lab.yml").write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
+            out = subprocess.run([sys.executable, str(dst / "generator" / "validate.py"), "--only", gid],
+                                 capture_output=True, text=True, check=False).stdout
+            line = next((x for x in out.splitlines() if x.startswith(gid)), "")
+            first = next((x.strip() for x in out.splitlines() if x.strip().startswith("- ")), "")
+            ok = " FAIL " in f" {line} "
+            caught += ok
+            print(f"{'CAUGHT' if ok else 'MISSED'} {name:9} {gid}: {first[:110]}")
+    finally:
+        if not args.keep:
+            shutil.rmtree(scratch, ignore_errors=True)
+    print(f"{caught}/{len(CASES)} injected faults caught")
+    return 0 if caught == len(CASES) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

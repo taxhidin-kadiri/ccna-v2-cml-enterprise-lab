@@ -1,0 +1,1704 @@
+#!/usr/bin/env python3
+"""Spec §9 quality gates.
+
+Usage:
+    python generator/validate.py [--report reports/validation-stage1.md] [--stage 1]
+
+Stage 1 (S1-1) implements every design gate: YAML/topology structure,
+resources, addressing, L2/L3 consistency, coverage, determinism, hygiene and
+docs. Gates G01, G02 and G09 check the environment lock against the committed
+digest design/ref-export-digest.yml (and against REF-EXPORT.yaml when present);
+config gates report N/A until Stage 2 renders configs. S2-3 extends this file.
+Exit code: 0 when no gate FAILs, 1 otherwise.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime
+import importlib.metadata
+import ipaddress
+import os
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build  # noqa: E402
+import model  # noqa: E402
+import refexport  # noqa: E402
+
+ROOT = model.ROOT
+DOC_V4 = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
+DOC_V6 = ipaddress.ip_network("2001:db8::/32")
+LL_V6 = ipaddress.ip_network("fe80::/10")
+TEN = ipaddress.ip_network("10.0.0.0/8")
+SECRET_KEYS = re.compile(r"(password|secret|psk|_key$|^key$|snmp_v2c_ro)", re.I)
+IPV4_RE = re.compile(r"(?<![\w.:/-])(\d{1,3}(?:\.\d{1,3}){3})(?:/(\d{1,2}))?(?![\w.])")
+IPV6_RE = re.compile(r"(?<![\w:.])((?:[0-9A-Fa-f]{1,4}:){1,7}:?(?:[0-9A-Fa-f]{1,4})?(?::[0-9A-Fa-f]{1,4})*|::)(?:/(\d{1,3}))?(?![\w:])")
+VERSION_CTX = re.compile(r"(LibreOffice|[Vv]ersion|\bv)\s*$")
+WAVE_ROLES = {
+    1: {"internet-core", "provider-a", "provider-b", "hq-edge", "soho-router", "wan-emulator",
+        "external-connector", "oob-switch"},
+    2: {"hq-core", "dc-switch"},
+    3: {"hq-access", "branch1-router", "branch1-access", "branch2-router", "branch2-access"},
+    4: {"dns-primary", "dns-secondary", "aaa-tacacs", "aaa-radius", "syslog", "dhcp-external", "intranet-web",
+        "file-server", "automation", "mail", "hypervisor", "nms", "admin-workstation", "dmz-web",
+        "public-dns", "public-web"},
+    5: {"desktop", "ip-phone", "printer", "iot", "guest", "ipv6-host", "validation", "teleworker-pc"},
+    6: {"wlc", "ap-controller-based", "ap-standalone", "wireless-client"},
+}
+PRACTICE_MODES = {"CML hands-on", "CML + SAMPLE output", "Packet Tracer", "concept"}
+
+GATES = []
+
+
+def gate(gid, area, title):
+    def wrap(fn):
+        GATES.append((gid, area, title, fn))
+        return fn
+    return wrap
+
+
+def result(problems, pending=False, na=False, info=None):
+    info = info or []
+    if na:
+        return "N/A", info
+    if problems:
+        return "FAIL", problems + info
+    if pending:
+        return "PENDING", info
+    return "PASS", info
+
+
+def ref_digest():
+    """(digest, problems, note): the committed REF-EXPORT digest, stale-digest problems and a provenance note."""
+    probs, note = refexport.check()
+    return refexport.load(), probs, note
+
+
+# =========================================================================== YAML
+@gate("G01", "YAML", "Schema version equals REF-EXPORT")
+def g_schema(lab):
+    dg, probs, note = ref_digest()
+    env = lab.data["environment"]
+    have = str(env["topology_schema_version"])
+    if dg is None:
+        return result(probs, pending=True, info=["design/ref-export-digest.yml missing"])
+    want = str(dg["schema_version"])
+    if have != want:
+        probs.append(f"inventory {have} != REF-EXPORT {want}")
+    info = [f"REF-EXPORT schema {want} (digest sha256 {dg['source']['sha256'][:12]}); {note}"]
+    rn = env.get("topology_schema_version_release_notes")
+    if rn and str(rn) != want:
+        info.append(f"release notes say {rn}: conflict recorded in D-130, REF-EXPORT wins")
+    for key, want_key in (("boot_priority_field", "node_keys"), ("mac_address_field", "interface_keys")):
+        if env.get(key) not in dg.get(want_key, []):
+            probs.append(f"environment.{key} {env.get(key)} is not a {want_key[:-1].replace('_', ' ')} in REF-EXPORT")
+    if "node_staging" in env and "node_staging" not in dg.get("lab_keys", []):
+        probs.append("environment.node_staging set but REF-EXPORT has no lab.node_staging")
+    if dg.get("configuration_types") != ["list"]:
+        probs.append(f"REF-EXPORT configuration types {dg.get('configuration_types')}, the design expects a list of files")
+    return result(probs, info=info)
+
+
+@gate("G02", "YAML", "Every node_definition exists in REF-EXPORT (or is documented)")
+def g_nodedefs(lab):
+    dg, probs, note = ref_digest()
+    used = sorted({n["platform"] for n in lab.nodes})
+    if dg is None:
+        return result(probs, pending=True, info=["design/ref-export-digest.yml missing"])
+    defs = dg["node_definitions"]
+    info = []
+    for p in used:
+        plat = lab.platforms[p]
+        nd = plat.get("node_definition")
+        count = sum(1 for n in lab.nodes if n["platform"] == p)
+        if plat.get("available") is False:
+            probs.append(f"platform {p} is marked unavailable but {count} node(s) use it")
+        elif nd in (None, model.PENDING) or nd not in defs:
+            probs.append(f"platform {p}: node_definition {nd} not in REF-EXPORT")
+        else:
+            info.append(f"{p} -> {nd} ({count} node{'s' if count != 1 else ''})")
+        if plat.get("image_definition", None) is not None and plat["image_definition"] not in dg["image_definition_values"]:
+            probs.append(f"platform {p}: image_definition {plat['image_definition']} not seen in REF-EXPORT")
+    for p, plat in sorted(lab.platforms.items()):
+        if plat.get("available") is False:
+            subs = [f"{n['name']} on {n['platform']}" for n in lab.nodes if n.get("preferred_platform") == p]
+            info.append(f"{p}: not in REF-EXPORT; spec fallback in use: {', '.join(subs) or 'no node'}")
+    info.append(note)
+    return result(probs, info=info)
+
+
+@gate("G03", "YAML", "Inventory and design YAML parse")
+def g_parse(lab):
+    probs, n = [], 0
+    for path in sorted(ROOT.glob("inventory/*.yml")) + sorted(ROOT.glob("design/*.yml")):
+        n += 1
+        try:
+            yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as exc:
+            probs.append(f"{path.relative_to(ROOT)}: {exc}")
+    return result(probs, info=[f"{n} YAML files parsed"])
+
+
+@gate("G04", "YAML", "Exactly 60 nodes")
+def g_count(lab):
+    n = len(lab.nodes)
+    want = lab.limits["nodes_total"]
+    return result([] if n == want else [f"{n} nodes, expected {want}"], info=[f"{n} nodes"])
+
+
+@gate("G05", "YAML", "Counted devices <= COUNTED_LIMIT")
+def g_counted(lab):
+    c = [n["name"] for n in lab.nodes if lab.counted(n)]
+    lim = lab.limits["counted_limit"]
+    worst = lab.totals()["counted_worst"]
+    probs = [] if len(c) <= lim else [f"{len(c)} counted > {lim}"]
+    if worst > lim:
+        probs.append(f"worst case {worst} counted (every node of undocumented licence status also counted) > {lim}")
+    return result(probs, info=[f"{len(c)} counted (limit {lim}): {', '.join(c)}",
+                               f"worst case if every node of undocumented licence status (Kali, containers; spec §2) "
+                               f"also counts: {worst}"])
+
+
+@gate("G06", "YAML", "Unique node IDs and labels")
+def g_unique(lab):
+    probs = []
+    names = [n["name"] for n in lab.nodes]
+    dup = sorted({x for x in names if names.count(x) > 1})
+    if dup:
+        probs.append(f"duplicate names: {dup}")
+    for x in names:
+        if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]{0,62}", x):
+            probs.append(f"{x}: not a valid hostname label (A-Z, 0-9, '-')")
+    return result(probs, info=[f"{len(names)} unique labels; CML node IDs n0-n{len(names) - 1} follow inventory order"])
+
+
+@gate("G07", "YAML", "Every link points to existing interfaces")
+def g_links(lab):
+    probs = []
+    for idx, link in enumerate(lab.links, start=1):
+        for end in (link["a"], link["b"]):
+            name, slot = end
+            node = lab.node.get(name)
+            if node is None:
+                probs.append(f"L{idx:02d}: unknown node {name}")
+                continue
+            maxif = lab.plat(node)["max_interfaces"]
+            if not isinstance(slot, int) or not 0 <= slot < maxif:
+                probs.append(f"L{idx:02d}: {name} slot {slot} outside 0..{maxif - 1}")
+            if lab.iface(node, slot) is None:
+                probs.append(f"L{idx:02d}: {name} slot {slot} not declared under interfaces")
+        if link["a"][0] == link["b"][0]:
+            probs.append(f"L{idx:02d}: loop on {link['a'][0]}")
+    return result(probs, info=[f"{len(lab.links)} links checked"])
+
+
+@gate("G08", "YAML", "No interface used twice; every declared interface is cabled")
+def g_once(lab):
+    probs = []
+    seen = {}
+    for idx, link in enumerate(lab.links, start=1):
+        for end in (tuple(link["a"]), tuple(link["b"])):
+            if end in seen:
+                probs.append(f"{end[0]} slot {end[1]} used by L{seen[end]:02d} and L{idx:02d}")
+            seen[end] = idx
+    for n in lab.nodes:
+        slots = [i["slot"] for i in n.get("interfaces", [])]
+        if len(slots) != len(set(slots)):
+            probs.append(f"{n['name']}: slot declared twice")
+        for s in slots:
+            if (n["name"], s) not in seen:
+                probs.append(f"{n['name']} slot {s} declared but not cabled")
+    return result(probs, info=[f"{len(seen)} interface endpoints, each used once"])
+
+
+@gate("G09", "YAML", "Interface labels follow each platform's naming")
+def g_labels(lab):
+    dg, probs, note = ref_digest()
+    if dg is None:
+        return result(probs, pending=True, info=["design/ref-export-digest.yml missing"])
+    defs = dg["node_definitions"]
+    info = []
+    for p in sorted({n["platform"] for n in lab.nodes}):
+        plat = lab.platforms[p]
+        il = plat.get("interface_label") or {}
+        ref = defs.get(plat.get("node_definition"))
+        if ref is None:
+            probs.append(f"{p}: no REF-EXPORT interfaces for node_definition {plat.get('node_definition')} (see G02)")
+            continue
+        if il.get("status") != "ref-export" or not il.get("pattern"):
+            probs.append(f"{p}: interface_label status {il.get('status')} / pattern {il.get('pattern')} not locked to REF-EXPORT")
+            continue
+        exported = {i["slot"]: i["label"] for i in ref["interfaces"]}
+        for slot, want in sorted(exported.items()):
+            got = model.label_for(plat, slot)
+            if got != want:
+                probs.append(f"{p}: slot {slot} pattern gives {got}, REF-EXPORT has {want}")
+        if int(il.get("ref_export_slots", -1)) != len(exported):
+            probs.append(f"{p}: ref_export_slots {il.get('ref_export_slots')} != {len(exported)} default interfaces in REF-EXPORT")
+        used = sorted({i["slot"] for n in lab.nodes if n["platform"] == p for i in n.get("interfaces", [])})
+        beyond = [s for s in used if s not in exported]
+        ext = il.get("extension_sources") or []
+        unknown = [s for s in ext if s not in lab.data.get("sources", {})]
+        if unknown:
+            probs.append(f"{p}: extension sources {unknown} not defined under sources")
+        if beyond and not ext:
+            probs.append(f"{p}: slots {beyond} are beyond the REF-EXPORT defaults and no extension source documents their labels")
+        loop = il.get("loopback")
+        if any(n.get("loopback0") for n in lab.nodes if n["platform"] == p) and loop not in ref.get("loopbacks", []):
+            probs.append(f"{p}: nodes use Loopback0 but REF-EXPORT shows loopbacks {ref.get('loopbacks')}")
+        first, last = (model.label_for(plat, used[0]), model.label_for(plat, used[-1])) if used else ("", "")
+        span = "no cabled slot" if not used else first if first == last else f"{first}..{last}"
+        extra = ""
+        if beyond:
+            where = f"slot {beyond[0]}" if len(beyond) == 1 else f"slots {beyond[0]}-{beyond[-1]}"
+            extra = f"; {where} from {', '.join(ext)}"
+        info.append(f"{p} ({plat['node_definition']}): {len(exported)} default label{'s' if len(exported) != 1 else ''} "
+                    f"{'match' if len(exported) != 1 else 'matches'} REF-EXPORT; used {span}{extra}")
+    for n in lab.nodes:
+        labels = [lab.label(n, i["slot"]) for i in n.get("interfaces", [])]
+        if len(labels) != len(set(labels)):
+            probs.append(f"{n['name']}: generated labels collide")
+    info.append(note)
+    return result(probs, info=info)
+
+
+# =========================================================================== resources
+@gate("G10", "Resources", "Total RAM within RAM_BUDGET")
+def g_ram(lab):
+    tt = lab.totals()
+    t, worst = tt["ram_mib"], tt["ram_worst_mib"]
+    lim, strict = lab.limits["ram_budget_mib"], lab.limits["ram_budget_strict_mib"]
+    probs = [] if t <= strict else [f"{t} MiB > {strict} MiB"]
+    if worst > strict:
+        probs.append(f"worst case with every container on its Ubuntu fallback: {worst} MiB > {strict} MiB")
+    return result(probs, info=[
+        f"{t} MiB ({t / 1024:.1f} GiB) <= {lim} MiB budget (strict reading {strict} MiB)",
+        f"worst case (spec §5 fallback, {tt['fallback_nodes']} containers on Ubuntu): {worst} MiB",
+    ])
+
+
+@gate("G11", "Resources", "Total vCPU recorded in design/node-budget.csv")
+def g_vcpu(lab):
+    path = ROOT / "design" / "node-budget.csv"
+    if not path.is_file():
+        return result(["design/node-budget.csv missing"])
+    rows = {r["name"]: r for r in csv.DictReader(path.open(encoding="utf-8"))}
+    t = lab.totals()
+    tot = rows.get("TOTAL")
+    probs = []
+    if tot is None:
+        probs.append("TOTAL row missing")
+    elif int(tot["vcpus"]) != t["vcpus"] or int(tot["ram_mib"]) != t["ram_mib"]:
+        probs.append(f"TOTAL row {tot['vcpus']} vCPU / {tot['ram_mib']} MiB != computed {t['vcpus']} / {t['ram_mib']}")
+    return result(probs, info=[f"{t['vcpus']} vCPU total > {lab.limits['host_vcpu']} host vCPU, so boot waves are used"])
+
+
+@gate("G12", "Resources", "Boot waves follow spec §7 order; each wave fits the host vCPU")
+def g_waves(lab):
+    probs = []
+    for n in lab.nodes:
+        w = n["boot"]["wave"]
+        if n["role"] not in WAVE_ROLES.get(w, set()):
+            probs.append(f"{n['name']} role {n['role']} in wave {w}")
+    orders = {}
+    for n in lab.nodes:
+        key = (n["boot"]["wave"], n["boot"]["order"])
+        if key in orders:
+            probs.append(f"{n['name']} and {orders[key]} share wave/order {key}")
+        orders[key] = n["name"]
+    info = []
+    for w, t in lab.wave_totals().items():
+        info.append(f"wave {w}: {t['nodes']} nodes, {t['vcpus']} vCPU, {t['ram_mib']} MiB")
+        if t["vcpus"] > lab.limits["host_vcpu"]:
+            probs.append(f"wave {w} needs {t['vcpus']} vCPU > host {lab.limits['host_vcpu']}")
+    return result(probs, info=info)
+
+
+# =========================================================================== addressing
+@gate("G13", "Addressing", "Subnets do not overlap and sit inside their site blocks")
+def g_overlap(lab):
+    probs = []
+    nets = []
+    for s in lab.subnets:
+        for net in (s.net4, s.net6):
+            if net is not None:
+                nets.append((s.id, net))
+    for i, (ida, a) in enumerate(nets):
+        for idb, b in nets[i + 1:]:
+            if a.version == b.version and a.overlaps(b):
+                probs.append(f"{ida} {a} overlaps {idb} {b}")
+    for s in lab.subnets:
+        site = lab.sites.get(s.site)
+        if site is None:
+            probs.append(f"{s.id}: unknown site {s.site}")
+            continue
+        for net, blocks in ((s.net4, site["ipv4"]), (s.net6, site["ipv6"])):
+            if net is not None and not any(net.subnet_of(ipaddress.ip_network(b)) for b in blocks):
+                probs.append(f"{s.id} {net} outside site {s.site} blocks {blocks}")
+        p2p = s.vlan is None and s.net4 is not None and s.net4.prefixlen in (30, 31)
+        if s.id.startswith("t") and not p2p:
+            probs.append(f"{s.id}: internal point-to-point IPv4 must be /30 or /31")
+        if p2p and s.net6 is not None and s.net6.prefixlen != 127:
+            probs.append(f"{s.id}: point-to-point IPv6 must be /127")
+        if not p2p and s.net6 is not None and s.id != "lo" and s.net6.prefixlen != 64:
+            probs.append(f"{s.id}: IPv6 LAN must be /64")
+    n31 = sum(1 for s in lab.subnets if s.net4 is not None and s.id.startswith("t") and s.net4.prefixlen == 31)
+    if n31 != 1:
+        probs.append(f"{n31} /31 links; spec §6 plans exactly one")
+    slaac = [s.id for s in lab.subnets if s.slaac]
+    if not slaac:
+        probs.append("no SLAAC segment (spec §6 needs at least one)")
+    return result(probs, info=[f"{len(nets)} prefixes, no overlap; SLAAC segments: {', '.join(slaac)}"])
+
+
+@gate("G14", "Addressing", "Every address sits in its plan subnet; no duplicates")
+def g_addr(lab):
+    probs = []
+    seen = {}
+    count = 0
+    for i in lab.all_l3():
+        if i.kind == "oob":
+            continue
+        for ipi in (i.ipv4, i.ipv6):
+            if ipi is None:
+                continue
+            count += 1
+            s = lab.subnet_of(ipi.ip)
+            where = f"{i.node} {i.name} {ipi}"
+            if s is None:
+                probs.append(f"{where}: not in any plan subnet")
+                continue
+            net = s.net4 if ipi.version == 4 else s.net6
+            if i.kind == "loopback":
+                if ipi.network.prefixlen != ipi.max_prefixlen:
+                    probs.append(f"{where}: loopback must be a host prefix")
+            elif ipi.network != net:
+                probs.append(f"{where}: prefix differs from plan subnet {s.id} {net}")
+            if ipi.version == 4 and net.prefixlen <= 30 and ipi.ip in (net.network_address, net.broadcast_address):
+                probs.append(f"{where}: network or broadcast address")
+            key = str(ipi.ip)
+            if key in seen:
+                probs.append(f"{where}: duplicate of {seen[key]}")
+            seen[key] = where
+    vipset = {v[3] for v in lab.vips() if v[2] == 4}
+    for v in sorted(vipset):
+        if v in seen:
+            probs.append(f"VIP {v} also assigned to {seen[v]}")
+    return result(probs, info=[f"{count} static addresses checked"])
+
+
+@gate("G15", "Addressing", "Gateways, SVIs and FHRP VIPs are consistent")
+def g_gw(lab):
+    probs = []
+    l3 = lab.all_l3()
+    for s in lab.subnets:
+        if s.gw4:
+            gw = ipaddress.ip_address(s.gw4)
+            if s.net4 is None or gw not in s.net4:
+                probs.append(f"{s.id}: gw4 {gw} outside the subnet")
+            providers = [f"{i.node} {i.name}" for i in l3 if i.ipv4 is not None and i.ipv4.ip == gw]
+            providers += [f"{n} {ifn} FHRP" for n, ifn, fam, vip, f in lab.vips() if fam == 4 and vip == s.gw4]
+            if not providers:
+                probs.append(f"{s.id}: nothing answers on gw4 {gw}")
+        if s.gw6:
+            prov = []
+            for i in l3:
+                in_net = (i.ipv6 is not None and s.net6 is not None and i.ipv6.ip in s.net6) or \
+                         (i.ipv6_prefix is not None and i.ipv6_prefix == s.net6)
+                if not in_net:
+                    continue
+                if i.ipv6_ll and i.ipv6_ll.lower() == s.gw6.lower():
+                    prov.append(f"{i.node} {i.name}")
+                if i.fhrp and str(i.fhrp.get("ipv6_vip", "")).lower() == s.gw6.lower():
+                    prov.append(f"{i.node} {i.name} FHRP")
+            if not prov:
+                probs.append(f"{s.id}: nothing answers on gw6 {s.gw6}")
+    for i in l3:
+        if i.kind == "oob":
+            continue
+        for fam, gw in ((4, i.gw4), (6, i.gw6)):
+            if not gw:
+                continue
+            ipi = i.ipv4 if fam == 4 else i.ipv6
+            if ipi is None:
+                probs.append(f"{i.node} {i.name}: gw{fam} without address")
+                continue
+            s = lab.subnet_of(ipi.ip)
+            want = s.gw4 if fam == 4 else s.gw6
+            if str(gw).lower() != str(want).lower():
+                probs.append(f"{i.node} {i.name}: gw{fam} {gw} != subnet {s.id} gateway {want}")
+        if i.kind in ("svi", "subif", "host-subif", "bond-vlan") and i.ipv4 is not None:
+            s = lab.subnet_of(i.ipv4.ip)
+            if s.vlan is not None and i.vlan != s.vlan:
+                probs.append(f"{i.node} {i.name}: VLAN {i.vlan} but subnet {s.id} is VLAN {s.vlan}")
+    groups = {}
+    for i in l3:
+        if i.fhrp:
+            s = lab.subnet_of(i.ipv4.ip)
+            groups.setdefault((s.id, i.fhrp["protocol"], i.fhrp["group"]), []).append(i)
+    for (sid, proto, grp), members in sorted(groups.items()):
+        s = lab.subnet[sid]
+        vips = {str(m.fhrp["vip"]) for m in members}
+        prios = [int(m.fhrp["priority"]) for m in members]
+        if len(members) < 2:
+            probs.append(f"{sid} {proto} {grp}: only one member")
+        if len(vips) != 1:
+            probs.append(f"{sid} {proto} {grp}: VIPs differ {sorted(vips)}")
+        vip = ipaddress.ip_address(next(iter(vips)))
+        if vip not in s.net4:
+            probs.append(f"{sid} {proto} {grp}: VIP {vip} outside {s.net4}")
+        if len(set(prios)) != len(prios):
+            probs.append(f"{sid} {proto} {grp}: equal priorities {prios}")
+        top = max(members, key=lambda m: int(m.fhrp["priority"]))
+        if proto == "hsrp" and not top.fhrp.get("preempt"):
+            probs.append(f"{sid} HSRP {grp}: {top.node} has the highest priority but no preempt")
+        v6 = {str(m.fhrp.get("ipv6_vip")) for m in members}
+        if len(v6) != 1:
+            probs.append(f"{sid} {proto} {grp}: IPv6 VIPs differ {sorted(v6)}")
+    for n in lab.nodes:
+        dg = n.get("default_gateway")
+        if dg:
+            svis = [i for i in lab.l3_interfaces(n) if i.kind == "svi" and i.ipv4 is not None]
+            if not svis or lab.subnet_of(svis[0].ipv4.ip).gw4 != dg:
+                probs.append(f"{n['name']}: default-gateway {dg} does not match its management SVI subnet")
+    return result(probs, info=[f"{len(groups)} FHRP groups; every subnet gateway answers"])
+
+
+def dhcp_pools(lab):
+    pools = []
+    for n in lab.nodes:
+        for p in (n.get("dhcp_server") or {}).get("pools", []):
+            net = ipaddress.ip_network(p["network"])
+            if p.get("range"):
+                a, b = model.parse_range(p["range"])
+                avail = {h for h in net.hosts() if a <= h <= b}
+            else:
+                excl = [model.parse_range(e) for e in p.get("exclude", [])]
+                avail = {h for h in net.hosts() if not any(x <= h <= y for x, y in excl)}
+            pools.append((n["name"], p, net, avail))
+    return pools
+
+
+def attachment_vlans(lab, node, itf_slot, tagged_vlan=None):
+    """Subnet a host interface lands in: (subnet, how) or (None, reason)."""
+    peer, pslot = lab.peer(node["name"], itf_slot)
+    if peer is None:
+        return None, "not cabled"
+    pn = lab.node[peer]
+    cfg = lab.l2cfg(pn, pslot)
+    if cfg is not None:
+        if tagged_vlan is None:
+            vlan = cfg.get("access_vlan") if cfg.get("mode") == "access" else cfg.get("native_vlan")
+        else:
+            vlan = tagged_vlan
+            ok = (cfg.get("mode") == "access" and cfg.get("voice_vlan") == vlan) or \
+                 (cfg.get("mode") == "trunk" and vlan in (cfg.get("allowed_vlans") or pn.get("vlans", [])))
+            if not ok:
+                return None, f"VLAN {vlan} not carried by {peer} {lab.label(pn, pslot)}"
+        s = lab.site_vlan_subnet(pn["site"], vlan)
+        return s, f"{peer} {lab.label(pn, pslot)} VLAN {vlan}"
+    for i in lab.l3_interfaces(pn):
+        if i.slot == pslot and i.kind == "phys" and i.ipv4 is not None:
+            return lab.subnet_of(i.ipv4.ip), f"{peer} {i.name}"
+    return None, f"{peer} slot {pslot} is neither a switchport nor a routed port"
+
+
+def client_subnets(lab):
+    """[(node, ifname, subnet, how)] for every host-side IPv4 interface (static or DHCP)."""
+    out = []
+    for n in lab.nodes:
+        if lab.is_cisco(n) and n["platform"] != "cat9800cl":
+            continue
+        for itf in n.get("interfaces", []):
+            if itf.get("oob") or itf.get("bridge") or itf.get("bond") is not None:
+                continue
+            if "ipv4" in itf or "ipv6" in itf:
+                s, how = attachment_vlans(lab, n, itf["slot"])
+                out.append((n, lab.label(n, itf["slot"]), itf, s, how))
+            for sub in itf.get("subinterfaces", []):
+                if sub.get("bridge_only"):
+                    continue
+                s, how = attachment_vlans(lab, n, itf["slot"], tagged_vlan=sub["vlan"])
+                out.append((n, f"{lab.label(n, itf['slot'])}.{sub['vlan']}", sub, s, how))
+        for bond in n.get("bonds", []):
+            for bv in bond["vlans"]:
+                s, how = attachment_vlans(lab, n, bond["members"][0], tagged_vlan=bv["vlan"])
+                out.append((n, f"{bond['name']}.{bv['vlan']}", bv, s, how))
+        for vm in n.get("vms", []):
+            s = lab.subnet_of(vm["ipv4"])
+            out.append((n, vm["name"], vm, s, "HV1 bridge"))
+        if n.get("wireless"):
+            w = n["wireless"]
+            vlan = None
+            for wl in lab.data["wireless"]["wlans"]:
+                if wl["ssid"] == w["ssid"]:
+                    vlan = wl["vlan"]
+            for sa in lab.data["wireless"]["standalone"]:
+                if sa["ssid"] == w["ssid"]:
+                    vlan = sa["vlan"]
+            s = lab.site_vlan_subnet(n["site"], vlan) if vlan else None
+            out.append((n, "wireless", w, s, f"SSID {w['ssid']} VLAN {vlan}"))
+    return out
+
+
+@gate("G16", "Addressing", "DHCP pools and exclusions match their subnets; every client is served")
+def g_dhcp(lab):
+    probs = []
+    pools = dhcp_pools(lab)
+    statics = {}
+    for i in lab.all_l3():
+        if i.ipv4 is not None:
+            statics.setdefault(str(i.ipv4.network), set()).add(i.ipv4.ip)
+    for _, _, _, vip, _ in lab.vips():
+        try:
+            ip = ipaddress.ip_address(vip)
+        except ValueError:
+            continue
+        if ip.version == 4:
+            s = lab.subnet_of(ip)
+            statics.setdefault(str(s.net4), set()).add(ip)
+    by_net = {}
+    for server, p, net, avail in pools:
+        tag = f"{server} pool {p['name']}"
+        s = next((x for x in lab.subnets if x.net4 == net), None)
+        if s is None:
+            probs.append(f"{tag}: {net} is not a plan subnet")
+            continue
+        if str(p["default_router"]) != str(s.gw4):
+            probs.append(f"{tag}: default-router {p['default_router']} != subnet gateway {s.gw4}")
+        for e in p.get("exclude", []):
+            a, b = model.parse_range(e)
+            if a not in net or b not in net or a > b:
+                probs.append(f"{tag}: exclusion {e} outside {net}")
+        if not avail:
+            probs.append(f"{tag}: no leasable address")
+        clash = sorted(str(x) for x in statics.get(str(net), set()) & avail)
+        if clash:
+            probs.append(f"{tag}: static addresses inside the leased range: {clash}")
+        for d in p["dns"]:
+            if not lab.owner_of(d):
+                probs.append(f"{tag}: DNS server {d} not owned by any node")
+        if p.get("option43_hex"):
+            raw = bytes.fromhex(p["option43_hex"].replace(".", ""))
+            if raw[0] != 0xF1 or raw[1] != 4 * ((len(raw) - 2) // 4):
+                probs.append(f"{tag}: option 43 is not a type f1 TLV")
+            else:
+                ips = [str(ipaddress.ip_address(raw[k:k + 4])) for k in range(2, len(raw), 4)]
+                wlc = lab.data["wireless"]["controller"]
+                if not all(wlc in lab.owner_of(x) for x in ips):
+                    probs.append(f"{tag}: option 43 points to {ips}, not {wlc}")
+        for other_server, other, avail2 in by_net.get(str(net), []):
+            if avail & avail2:
+                probs.append(f"{tag}: leased range overlaps {other_server} pool {other}")
+        by_net.setdefault(str(net), []).append((server, p["name"], avail))
+    served = {}
+    for server, p, net, _ in pools:
+        srv_node = lab.node[server]
+        connected = any(i.ipv4 is not None and i.ipv4.network == net for i in lab.l3_interfaces(srv_node))
+        if connected:
+            served.setdefault(str(net), []).append(f"{server} (local)")
+    for i in lab.all_l3():
+        if i.helper and i.ipv4 is not None:
+            for h in i.helper:
+                owners = lab.owner_of(h)
+                ok = [srv for srv, p, net, _ in pools if srv in owners and net == i.ipv4.network]
+                if ok:
+                    served.setdefault(str(i.ipv4.network), []).append(f"{ok[0]} via {i.node} {i.name}")
+                else:
+                    probs.append(f"{i.node} {i.name}: helper {h} has no pool for {i.ipv4.network}")
+    for server, p, net, _ in pools:
+        if str(net) not in served:
+            probs.append(f"{server} pool {p['name']}: no connected interface or relay reaches it")
+    # Option 82 (T25 is the fault): a VLAN whose access switch inserts option 82 needs a trusted relay or server interface.
+    insert = {}
+    for n in lab.nodes:
+        l2s = n.get("l2_security") or {}
+        if l2s.get("option82") == "insert":
+            for v in l2s.get("dhcp_snooping_vlans", []):
+                insert.setdefault((n["site"], v), []).append(n["name"])
+    nopt82 = 0
+    for i in lab.all_l3():
+        sw = insert.get((lab.node[i.node]["site"], i.vlan)) if i.vlan is not None else None
+        if not sw or i.ipv4 is None:
+            continue
+        if i.helper or any(srv == i.node and net == i.ipv4.network for srv, _, net, _ in pools):
+            nopt82 += 1
+            if not i.relay_trusted:
+                probs.append(f"{i.node} {i.name}: VLAN {i.vlan} carries option 82 from {', '.join(sw)} but relay information is not trusted")
+    nclients = 0
+    for n, ifname, src, s, how in client_subnets(lab):
+        if src.get("ipv4") != "dhcp":
+            continue
+        nclients += 1
+        if s is None:
+            probs.append(f"{n['name']} {ifname}: DHCP client attachment unresolved ({how})")
+        elif str(s.net4) not in served:
+            probs.append(f"{n['name']} {ifname}: no DHCP server for {s.id} ({how})")
+    for i in lab.all_l3():
+        if i.ipv4_mode == "dhcp" and lab.is_cisco(lab.node[i.node]):
+            nclients += 1
+            peer, pslot = lab.peer(i.node, i.slot)
+            pi = [x for x in lab.l3_interfaces(lab.node[peer]) if x.slot == pslot and x.ipv4 is not None]
+            if not pi or str(pi[0].ipv4.network) not in served:
+                probs.append(f"{i.node} {i.name}: IOS DHCP client has no server on its link")
+    return result(probs, info=[f"{len(pools)} pools, {nclients} DHCP clients, all served",
+                               f"{nopt82} relay interfaces receive option 82 and trust it"])
+
+
+def reverse_name(net):
+    if net.version == 4:
+        octets = str(net.network_address).split(".")[: net.prefixlen // 8]
+        return ".".join(reversed(octets)) + ".in-addr.arpa"
+    nibbles = net.network_address.exploded.replace(":", "")[: net.prefixlen // 4]
+    return ".".join(reversed(nibbles)) + ".ip6.arpa"
+
+
+@gate("G17", "Addressing", "DNS forward and reverse records match the IP plan")
+def g_dns(lab):
+    probs = []
+    dns = lab.data["dns"]
+    internal = dns["internal"]
+    nrec = 0
+    for z in internal["zones"]:
+        names = {}
+        for r in z["records"]:
+            nrec += 1
+            if r["name"] in names:
+                probs.append(f"{z['name']}: duplicate record {r['name']}")
+            names[r["name"]] = r
+            if r.get("node") not in lab.node:
+                probs.append(f"{r['name']}: unknown node {r.get('node')}")
+                continue
+            for fam in ("a", "aaaa"):
+                if r.get(fam):
+                    if lab.subnet_of(r[fam]) is None:
+                        probs.append(f"{r['name']} {fam.upper()} {r[fam]} outside the plan")
+                    if r["node"] not in lab.owner_of(r[fam]):
+                        probs.append(f"{r['name']} {fam.upper()} {r[fam]} is not an address of {r['node']}")
+            if not r.get("a") and not r.get("aaaa"):
+                probs.append(f"{r['name']}: no address")
+        for ns in z["ns"]:
+            if ns not in names or not names[ns].get("a"):
+                probs.append(f"{z['name']}: NS {ns} has no A record")
+        for mx in z["mx"]:
+            if mx["host"] not in names:
+                probs.append(f"{z['name']}: MX {mx['host']} has no A record")
+        for c in z["cnames"]:
+            if c["target"] not in names:
+                probs.append(f"CNAME {c['name']} -> {c['target']}: target missing")
+            if c["name"] in names:
+                probs.append(f"CNAME {c['name']} collides with a record")
+        if names.get("ns1", {}).get("node") != internal["primary"] or names.get("ns2", {}).get("node") != internal["secondary"]:
+            probs.append("ns1/ns2 do not point to the primary/secondary servers")
+    zones = []
+    for rz in internal["reverse_zones"]:
+        net = ipaddress.ip_network(rz["network"])
+        if reverse_name(net) != rz["name"]:
+            probs.append(f"reverse zone {rz['name']} should be {reverse_name(net)} for {net}")
+        zones.append(net)
+    nptr = 0
+    for z in internal["zones"]:
+        for r in z["records"]:
+            if r.get("ptr", True) is False:
+                continue
+            for fam in ("a", "aaaa"):
+                if r.get(fam):
+                    nptr += 1
+                    ip = ipaddress.ip_address(r[fam])
+                    if not any(ip in net for net in zones):
+                        probs.append(f"{r['name']} {r[fam]}: no reverse zone for the PTR")
+    sec = lab.node[internal["secondary"]]
+    for x in internal["allow_transfer_to"]:
+        if internal["secondary"] not in lab.owner_of(x):
+            probs.append(f"zone transfer target {x} is not {sec['name']}")
+    for f in internal["forwarders"]:
+        if dns["public"]["server"] not in lab.owner_of(f):
+            probs.append(f"forwarder {f} is not {dns['public']['server']}")
+    pub_names = set()
+    for r in dns["public"]["records"]:
+        pub_names.add(r["name"])
+        for fam in ("a", "aaaa"):
+            if r.get(fam) and r["node"] not in lab.owner_of(r[fam]):
+                probs.append(f"public {r['name']} {fam.upper()} {r[fam]} is not an address of {r['node']}")
+    for c in dns["public"]["cnames"]:
+        if c["target"] not in pub_names:
+            probs.append(f"public CNAME {c['name']}: target {c['target']} missing")
+    return result(probs, info=[f"{nrec} internal records, {nptr} PTRs in {len(zones)} reverse zones, "
+                               f"{len(dns['public']['records'])} public records"])
+
+
+def walk_strings(data):
+    if isinstance(data, dict):
+        for v in data.values():
+            yield from walk_strings(v)
+    elif isinstance(data, list):
+        for v in data:
+            yield from walk_strings(v)
+    elif isinstance(data, str):
+        yield data
+
+
+def classify_v4(ip, plan_blocks):
+    if ip == ipaddress.ip_address("0.0.0.0") or str(ip).startswith(("0.", "255.")):
+        return True
+    if any(ip in n for n in DOC_V4):
+        return True
+    if ip in TEN:
+        return any(ip in b for b in plan_blocks) or str(ip) == "10.0.0.0"
+    return False
+
+
+@gate("G18", "Addressing", "Only plan private space, documentation ranges and 2001:db8::/32 are used")
+def g_ranges(lab):
+    probs = []
+    blocks = [ipaddress.ip_network(b) for s in lab.sites.values() for b in s["ipv4"] if ipaddress.ip_network(b).subnet_of(TEN)]
+    n4 = n6 = 0
+    data = {k: v for k, v in lab.data.items() if k != "sources"}
+    for text in walk_strings(data):
+        for m in IPV4_RE.finditer(text):
+            try:
+                ip = ipaddress.ip_address(m.group(1))
+            except ValueError:
+                continue
+            n4 += 1
+            if not classify_v4(ip, blocks):
+                probs.append(f"IPv4 {ip} outside the plan and the documentation ranges ({text[:60]})")
+        for m in IPV6_RE.finditer(text):
+            try:
+                ip = ipaddress.ip_address(m.group(1))
+            except ValueError:
+                continue
+            if m.group(1) in ("::",) and not m.group(2):
+                continue
+            n6 += 1
+            if not (ip in DOC_V6 or ip in LL_V6 or ip == ipaddress.ip_address("::")):
+                probs.append(f"IPv6 {ip} outside 2001:db8::/32 and fe80::/10 ({text[:60]})")
+    return result(probs, info=[f"{n4} IPv4 and {n6} IPv6 literals in inventory/lab.yml"])
+
+
+# =========================================================================== L2/L3
+def trunk_set(lab, node, cfg):
+    allowed = cfg.get("allowed_vlans")
+    return set(allowed) if allowed else set(node.get("vlans", []))
+
+
+@gate("G19", "L2/L3", "VLANs exist and are allowed on the right trunks; hosts land in the right subnet")
+def g_vlans(lab):
+    probs = []
+    gv = set(lab.vlans)
+    for n in lab.nodes:
+        nv = set(n.get("vlans", []))
+        if nv - gv:
+            probs.append(f"{n['name']}: unknown VLANs {sorted(nv - gv)}")
+        if not nv:
+            continue
+        used = set()
+        for itf in n.get("interfaces", []):
+            cfg = lab.l2cfg(n, itf["slot"])
+            if not cfg:
+                continue
+            if cfg.get("mode") == "access":
+                used |= {cfg.get("access_vlan")} | ({cfg["voice_vlan"]} if cfg.get("voice_vlan") else set())
+                if cfg.get("access_vlan") in (1, 999):
+                    probs.append(f"{n['name']} slot {itf['slot']}: access VLAN {cfg['access_vlan']}")
+            else:
+                used |= trunk_set(lab, n, cfg) | {cfg.get("native_vlan")}
+        used |= {s["vlan"] for s in n.get("svis", [])}
+        sec = n.get("l2_security") or {}
+        used |= set(sec.get("dhcp_snooping_vlans", [])) | set(sec.get("dai_vlans", []))
+        for vl in (n.get("stp") or {}).get("priority", {}).values():
+            used |= set(vl)
+        used.discard(None)
+        if used - nv:
+            probs.append(f"{n['name']}: VLANs used but not defined on the switch: {sorted(used - nv)}")
+    ntrunk = 0
+    for idx, link in enumerate(lab.links, start=1):
+        (an, asl), (bn, bsl) = link["a"], link["b"]
+        a, b = lab.node[an], lab.node[bn]
+        ca, cb = lab.l2cfg(a, asl), lab.l2cfg(b, bsl)
+        if ca and cb and ca.get("mode") == "trunk" and cb.get("mode") == "trunk":
+            ntrunk += 1
+            sa, sb = trunk_set(lab, a, ca), trunk_set(lab, b, cb)
+            if sa != sb:
+                probs.append(f"L{idx:02d} {an}-{bn}: allowed VLANs differ {sorted(sa)} vs {sorted(sb)}")
+        elif ca and cb and ca.get("mode") != cb.get("mode"):
+            probs.append(f"L{idx:02d} {an}-{bn}: {ca.get('mode')} vs {cb.get('mode')}")
+        for sw, scfg, other, oslot in ((a, ca, b, bsl), (b, cb, a, asl)):
+            if not scfg or scfg.get("mode") != "trunk":
+                continue
+            oitf = lab.iface(other, oslot)
+            tagged = set()
+            if other.get("subinterfaces"):
+                tagged |= {s["vlan"] for s in other["subinterfaces"] if s["parent_slot"] == oslot}
+            tagged |= {s["vlan"] for s in (oitf or {}).get("subinterfaces", [])}
+            for bond in other.get("bonds", []):
+                if oslot in bond["members"]:
+                    tagged |= {v["vlan"] for v in bond["vlans"]}
+            if tagged:
+                allowed = trunk_set(lab, sw, scfg) - {scfg.get("native_vlan")}
+                if tagged - allowed:
+                    probs.append(f"L{idx:02d}: {other['name']} tags VLANs {sorted(tagged - allowed)} not allowed on {sw['name']}")
+                if other.get("subinterfaces") and allowed - tagged:
+                    probs.append(f"L{idx:02d}: {sw['name']} allows {sorted(allowed - tagged)} with no router subinterface")
+    for n in lab.nodes:
+        if not n.get("l2_security"):
+            continue
+        used = set()
+        uplinks = []
+        for itf in n.get("interfaces", []):
+            cfg = lab.l2cfg(n, itf["slot"])
+            if not cfg:
+                continue
+            if cfg.get("mode") == "access":
+                used |= {cfg["access_vlan"]} | ({cfg["voice_vlan"]} if cfg.get("voice_vlan") else set())
+            elif cfg.get("profile") in ("pp-uplink", "pp-router-trunk"):
+                uplinks.append((itf["slot"], trunk_set(lab, n, cfg)))
+        used |= {s["vlan"] for s in n.get("svis", [])}
+        for slot, allowed in uplinks:
+            if used - allowed:
+                probs.append(f"{n['name']} {lab.label(n, slot)}: uplink misses VLANs {sorted(used - allowed)}")
+    nhost = 0
+    for n, ifname, src, s, how in client_subnets(lab):
+        nhost += 1
+        if s is None:
+            probs.append(f"{n['name']} {ifname}: attachment unresolved ({how})")
+            continue
+        for fam, key in ((4, "ipv4"), (6, "ipv6")):
+            v = src.get(key)
+            ipi = model.ip_if(v)
+            if ipi is None:
+                continue
+            got = lab.subnet_of(ipi.ip)
+            if got is not s:
+                probs.append(f"{n['name']} {ifname} {v}: lands in {s.id} via {how}, address is in {got.id if got else 'no subnet'}")
+        if src.get("ipv6") in ("slaac", "slaac-eui64") and not s.slaac:
+            probs.append(f"{n['name']} {ifname}: SLAAC client in {s.id}, which is not a SLAAC segment")
+    return result(probs, info=[f"{ntrunk} switch-to-switch trunks, {nhost} host attachments checked"])
+
+
+@gate("G20", "L2/L3", "Native VLAN matches on both ends of every trunk")
+def g_native(lab):
+    probs = []
+    n = 0
+    for idx, link in enumerate(lab.links, start=1):
+        (an, asl), (bn, bsl) = link["a"], link["b"]
+        a, b = lab.node[an], lab.node[bn]
+        ca, cb = lab.l2cfg(a, asl), lab.l2cfg(b, bsl)
+        if ca and cb and ca.get("mode") == "trunk" and cb.get("mode") == "trunk":
+            n += 1
+            if ca.get("native_vlan") != cb.get("native_vlan"):
+                probs.append(f"L{idx:02d} {an}-{bn}: native {ca.get('native_vlan')} vs {cb.get('native_vlan')}")
+        for c in (ca, cb):
+            if c and c.get("mode") == "trunk":
+                if c.get("native_vlan") is None:
+                    probs.append(f"L{idx:02d}: trunk without an explicit native VLAN")
+                elif c.get("allowed_vlans") and c["native_vlan"] not in c["allowed_vlans"]:
+                    probs.append(f"L{idx:02d}: native VLAN {c['native_vlan']} not in the allowed list")
+    return result(probs, info=[f"{n} trunks with a matching native VLAN 999 (unused, spec §6)"])
+
+
+@gate("G21", "L2/L3", "STP root = FHRP active/master per VLAN")
+def g_stp(lab):
+    probs, info = [], []
+    groups = {}
+    for i in lab.all_l3():
+        if i.fhrp and i.kind == "svi":
+            groups.setdefault(i.vlan, []).append(i)
+    for vlan, members in sorted(groups.items()):
+        active = max(members, key=lambda m: (int(m.fhrp["priority"]), int(m.ipv4.ip))).node
+        prios = []
+        for n in lab.nodes:
+            if vlan in n.get("vlans", []) and n.get("stp") and n["site"] == lab.node[active]["site"]:
+                p = 32768
+                for pr, vl in n["stp"].get("priority", {}).items():
+                    if vlan in vl:
+                        p = int(pr)
+                prios.append((p, n["name"]))
+        prios.sort()
+        if len(prios) > 1 and prios[0][0] == prios[1][0]:
+            probs.append(f"VLAN {vlan}: root tie between {prios[0][1]} and {prios[1][1]}")
+        root = prios[0][1]
+        if root != active:
+            probs.append(f"VLAN {vlan}: STP root {root} but FHRP active {active}")
+        info.append(f"VLAN {vlan}: root {root} ({prios[0][0]}) = active {active}")
+    return result(probs, info=info)
+
+
+@gate("G22", "L2/L3", "OSPFv2/OSPFv3 run on every intended interface and nowhere else")
+def g_ospf(lab):
+    probs = []
+    rids = {}
+    for n in lab.nodes:
+        o = n.get("ospf")
+        if not o:
+            for i in lab.l3_interfaces(n):
+                if i.ospf:
+                    probs.append(f"{n['name']} {i.name}: OSPF set on a node without an OSPF process")
+            continue
+        lo = (n.get("loopback0") or {}).get("ipv4", "")
+        if str(o["router_id"]) != lo.split("/")[0]:
+            probs.append(f"{n['name']}: router ID {o['router_id']} != Loopback0 {lo}")
+        if o["router_id"] in rids:
+            probs.append(f"{n['name']}: router ID {o['router_id']} duplicates {rids[o['router_id']]}")
+        rids[o["router_id"]] = n["name"]
+        statics = {r["prefix"] for r in n.get("static_routes", [])}
+        if o.get("default_originate") and "0.0.0.0/0" not in statics:
+            probs.append(f"{n['name']}: originates a default without a static default")
+        if o.get("ospfv3_default_originate") and "::/0" not in statics:
+            probs.append(f"{n['name']}: originates an IPv6 default without ::/0")
+    per_subnet = {}
+    hosts_on_bcast = []
+    for i in lab.all_l3():
+        if i.kind in ("loopback", "oob") or (i.ipv4 is None and i.ipv6 is None):
+            continue
+        s = lab.subnet_of((i.ipv4 or i.ipv6).ip)
+        if s is None:
+            continue
+        node = lab.node[i.node]
+        is_ospf = bool(node.get("ospf"))
+        cfg = i.ospf
+        where = f"{i.node} {i.name} ({s.id}, intent {s.ospf})"
+        if s.ospf in ("point-to-point", "broadcast"):
+            if not is_ospf:
+                if s.ospf == "point-to-point":
+                    probs.append(f"{where}: non-OSPF node on a point-to-point OSPF link")
+                else:
+                    hosts_on_bcast.append(f"{i.node} {i.name} ({s.id})")
+                continue
+            per_subnet.setdefault(s.id, []).append(i)
+        if not is_ospf:
+            continue
+        if s.ospf in ("none", "loopback"):
+            if cfg:
+                probs.append(f"{where}: OSPF configured, intent says none")
+        elif s.ospf == "passive":
+            if not cfg or not cfg.get("passive"):
+                probs.append(f"{where}: must be passive")
+        else:
+            if not cfg or cfg.get("passive") or cfg.get("network") != s.ospf:
+                probs.append(f"{where}: must run OSPF network {s.ospf}, found {cfg}")
+        if cfg and s.net6 is not None and i.ipv6 is None:
+            probs.append(f"{where}: segment has IPv6 but the interface does not (OSPFv3 missing)")
+    for sid, members in sorted(per_subnet.items()):
+        s = lab.subnet[sid]
+        if s.ospf == "point-to-point" and len(members) != 2:
+            probs.append(f"{sid}: point-to-point segment with {len(members)} OSPF interfaces")
+        if s.ospf == "broadcast" and len(members) < 2:
+            probs.append(f"{sid}: broadcast segment with {len(members)} OSPF interfaces")
+    v900 = [i for i in per_subnet.get("hq-v900", [])]
+    if v900:
+        ranked = sorted(v900, key=lambda i: -int(i.ospf.get("priority", 1)))
+        if ranked[0].node != "CORE1" or ranked[1].node != "CORE2" or \
+                int(ranked[0].ospf.get("priority", 1)) == int(ranked[1].ospf.get("priority", 1)):
+            probs.append("VLAN 900: planned DR CORE1 / BDR CORE2 not forced by priority")
+        for i in ranked[2:]:
+            if int(i.ospf.get("priority", 1)) != 0:
+                probs.append(f"VLAN 900: {i.node} should have priority 0")
+    return result(probs, info=[f"{len(rids)} OSPF routers, unique router IDs = Loopback0; "
+                               f"{len(per_subnet)} OSPF segments match their intent; non-OSPF hosts on broadcast "
+                               f"segments: {', '.join(hosts_on_bcast) or 'none'}"])
+
+
+@gate("G23", "L2/L3", "Static routes: next hops resolve, kinds and distances are consistent")
+def g_static(lab):
+    probs = []
+    n = 0
+    for node in lab.nodes:
+        l3 = lab.l3_interfaces(node)
+        own = lab.node_addresses(node["name"])
+        routes = node.get("static_routes", [])
+        for r in routes:
+            n += 1
+            where = f"{node['name']} {r['prefix']} via {r['next_hop']}"
+            try:
+                net = ipaddress.ip_network(r["prefix"])
+            except ValueError:
+                probs.append(f"{where}: prefix has host bits set")
+                continue
+            kind = r["kind"]
+            ad = int(r.get("distance", 1))
+            if kind == "default" and net.prefixlen != 0:
+                probs.append(f"{where}: kind default but not a default prefix")
+            if kind == "host" and net.prefixlen != net.max_prefixlen:
+                probs.append(f"{where}: kind host but not /32 or /128")
+            if kind == "network" and net.prefixlen in (0, net.max_prefixlen):
+                probs.append(f"{where}: kind network but default or host prefix")
+            if kind == "floating":
+                floor = 110 if node.get("ospf") else 1
+                others = [int(x.get("distance", 1)) for x in routes if x["prefix"] == r["prefix"] and x is not r]
+                floor = max([floor] + others)
+                if ad <= floor:
+                    probs.append(f"{where}: floating AD {ad} does not exceed {floor}")
+            nh = str(r["next_hop"])
+            if nh.startswith("Tunnel"):
+                if not any(i.name == nh for i in l3):
+                    probs.append(f"{where}: {nh} does not exist")
+                continue
+            ip = ipaddress.ip_address(nh)
+            if ip.version != net.version:
+                probs.append(f"{where}: next-hop family differs")
+            if nh in own:
+                probs.append(f"{where}: next hop is the router itself")
+            connected = any((i.ipv4 is not None and ip in i.ipv4.network) or (i.ipv6 is not None and ip in i.ipv6.network)
+                            for i in l3)
+            dhcp_link = any(i.ipv4_mode == "dhcp" and lab.subnet_of(ip) is not None for i in l3 if i.kind == "phys")
+            if not connected and not dhcp_link:
+                probs.append(f"{where}: next hop not on a connected subnet")
+            if not lab.owner_of(nh):
+                probs.append(f"{where}: no node owns the next hop")
+    return result(probs, info=[f"{n} static routes checked"])
+
+
+def acl_users(lab):
+    """[(acl key, node, where, direction)] for every ACL application."""
+    out = []
+    for i in lab.all_l3():
+        for direction, key in (("in", i.acl_in), ("out", i.acl_out)):
+            if key:
+                out.append((key, i.node, i.name, direction))
+    return out
+
+
+@gate("G24", "L2/L3", "ACL references resolve")
+def g_acl(lab):
+    probs = []
+    names = {a["name"]: k for k, a in lab.acls.items()}
+    for key, node, where, direction in acl_users(lab):
+        if key not in lab.acls:
+            probs.append(f"{node} {where}: unknown ACL {key}")
+        elif not lab.is_cisco(lab.node[node]):
+            probs.append(f"{node} {where}: ACL on a non-Cisco node")
+    for pname, p in lab.profiles["mgmt"].items():
+        if p and p.get("vty_acl") and (p["vty_acl"] not in names or lab.acls[names[p["vty_acl"]]]["type"] != "standard"):
+            probs.append(f"mgmt profile {pname}: VTY ACL {p['vty_acl']} missing or not standard")
+    for pname, p in lab.profiles["snmp"].items():
+        if p and (p["v2c_ro_acl"] not in names or lab.acls[names[p["v2c_ro_acl"]]]["type"] != "standard"):
+            probs.append(f"snmp profile {pname}: ACL {p['v2c_ro_acl']} missing or not standard")
+    nent = 0
+    for key, a in lab.acls.items():
+        if a["numbered"]:
+            num = int(a["name"])
+            ok = (1 <= num <= 99 or 1300 <= num <= 1999) if a["type"] == "standard" else (100 <= num <= 199 or 2000 <= num <= 2699)
+            if not ok:
+                probs.append(f"{key}: number {num} outside the {a['type']} range")
+        for e in a["entries"]:
+            nent += 1
+            tok = e.split()
+            if tok[0] not in ("permit", "deny", "remark"):
+                probs.append(f"{key}: bad entry '{e}'")
+                continue
+            if tok[0] == "remark":
+                continue
+            if a["type"] == "extended" and tok[1] not in ("ip", "tcp", "udp", "icmp", "esp", "ahp", "gre", "ospf"):
+                probs.append(f"{key}: extended entry without protocol '{e}'")
+            for k, t in enumerate(tok):
+                if t == "host" and k + 1 < len(tok):
+                    if not lab.owner_of(tok[k + 1]):
+                        probs.append(f"{key}: host {tok[k + 1]} is not an address in the lab")
+                if IPV4_RE.fullmatch(t) and k + 1 < len(tok) and IPV4_RE.fullmatch(tok[k + 1]) and tok[k - 1] != "host":
+                    addr, wild = ipaddress.ip_address(t), ipaddress.ip_address(tok[k + 1])
+                    if int(addr) & int(wild):
+                        probs.append(f"{key}: {t} {tok[k + 1]} has host bits under the wildcard")
+    per_node = {}
+    for key, node, _, _ in acl_users(lab):
+        per_node.setdefault(node, set()).add(key)
+    for n in lab.nodes:
+        pat = (n.get("nat") or {}).get("pat")
+        if pat:
+            per_node.setdefault(n["name"], set()).add(pat["acl"])
+    for node, keys in per_node.items():
+        dev = [lab.acls[k]["name"] for k in keys if k in lab.acls]
+        if len(dev) != len(set(dev)):
+            probs.append(f"{node}: two different ACLs share one device name")
+    return result(probs, info=[f"{len(lab.acls)} ACLs, {nent} entries, {len(acl_users(lab))} interface applications"])
+
+
+@gate("G25", "L2/L3", "NAT references resolve")
+def g_nat(lab):
+    probs = []
+    for n in lab.nodes:
+        nat = n.get("nat")
+        if not nat:
+            if any(i.nat for i in lab.l3_interfaces(n)):
+                probs.append(f"{n['name']}: NAT interface roles without NAT rules")
+            continue
+        l3 = lab.l3_interfaces(n)
+        inside = [i for i in l3 if i.nat == "inside"]
+        outside = [i for i in l3 if i.nat == "outside"]
+        if not inside or not outside:
+            probs.append(f"{n['name']}: needs both inside and outside interfaces")
+        pat = nat.get("pat")
+        if pat:
+            if pat["acl"] not in lab.acls or lab.acls[pat["acl"]]["type"] != "standard":
+                probs.append(f"{n['name']}: PAT ACL {pat['acl']} missing or not standard")
+            out_if = [i for i in outside if i.slot == pat["outside_slot"] and i.kind == "phys"]
+            if not out_if:
+                probs.append(f"{n['name']}: PAT outside slot {pat['outside_slot']} is not a NAT outside interface")
+        for st in nat.get("static", []) or []:
+            ins = ipaddress.ip_address(st["inside"])
+            if not any(i.ipv4 is not None and ins in i.ipv4.network for i in inside):
+                probs.append(f"{n['name']}: static NAT inside {ins} not behind an inside interface")
+            if not lab.owner_of(st["inside"]):
+                probs.append(f"{n['name']}: static NAT inside {ins} owned by no node")
+            glob = ipaddress.ip_address(st["outside"])
+            routed = False
+            for other in lab.nodes:
+                for r in other.get("static_routes", []):
+                    net = ipaddress.ip_network(r["prefix"])
+                    if net.prefixlen > 0 and glob in net and n["name"] in lab.owner_of(r["next_hop"]):
+                        routed = True
+            if not routed:
+                probs.append(f"{n['name']}: no provider route sends {glob} to this router")
+    return result(probs, info=[f"{sum(1 for n in lab.nodes if n.get('nat'))} NAT routers"])
+
+
+@gate("G26", "L2/L3", "AAA, syslog, SNMP, NTP and name-server references resolve")
+def g_aaa(lab):
+    probs = []
+    pr = lab.profiles
+    for name, p in pr["aaa"].items():
+        srv = p.get("server")
+        if srv:
+            if srv["node"] not in lab.node or srv["node"] not in lab.owner_of(srv["ipv4"]):
+                probs.append(f"aaa {name}: server {srv['ipv4']} is not {srv['node']}")
+        if p["method"] in ("tacacs+", "radius", "local+radius-wlan") and "local" not in p["login"]:
+            probs.append(f"aaa {name}: login list has no local fallback")
+    ncisco = 0
+    for n in lab.nodes:
+        if not lab.is_cisco(n):
+            continue
+        ncisco += 1
+        prof = n.get("profiles")
+        if not prof:
+            probs.append(f"{n['name']}: no profiles")
+            continue
+        for cat in ("aaa", "syslog", "snmp", "ntp", "mgmt"):
+            if prof.get(cat) not in pr[cat]:
+                probs.append(f"{n['name']}: {cat} profile {prof.get(cat)} unknown")
+        sl = pr["syslog"].get(prof["syslog"]) or {}
+        if sl.get("host") and "SYSLOG1" not in lab.owner_of(sl["host"]):
+            probs.append(f"{n['name']}: syslog host {sl['host']} is not SYSLOG1")
+        src = sl.get("source")
+        if src and src not in {i.name for i in lab.l3_interfaces(n)}:
+            probs.append(f"{n['name']}: syslog source {src} does not exist")
+        sn = pr["snmp"].get(prof["snmp"])
+        if sn and not lab.owner_of(sn["trap_host"]):
+            probs.append(f"{n['name']}: SNMP trap host {sn['trap_host']} owned by no node")
+        nt = pr["ntp"].get(prof["ntp"])
+        if nt and nt.get("server"):
+            owners = lab.owner_of(nt["server"])
+            if not any((lab.node[o].get("profiles") or {}).get("ntp") == "master" for o in owners):
+                probs.append(f"{n['name']}: NTP server {nt['server']} is not the NTP master")
+        mg = pr["mgmt"][prof["mgmt"]]
+        for ns in mg.get("name_servers", []):
+            if not lab.owner_of(ns):
+                probs.append(f"{n['name']}: name server {ns} owned by no node")
+    return result(probs, info=[f"{ncisco} Cisco devices with complete profiles; every login list ends in local"])
+
+
+@gate("G27", "L2/L3", "No outbound ACL on an IOL-to-IOL interface")
+def g_iolacl(lab):
+    probs, info = [], []
+    for key, node, where, direction in acl_users(lab):
+        i = next(x for x in lab.l3_interfaces(lab.node[node]) if x.name == where)
+        peers = set()
+        if i.slot is not None:
+            peers.add(lab.peer(node, i.slot)[0])
+        elif i.kind == "svi":
+            n = lab.node[node]
+            for itf in n.get("interfaces", []):
+                cfg = lab.l2cfg(n, itf["slot"])
+                if cfg and (cfg.get("access_vlan") == i.vlan or (cfg.get("mode") == "trunk" and i.vlan in trunk_set(lab, n, cfg))):
+                    peers.add(lab.peer(node, itf["slot"])[0])
+        iol_peer = any(p and lab.is_ios(lab.node[p]) for p in peers)
+        if direction == "out" and lab.is_ios(lab.node[node]) and iol_peer:
+            probs.append(f"{node} {where}: outbound ACL {key} toward IOL peer(s) {sorted(p for p in peers if p)}")
+        info.append(f"{node} {where} {direction} {lab.acls[key]['name']}")
+    return result(probs, info=[f"{len(info)} applications, all inbound: " + "; ".join(info)])
+
+
+@gate("G28", "L2/L3", "EtherChannel members, LACP modes and types match on both ends")
+def g_lacp(lab):
+    probs = []
+    n = 0
+    for node in lab.nodes:
+        for pc in node.get("port_channels", []):
+            n += 1
+            where = f"{node['name']} Port-channel{pc['id']}"
+            for s in pc["members"]:
+                itf = lab.iface(node, s)
+                if itf is None or itf.get("channel_group") != pc["id"]:
+                    probs.append(f"{where}: slot {s} lacks channel_group {pc['id']}")
+            peers = {lab.peer(node["name"], s) for s in pc["members"]}
+            pnodes = {p[0] for p in peers}
+            if len(pnodes) != 1:
+                probs.append(f"{where}: members go to {sorted(pnodes)}")
+                continue
+            pn = lab.node[pnodes.pop()]
+            pslots = sorted(p[1] for p in peers)
+            if pn.get("port_channels"):
+                groups = {lab.iface(pn, s).get("channel_group") for s in pslots}
+                if len(groups) != 1 or None in groups:
+                    probs.append(f"{where}: peer {pn['name']} members not in one port-channel")
+                    continue
+                ppc = lab.port_channel(pn, groups.pop())
+                if sorted(ppc["members"]) != pslots:
+                    probs.append(f"{where}: peer {pn['name']} Port-channel{ppc['id']} has other members")
+                if ppc["type"] != pc["type"]:
+                    probs.append(f"{where}: type {pc['type']} vs peer {ppc['type']}")
+                if pc["lacp"] == "passive" and ppc["lacp"] == "passive":
+                    probs.append(f"{where}: passive on both ends")
+                if pc["type"] == "l3":
+                    a, b = model.ip_if(pc["ipv4"]), model.ip_if(ppc["ipv4"])
+                    if a.network != b.network:
+                        probs.append(f"{where}: L3 addresses in different subnets")
+            elif pn.get("bonds"):
+                bond = next((b for b in pn["bonds"] if sorted(b["members"]) == pslots), None)
+                if bond is None or bond["mode"] != "802.3ad":
+                    probs.append(f"{where}: peer {pn['name']} bond is not 802.3ad on the same members")
+            else:
+                probs.append(f"{where}: peer {pn['name']} has no port-channel or bond")
+    return result(probs, info=[f"{n} port-channels consistent (CORE1/CORE2 Po1 L2, two L3 LACP pairs, DCSW1 Po10 to HV1 bond0)"])
+
+
+# =========================================================================== configs
+@gate("G29", "Configs", "No template leftovers; `end` present; Ansible syntax-check and ansible-lint clean")
+def g_configs(lab):
+    cfgs = sorted(ROOT.glob("configs/*/*.cfg"))
+    if not cfgs:
+        return result([], na=True, info=["no device configs yet: S2-1 renders configs/, S2-3 adds these checks"])
+    return result(["config checks are implemented in S2-3"])
+
+
+@gate("G30", "Configs", "yamllint clean (make lint)")
+def g_yamllint(lab):
+    dirs = [d for d in (".github", "ansible", "inventory", "cml", "configs", "services", "design") if (ROOT / d).exists()]
+    cmd = [sys.executable, "-m", "yamllint", "--strict", "-c", ".yamllint", *dirs]
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    out = (proc.stdout + proc.stderr).strip().splitlines()
+    return result(out[:20] if proc.returncode else [], info=[f"yamllint --strict on {' '.join(dirs)}: exit {proc.returncode}"])
+
+
+# =========================================================================== coverage
+def read_csv(name):
+    path = ROOT / "design" / name
+    if not path.is_file():
+        return None
+    return list(csv.DictReader(path.open(encoding="utf-8")))
+
+
+def split_ids(text):
+    return [t for t in re.split(r"[\s;,]+", text or "") if t]
+
+
+@gate("G31", "Coverage", "coverage-matrix.csv has all 52 leaf IDs, each with a hands-on task")
+def g_matrix(lab):
+    rows = read_csv("coverage-matrix.csv")
+    mods = read_csv("modules.csv")
+    if rows is None or mods is None:
+        return result(["design/coverage-matrix.csv or design/modules.csv missing"])
+    probs = []
+    ids = [r["leaf_id"] for r in rows]
+    if ids != lab.leaves:
+        missing = sorted(set(lab.leaves) - set(ids))
+        extra = sorted(set(ids) - set(lab.leaves))
+        probs.append(f"leaf IDs differ from the blueprint order; missing {missing}, extra {extra}")
+    mod_ids = {m["module_id"]: m for m in mods}
+    for r in rows:
+        if not r.get("hands_on_task", "").strip():
+            probs.append(f"{r['leaf_id']}: no hands-on task")
+        if r.get("practice_mode") not in PRACTICE_MODES:
+            probs.append(f"{r['leaf_id']}: practice mode '{r.get('practice_mode')}' not in {sorted(PRACTICE_MODES)}")
+        mlist = split_ids(r.get("modules"))
+        if not mlist:
+            probs.append(f"{r['leaf_id']}: no module")
+        for m in mlist:
+            if m not in mod_ids:
+                probs.append(f"{r['leaf_id']}: unknown module {m}")
+            elif r["leaf_id"] not in split_ids(mod_ids[m]["leaf_ids"]):
+                probs.append(f"{r['leaf_id']}: module {m} does not list this leaf")
+        for d in split_ids(r.get("devices")):
+            if d not in lab.node:
+                probs.append(f"{r['leaf_id']}: unknown device {d}")
+    for m in mods:
+        for leaf in split_ids(m["leaf_ids"]):
+            if leaf not in lab.leaf:
+                probs.append(f"module {m['module_id']}: unknown leaf {leaf}")
+        for d in split_ids(m.get("devices")):
+            if d not in lab.node:
+                probs.append(f"module {m['module_id']}: unknown device {d}")
+    return result(probs, info=[f"{len(rows)} leaf rows, {len(mods)} modules"])
+
+
+@gate("G32", "Coverage", "At least two tickets for each objective in the spec §9 ticket list")
+def g_tickets(lab):
+    rows = read_csv("ticket-themes.csv")
+    matrix = read_csv("coverage-matrix.csv") or []
+    if rows is None:
+        return result(["design/ticket-themes.csv missing"])
+    probs, info = [], []
+    ids = [r["ticket_id"] for r in rows]
+    if ids != [f"T{k:02d}" for k in range(1, 41)]:
+        probs.append("ticket IDs are not T01-T40 in order")
+    for r in rows:
+        k = int(r["ticket_id"][1:])
+        want = "L1" if k <= 20 else ("L2" if k <= 34 else "L3")
+        if r["level"] != want:
+            probs.append(f"{r['ticket_id']}: level {r['level']}, brief S4 plans {want}")
+        faults = int(r["faults"])
+        if (want == "L1" and faults != 1) or (want == "L2" and faults != 2) or (want == "L3" and faults < 3):
+            probs.append(f"{r['ticket_id']}: {faults} faults does not fit {want}")
+        for leaf in split_ids(r["leaf_ids"]):
+            if leaf not in lab.leaf:
+                probs.append(f"{r['ticket_id']}: unknown leaf {leaf}")
+        for d in split_ids(r["devices"]):
+            if d not in lab.node:
+                probs.append(f"{r['ticket_id']}: unknown device {d}")
+    for obj in lab.bp["ticket_min2"]:
+        hits = [r["ticket_id"] for r in rows if any(l == obj or l.startswith(obj + ".") for l in split_ids(r["leaf_ids"]))]
+        info.append(f"{obj}: {len(hits)} ({' '.join(hits)})")
+        if len(hits) < 2:
+            probs.append(f"objective {obj}: only {len(hits)} ticket(s)")
+    for m in matrix:
+        for t in split_ids(m.get("ticket_themes")):
+            if t not in ids:
+                probs.append(f"matrix {m['leaf_id']}: unknown ticket {t}")
+            else:
+                tl = split_ids(next(r for r in rows if r["ticket_id"] == t)["leaf_ids"])
+                if m["leaf_id"] not in tl:
+                    probs.append(f"matrix {m['leaf_id']}: ticket {t} does not list this leaf")
+    text = " ".join(r["title"] + " " + r["fault"] for r in rows).lower()
+    if "option 82" not in text and "option-82" not in text:
+        probs.append("no ticket covers the option-82 + DHCP snooping case (brief S4)")
+    return result(probs, info=info)
+
+
+@gate("G33", "Coverage", "Every leaf ID named by the inventory exists; every node names its leaf IDs")
+def g_leafrefs(lab):
+    probs = []
+    used = set()
+    for n in lab.nodes:
+        for leaf in n.get("leaf_ids", []):
+            used.add(leaf)
+            if leaf not in lab.leaf:
+                probs.append(f"{n['name']}: unknown leaf {leaf}")
+        if not n.get("leaf_ids") and lab.kind(n) != "plumbing":
+            probs.append(f"{n['name']}: no leaf IDs")
+    for name, p in lab.port_profiles.items():
+        for leaf in p.get("leaf_ids", []):
+            used.add(leaf)
+            if leaf not in lab.leaf:
+                probs.append(f"port profile {name}: unknown leaf {leaf}")
+    unused = [x for x in lab.leaves if x not in used]
+    return result(probs, info=[f"{len(used)} of 52 leaves served by lab nodes; not tied to a node (AI-Ops and concept): "
+                               f"{', '.join(unused) or 'none'}"])
+
+
+# =========================================================================== determinism
+def render_tmp(lab):
+    d = Path(tempfile.mkdtemp(prefix="design-"))
+    build.render_design(lab, d)
+    return d
+
+
+@gate("G34", "Determinism", "Two builds from inventory/lab.yml are byte-identical")
+def g_det(lab):
+    a, b = render_tmp(model.load()), render_tmp(model.load())
+    probs = [f"{f} differs between builds" for f in build.DESIGN_FILES
+             if (a / f).read_bytes() != (b / f).read_bytes()]
+    return result(probs, info=[f"{len(build.DESIGN_FILES)} generated design files compared"])
+
+
+@gate("G35", "Determinism", "A fresh build leaves no diff on generated paths")
+def g_fresh(lab):
+    a = render_tmp(model.load())
+    probs = []
+    for f in build.DESIGN_FILES:
+        committed = ROOT / "design" / f
+        if not committed.is_file():
+            probs.append(f"design/{f} missing: run make design")
+        elif committed.read_bytes() != (a / f).read_bytes():
+            probs.append(f"design/{f} is stale or hand-edited: run make design")
+    return result(probs, info=["design/ matches a fresh build"])
+
+
+# =========================================================================== hygiene
+def repo_files():
+    try:
+        out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True,
+                             text=True, check=True).stdout.split("\n")
+        files = [ROOT / f for f in out if f]
+    except (OSError, subprocess.CalledProcessError):
+        files = [p for p in ROOT.rglob("*") if p.is_file() and ".git" not in p.parts]
+    return sorted(f for f in files if f.is_file())
+
+
+def text_of(path):
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    if b"\0" in data[:4096]:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+TOKEN_PATTERNS = [
+    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("GitHub token", re.compile(r"\b(ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}")),
+    ("AWS key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
+    ("API key", re.compile(r"\bsk-[A-Za-z0-9]{24,}")),
+]
+
+
+@gate("G36", "Hygiene", "No real secrets: only the documented LabOnly- credential set")
+def g_secrets(lab):
+    probs = []
+    n = 0
+
+    def walk(d, path):
+        nonlocal n
+        if isinstance(d, dict):
+            for k, v in d.items():
+                if isinstance(v, str) and SECRET_KEYS.search(str(k)):
+                    n += 1
+                    if not v.startswith("LabOnly-"):
+                        probs.append(f"inventory {path}.{k}: secret does not use the LabOnly- prefix")
+                walk(v, f"{path}.{k}")
+        elif isinstance(d, list):
+            for idx, v in enumerate(d):
+                walk(v, f"{path}[{idx}]")
+    walk(lab.data["credentials"], "credentials")
+    others = {k: v for k, v in lab.data.items() if k != "credentials"}
+    walk(others, "lab")
+    for f in repo_files():
+        t = text_of(f)
+        if t is None:
+            continue
+        for label, rx in TOKEN_PATTERNS:
+            if rx.search(t):
+                probs.append(f"{f.relative_to(ROOT)}: looks like a {label}")
+    return result(probs, info=[f"{n} credential values, all LabOnly-; {len(repo_files())} files scanned for keys and tokens"])
+
+
+@gate("G37", "Hygiene", "No public addresses outside the documentation ranges (whole repository)")
+def g_public(lab):
+    probs = []
+    blocks = [ipaddress.ip_network(b) for s in lab.sites.values() for b in s["ipv4"] if ipaddress.ip_network(b).subnet_of(TEN)]
+    n = 0
+    for f in repo_files():
+        if f.suffix in (".svg",):
+            continue
+        if f.parent.name == "reports" and f.name.startswith("validation-stage"):
+            continue  # gate reports written by this script quote the findings of the previous run
+        t = text_of(f)
+        if t is None:
+            continue
+        for m in IPV4_RE.finditer(t):
+            try:
+                ip = ipaddress.ip_address(m.group(1))
+            except ValueError:
+                continue
+            if VERSION_CTX.search(t[max(0, m.start() - 24):m.start()]):
+                continue
+            n += 1
+            if ip.is_private and ip in TEN:
+                if not classify_v4(ip, blocks):
+                    probs.append(f"{f.relative_to(ROOT)}: {ip} is private but outside the lab plan")
+            elif not classify_v4(ip, blocks) and not ip.is_loopback and not ip.is_multicast:
+                probs.append(f"{f.relative_to(ROOT)}: {ip} outside the documentation ranges")
+    return result(probs, info=[f"{n} IPv4 literals in tracked files (version strings such as 'LibreOffice 24.2.7.2' skipped)"])
+
+
+@gate("G38", "Hygiene", "No third-party or Cisco files in the repository")
+def g_thirdparty(lab):
+    bad_ext = {".pkt", ".pka", ".pcap", ".pcapng", ".qcow2", ".iso", ".bin", ".img", ".ova", ".vmdk", ".image"}
+    probs = []
+    for f in repo_files():
+        rel = str(f.relative_to(ROOT))
+        if f.suffix.lower() in bad_ext or re.match(r".*200-301.*\.pdf$", rel, re.I) or f.name in ("REF-EXPORT.yaml", "node_definitions.json"):
+            probs.append(f"{rel}: must not be committed")
+    return result(probs, info=["no images, captures, Packet Tracer files, exam PDF or owner exports"])
+
+
+# =========================================================================== docs
+def node_regex(lab):
+    stems = sorted({re.sub(r"\d+$", "", n) for n in lab.node}, key=len, reverse=True)
+    return re.compile(r"(?<![\w-])((?:%s)\d+)(?![\w])" % "|".join(re.escape(s) for s in stems if s))
+
+
+@gate("G39", "Docs", "Every device and address shown in the design docs exists in the inventory")
+def g_docs(lab):
+    probs = []
+    known = set()
+    for i in lab.all_l3():
+        for ipi in (i.ipv4, i.ipv6):
+            if ipi is not None:
+                known.add(str(ipi.ip))
+    known |= {v[3] for v in lab.vips()}
+    known |= set(lab.nat_globals())
+    prefixes = set()
+    for s in lab.subnets:
+        for net in (s.net4, s.net6):
+            if net is not None:
+                prefixes.add(net)
+        for gw in (s.gw4, s.gw6):
+            if gw:
+                known.add(str(ipaddress.ip_address(gw)))
+    for site in lab.sites.values():
+        prefixes |= {ipaddress.ip_network(b) for b in site["ipv4"] + site["ipv6"]}
+    for n in lab.nodes:
+        for r in n.get("static_routes", []):
+            prefixes.add(ipaddress.ip_network(r["prefix"]))
+    prefixes |= {ipaddress.ip_network(x) for x in lab.data["oob"]["lab_routes_via_lab_nic"]}
+    prefixes |= {ipaddress.ip_network(z["network"]) for z in lab.data["dns"]["internal"]["reverse_zones"]}
+    for _, p, net, avail in dhcp_pools(lab):
+        known |= {str(x) for x in (min(avail), max(avail))} if avail else set()
+        for e in p.get("exclude", []):
+            a, b = model.parse_range(e)
+            known |= {str(a), str(b)}
+    for key, a in lab.acls.items():
+        for e in a["entries"]:
+            for t in e.split():
+                if IPV4_RE.fullmatch(t):
+                    known.add(t)
+    rx = node_regex(lab)
+    docs = [p for p in sorted((ROOT / "design").glob("*.md"))] + [ROOT / "HANDOFF.md"]
+    nref = 0
+    for path in docs:
+        t = text_of(path) or ""
+        for m in rx.finditer(t):
+            nref += 1
+            if m.group(1) not in lab.node:
+                probs.append(f"{path.relative_to(ROOT)}: unknown device {m.group(1)}")
+        for m in IPV4_RE.finditer(t):
+            ip = m.group(1)
+            if ip.startswith(("0.", "255.")):
+                continue
+            nref += 1
+            try:
+                ipaddress.ip_address(ip)
+            except ValueError:
+                probs.append(f"{path.relative_to(ROOT)}: {ip} is not a valid IPv4 address")
+                continue
+            if m.group(2):
+                try:
+                    net = ipaddress.ip_network(f"{ip}/{m.group(2)}", strict=False)
+                except ValueError:
+                    continue
+                if net not in prefixes and ip not in known:
+                    probs.append(f"{path.relative_to(ROOT)}: prefix {ip}/{m.group(2)} not in the plan")
+            elif ip not in known and not any(ipaddress.ip_network(f"{ip}/32").subnet_of(p) and p.network_address == ipaddress.ip_address(ip)
+                                             for p in prefixes if p.version == 4):
+                probs.append(f"{path.relative_to(ROOT)}: address {ip} not in the inventory")
+    return result(sorted(set(probs)), info=[f"{nref} device and address references in {len(docs)} documents; "
+                                            "command checks against configs start in Stage 2"])
+
+
+# =========================================================================== report
+def versions():
+    def pkg(name):
+        try:
+            return importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            return "not installed"
+    return [
+        ("Python", platform.python_version()),
+        ("PyYAML", pkg("PyYAML")),
+        ("Jinja2", pkg("Jinja2")),
+        ("yamllint", pkg("yamllint")),
+        ("ansible-core", pkg("ansible-core")),
+        ("ansible-lint", pkg("ansible-lint")),
+        ("ansible (bundles cisco.ios)", pkg("ansible")),
+    ]
+
+
+def run(stage):
+    lab = model.load()
+    out = []
+    for gid, area, title, fn in GATES:
+        try:
+            status, details = fn(lab)
+        except Exception as exc:  # a crashing gate is a failing gate
+            status, details = "FAIL", [f"gate crashed: {type(exc).__name__}: {exc}"]
+        out.append((gid, area, title, status, details))
+    return lab, out
+
+
+def write_report(path, stage, lab, results):
+    counts = {s: sum(1 for r in results if r[3] == s) for s in ("PASS", "FAIL", "PENDING", "N/A")}
+    t = lab.totals()
+    lines = [
+        f"# Validation report, Stage {stage}",
+        "",
+        f"Generated by `generator/validate.py --stage {stage}` on {datetime.date.today().isoformat()} "
+        f"from inventory/lab.yml v{lab.meta['inventory_version']}.",
+        "",
+        f"**Result: {counts['PASS']} PASS / {counts['FAIL']} FAIL / {counts['PENDING']} PENDING (REF-EXPORT.yaml) / "
+        f"{counts['N/A']} N/A (Stage 2).**",
+        "",
+        f"Totals: {t['nodes']} nodes, {t['counted']} counted (limit {lab.limits['counted_limit']}), "
+        f"{t['ram_mib']} MiB RAM (budget {lab.limits['ram_budget_mib']} MiB), {t['vcpus']} vCPU "
+        f"(host {lab.limits['host_vcpu']}, boot in 6 waves), {len(lab.links)} links.",
+        "",
+        "| ID | Area | Check | Result | Evidence |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for gid, area, title, status, details in results:
+        ev = "; ".join(details[:3]).replace("|", "\\|")
+        if len(details) > 3:
+            ev += f"; ... ({len(details)} lines, see below)"
+        lines.append(f"| {gid} | {area} | {title} | {status} | {ev} |")
+    lines += ["", "## Details", ""]
+    for gid, area, title, status, details in results:
+        if len(details) > 3 or status in ("FAIL", "PENDING"):
+            lines.append(f"### {gid} {title}: {status}")
+            lines.append("")
+            lines += [f"- {d}" for d in details]
+            lines.append("")
+    lines += ["## Tool versions", "", "| Tool | Version |", "| --- | --- |"]
+    lines += [f"| {k} | {v} |" for k, v in versions()]
+    lines += ["", "## Commands", "", "```text", "make deps", "make design", "make lint", "make determinism",
+              "make selftest   # injects known faults into a scratch copy; each must make its gate FAIL",
+              f"make validate   # python generator/validate.py --stage {stage} --report {path}", "```", ""]
+    Path(path).write_text("\n".join(lines), encoding="utf-8", newline="\n")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Spec §9 quality gates")
+    ap.add_argument("--stage", default="1")
+    ap.add_argument("--report", help="write the markdown report to this path")
+    ap.add_argument("--only", help="comma-separated gate IDs to run (for example G34,G35)")
+    args = ap.parse_args(argv)
+    if args.only:
+        keep = set(args.only.split(","))
+        GATES[:] = [g for g in GATES if g[0] in keep]
+    lab, results = run(args.stage)
+    width = max(len(r[2]) for r in results)
+    for gid, area, title, status, details in results:
+        print(f"{gid} {status:8} {title:{width}}")
+        if status == "FAIL":
+            for d in details[:15]:
+                print(f"      - {d}")
+    counts = {s: sum(1 for r in results if r[3] == s) for s in ("PASS", "FAIL", "PENDING", "N/A")}
+    print(f"\n{counts['PASS']} PASS / {counts['FAIL']} FAIL / {counts['PENDING']} PENDING / {counts['N/A']} N/A")
+    if args.report:
+        write_report(args.report, args.stage, lab, results)
+        print(f"report written to {args.report}")
+    return 1 if counts["FAIL"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

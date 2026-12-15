@@ -1,5 +1,5 @@
 ---
-# Stage 2 adds: make validate, ansible-lint, make determinism.
+# Stage 2 adds ansible-lint and the config gates.
 name: validate
 
 on:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  yamllint:
+  gates:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,3 +23,13 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: yamllint
         run: make lint
+      - name: Generated files are up to date
+        run: |
+          make design
+          git diff --exit-code -- design/
+      - name: Determinism
+        run: make determinism
+      - name: Gate self-test (injected faults must FAIL)
+        run: make selftest
+      - name: Spec §9 gates
+        run: make validate

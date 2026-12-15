@@ -1,0 +1,2013 @@
+---
+# inventory/lab.yml — the single source of truth (spec §8).
+# Stage 1 (S1-1) design. Stage 2 generates every device config and both CML
+# topology files from this file; design/*.csv, design/LLD.md and
+# design/topology.svg are generated from it by generator/design.py.
+# Never hand-edit generated files: change this file or the templates.
+#
+# Environment lock (D-101): schema version, node_definition IDs, interface
+# labels and the configuration format are copied from the owner's
+# REF-EXPORT.yaml (digest: design/ref-export-digest.yml; gates G01, G02, G09).
+# Values the export cannot give are CONFIRM-IN-CML; design/PENDING-REF-EXPORT.md
+# lists them with the way to close each one.
+
+meta:
+  name: ccna-v2-ent60
+  title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
+  inventory_version: "0.2.0"
+  stage: S1-1
+  company: "Example Corp (fictional)"
+  domain: corp.example
+  public_domain: example.net
+  dns_serial: 2026121401
+  timezone: UTC
+
+limits:
+  nodes_total: 60
+  counted_limit: 60          # COUNTED_LIMIT (spec §2): 60 since the owner's licence report of 2026-12-14 (D-129)
+  ram_budget_mib: 76800      # RAM_BUDGET 75 GB read as 75 x 1024 MiB (CML node RAM unit is MiB)
+  ram_budget_strict_mib: 75000
+  host_vcpu: 32
+  host_ram_gib: 94
+
+environment:
+  cml_version: "2.11"
+  ref_export: {file: REF-EXPORT.yaml, received: "2026-12-14", digest: design/ref-export-digest.yml}
+  topology_schema_version: "0.3.1"  # REF-EXPORT lab.version; the CML 2.11 release notes say 0.3.2 (conflict, REF-EXPORT wins: D-130)
+  topology_schema_version_release_notes: "0.3.2"
+  topology_schema_source: ref-export
+  config_format: "configuration is a list of {name, content} files"  # REF-EXPORT (empty lists) and every schema 0.3.1 sample (cml-community-s4e2)
+  image_definition_rule: "null = default image of the node definition, as in every REF-EXPORT node"
+  boot_priority_field: priority      # node key in REF-EXPORT (null there); D-133
+  boot_priority_rule: "priority = 70 - 10 x wave: wave 1 = 60 ... wave 6 = 10; a higher value starts first (expected, D-133)"
+  node_staging: {enabled: true, start_remaining: true, abort_on_failure: false}  # lab.node_staging; REF-EXPORT shows the default (enabled false)
+  mac_address_field: mac_address     # interface key in REF-EXPORT (null = CML assigns the MAC)
+  link_keys: [id, n1, n2, i1, i2, conditioning, label]  # REF-EXPORT has no links; keys from cml-community-s4e2 (schema 0.3.1)
+  wireless_link_representation: CONFIRM-IN-CML  # REF-EXPORT has no links and no AP-client association; see design/PENDING-REF-EXPORT.md
+  ios_xe_train_note: >-
+    Spec says IOS XE 17.x. The CML 2.11 FAQ lists IOL, IOL-L2 and CAT 8000V
+    as 26.02.01 (IOS XE 26 is the release train after 17.18). REF-EXPORT.yaml
+    uses the default image of each node definition and does not show its
+    version; Stage 2 reads it with "show version". Only commands documented for
+    both 17.x and 26.x are used (D-103).
+
+# Sources cited by id in platforms, features and DECISIONS.md.
+sources:
+  cml-rn-211: {url: "https://developer.cisco.com/docs/modeling-labs/cml-release-notes/", retrieved: "2026-12-13", note: "WebFetch stored copy"}
+  cml-faq: {url: "https://developer.cisco.com/docs/modeling-labs/faq/", retrieved: "2026-12-13", note: "Section 2 images, Section 3 third-party nodes and licence note, Section 8 nominal resources"}
+  cml-iol: {url: "https://developer.cisco.com/docs/modeling-labs/iol/", retrieved: "2026-12-13"}
+  cml-iol-l2: {url: "https://developer.cisco.com/docs/modeling-labs/iol-l2/", retrieved: "2026-12-13"}
+  cml-9800: {url: "https://developer.cisco.com/docs/modeling-labs/catalyst-9800-cl/", retrieved: "2026-12-13"}
+  cml-vm-images: {url: "https://developer.cisco.com/docs/modeling-labs/vm-images-for-cml-labs/", retrieved: "2026-12-13"}
+  cml-free: {url: "https://developer.cisco.com/docs/modeling-labs/cml-free/", retrieved: "2026-12-13"}
+  cml-containers: {url: "https://github.com/CiscoLearning/cml-docker-containers", retrieved: "2026-12-13", note: "node-definition templates and Dockerfiles, main branch"}
+  ref-export:
+    file: REF-EXPORT.yaml
+    retrieved: "2026-12-14"
+    note: owner's CML 2.11 export, sha256 748cbf6a1092..., 45 nodes of 42 node definitions, no links; digest in design/ref-export-digest.yml
+  eve2cml:
+    url: https://github.com/CiscoDevNet/eve2cml/blob/08c974540cdd33cf3f5f31c8154326ff84485eb1/README.md
+    retrieved: "2026-12-14"
+    note: 'section IOL interfaces: 16 IOL/IOL-L2 interfaces up to Ethernet3/3; IOSv Gi0/4 maps to IOL Ethernet1/0'
+  cml-community-s4e2:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s4e2/CCNA_Prep_2026_S4E2_-_Isolating_Faults_from_Layer_1_to_Layer_7_.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.1; ioll2-xe slots 4-5 = Ethernet1/0-1/1; ios_config.txt; alpine node.cfg; link keys
+  cml-community-s4e4:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s4e4/CCNA_Prep_2026_S4E4_Secure_Management.yaml
+    retrieved: "2026-12-14"
+    note: 'schema 0.3.1 with node_staging enabled: external_connector 10, routers and switches 9, hosts null; tacplus tac_plus.conf + boot.sh'
+  cml-community-hybrid:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/cml-free/hybrid-networking/hybrid-networking-cml-topology.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.0; ubuntu ens2-ens6 with user-data + network-config; server iosxe_config.txt; desktop node.cfg
+  cml-community-s1e4:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s1e4/CCNA_Prep_2024_S1E4_Static_Routing.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.2.2; external_connector configuration file default = NAT
+  cml-community-s3e2:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s3e2/CCNA_Prep_2025_S3E2_Fundamentals_of_ACLs.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.0; nginx boot.sh, environment, mounts
+  cml-community-s3e1:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s3e1/CCNA_Prep_S03E01_-_Layer_2_Security.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.0; dnsmasq dnsmasq.conf + boot.sh
+  cml-community-nd-cat9800:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/node-definitions/cisco/wireless/cat9800.yaml
+    retrieved: "2026-12-14"
+    note: 'community node definition with the same id cat9800 (not the CML 2.11 shipped file): iosxe_config.txt, 4 default interfaces'
+
+# Platform facts. RAM/vCPU are the CML nominal values (cml-faq Section 8)
+# unless a node overrides them with a reason; REF-EXPORT.yaml leaves ram and
+# cpus null (node definition defaults), so node_definitions.json would confirm them.
+# node_definition, interface labels and the configuration format come from
+# REF-EXPORT.yaml (D-130..D-132). interface_label.pattern placeholders:
+# s4 = slot div 4, m4 = slot mod 4, n0 = slot, n1 = slot + 1, n2 = slot + 2.
+# ref_export_slots = default interfaces shown in REF-EXPORT.yaml (labels checked
+# by G09); slots above it need extension_sources. config_files_status: sample =
+# seen in an official Cisco sample lab of the same node definition; expected =
+# documented elsewhere; none = no source yet (config_files is CONFIRM-IN-CML).
+platforms:
+  iol:
+    description: "IOL router (IOS XE, runs without a full VM)"
+    image_family: IOL
+    counted: true
+    kind: cisco
+    node_definition: iol-xe
+    image_definition: null   # REF-EXPORT: default image of the node definition
+    image_version: CONFIRM-IN-CML
+    image_version_expected: "26.02.01 (cml-faq); 17.18.02 on the CML 2.10 refplat"
+    config_files: [ios_config.txt]
+    config_files_status: sample
+    config_files_source: cml-community-s4e2
+    ram_mib: 1024
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 16
+    interface_label:
+      status: ref-export
+      pattern: "Ethernet{s4}/{m4}"
+      ref_export_slots: 4
+      extension_sources: [cml-iol, eve2cml]
+      loopback: Loopback0
+      note: REF-EXPORT shows Ethernet0/0-0/3; slots 4-15 continue as Ethernet1/0-3/3 (16 interfaces)
+  iol-l2:
+    description: "IOL-L2 switch (IOS XE, L2 with some L3)"
+    image_family: IOL-L2
+    counted: true
+    kind: cisco
+    node_definition: ioll2-xe
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    image_version_expected: "26.02.01 (cml-faq); 17.18.02 on the CML 2.10 refplat"
+    config_files: [ios_config.txt]
+    config_files_status: sample
+    config_files_source: cml-community-s4e2
+    ram_mib: 1024
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 16
+    interface_label:
+      status: ref-export
+      pattern: "Ethernet{s4}/{m4}"
+      ref_export_slots: 4
+      extension_sources: [cml-iol-l2, cml-community-s4e2, eve2cml]
+      loopback: Loopback0
+      note: REF-EXPORT shows Ethernet0/0-0/3; the official S4E2 lab uses slots 4-5 as Ethernet1/0-1/1
+  cat9800cl:
+    description: "Catalyst 9800-CL wireless controller (wireless beta in CML 2.11)"
+    image_family: CAT9800-CL
+    counted: true
+    kind: cisco
+    node_definition: cat9800
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    image_version_expected: "26.02.01 on refplat-20261113-wireless.iso (cml-faq)"
+    config_files: [iosxe_config.txt]
+    config_files_status: expected
+    config_files_source: cml-community-nd-cat9800
+    ram_mib: 6144
+    vcpus: 2
+    resource_source: cml-faq
+    max_interfaces: 4        # REF-EXPORT default count (was 3 from the CML page); the design uses one
+    interface_label:
+      status: ref-export
+      pattern: "GigabitEthernet{n1}"
+      ref_export_slots: 4
+      extension_sources: []
+      loopback: Loopback0
+  wireless-ap:
+    description: "Wireless AP node (Ubuntu 24.04 with host AP, beta); the vAP image runs on this node type"
+    image_family: WIRELESS-AP
+    counted: true            # spec §2 counts Wireless AP; cml-faq Section 3 lists it as a third-party node that does not count (D-105)
+    kind: linux
+    node_definition: wireless-ap
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: CONFIRM-IN-CML
+    config_files_status: none
+    ram_mib: 2048
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 2
+    interface_label: {status: ref-export, pattern: "ens{n2}", ref_export_slots: 1, extension_sources: []}
+  wireless-client:
+    description: "Wireless Client node (Ubuntu 24.04 with wpa_supplicant, beta)"
+    image_family: WIRELESS-CLIENT
+    counted: false
+    kind: linux
+    node_definition: wireless-client
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: CONFIRM-IN-CML
+    config_files_status: none
+    ram_mib: 2048
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 1
+    interface_label: {status: ref-export, pattern: "ens{n2}", ref_export_slots: 1, extension_sources: []}
+  ubuntu:
+    description: "Ubuntu 24.04 LTS VM with cloud-init"
+    image_family: UBUNTU
+    counted: false
+    kind: linux
+    node_definition: ubuntu
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [user-data, network-config]
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
+    ram_mib: 2048
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 8
+    interface_label: {status: ref-export, pattern: "ens{n2}", ref_export_slots: 1, extension_sources: [cml-community-hybrid]}
+  alpine:
+    description: "Alpine Linux host with network troubleshooting tools"
+    image_family: ALPINE
+    counted: false
+    kind: linux
+    node_definition: alpine
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [node.cfg]
+    config_files_status: sample
+    config_files_source: cml-community-s4e2
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 4
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
+  desktop:
+    description: "Desktop (Alpine with Xfce, VNC console)"
+    image_family: DESKTOP
+    counted: false
+    kind: linux
+    node_definition: desktop
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [node.cfg]
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 2
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
+  server:
+    description: "Server (Tiny Core Linux, minimal host)"
+    image_family: SERVER
+    counted: false
+    kind: linux
+    node_definition: server
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [iosxe_config.txt]   # the file name the official samples use for this Tiny Core node
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
+    ram_mib: 128
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 2
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
+  kali:
+    description: "Kali Linux Xfce desktop (validation host only)"
+    image_family: KALI
+    available: false         # not in the owner's REF-EXPORT.yaml of 2026-12-14: ROGUE1 uses the spec §6 fallback alpine (D-131)
+    counted: false           # cml-faq Section 3: third-party VMs, incl. Kali, do not count outside CML-Free
+    licence_unconfirmed: true  # spec §2: Kali counting is undocumented (D-106)
+    kind: linux
+    node_definition: null
+    ram_mib: 4096            # placeholder from D-106; no node uses this platform while it is unavailable
+    vcpus: 2
+    resource_source: assumption
+    max_interfaces: 2
+    interface_label: {status: not-in-ref-export, pattern: null, ref_export_slots: 0, extension_sources: []}
+  wan-emulator:
+    description: "WAN Emulator (Alpine with WanEM), transparent link conditioning"
+    image_family: WAN-EMULATOR
+    counted: false
+    kind: linux
+    node_definition: wan_emulator
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: CONFIRM-IN-CML
+    config_files_status: none
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 2
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 2, extension_sources: []}
+  ext-connector:
+    description: "External Connector (NAT mode) for OOB package egress"
+    image_family: EXTERNAL-CONNECTOR
+    counted: false
+    kind: plumbing
+    node_definition: external_connector
+    config_files: [default]  # content NAT selects NAT mode (cml-community-s1e4)
+    config_files_status: expected
+    config_files_source: cml-community-s1e4
+    ram_mib: 0
+    vcpus: 0
+    resource_source: cml-faq
+    max_interfaces: 1
+    interface_label: {status: ref-export, pattern: port, ref_export_slots: 1, extension_sources: []}
+  unmanaged-switch:
+    description: "Unmanaged Switch for the OOB segment"
+    image_family: UNMANAGED-SWITCH
+    counted: false
+    kind: plumbing
+    node_definition: unmanaged_switch
+    config_files: []
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
+    ram_mib: 0
+    vcpus: 0
+    resource_source: cml-faq
+    max_interfaces: 8
+    interface_label: {status: ref-export, pattern: "port{n0}", ref_export_slots: 8, extension_sources: []}
+  ctr-tacplus:
+    description: "Tacacs+ container (tac_plus F4.0.4.32)"
+    image_family: CONTAINER
+    counted: false           # container counting is undocumented for paid editions (D-104); no constraint with COUNTED_LIMIT 60 (D-129)
+    licence_unconfirmed: true
+    kind: container
+    node_definition: tacplus
+    image_definition: null
+    config_files: [tac_plus.conf, boot.sh]
+    config_files_status: sample
+    config_files_source: cml-community-s4e4
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 4
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
+    fallback_platform: ubuntu
+    fallback_ram_mib: 1536   # spec §5 fallback (image missing or unstable): Ubuntu sized for one small service; all nine stay inside RAM_BUDGET (G10)
+  ctr-radius:
+    description: "FreeRADIUS container (3.2.7)"
+    image_family: CONTAINER
+    counted: false
+    licence_unconfirmed: true
+    kind: container
+    node_definition: radius
+    image_definition: null
+    config_files: [boot.sh, radiusd.conf, users]
+    config_files_status: expected
+    config_files_source: cml-containers
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 4
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
+    fallback_platform: ubuntu
+    fallback_ram_mib: 1536
+  ctr-syslog:
+    description: "Syslog NG container (4.8.1)"
+    image_family: CONTAINER
+    counted: false
+    licence_unconfirmed: true
+    kind: container
+    node_definition: syslog
+    image_definition: null
+    config_files: [boot.sh, syslog-ng.conf]
+    config_files_status: expected
+    config_files_source: cml-containers
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 4
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
+    fallback_platform: ubuntu
+    fallback_ram_mib: 1536
+  ctr-nettools:
+    description: "Net-Tools container (snmp client tools, dnsutils, nmap, termshark)"
+    image_family: CONTAINER
+    counted: false
+    licence_unconfirmed: true
+    kind: container
+    node_definition: net-tools
+    image_definition: null
+    config_files: [boot.sh]
+    config_files_status: expected
+    config_files_source: cml-containers
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 4
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
+    fallback_platform: ubuntu
+    fallback_ram_mib: 1536
+  ctr-dnsmasq:
+    description: "Dnsmasq container (DNS and DHCP, 2.91)"
+    image_family: CONTAINER
+    counted: false
+    licence_unconfirmed: true
+    kind: container
+    node_definition: dnsmasq
+    image_definition: null
+    config_files: [dnsmasq.conf, boot.sh]   # records go into dnsmasq.conf (host-record); a separate hosts file is not needed
+    config_files_status: sample
+    config_files_source: cml-community-s3e1
+    ram_mib: 512
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 4
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
+    fallback_platform: ubuntu
+    fallback_ram_mib: 1536
+  ctr-nginx:
+    description: "Nginx container (1.31.8)"
+    image_family: CONTAINER
+    counted: false
+    licence_unconfirmed: true
+    kind: container
+    node_definition: nginx
+    image_definition: null
+    config_files: [boot.sh, environment, mounts]
+    config_files_status: sample
+    config_files_source: cml-community-s3e2
+    ram_mib: 256
+    vcpus: 1
+    resource_source: cml-faq
+    max_interfaces: 4
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
+    fallback_platform: ubuntu
+    fallback_ram_mib: 1536
+
+sites:
+  # Address blocks per site. Every subnet must sit inside one block of its site (validate.py).
+  - {id: HQ, name: "Headquarters", ipv4: [10.10.0.0/16], ipv6: ["2001:db8:10::/48"]}
+  - {id: BR1, name: "Branch-1 (dynamic routing, dual routers)", ipv4: [10.21.0.0/16], ipv6: ["2001:db8:21::/48"]}
+  - {id: BR2, name: "Branch-2 (static routing only)", ipv4: [10.22.0.0/16], ipv6: ["2001:db8:22::/48"]}
+  - {id: SOHO, name: "Teleworker small office (IPsec to HQ)", ipv4: [10.23.0.0/16], ipv6: []}
+  - {id: INFRA, name: "Loopbacks and transit links", ipv4: [10.0.0.0/24, 10.255.0.0/16], ipv6: ["2001:db8:0:1::/64", "2001:db8:255::/48"]}
+  - {id: INTERNET, name: "Providers and Internet (documentation ranges only)", ipv4: [192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24], ipv6: ["2001:db8:a1::/48", "2001:db8:f::/48"]}
+  - {id: OOB, name: "Out-of-band package egress (CML NAT, outside the lab plan)", ipv4: [], ipv6: []}
+
+vlans:
+  - {id: 10, name: USERS, purpose: "Wired users (desktops, PC behind phone)"}
+  - {id: 20, name: VOICE, purpose: "IP phones (voice VLAN)"}
+  - {id: 30, name: PRINT-IOT, purpose: "Printers and IoT appliances (static addresses)"}
+  - {id: 40, name: GUEST, purpose: "Wired guests (external DHCP, Internet only)"}
+  - {id: 50, name: SERVERS, purpose: "Server farm behind DCSW1 (routed on DCSW1)"}
+  - {id: 60, name: WLAN-CORP, purpose: "Corporate wireless clients"}
+  - {id: 70, name: WLAN-GUEST, purpose: "Guest wireless clients (Internet only)"}
+  - {id: 99, name: MGMT, purpose: "Management: switch SVIs, WLC, APs, ADMIN1, NMS1"}
+  - {id: 900, name: OSPF-TRANSIT, purpose: "OSPF broadcast segment EDGE1, EDGE2, CORE1, CORE2"}
+  - {id: 998, name: PARKING, purpose: "Unused ports (shut down)"}
+  - {id: 999, name: NATIVE, purpose: "Unused native VLAN on every trunk"}
+
+# Every IPv4/IPv6 subnet in the lab. No two may overlap (validate.py).
+# ospf = the routing intent of the segment: loopback, passive, point-to-point,
+# broadcast or none. validate.py checks every interface against it.
+subnets:
+  - {id: lo, site: INFRA, ipv4: 10.0.0.0/24, ipv6: "2001:db8:0:1::/64", ospf: loopback, purpose: "Loopback0 /32 and /128 (= OSPF router IDs)"}
+  - {id: hq-v10, site: HQ, vlan: 10, ipv4: 10.10.10.0/24, ipv6: "2001:db8:10:10::/64", gw4: 10.10.10.1, gw6: "fe80::1", slaac: true, ospf: passive, purpose: "USERS (SLAAC + modified EUI-64 hosts)"}
+  - {id: hq-v20, site: HQ, vlan: 20, ipv4: 10.10.20.0/24, gw4: 10.10.20.1, ospf: passive, purpose: VOICE}
+  - {id: hq-v30, site: HQ, vlan: 30, ipv4: 10.10.30.0/24, gw4: 10.10.30.1, ospf: passive, purpose: PRINT-IOT}
+  - {id: hq-v40, site: HQ, vlan: 40, ipv4: 10.10.40.0/24, gw4: 10.10.40.1, ospf: passive, purpose: GUEST}
+  - {id: hq-v50, site: HQ, vlan: 50, ipv4: 10.10.50.0/24, ipv6: "2001:db8:10:50::/64", gw4: 10.10.50.1, gw6: "fe80::1", ospf: passive, purpose: SERVERS}
+  - {id: hq-v60, site: HQ, vlan: 60, ipv4: 10.10.60.0/24, gw4: 10.10.60.1, ospf: passive, purpose: WLAN-CORP}
+  - {id: hq-v70, site: HQ, vlan: 70, ipv4: 10.10.70.0/24, gw4: 10.10.70.1, ospf: passive, purpose: WLAN-GUEST}
+  - {id: hq-v99, site: HQ, vlan: 99, ipv4: 10.10.99.0/24, gw4: 10.10.99.1, ospf: passive, purpose: MGMT}
+  - {id: hq-dmz, site: HQ, ipv4: 10.10.100.0/24, ipv6: "2001:db8:10:100::/64", gw4: 10.10.100.1, gw6: "fe80::1", ospf: passive, purpose: "DMZ (routed segment on EDGE1, not a VLAN)"}
+  - {id: hq-v900, site: INFRA, vlan: 900, ipv4: 10.255.90.0/29, ipv6: "2001:db8:255:900::/64", ospf: broadcast, purpose: "OSPF broadcast transit (VLAN 900)"}
+  - {id: br1-v10, site: BR1, vlan: 10, ipv4: 10.21.10.0/24, ipv6: "2001:db8:21:10::/64", gw4: 10.21.10.1, gw6: "fe80::1", slaac: true, ospf: passive, purpose: USERS}
+  - {id: br1-v20, site: BR1, vlan: 20, ipv4: 10.21.20.0/24, gw4: 10.21.20.1, ospf: passive, purpose: VOICE}
+  - {id: br1-v99, site: BR1, vlan: 99, ipv4: 10.21.99.0/24, ipv6: "2001:db8:21:99::/64", gw4: 10.21.99.1, ospf: broadcast, purpose: "MGMT and OSPF broadcast segment between BR1-R1 and BR1-R2"}
+  - {id: br2-v10, site: BR2, vlan: 10, ipv4: 10.22.10.0/24, ipv6: "2001:db8:22:10::/64", gw4: 10.22.10.1, gw6: "fe80::1", slaac: true, ospf: none, purpose: "USERS (router EUI-64 address)"}
+  - {id: br2-v30, site: BR2, vlan: 30, ipv4: 10.22.30.0/24, gw4: 10.22.30.1, ospf: none, purpose: PRINT-IOT}
+  - {id: br2-v99, site: BR2, vlan: 99, ipv4: 10.22.99.0/24, gw4: 10.22.99.1, ospf: none, purpose: MGMT}
+  - {id: soho-lan, site: SOHO, ipv4: 10.23.10.0/24, gw4: 10.23.10.1, ospf: none, purpose: "SOHO LAN behind SOHO1"}
+  - {id: t1, site: INFRA, ipv4: 10.255.1.0/30, ipv6: "2001:db8:255:1::a/127", ospf: point-to-point, purpose: "EDGE1 - BR1-R1 (OSPF point-to-point)"}
+  - {id: t2, site: INFRA, ipv4: 10.255.2.0/30, ipv6: "2001:db8:255:2::a/127", ospf: point-to-point, purpose: "EDGE2 - BR1-R2 through WAN-EMU1 (OSPF point-to-point)"}
+  - {id: t3, site: INFRA, ipv4: 10.255.3.0/30, ipv6: "2001:db8:255:3::a/127", ospf: point-to-point, purpose: "CORE1 Po2 - DCSW1 Po1 (L3 LACP, OSPF point-to-point)"}
+  - {id: t4, site: INFRA, ipv4: 10.255.4.0/30, ipv6: "2001:db8:255:4::a/127", ospf: point-to-point, purpose: "CORE2 Po2 - DCSW1 Po2 (L3 LACP, OSPF point-to-point)"}
+  - {id: t5, site: INFRA, ipv4: 10.255.5.0/31, ipv6: "2001:db8:255:5::a/127", ospf: none, purpose: "EDGE2 - BR2-R1 private WAN (/31, static routing)"}
+  - {id: t6, site: INFRA, ipv4: 10.255.6.0/30, ospf: none, purpose: "Tunnel0 EDGE2 - SOHO1 (IPsec static VTI)"}
+  - {id: p-isp1-edge1, site: INTERNET, ipv4: 198.51.100.0/30, ipv6: "2001:db8:a1:1::a/127", ospf: none, purpose: "ISP1 - EDGE1"}
+  - {id: p-hq-public, site: INTERNET, ipv4: 198.51.100.64/27, ospf: none, purpose: "HQ public block, routed by ISP1 to EDGE1 (static NAT)"}
+  - {id: p-isp1-lo, site: INTERNET, ipv4: 198.51.100.254/32, ospf: none, purpose: "ISP1 Loopback0"}
+  - {id: p-isp2-edge2, site: INTERNET, ipv4: 192.0.2.0/30, ospf: none, purpose: "ISP2 - EDGE2"}
+  - {id: p-isp2-br2r1, site: INTERNET, ipv4: 192.0.2.8/29, gw4: 192.0.2.9, ospf: none, purpose: "ISP2 - BR2-R1 (BR2-R1 is a DHCP client)"}
+  - {id: p-isp2-lo, site: INTERNET, ipv4: 192.0.2.254/32, ospf: none, purpose: "ISP2 Loopback0"}
+  - {id: p-inet-isp1, site: INTERNET, ipv4: 203.0.113.0/30, ipv6: "2001:db8:f:1::a/127", ospf: none, purpose: "INET - ISP1"}
+  - {id: p-inet-isp2, site: INTERNET, ipv4: 203.0.113.4/30, ospf: none, purpose: "INET - ISP2"}
+  - {id: p-pubdns, site: INTERNET, ipv4: 203.0.113.32/27, ipv6: "2001:db8:f:53::/64", gw4: 203.0.113.33, gw6: "fe80::1", ospf: none, purpose: "Public DNS segment (PUB-DNS)"}
+  - {id: p-pubweb, site: INTERNET, ipv4: 203.0.113.64/27, ipv6: "2001:db8:f:80::/64", gw4: 203.0.113.65, gw6: "fe80::1", ospf: none, purpose: "Public web segment (PUB-WEB)"}
+  - {id: p-inet-soho1, site: INTERNET, ipv4: 203.0.113.96/30, ospf: none, purpose: "INET - SOHO1 broadband"}
+  - {id: p-inet-lo, site: INTERNET, ipv4: 203.0.113.254/32, ospf: none, purpose: "INET Loopback0"}
+
+# Lab-only credential set (spec §6). Documented on purpose; never reuse these
+# values anywhere else. validate.py flags any other secret-looking value.
+credentials:
+  notice: "LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment."
+  local_admin: {username: labadmin, password: "LabOnly-Admin-2027", privilege: 15}
+  enable_secret: "LabOnly-Enable-2027"
+  tacacs_key: "LabOnly-TacKey-2027"
+  radius_key: "LabOnly-RadKey-2027"
+  aaa_users:
+    - {username: netadmin, password: "LabOnly-NetAdmin-2027", privilege: 15}
+    - {username: netoper, password: "LabOnly-NetOper-2027", privilege: 1}
+  snmp_v2c_ro: "LabOnly-RO-2027"
+  snmp_v3: {user: nmsadmin, group: NETOPS, auth: sha, auth_password: "LabOnly-Auth-2027", priv: aes128, priv_password: "LabOnly-Priv-2027"}
+  ipsec_psk: "LabOnly-IKEv2-PSK-2027"
+  wlan_psk_guest: "LabOnly-GuestWiFi-2027"
+  wlan_psk_ap2_corp: "LabOnly-CorpWiFi-2027"
+  wlan_8021x_user: {username: wifi-user1, password: "LabOnly-WiFiUser-2027"}
+  linux_user: {username: labadmin, password: "LabOnly-Admin-2027"}
+
+profiles:
+  aaa:
+    hq-tacacs:
+      method: tacacs+
+      server: {name: TACACS1, node: TACACS1, ipv4: 10.10.50.49, port: 49}
+      group: TACGRP
+      login: "group TACGRP local"
+      exec_authorization: "group TACGRP local if-authenticated"
+      accounting: ["exec start-stop group TACGRP", "commands 15 start-stop group TACGRP"]
+      console: "local (method list CONSOLE)"
+    branch-radius:
+      method: radius
+      server: {name: RADIUS1, node: RADIUS1, ipv4: 10.10.50.18, auth_port: 1812, acct_port: 1813}
+      group: RADGRP
+      login: "group RADGRP local"
+      exec_authorization: "group RADGRP local if-authenticated"
+      accounting: ["exec start-stop group RADGRP"]
+      console: "local (method list CONSOLE)"
+    local-aaa:
+      method: local
+      login: "local"
+      exec_authorization: "local"
+      accounting: []
+      console: "local"
+    legacy-local:
+      method: legacy
+      login: "login local on lines (no aaa new-model)"
+      exec_authorization: null
+      accounting: []
+      console: "login local"
+    wlc-local-radius:
+      method: local+radius-wlan
+      server: {name: RADIUS1, node: RADIUS1, ipv4: 10.10.50.18, auth_port: 1812, acct_port: 1813}
+      login: "local (device admin); RADIUS1 for WLAN 802.1X only"
+      exec_authorization: "local"
+      accounting: []
+      console: "local"
+  syslog:
+    hq-router: {host: 10.10.50.51, facility: local6, trap: informational, buffered: informational, console: warnings, source: Loopback0}
+    hq-l3switch: {host: 10.10.50.51, facility: local7, trap: informational, buffered: informational, console: warnings, source: Loopback0}
+    hq-access: {host: 10.10.50.51, facility: local7, trap: notifications, buffered: informational, console: warnings, source: Vlan99}
+    branch-router: {host: 10.10.50.51, facility: local5, trap: informational, buffered: informational, console: warnings, source: Loopback0}
+    branch-switch: {host: 10.10.50.51, facility: local5, trap: notifications, buffered: informational, console: warnings, source: Vlan99}
+    soho: {host: 10.10.50.51, facility: local4, trap: informational, buffered: informational, console: warnings, source: Loopback0}
+    wlc: {host: 10.10.50.51, facility: local3, trap: notifications, buffered: informational, console: warnings, source: Vlan99}
+    provider: {host: null, facility: null, trap: null, buffered: informational, console: warnings, source: null}
+  snmp:
+    company: {v2c_ro_acl: "20", v3_group: NETOPS, v3_level: priv, trap_host: 10.10.99.161, traps: [snmp, config], location_from_site: true}
+    none: null
+  ntp:                       # NTP is beyond v2.0: plumbing for consistent log timestamps
+    master: {mode: master, stratum: 3}
+    client: {mode: client, server: 10.0.0.1}
+    none: null
+  mgmt:
+    company:
+      domain: corp.example
+      name_servers: [10.10.50.53, 10.10.50.54]
+      ssh_version: 2
+      rsa_modulus: 2048
+      vty_acl: '10'
+      vty_transport: ssh
+      exec_timeout_min: 15
+      banner: LAB-ONLY device of Example Corp (fictional). Authorized lab users only.
+    provider: {domain: null, name_servers: [], ssh_version: 2, rsa_modulus: 2048, vty_acl: null, vty_transport: ssh, exec_timeout_min: 15, banner: "LAB-ONLY simulated provider router."}
+
+# Edge and uplink port profiles (spec §6 switching intents). Interfaces
+# reference a profile and may override allowed_vlans or access_vlan.
+port_profiles:
+  pp-desktop:
+    leaf_ids: ["2.2.a", "2.5.c", "2.5.d", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
+    mode: access
+    access_vlan: 10
+    portfast: true
+    bpduguard: true
+    port_security: {max: 2, violation: restrict, sticky: false}
+    storm_control: {broadcast_level: "1.00", action: trap}
+    dhcp_snooping_rate: 15
+    ra_guard: HOST-PORTS
+  pp-phone:
+    leaf_ids: ["2.2.c", "2.5.c", "4.7.e"]
+    mode: access
+    access_vlan: 10
+    voice_vlan: 20
+    portfast: true
+    bpduguard: true
+    port_security: {max: 3, violation: restrict, sticky: false}
+    storm_control: {broadcast_level: "1.00", action: trap}
+    dhcp_snooping_rate: 15
+    ra_guard: HOST-PORTS
+  pp-printer-iot:
+    leaf_ids: ["2.2.a", "4.7.e"]
+    mode: access
+    access_vlan: 30
+    portfast: true
+    bpduguard: true
+    port_security: {max: 1, violation: shutdown, sticky: true}
+    storm_control: {broadcast_level: "1.00", action: trap}
+    dhcp_snooping_rate: 15
+    ra_guard: HOST-PORTS
+  pp-guest:
+    leaf_ids: ["2.2.a", "4.7.e"]
+    mode: access
+    access_vlan: 40
+    portfast: true
+    bpduguard: true
+    port_security: {max: 1, violation: restrict, sticky: false}
+    storm_control: {broadcast_level: "1.00", action: trap}
+    dhcp_snooping_rate: 10
+    ra_guard: HOST-PORTS
+  pp-mgmt-host:
+    leaf_ids: ["2.2.a"]
+    mode: access
+    access_vlan: 99
+    portfast: true
+    bpduguard: true
+    port_security: {max: 1, violation: restrict, sticky: false}
+    storm_control: {broadcast_level: "1.00", action: trap}
+    dhcp_snooping_rate: 15
+    ra_guard: HOST-PORTS
+  pp-ap-local:
+    leaf_ids: ["2.2.b"]
+    mode: access
+    access_vlan: 99
+    portfast: true
+    bpduguard: true
+    port_security: {max: 1, violation: restrict, sticky: false}
+    storm_control: {broadcast_level: "1.00", action: trap}
+    dhcp_snooping_rate: 15
+    ra_guard: HOST-PORTS
+  pp-ap-standalone:
+    leaf_ids: ["2.2.b", "2.1.b"]
+    mode: trunk
+    native_vlan: 999
+    allowed_vlans: [60, 70, 99, 999]
+    portfast_trunk: true
+    bpduguard: true
+    storm_control: {broadcast_level: "5.00", action: trap}
+    dhcp_snooping_rate: 50
+    nonegotiate: true
+  pp-appliance-trunk:
+    leaf_ids: ["2.2.e", "2.1.b"]
+    mode: trunk
+    native_vlan: 999
+    allowed_vlans: [60, 70, 99, 999]
+    portfast_trunk: true
+    bpduguard: true
+    nonegotiate: true
+  pp-hypervisor-lacp:
+    leaf_ids: ["2.2.d", "2.1.c", "2.1.b"]
+    mode: trunk
+    native_vlan: 999
+    allowed_vlans: [50, 999]
+    portfast_trunk: true
+    bpduguard: true
+    nonegotiate: true
+  pp-server:
+    leaf_ids: ["2.2.a"]
+    mode: access
+    access_vlan: 50
+    portfast: true
+    bpduguard: true
+  pp-router-vlan900:
+    leaf_ids: ["2.1.a", "3.3.c"]
+    mode: access
+    access_vlan: 900
+    portfast: true
+    bpduguard: true
+  pp-uplink:
+    leaf_ids: ["2.1.b", "2.5.d", "4.7.a", "4.7.b"]
+    mode: trunk
+    native_vlan: 999
+    nonegotiate: true
+    loopguard: true
+    dhcp_snooping_trust: true
+    dai_trust: true
+    ra_guard: ROUTER-UPLINKS
+  pp-downlink:
+    leaf_ids: ["2.1.b", "2.5.d"]
+    mode: trunk
+    native_vlan: 999
+    nonegotiate: true
+    rootguard: true
+  pp-interswitch:
+    leaf_ids: ["2.1.b", "2.1.c", "2.5.d"]
+    mode: trunk
+    native_vlan: 999
+    allowed_vlans: [10, 20, 30, 40, 60, 70, 99, 900, 999]
+    nonegotiate: true
+    loopguard: true
+  pp-router-trunk:
+    leaf_ids: ["2.1.b", "4.7.a"]
+    mode: trunk
+    native_vlan: 999
+    nonegotiate: true
+    dhcp_snooping_trust: true
+    dai_trust: true
+    ra_guard: ROUTER-UPLINKS
+
+acls:
+  ACL10-VTY:
+    name: "10"
+    type: standard
+    numbered: true
+    purpose: "VTY access: MGMT VLAN (incl. ADMIN1 and NMS1) and ANSIBLE1"
+    entries:
+      - "remark VTY access: MGMT VLAN 10.10.99.0/24 (ADMIN1, NMS1) and ANSIBLE1"
+      - "permit 10.10.99.0 0.0.0.255"
+      - "permit host 10.10.50.30"
+      - "deny any log"
+  ACL20-SNMP:
+    name: "20"
+    type: standard
+    numbered: true
+    purpose: "SNMP managers (NMS1 only)"
+    entries:
+      - "remark SNMP managers"
+      - "permit host 10.10.99.161"
+      - "deny any log"
+  ACL120-OUTSIDE-IN:
+    name: "120"
+    type: extended
+    numbered: true
+    purpose: "EDGE1 Internet edge, inbound on the ISP1 interface (stateless, CCNA level)"
+    entries:
+      - "remark Return traffic for PAT users"
+      - "permit tcp any any established"
+      - "permit udp any eq domain any"
+      - "permit icmp any any echo-reply"
+      - "permit icmp any any time-exceeded"
+      - "permit icmp any any unreachable"
+      - "remark Published service: WEB-DMZ via static NAT 198.51.100.80"
+      - "permit tcp any host 198.51.100.80 eq www"
+      - "permit tcp any host 198.51.100.80 eq 443"
+      - "permit icmp any host 198.51.100.80 echo"
+      - "remark Provider troubleshooting"
+      - "permit icmp any host 198.51.100.2 echo"
+      - "deny ip any any log"
+  NAT-INSIDE-EDGE:
+    name: NAT-INSIDE
+    type: standard
+    numbered: false
+    purpose: "PAT match on EDGE1 and EDGE2 (HQ, Branch-1, Branch-2)"
+    entries:
+      - "remark Inside local addresses translated by PAT"
+      - "permit 10.10.0.0 0.0.255.255"
+      - "permit 10.21.0.0 0.0.255.255"
+      - "permit 10.22.0.0 0.0.255.255"
+  NAT-INSIDE-BR2:
+    name: NAT-INSIDE
+    type: standard
+    numbered: false
+    purpose: "PAT match on BR2-R1 (local Internet breakout)"
+    entries:
+      - "remark Branch-2 users"
+      - "permit 10.22.0.0 0.0.255.255"
+  NAT-INSIDE-SOHO:
+    name: NAT-INSIDE
+    type: standard
+    numbered: false
+    purpose: "PAT match on SOHO1 (split tunnel: Internet only)"
+    entries:
+      - "remark SOHO LAN"
+      - "permit 10.23.0.0 0.0.255.255"
+  GUEST-IN:
+    name: GUEST-IN
+    type: extended
+    numbered: false
+    purpose: "Guest VLANs 40 and 70 inbound on CORE1/CORE2 SVIs: DHCP, ping gateway, Internet only"
+    entries:
+      - "remark DHCP to the relay (broadcast) and renewals to DHCP-EXT1"
+      - "permit udp any eq bootpc any eq bootps"
+      - "remark Ping the own gateway"
+      - "permit icmp any 10.10.40.0 0.0.0.255 echo"
+      - "permit icmp any 10.10.70.0 0.0.0.255 echo"
+      - "remark No access to internal networks"
+      - "deny ip any 10.0.0.0 0.255.255.255 log"
+      - "permit ip any any"
+  DMZ-IN:
+    name: DMZ-IN
+    type: extended
+    numbered: false
+    purpose: "EDGE1 DMZ interface inbound: WEB-DMZ may only answer"
+    entries:
+      - "remark Web replies only"
+      - "permit tcp host 10.10.100.80 eq www any established"
+      - "permit tcp host 10.10.100.80 eq 443 any established"
+      - "permit icmp host 10.10.100.80 any echo-reply"
+      - "deny ip any any log"
+
+dns:
+  internal:
+    primary: DNS1
+    secondary: DNS2
+    forwarders: [203.0.113.53]
+    allow_transfer_to: [10.10.50.54]
+    zones:
+      - name: corp.example
+        ns: [ns1, ns2]
+        mx: [{preference: 10, host: mail}]
+        records:
+          - {name: ns1, node: DNS1, a: 10.10.50.53, aaaa: "2001:db8:10:50::53"}
+          - {name: ns2, node: DNS2, a: 10.10.50.54, aaaa: "2001:db8:10:50::54"}
+          - {name: mail, node: MAIL1, a: 10.10.50.25, aaaa: "2001:db8:10:50::25"}
+          - {name: intranet, node: WEB1, a: 10.10.50.80, aaaa: "2001:db8:10:50::80"}
+          - {name: www, node: WEB-DMZ, a: 10.10.100.80, aaaa: "2001:db8:10:100::80", note: "internal view; the public view on PUB-DNS answers 198.51.100.80"}
+          - {name: sftp, node: SFTP1, a: 10.10.50.22, aaaa: "2001:db8:10:50::22"}
+          - {name: ansible, node: ANSIBLE1, a: 10.10.50.30}
+          - {name: tacacs, node: TACACS1, a: 10.10.50.49}
+          - {name: radius, node: RADIUS1, a: 10.10.50.18}
+          - {name: syslog, node: SYSLOG1, a: 10.10.50.51}
+          - {name: dhcp-ext, node: DHCP-EXT1, a: 10.10.50.67}
+          - {name: hv1, node: HV1, a: 10.10.50.100}
+          - {name: admin1, node: ADMIN1, a: 10.10.99.10}
+          - {name: nms1, node: NMS1, a: 10.10.99.161}
+          - {name: wlc1, node: WLC1, a: 10.10.99.5}
+          - {name: cisco-capwap-controller, node: WLC1, a: 10.10.99.5, ptr: false, note: "AP DNS discovery of the WLC"}
+          - {name: ap2, node: AP2, a: 10.10.99.21}
+          - {name: prn1, node: PRN1, a: 10.10.30.10}
+          - {name: iot1, node: IOT1, a: 10.10.30.20}
+          - {name: br2-prn1, node: BR2-PRN1, a: 10.22.30.10}
+          - {name: br2-v6host1, node: BR2-V6HOST1, aaaa: "2001:db8:22:10::10"}
+          - {name: edge1, node: EDGE1, a: 10.0.0.1, aaaa: "2001:db8:0:1::1"}
+          - {name: edge2, node: EDGE2, a: 10.0.0.2, aaaa: "2001:db8:0:1::2"}
+          - {name: core1, node: CORE1, a: 10.0.0.3, aaaa: "2001:db8:0:1::3"}
+          - {name: core2, node: CORE2, a: 10.0.0.4, aaaa: "2001:db8:0:1::4"}
+          - {name: dcsw1, node: DCSW1, a: 10.0.0.5, aaaa: "2001:db8:0:1::5"}
+          - {name: br1-r1, node: BR1-R1, a: 10.0.0.11, aaaa: "2001:db8:0:1::11"}
+          - {name: br1-r2, node: BR1-R2, a: 10.0.0.12, aaaa: "2001:db8:0:1::12"}
+          - {name: br2-r1, node: BR2-R1, a: 10.0.0.21, aaaa: "2001:db8:0:1::21"}
+          - {name: soho1, node: SOHO1, a: 10.0.0.31}
+          - {name: acc1, node: ACC1, a: 10.10.99.11}
+          - {name: acc2, node: ACC2, a: 10.10.99.12}
+          - {name: acc3, node: ACC3, a: 10.10.99.13}
+          - {name: br1-sw1, node: BR1-SW1, a: 10.21.99.11}
+          - {name: br2-sw1, node: BR2-SW1, a: 10.22.99.11}
+        cnames:
+          - {name: files, target: sftp}
+          - {name: portal, target: intranet}
+          - {name: logs, target: syslog}
+    reverse_zones:
+      - {name: 10.in-addr.arpa, network: 10.0.0.0/8}
+      - {name: 0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa, network: "2001:db8:10::/48"}
+      - {name: 2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa, network: "2001:db8:22::/48"}
+      - {name: 1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa, network: "2001:db8:0:1::/64"}
+  public:
+    server: PUB-DNS
+    records:
+      - {name: www.corp.example, node: WEB-DMZ, a: 198.51.100.80, aaaa: "2001:db8:10:100::80", note: "public view: A = static NAT global address on EDGE1; AAAA = DMZ address (no NAT for IPv6)"}
+      - {name: web.example.net, node: PUB-WEB, a: 203.0.113.80, aaaa: "2001:db8:f:80::80"}
+      - {name: dns.example.net, node: PUB-DNS, a: 203.0.113.53, aaaa: "2001:db8:f:53::53"}
+    cnames:
+      - {name: www.example.net, target: web.example.net}
+
+# Wireless is beta in CML 2.11 (spec §5): best effort, with fallbacks.
+wireless:
+  status: beta-best-effort
+  controller: WLC1
+  wlans:
+    - {id: 1, ssid: CORP-WIFI, security: "WPA2/WPA3-Enterprise 802.1X (RADIUS1)", vlan: 60, ap_mode: local, aps: [AP1], fallback: "WPA2-PSK"}
+    - {id: 2, ssid: GUEST-WIFI, security: "WPA2-PSK", vlan: 70, ap_mode: local, aps: [AP1]}
+  standalone:
+    - {ap: AP2, ssid: GUEST-AP2, security: "WPA2-PSK", vlan: 70, band: "2.4 GHz", channel: 6}
+    - {ap: AP2, ssid: CORP-AP2, security: "WPA3-SAE (fallback WPA2-PSK)", vlan: 60, band: "5 GHz", channel: 36}
+  associations:
+    - {client: WCL1, ap: AP1, ssid: CORP-WIFI}
+    - {client: WCL2, ap: AP2, ssid: GUEST-AP2}
+  ap_discovery: ["DHCP option 43 (EDGE1 pool HQ-AP-MGMT)", "DNS cisco-capwap-controller.corp.example"]
+  fallback: "Keep the switch-side AP ports; move WLAN tasks to Packet Tracer (WLC+Config.pkt, Day 58 Wireless LANs) or to a concept + SAMPLE-output exercise (spec §5)."
+
+oob:
+  switch: OOB-SW1
+  connector: EXT-NAT1
+  connector_mode: nat
+  members: [DNS1, DNS2, SFTP1, ANSIBLE1, HV1]
+  addressing: "DHCP from the CML External Connector NAT network: assigned by CML, outside the lab IP plan, never written into a lab config"
+  lab_routes_via_lab_nic: [10.0.0.0/8, 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, "2001:db8::/32"]
+  default_route: "via the OOB NIC (package mirrors only)"
+  rule: "OOB never carries lab traffic: every lab prefix is routed through the lab NIC (spec §5)."
+
+nodes:
+  # ---------------------------------------------------------------- Internet
+  - name: INET
+    role: internet-core
+    function: "Simulated Internet core: public services, static routes to both providers"
+    site: INTERNET
+    zone: internet
+    platform: iol
+    boot: {wave: 1, order: 1}
+    layout: {x: 0, y: -800}
+    profiles: {aaa: legacy-local, syslog: provider, snmp: none, ntp: none, mgmt: provider}
+    leaf_ids: ["3.1", "3.2.b", "2.4"]
+    loopback0: {ipv4: 203.0.113.254/32}
+    interfaces:
+      - {slot: 0, desc: "to ISP1", ipv4: 203.0.113.1/30, ipv6: "2001:db8:f:1::a/127"}
+      - {slot: 1, desc: "to ISP2", ipv4: 203.0.113.5/30}
+      - {slot: 2, desc: "PUB-DNS segment", ipv4: 203.0.113.33/27, ipv6: "2001:db8:f:53::1/64", ipv6_ll: "fe80::1"}
+      - {slot: 3, desc: "PUB-WEB segment", ipv4: 203.0.113.65/27, ipv6: "2001:db8:f:80::1/64", ipv6_ll: "fe80::1"}
+      - {slot: 4, desc: "to SOHO1 (broadband)", ipv4: 203.0.113.97/30}
+    static_routes:
+      - {prefix: 198.51.100.0/24, next_hop: 203.0.113.2, kind: network, purpose: "Provider A space (ISP1 and HQ public block)"}
+      - {prefix: 192.0.2.0/24, next_hop: 203.0.113.6, kind: network, purpose: "Provider B space (ISP2, EDGE2, BR2-R1)"}
+      - {prefix: "2001:db8:a1::/48", next_hop: "2001:db8:f:1::b", kind: network, purpose: "ISP1 IPv6 space"}
+      - {prefix: "2001:db8:10::/48", next_hop: "2001:db8:f:1::b", kind: network, purpose: "HQ IPv6 via ISP1"}
+      - {prefix: "2001:db8:21::/48", next_hop: "2001:db8:f:1::b", kind: network, purpose: "Branch-1 IPv6 via ISP1"}
+      - {prefix: "2001:db8:22::/48", next_hop: "2001:db8:f:1::b", kind: network, purpose: "Branch-2 IPv6 via ISP1"}
+  - name: ISP1
+    role: provider-a
+    function: "Provider A: static default to INET, static routes to the HQ public block and HQ IPv6"
+    site: INTERNET
+    zone: internet
+    platform: iol
+    boot: {wave: 1, order: 2}
+    layout: {x: -320, y: -640}
+    profiles: {aaa: legacy-local, syslog: provider, snmp: none, ntp: none, mgmt: provider}
+    leaf_ids: ["3.2.a", "3.2.b", "4.3"]
+    loopback0: {ipv4: 198.51.100.254/32}
+    interfaces:
+      - {slot: 0, desc: "to EDGE1 (customer HQ)", ipv4: 198.51.100.1/30, ipv6: "2001:db8:a1:1::a/127"}
+      - {slot: 1, desc: "to INET", ipv4: 203.0.113.2/30, ipv6: "2001:db8:f:1::b/127"}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 203.0.113.1, kind: default, purpose: "Default to the Internet core"}
+      - {prefix: 198.51.100.64/27, next_hop: 198.51.100.2, kind: network, purpose: "HQ public block (static NAT) routed to EDGE1"}
+      - {prefix: "::/0", next_hop: "2001:db8:f:1::a", kind: default, purpose: "IPv6 default to INET"}
+      - {prefix: "2001:db8:10::/48", next_hop: "2001:db8:a1:1::b", kind: network, purpose: "HQ IPv6"}
+      - {prefix: "2001:db8:21::/48", next_hop: "2001:db8:a1:1::b", kind: network, purpose: "Branch-1 IPv6"}
+      - {prefix: "2001:db8:22::/48", next_hop: "2001:db8:a1:1::b", kind: network, purpose: "Branch-2 IPv6"}
+  - name: ISP2
+    role: provider-b
+    function: "Provider B: DHCP server for BR2-R1, static default to INET"
+    site: INTERNET
+    zone: internet
+    platform: iol
+    boot: {wave: 1, order: 3}
+    layout: {x: 320, y: -640}
+    profiles: {aaa: legacy-local, syslog: provider, snmp: none, ntp: none, mgmt: provider}
+    leaf_ids: ["1.7", "3.2.a"]
+    loopback0: {ipv4: 192.0.2.254/32}
+    interfaces:
+      - {slot: 0, desc: "to EDGE2 (customer HQ)", ipv4: 192.0.2.1/30}
+      - {slot: 1, desc: "to BR2-R1 (customer Branch-2, DHCP)", ipv4: 192.0.2.9/29}
+      - {slot: 2, desc: "to INET", ipv4: 203.0.113.6/30}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 203.0.113.5, kind: default, purpose: "Default to the Internet core"}
+    dhcp_server:
+      pools:
+        - {name: BR2-WAN, network: 192.0.2.8/29, default_router: 192.0.2.9, dns: [203.0.113.53], domain: null, exclude: ["192.0.2.9-192.0.2.9"], lease_days: 1}
+  - name: PUB-DNS
+    role: public-dns
+    function: "Public resolver and public zone (www.corp.example public view, example.net)"
+    site: INTERNET
+    zone: internet
+    platform: ctr-dnsmasq
+    boot: {wave: 4, order: 14}
+    layout: {x: -200, y: -880}
+    leaf_ids: ["4.4"]
+    interfaces:
+      - {slot: 0, desc: "to INET", ipv4: 203.0.113.53/27, gw4: 203.0.113.33, ipv6: "2001:db8:f:53::53/64", gw6: "fe80::1"}
+  - name: PUB-WEB
+    role: public-web
+    function: "Public web site web.example.net"
+    site: INTERNET
+    zone: internet
+    platform: ctr-nginx
+    boot: {wave: 4, order: 15}
+    layout: {x: 200, y: -880}
+    leaf_ids: ["4.3", "4.4", "1.6"]
+    interfaces:
+      - {slot: 0, desc: "to INET", ipv4: 203.0.113.80/27, gw4: 203.0.113.65, ipv6: "2001:db8:f:80::80/64", gw6: "fe80::1"}
+  # -------------------------------------------------------------------- SOHO
+  - name: SOHO1
+    role: soho-router
+    function: "Reserved slot: teleworker router, PAT, DHCP server, IPsec static VTI to EDGE2 (4.5)"
+    site: SOHO
+    zone: soho
+    platform: iol
+    boot: {wave: 1, order: 4}
+    layout: {x: 640, y: -800}
+    profiles: {aaa: local-aaa, syslog: soho, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["4.5", "4.3", "1.7", "3.2.a", "3.2.b"]
+    loopback0: {ipv4: 10.0.0.31/32}
+    interfaces:
+      - {slot: 0, desc: "WAN to INET (broadband)", ipv4: 203.0.113.98/30, nat: outside, cdp: false, lldp: false}
+      - {slot: 1, desc: "SOHO LAN (REMOTE1)", ipv4: 10.23.10.1/24, nat: inside}
+    tunnels:
+      - id: 0
+        desc: IPsec static VTI to EDGE2
+        ipv4: 10.255.6.2/30
+        source_slot: 0
+        destination: 192.0.2.2
+        mode: ipsec ipv4
+        protection: IKEv2 PSK, ESP AES-256/SHA-256, tunnel mode
+        fallback: concept + SAMPLE output if IOL lacks crypto
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 203.0.113.97, kind: default, purpose: "Internet via INET (split tunnel)"}
+      - {prefix: 10.0.0.0/8, next_hop: Tunnel0, kind: network, purpose: "Corporate networks through the IPsec tunnel"}
+    nat:
+      pat: {acl: NAT-INSIDE-SOHO, outside_slot: 0}
+    dhcp_server:
+      pools:
+        - name: SOHO-LAN
+          network: 10.23.10.0/24
+          default_router: 10.23.10.1
+          dns: [10.10.50.53, 203.0.113.53]
+          domain: corp.example
+          exclude: [10.23.10.1-10.23.10.99, 10.23.10.151-10.23.10.254]
+          lease_days: 1
+  - name: REMOTE1
+    role: teleworker-pc
+    function: "Teleworker PC behind SOHO1; Internet client for the published DMZ web site"
+    site: SOHO
+    zone: soho
+    platform: alpine
+    boot: {wave: 5, order: 13}
+    layout: {x: 800, y: -800}
+    leaf_ids: ["1.6", "4.3", "4.5"]
+    interfaces:
+      - {slot: 0, desc: "to SOHO1", ipv4: dhcp}
+  # -------------------------------------------------------------- HQ edge/DMZ
+  - name: EDGE1
+    role: hq-edge
+    function: "HQ Internet edge A: PAT, static NAT for the DMZ, edge ACLs, IOS DHCP server, OSPF default (primary)"
+    site: HQ
+    zone: hq-edge
+    platform: iol
+    boot: {wave: 1, order: 5}
+    layout: {x: -320, y: -480}
+    profiles: {aaa: hq-tacacs, syslog: hq-router, snmp: company, ntp: master, mgmt: company}
+    leaf_ids: ["1.7", "3.1", "3.2.a", "3.2.b", "3.2.c", "3.3.a", "3.3.b", "3.3.c", "3.3.d", "4.3", "4.6"]
+    loopback0: {ipv4: 10.0.0.1/32, ipv6: "2001:db8:0:1::1/128"}
+    interfaces:
+      - {slot: 0, desc: "WAN to ISP1 (Provider A)", ipv4: 198.51.100.2/30, ipv6: "2001:db8:a1:1::b/127", nat: outside, acl_in: ACL120-OUTSIDE-IN, cdp: false, lldp: false}
+      - {slot: 1, desc: "VLAN 900 OSPF transit via CORE1", ipv4: 10.255.90.1/29, ipv6: "2001:db8:255:900::1/64", nat: inside, ospf: {network: broadcast, priority: 0}}
+      - {slot: 2, desc: "WAN to BR1-R1", ipv4: 10.255.1.1/30, ipv6: "2001:db8:255:1::a/127", nat: inside, ospf: {network: point-to-point}}
+      - {slot: 3, desc: "DMZ (WEB-DMZ)", ipv4: 10.10.100.1/24, ipv6: "2001:db8:10:100::1/64", ipv6_ll: "fe80::1", nat: inside, acl_in: DMZ-IN, ospf: {passive: true}}
+    ospf: {router_id: 10.0.0.1, default_originate: {metric: 10, metric_type: 2}, ospfv3_default_originate: true}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 198.51.100.1, kind: default, purpose: "Internet via ISP1 (originated into OSPF, metric 10)"}
+      - {prefix: 10.22.0.0/16, next_hop: 10.255.90.2, kind: network, purpose: "Branch-2 via EDGE2 (no redistribution)"}
+      - {prefix: 10.23.0.0/16, next_hop: 10.255.90.2, kind: network, purpose: "SOHO via EDGE2 (IPsec)"}
+      - {prefix: 10.0.0.21/32, next_hop: 10.255.90.2, kind: host, purpose: "BR2-R1 Loopback0"}
+      - {prefix: 10.0.0.31/32, next_hop: 10.255.90.2, kind: host, purpose: "SOHO1 Loopback0"}
+      - {prefix: "::/0", next_hop: "2001:db8:a1:1::a", kind: default, purpose: "IPv6 Internet via ISP1 (originated into OSPFv3)"}
+      - {prefix: "2001:db8:22::/48", next_hop: "2001:db8:255:900::2", kind: network, purpose: "Branch-2 IPv6 via EDGE2"}
+      - {prefix: "2001:db8:0:1::21/128", next_hop: "2001:db8:255:900::2", kind: host, purpose: "BR2-R1 Loopback0 IPv6"}
+    nat:
+      pat: {acl: NAT-INSIDE-EDGE, outside_slot: 0}
+      static:
+        - {inside: 10.10.100.80, outside: 198.51.100.80, purpose: "WEB-DMZ published as www.corp.example"}
+    dhcp_server:
+      pools:
+        - {name: HQ-USERS, network: 10.10.10.0/24, default_router: 10.10.10.1, dns: [10.10.50.53, 10.10.50.54], domain: corp.example, exclude: ["10.10.10.1-10.10.10.99"], lease_days: 1}
+        - {name: HQ-VOICE, network: 10.10.20.0/24, default_router: 10.10.20.1, dns: [10.10.50.53, 10.10.50.54], domain: corp.example, exclude: ["10.10.20.1-10.10.20.99"], lease_days: 1}
+        - {name: HQ-PRINT-IOT, network: 10.10.30.0/24, default_router: 10.10.30.1, dns: [10.10.50.53, 10.10.50.54], domain: corp.example, exclude: ["10.10.30.1-10.10.30.99"], lease_days: 1}
+        - {name: HQ-WLAN-CORP, network: 10.10.60.0/24, default_router: 10.10.60.1, dns: [10.10.50.53, 10.10.50.54], domain: corp.example, exclude: ["10.10.60.1-10.10.60.99"], lease_days: 1}
+        - name: HQ-AP-MGMT
+          network: 10.10.99.0/24
+          default_router: 10.10.99.1
+          dns: [10.10.50.53, 10.10.50.54]
+          domain: corp.example
+          exclude: [10.10.99.1-10.10.99.199, 10.10.99.221-10.10.99.254]
+          option43_hex: f104.0a0a.6305
+          lease_days: 1
+          purpose: APs only; option 43 = WLC1 10.10.99.5
+  - name: EDGE2
+    role: hq-edge
+    function: "HQ Internet edge B: PAT, OSPF default (backup), Branch-2 static WAN, IPsec hub for SOHO1, WAN to BR1-R2"
+    site: HQ
+    zone: hq-edge
+    platform: iol
+    boot: {wave: 1, order: 6}
+    layout: {x: 320, y: -480}
+    profiles: {aaa: hq-tacacs, syslog: hq-router, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["3.1", "3.2.b", "3.2.c", "3.3.a", "3.3.b", "3.3.c", "4.3", "4.5"]
+    loopback0: {ipv4: 10.0.0.2/32, ipv6: "2001:db8:0:1::2/128"}
+    interfaces:
+      - {slot: 0, desc: "WAN to ISP2 (Provider B)", ipv4: 192.0.2.2/30, nat: outside, cdp: false, lldp: false}
+      - {slot: 1, desc: "VLAN 900 OSPF transit via CORE2", ipv4: 10.255.90.2/29, ipv6: "2001:db8:255:900::2/64", nat: inside, ospf: {network: broadcast, priority: 0}}
+      - {slot: 2, desc: "WAN to BR1-R2 through WAN-EMU1", ipv4: 10.255.2.1/30, ipv6: "2001:db8:255:2::a/127", nat: inside, ospf: {network: point-to-point}}
+      - {slot: 3, desc: "Private WAN to BR2-R1 (/31, static)", ipv4: 10.255.5.0/31, ipv6: "2001:db8:255:5::a/127", nat: inside}
+    tunnels:
+      - id: 0
+        desc: IPsec static VTI to SOHO1
+        ipv4: 10.255.6.1/30
+        source_slot: 0
+        destination: 203.0.113.98
+        mode: ipsec ipv4
+        protection: IKEv2 PSK, ESP AES-256/SHA-256, tunnel mode
+        fallback: concept + SAMPLE output if IOL lacks crypto
+    ospf: {router_id: 10.0.0.2, default_originate: {metric: 20, metric_type: 2}, ospfv3_default_originate: false}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 192.0.2.1, kind: default, purpose: "Internet via ISP2 (originated into OSPF, metric 20)"}
+      - {prefix: 10.22.0.0/16, next_hop: 10.255.5.1, kind: network, purpose: "Branch-2 LANs"}
+      - {prefix: 10.0.0.21/32, next_hop: 10.255.5.1, kind: host, purpose: "BR2-R1 Loopback0"}
+      - {prefix: 10.23.0.0/16, next_hop: Tunnel0, kind: network, purpose: "SOHO LAN through IPsec"}
+      - {prefix: 10.0.0.31/32, next_hop: Tunnel0, kind: host, purpose: "SOHO1 Loopback0"}
+      - {prefix: "2001:db8:22::/48", next_hop: "2001:db8:255:5::b", kind: network, purpose: "Branch-2 IPv6"}
+      - {prefix: "2001:db8:0:1::21/128", next_hop: "2001:db8:255:5::b", kind: host, purpose: "BR2-R1 Loopback0 IPv6"}
+    nat:
+      pat: {acl: NAT-INSIDE-EDGE, outside_slot: 0}
+  - name: WEB-DMZ
+    role: dmz-web
+    function: "Public web server in the DMZ (static NAT 198.51.100.80)"
+    site: HQ
+    zone: dmz
+    platform: ctr-nginx
+    boot: {wave: 4, order: 13}
+    layout: {x: -640, y: -480}
+    leaf_ids: ["4.3", "4.4", "4.6"]
+    interfaces:
+      - {slot: 0, desc: "to EDGE1 DMZ", ipv4: 10.10.100.80/24, gw4: 10.10.100.1, ipv6: "2001:db8:10:100::80/64", gw6: "fe80::1"}
+  # ----------------------------------------------------------------- HQ core
+  - name: CORE1
+    role: hq-core
+    function: "HQ collapsed core A: SVIs, HSRP/VRRP, STP root for VLANs 10,30,70,99,900, DHCP relay, OSPF DR on VLAN 900"
+    site: HQ
+    zone: hq-core
+    platform: iol-l2
+    boot: {wave: 2, order: 1}
+    layout: {x: -240, y: -320}
+    profiles: {aaa: hq-tacacs, syslog: hq-l3switch, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.1.a", "2.1.b", "2.1.c", "2.1.d", "2.2.e", "2.5.a", "2.5.b", "2.5.d", "3.3.c", "3.4", "1.7", "4.6"]
+    ip_routing: true
+    vlans: [10, 20, 30, 40, 60, 70, 99, 900, 998, 999]
+    stp: {mode: rapid-pvst, priority: {"24576": [10, 30, 70, 99, 900, 998, 999], "28672": [20, 40, 60]}}
+    loopback0: {ipv4: 10.0.0.3/32, ipv6: "2001:db8:0:1::3/128"}
+    port_channels:
+      - {id: 1, type: l2, lacp: active, members: [0, 1], profile: pp-interswitch, desc: "L2 LACP trunk to CORE2"}
+      - {id: 2, type: l3, lacp: active, members: [2, 3], desc: "L3 LACP to DCSW1", ipv4: 10.255.3.1/30, ipv6: "2001:db8:255:3::a/127", ospf: {network: point-to-point}}
+    interfaces:
+      - {slot: 0, desc: "Po1 member to CORE2", channel_group: 1}
+      - {slot: 1, desc: "Po1 member to CORE2", channel_group: 1}
+      - {slot: 2, desc: "Po2 member to DCSW1", channel_group: 2}
+      - {slot: 3, desc: "Po2 member to DCSW1", channel_group: 2}
+      - {slot: 4, desc: "Downlink to ACC1", profile: pp-downlink, allowed_vlans: [10, 20, 30, 99, 999]}
+      - {slot: 5, desc: "Downlink to ACC2", profile: pp-downlink, allowed_vlans: [10, 20, 40, 99, 999]}
+      - {slot: 6, desc: "Downlink to ACC3", profile: pp-downlink, allowed_vlans: [60, 70, 99, 999]}
+      - {slot: 7, desc: "VLAN 900 to EDGE1", profile: pp-router-vlan900}
+      - {slot: 8, desc: "WLC1 uplink (network appliance)", profile: pp-appliance-trunk}
+    svis:
+      - vlan: 10
+        ipv4: 10.10.10.2/24
+        ipv6: 2001:db8:10:10::2/64
+        helper: [10.0.0.1]
+        relay_trusted: true
+        ospf: {passive: true}
+        fhrp: {protocol: hsrp, group: 10, vip: 10.10.10.1, priority: 110, preempt: true, ipv6_group: 1010, ipv6_vip: 'fe80::1'}
+      - {vlan: 20, ipv4: 10.10.20.2/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 20, vip: 10.10.20.1, priority: 100}}
+      - {vlan: 30, ipv4: 10.10.30.2/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: hsrp, group: 30, vip: 10.10.30.1, priority: 110, preempt: true}}
+      - {vlan: 40, ipv4: 10.10.40.2/24, helper: [10.10.50.67], relay_trusted: true, acl_in: GUEST-IN, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 40, vip: 10.10.40.1, priority: 100}}
+      - {vlan: 60, ipv4: 10.10.60.2/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: hsrp, group: 60, vip: 10.10.60.1, priority: 100, preempt: true}}
+      - {vlan: 70, ipv4: 10.10.70.2/24, helper: [10.10.50.67], relay_trusted: true, acl_in: GUEST-IN, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 70, vip: 10.10.70.1, priority: 110}}
+      - {vlan: 99, ipv4: 10.10.99.2/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: hsrp, group: 99, vip: 10.10.99.1, priority: 110, preempt: true}}
+      - {vlan: 900, ipv4: 10.255.90.3/29, ipv6: "2001:db8:255:900::3/64", ospf: {network: broadcast, priority: 255}}
+    ospf: {router_id: 10.0.0.3}
+  - name: CORE2
+    role: hq-core
+    function: "HQ collapsed core B: SVIs, HSRP/VRRP, STP root for VLANs 20,40,60, DHCP relay, OSPF BDR on VLAN 900"
+    site: HQ
+    zone: hq-core
+    platform: iol-l2
+    boot: {wave: 2, order: 2}
+    layout: {x: 240, y: -320}
+    profiles: {aaa: hq-tacacs, syslog: hq-l3switch, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.1.a", "2.1.b", "2.1.c", "2.1.d", "2.5.a", "2.5.b", "2.5.d", "3.3.c", "3.4", "1.7", "4.6"]
+    ip_routing: true
+    vlans: [10, 20, 30, 40, 60, 70, 99, 900, 998, 999]
+    stp: {mode: rapid-pvst, priority: {"24576": [20, 40, 60], "28672": [10, 30, 70, 99, 900, 998, 999]}}
+    loopback0: {ipv4: 10.0.0.4/32, ipv6: "2001:db8:0:1::4/128"}
+    port_channels:
+      - {id: 1, type: l2, lacp: active, members: [0, 1], profile: pp-interswitch, desc: "L2 LACP trunk to CORE1"}
+      - {id: 2, type: l3, lacp: active, members: [2, 3], desc: "L3 LACP to DCSW1", ipv4: 10.255.4.1/30, ipv6: "2001:db8:255:4::a/127", ospf: {network: point-to-point}}
+    interfaces:
+      - {slot: 0, desc: "Po1 member to CORE1", channel_group: 1}
+      - {slot: 1, desc: "Po1 member to CORE1", channel_group: 1}
+      - {slot: 2, desc: "Po2 member to DCSW1", channel_group: 2}
+      - {slot: 3, desc: "Po2 member to DCSW1", channel_group: 2}
+      - {slot: 4, desc: "Downlink to ACC1", profile: pp-downlink, allowed_vlans: [10, 20, 30, 99, 999]}
+      - {slot: 5, desc: "Downlink to ACC2", profile: pp-downlink, allowed_vlans: [10, 20, 40, 99, 999]}
+      - {slot: 6, desc: "Downlink to ACC3", profile: pp-downlink, allowed_vlans: [60, 70, 99, 999]}
+      - {slot: 7, desc: "VLAN 900 to EDGE2", profile: pp-router-vlan900}
+    svis:
+      - vlan: 10
+        ipv4: 10.10.10.3/24
+        ipv6: 2001:db8:10:10::3/64
+        helper: [10.0.0.1]
+        relay_trusted: true
+        ospf: {passive: true}
+        fhrp: {protocol: hsrp, group: 10, vip: 10.10.10.1, priority: 100, preempt: true, ipv6_group: 1010, ipv6_vip: 'fe80::1'}
+      - {vlan: 20, ipv4: 10.10.20.3/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 20, vip: 10.10.20.1, priority: 110}}
+      - {vlan: 30, ipv4: 10.10.30.3/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: hsrp, group: 30, vip: 10.10.30.1, priority: 100, preempt: true}}
+      - {vlan: 40, ipv4: 10.10.40.3/24, helper: [10.10.50.67], relay_trusted: true, acl_in: GUEST-IN, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 40, vip: 10.10.40.1, priority: 110}}
+      - {vlan: 60, ipv4: 10.10.60.3/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: hsrp, group: 60, vip: 10.10.60.1, priority: 110, preempt: true}}
+      - {vlan: 70, ipv4: 10.10.70.3/24, helper: [10.10.50.67], relay_trusted: true, acl_in: GUEST-IN, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 70, vip: 10.10.70.1, priority: 100}}
+      - {vlan: 99, ipv4: 10.10.99.3/24, helper: [10.0.0.1], relay_trusted: true, ospf: {passive: true}, fhrp: {protocol: hsrp, group: 99, vip: 10.10.99.1, priority: 100, preempt: true}}
+      - {vlan: 900, ipv4: 10.255.90.4/29, ipv6: "2001:db8:255:900::4/64", ospf: {network: broadcast, priority: 200}}
+    ospf: {router_id: 10.0.0.4}
+  # ------------------------------------------------------------------ HQ access
+  - name: ACC1
+    role: hq-access
+    function: "HQ access 1: desktops, phone, printer, IoT; DHCP snooping (option 82), DAI, storm control, RA guard, port security"
+    site: HQ
+    zone: hq-access
+    platform: iol-l2
+    boot: {wave: 3, order: 1}
+    layout: {x: -420, y: -160}
+    profiles: {aaa: hq-tacacs, syslog: hq-access, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.2.a", "2.2.c", "2.5.b", "2.5.c", "2.5.d", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
+    ip_routing: false
+    default_gateway: 10.10.99.1
+    vlans: [10, 20, 30, 99, 998, 999]
+    stp: {mode: rapid-pvst, priority: {}}
+    l2_security: {dhcp_snooping_vlans: [10, 20, 30], option82: insert, dai_vlans: [10, 20], errdisable_recovery: [bpduguard, psecure-violation], errdisable_interval: 300}
+    svis:
+      - {vlan: 99, ipv4: 10.10.99.11/24}
+    interfaces:
+      - {slot: 0, desc: "Uplink to CORE1", profile: pp-uplink, allowed_vlans: [10, 20, 30, 99, 999]}
+      - {slot: 1, desc: "Uplink to CORE2", profile: pp-uplink, allowed_vlans: [10, 20, 30, 99, 999]}
+      - {slot: 2, desc: "PC1", profile: pp-desktop}
+      - {slot: 3, desc: "PC2", profile: pp-desktop}
+      - {slot: 4, desc: "PHONE1 (voice VLAN 20, PC port VLAN 10)", profile: pp-phone}
+      - {slot: 5, desc: "PRN1 printer", profile: pp-printer-iot}
+      - {slot: 6, desc: "IOT1 appliance", profile: pp-printer-iot}
+  - name: ACC2
+    role: hq-access
+    function: "HQ access 2: desktops, phone, guest, IPv6 host, validation host ROGUE1"
+    site: HQ
+    zone: hq-access
+    platform: iol-l2
+    boot: {wave: 3, order: 2}
+    layout: {x: 180, y: -160}
+    profiles: {aaa: hq-tacacs, syslog: hq-access, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.2.a", "2.2.c", "2.5.b", "2.5.c", "2.5.d", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
+    ip_routing: false
+    default_gateway: 10.10.99.1
+    vlans: [10, 20, 40, 99, 998, 999]
+    stp: {mode: rapid-pvst, priority: {}}
+    l2_security: {dhcp_snooping_vlans: [10, 20, 40], option82: insert, dai_vlans: [10, 20, 40], errdisable_recovery: [bpduguard, psecure-violation], errdisable_interval: 300}
+    svis:
+      - {vlan: 99, ipv4: 10.10.99.12/24}
+    interfaces:
+      - {slot: 0, desc: "Uplink to CORE1", profile: pp-uplink, allowed_vlans: [10, 20, 40, 99, 999]}
+      - {slot: 1, desc: "Uplink to CORE2", profile: pp-uplink, allowed_vlans: [10, 20, 40, 99, 999]}
+      - {slot: 2, desc: "PC3", profile: pp-desktop}
+      - {slot: 3, desc: "PC4", profile: pp-desktop}
+      - {slot: 4, desc: "PHONE2 (voice VLAN 20, PC port VLAN 10)", profile: pp-phone}
+      - {slot: 5, desc: "GUEST1", profile: pp-guest}
+      - {slot: 6, desc: "V6HOST1 (SLAAC, EUI-64)", profile: pp-desktop}
+      - {slot: 7, desc: "ROGUE1 validation host", profile: pp-desktop}
+  - name: ACC3
+    role: hq-access
+    function: "HQ access 3: controller-based AP (access), standalone AP (trunk), ADMIN1, NMS1"
+    site: HQ
+    zone: hq-access
+    platform: iol-l2
+    boot: {wave: 3, order: 3}
+    layout: {x: 840, y: -160}
+    profiles: {aaa: hq-tacacs, syslog: hq-access, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.2.a", "2.2.b", "2.5.b", "2.5.c", "4.7.a", "4.7.b", "4.7.c", "4.7.e"]
+    ip_routing: false
+    default_gateway: 10.10.99.1
+    vlans: [60, 70, 99, 998, 999]
+    stp: {mode: rapid-pvst, priority: {}}
+    l2_security: {dhcp_snooping_vlans: [60, 70, 99], option82: insert, dai_vlans: [60, 70], errdisable_recovery: [bpduguard, psecure-violation], errdisable_interval: 300}
+    svis:
+      - {vlan: 99, ipv4: 10.10.99.13/24}
+    interfaces:
+      - {slot: 0, desc: "Uplink to CORE1", profile: pp-uplink, allowed_vlans: [60, 70, 99, 999]}
+      - {slot: 1, desc: "Uplink to CORE2", profile: pp-uplink, allowed_vlans: [60, 70, 99, 999]}
+      - {slot: 2, desc: "AP1 controller-based (local mode)", profile: pp-ap-local}
+      - {slot: 3, desc: "AP2 standalone (SSID-to-VLAN trunk)", profile: pp-ap-standalone}
+      - {slot: 4, desc: "ADMIN1 workstation", profile: pp-mgmt-host}
+      - {slot: 5, desc: "NMS1 SNMP manager", profile: pp-mgmt-host}
+  # ---------------------------------------------------------------- data centre
+  - name: DCSW1
+    role: dc-switch
+    function: "Server switch: routed SERVERS gateway, L3 LACP to both cores, LACP trunk to HV1"
+    site: HQ
+    zone: dc
+    platform: iol-l2
+    boot: {wave: 2, order: 3}
+    layout: {x: -760, y: -240}
+    profiles: {aaa: hq-tacacs, syslog: hq-l3switch, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.1.a", "2.1.c", "2.1.d", "2.2.d", "3.3.a", "3.3.b"]
+    ip_routing: true
+    vlans: [50, 998, 999]
+    stp: {mode: rapid-pvst, priority: {"24576": [50, 998, 999]}}
+    loopback0: {ipv4: 10.0.0.5/32, ipv6: "2001:db8:0:1::5/128"}
+    port_channels:
+      - {id: 1, type: l3, lacp: passive, members: [0, 1], desc: "L3 LACP to CORE1", ipv4: 10.255.3.2/30, ipv6: "2001:db8:255:3::b/127", ospf: {network: point-to-point}}
+      - {id: 2, type: l3, lacp: passive, members: [2, 3], desc: "L3 LACP to CORE2", ipv4: 10.255.4.2/30, ipv6: "2001:db8:255:4::b/127", ospf: {network: point-to-point}}
+      - {id: 10, type: l2, lacp: active, members: [4, 5], profile: pp-hypervisor-lacp, desc: "LACP trunk to HV1"}
+    interfaces:
+      - {slot: 0, desc: "Po1 member to CORE1", channel_group: 1}
+      - {slot: 1, desc: "Po1 member to CORE1", channel_group: 1}
+      - {slot: 2, desc: "Po2 member to CORE2", channel_group: 2}
+      - {slot: 3, desc: "Po2 member to CORE2", channel_group: 2}
+      - {slot: 4, desc: "Po10 member to HV1", channel_group: 10}
+      - {slot: 5, desc: "Po10 member to HV1", channel_group: 10}
+      - {slot: 6, desc: "DNS1", profile: pp-server}
+      - {slot: 7, desc: "DNS2", profile: pp-server}
+      - {slot: 8, desc: "TACACS1", profile: pp-server}
+      - {slot: 9, desc: "RADIUS1", profile: pp-server}
+      - {slot: 10, desc: "SYSLOG1", profile: pp-server}
+      - {slot: 11, desc: "DHCP-EXT1", profile: pp-server}
+      - {slot: 12, desc: "WEB1", profile: pp-server}
+      - {slot: 13, desc: "SFTP1", profile: pp-server}
+      - {slot: 14, desc: "ANSIBLE1", profile: pp-server}
+      - {slot: 15, desc: "MAIL1", profile: pp-server}
+    svis:
+      - {vlan: 50, ipv4: 10.10.50.1/24, ipv6: "2001:db8:10:50::1/64", ipv6_ll: "fe80::1", ospf: {passive: true}}
+    ospf: {router_id: 10.0.0.5}
+  - name: DNS1
+    role: dns-primary
+    function: "BIND9 primary for corp.example and the reverse zones; forwards to PUB-DNS"
+    site: HQ
+    zone: dc
+    platform: ubuntu
+    boot: {wave: 4, order: 1}
+    layout: {x: -1400, y: -80}
+    leaf_ids: ["4.4", "1.6"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.53/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::53/64", gw6: "fe80::1"}
+      - {slot: 1, desc: "OOB package egress (OOB-SW1)", ipv4: dhcp, oob: true}
+  - name: DNS2
+    role: dns-secondary
+    function: "BIND9 secondary (zone transfer from DNS1)"
+    site: HQ
+    zone: dc
+    platform: ubuntu
+    boot: {wave: 4, order: 2}
+    layout: {x: -1280, y: -80}
+    leaf_ids: ["4.4"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.54/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::54/64", gw6: "fe80::1"}
+      - {slot: 1, desc: "OOB package egress (OOB-SW1)", ipv4: dhcp, oob: true}
+  - name: TACACS1
+    role: aaa-tacacs
+    function: "TACACS+ server for HQ device administration"
+    site: HQ
+    zone: dc
+    platform: ctr-tacplus
+    boot: {wave: 4, order: 3}
+    layout: {x: -1160, y: -80}
+    leaf_ids: ["4.1"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.49/24, gw4: 10.10.50.1}
+  - name: RADIUS1
+    role: aaa-radius
+    function: "FreeRADIUS for branch device administration and WLAN 802.1X"
+    site: HQ
+    zone: dc
+    platform: ctr-radius
+    boot: {wave: 4, order: 4}
+    layout: {x: -1040, y: -80}
+    leaf_ids: ["4.1", "1.5.c"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.18/24, gw4: 10.10.50.1}
+  - name: SYSLOG1
+    role: syslog
+    function: "Syslog NG collector: one file per facility, severity in every line"
+    site: HQ
+    zone: dc
+    platform: ctr-syslog
+    boot: {wave: 4, order: 5}
+    layout: {x: -920, y: -80}
+    leaf_ids: ["5.6"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.51/24, gw4: 10.10.50.1}
+  - name: DHCP-EXT1
+    role: dhcp-external
+    function: "Dnsmasq: external DHCP for GUEST VLAN 40 and WLAN-GUEST VLAN 70 through the core relays"
+    site: HQ
+    zone: dc
+    platform: ctr-dnsmasq
+    boot: {wave: 4, order: 6}
+    layout: {x: -1400, y: 40}
+    leaf_ids: ["1.7"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.67/24, gw4: 10.10.50.1}
+    dhcp_server:
+      pools:
+        - {name: GUEST-WIRED, network: 10.10.40.0/24, range: "10.10.40.100-10.10.40.200", default_router: 10.10.40.1, dns: [203.0.113.53], domain: null, lease_hours: 4}
+        - {name: GUEST-WIRELESS, network: 10.10.70.0/24, range: "10.10.70.100-10.10.70.200", default_router: 10.10.70.1, dns: [203.0.113.53], domain: null, lease_hours: 4}
+  - name: WEB1
+    role: intranet-web
+    function: "Intranet web server intranet.corp.example"
+    site: HQ
+    zone: dc
+    platform: ctr-nginx
+    boot: {wave: 4, order: 7}
+    layout: {x: -1280, y: 40}
+    leaf_ids: ["4.4", "1.6"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.80/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::80/64", gw6: "fe80::1"}
+  - name: SFTP1
+    role: file-server
+    function: "OpenSSH SFTP/SCP server: config backups, module start-state files, software files"
+    site: HQ
+    zone: dc
+    platform: ubuntu
+    boot: {wave: 4, order: 8}
+    layout: {x: -1160, y: 40}
+    leaf_ids: ["4.2"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.22/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::22/64", gw6: "fe80::1"}
+      - {slot: 1, desc: "OOB package egress (OOB-SW1)", ipv4: dhcp, oob: true}
+  - name: ANSIBLE1
+    role: automation
+    function: "Ansible control node (pinned ansible-core and cisco.ios)"
+    site: HQ
+    zone: dc
+    platform: ubuntu
+    boot: {wave: 4, order: 9}
+    layout: {x: -1040, y: 40}
+    leaf_ids: ["5.5", "5.3"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.30/24, gw4: 10.10.50.1}
+      - {slot: 1, desc: "OOB package egress (OOB-SW1)", ipv4: dhcp, oob: true}
+  - name: MAIL1
+    role: mail
+    function: "MX target mail.corp.example (minimal SMTP listener)"
+    site: HQ
+    zone: dc
+    platform: alpine
+    boot: {wave: 4, order: 10}
+    layout: {x: -920, y: 40}
+    leaf_ids: ["4.4"]
+    interfaces:
+      - {slot: 0, desc: "SERVERS VLAN 50 (DCSW1)", ipv4: 10.10.50.25/24, gw4: 10.10.50.1, ipv6: "2001:db8:10:50::25/64", gw6: "fe80::1"}
+  - name: HV1
+    role: hypervisor
+    function: "Virtualised host: LACP bond + 802.1Q trunk, two VMs simulated as network namespaces"
+    site: HQ
+    zone: dc
+    platform: ubuntu
+    boot: {wave: 4, order: 11}
+    layout: {x: -1000, y: -240}
+    leaf_ids: ["1.2", "2.2.d", "2.1.c"]
+    interfaces:
+      - {slot: 0, desc: "bond0 member to DCSW1 Po10", bond: bond0}
+      - {slot: 1, desc: "bond0 member to DCSW1 Po10", bond: bond0}
+      - {slot: 2, desc: "OOB package egress (OOB-SW1)", ipv4: dhcp, oob: true}
+    bonds:
+      - name: bond0
+        mode: 802.3ad
+        members: [0, 1]
+        vlans:
+          - {vlan: 50, ipv4: 10.10.50.100/24, gw4: 10.10.50.1}
+    vms:
+      - {name: vm1, vlan: 50, ipv4: 10.10.50.101/24, kind: "network namespace on bridge br50"}
+      - {name: vm2, vlan: 50, ipv4: 10.10.50.102/24, kind: "network namespace on bridge br50"}
+  # ------------------------------------------------------------- HQ endpoints
+  - name: PC1
+    role: desktop
+    function: Wired user (DHCP, SLAAC)
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 1}
+    layout: {x: -660, y: 0}
+    leaf_ids: ['1.3', '1.6', '1.7']
+    interfaces: [{slot: 0, desc: ACC1, ipv4: dhcp, ipv6: slaac}]
+  - name: PC2
+    role: desktop
+    function: Wired user (DHCP, SLAAC)
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 2}
+    layout: {x: -540, y: 0}
+    leaf_ids: ['1.3', '1.6']
+    interfaces: [{slot: 0, desc: ACC1, ipv4: dhcp, ipv6: slaac}]
+  - name: PHONE1
+    role: ip-phone
+    function: 'IP phone: tagged VLAN 20 (voice), untagged VLAN 10 (PC port)'
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 3}
+    layout: {x: -420, y: 0}
+    leaf_ids: [2.2.c, '1.7']
+    interfaces: [{slot: 0, desc: ACC1 voice port, ipv4: dhcp, subinterfaces: [{vlan: 20, ipv4: dhcp}]}]
+  - name: PRN1
+    role: printer
+    function: Network printer (static address)
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 4}
+    layout: {x: -300, y: 0}
+    leaf_ids: ['1.3', 2.2.a, 4.7.e]
+    interfaces: [{slot: 0, desc: ACC1, ipv4: 10.10.30.10/24, gw4: 10.10.30.1}]
+  - name: IOT1
+    role: iot
+    function: Minimal IoT appliance (static address)
+    site: HQ
+    zone: hq-hosts
+    platform: server
+    boot: {wave: 5, order: 5}
+    layout: {x: -180, y: 0}
+    leaf_ids: [2.2.a, '1.3']
+    interfaces: [{slot: 0, desc: ACC1, ipv4: 10.10.30.20/24, gw4: 10.10.30.1}]
+  - name: PC3
+    role: desktop
+    function: Wired user (DHCP, SLAAC)
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 6}
+    layout: {x: -60, y: 0}
+    leaf_ids: ['1.6', '4.4']
+    interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp, ipv6: slaac}]
+  - name: PC4
+    role: desktop
+    function: Wired user (DHCP, SLAAC)
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 7}
+    layout: {x: 60, y: 0}
+    leaf_ids: ['1.6', '2.4']
+    interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp, ipv6: slaac}]
+  - name: PHONE2
+    role: ip-phone
+    function: 'IP phone: tagged VLAN 20 (voice), untagged VLAN 10 (PC port)'
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 8}
+    layout: {x: 180, y: 0}
+    leaf_ids: [2.2.c]
+    interfaces: [{slot: 0, desc: ACC2 voice port, ipv4: dhcp, subinterfaces: [{vlan: 20, ipv4: dhcp}]}]
+  - name: GUEST1
+    role: guest
+    function: Wired guest (external DHCP, Internet only)
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 9}
+    layout: {x: 300, y: 0}
+    leaf_ids: ['1.6', '1.7', '4.6']
+    interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp}]
+  - name: V6HOST1
+    role: ipv6-host
+    function: 'IPv6 host: SLAAC with modified EUI-64, DHCPv4'
+    site: HQ
+    zone: hq-hosts
+    platform: alpine
+    boot: {wave: 5, order: 10}
+    layout: {x: 420, y: 0}
+    leaf_ids: ['1.4', 4.7.d]
+    interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp, ipv6: slaac-eui64}]
+  - name: ROGUE1
+    role: validation
+    function: 'Validation host: proves DHCP snooping, DAI and RA guard block rogue DHCP, ARP and RA'
+    site: HQ
+    zone: hq-hosts
+    platform: alpine           # spec §6 fallback: Kali is not in REF-EXPORT.yaml (D-131)
+    preferred_platform: kali   # switch back when a Kali node appears in a new REF-EXPORT.yaml
+    boot: {wave: 5, order: 11}
+    layout: {x: 540, y: 0}
+    leaf_ids: [4.7.a, 4.7.b, 4.7.d]
+    interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp}]
+  - name: ADMIN1
+    role: admin-workstation
+    function: Admin desktop with browser (WLC GUI, web tests), SSH to devices
+    site: HQ
+    zone: hq-hosts
+    platform: desktop
+    ram_mib: 1024
+    ram_reason: browser for the WLC GUI; nominal 512 MiB is tight
+    boot: {wave: 4, order: 12}
+    layout: {x: 900, y: 0}
+    leaf_ids: ['4.1', '4.2', '5.3']
+    interfaces: [{slot: 0, desc: ACC3 MGMT VLAN 99, ipv4: 10.10.99.10/24, gw4: 10.10.99.1}]
+  - name: NMS1
+    role: nms
+    function: SNMP manager (snmpget/snmpwalk), packet tools
+    site: HQ
+    zone: hq-hosts
+    platform: ctr-nettools
+    boot: {wave: 4, order: 16}
+    layout: {x: 1020, y: 0}
+    leaf_ids: ['5.4']
+    interfaces: [{slot: 0, desc: ACC3 MGMT VLAN 99, ipv4: 10.10.99.161/24, gw4: 10.10.99.1}]
+  # ---------------------------------------------------------------- wireless
+  - name: WLC1
+    role: wlc
+    function: "Catalyst 9800-CL: WLANs CORP-WIFI (802.1X) and GUEST-WIFI (PSK) for AP1 in local mode"
+    site: HQ
+    zone: wireless
+    platform: cat9800cl
+    ram_mib: 8192
+    vcpus: 4
+    ram_reason: "cml-9800: the default 2 vCPU/6 GB Ultra-Low profile does not support local-mode APs; local mode needs 4 vCPU/8 GB"
+    known_issue_workaround: >-
+      cml-rn-211: a wiped 9800 can lose its wireless management address and trustpoint;
+      the day-0 config carries the release-notes EEM applet that imports the trustpoint (copied in Stage 2, F60)
+    boot: {wave: 6, order: 1}
+    layout: {x: -600, y: -360}
+    profiles: {aaa: wlc-local-radius, syslog: wlc, snmp: none, ntp: client, mgmt: company}
+    leaf_ids: ["1.5.a", "1.5.b", "1.5.c", "1.5.d", "2.2.e", "5.3"]
+    interfaces:
+      - {slot: 1, desc: "Trunk to CORE1 (VLANs 60,70,99; native 999)", mode: trunk, native_vlan: 999, allowed_vlans: [60, 70, 99, 999]}
+    svis:
+      - {vlan: 99, ipv4: 10.10.99.5/24, desc: "wireless management interface"}
+    default_gateway: 10.10.99.1
+  - name: AP1
+    role: ap-controller-based
+    function: "Controller-based AP (vAP image on the Wireless AP node), joins WLC1, local mode"
+    site: HQ
+    zone: wireless
+    platform: wireless-ap
+    image_variant: vAP
+    boot: {wave: 6, order: 2}
+    layout: {x: 660, y: 0}
+    leaf_ids: ["2.2.b", "1.5.a", "1.5.b"]
+    interfaces:
+      - {slot: 0, desc: "ACC3 access port VLAN 99", ipv4: dhcp}
+  - name: AP2
+    role: ap-standalone
+    function: "Standalone AP (host AP image): SSID-to-VLAN mapping over an 802.1Q trunk"
+    site: HQ
+    zone: wireless
+    platform: wireless-ap
+    image_variant: default
+    boot: {wave: 6, order: 3}
+    layout: {x: 780, y: 0}
+    leaf_ids: ["2.2.b", "1.5.a", "1.5.c"]
+    interfaces:
+      - {slot: 0, desc: "ACC3 trunk (60,70,99 tagged)", subinterfaces: [{vlan: 99, ipv4: 10.10.99.21/24, gw4: 10.10.99.1}, {vlan: 60, bridge_only: true}, {vlan: 70, bridge_only: true}]}
+  - name: WCL1
+    role: wireless-client
+    function: Corporate wireless client (802.1X via RADIUS1 if supported, else PSK)
+    site: HQ
+    zone: wireless
+    platform: wireless-client
+    boot: {wave: 6, order: 4}
+    layout: {x: 660, y: 160}
+    leaf_ids: ['1.6', 1.5.c]
+    interfaces: []
+    wireless: {ap: AP1, ssid: CORP-WIFI, ipv4: dhcp}
+  - name: WCL2
+    role: wireless-client
+    function: Guest wireless client (WPA2-PSK) on the standalone AP
+    site: HQ
+    zone: wireless
+    platform: wireless-client
+    boot: {wave: 6, order: 5}
+    layout: {x: 780, y: 160}
+    leaf_ids: ['1.6', 1.5.c]
+    interfaces: []
+    wireless: {ap: AP2, ssid: GUEST-AP2, ipv4: dhcp}
+  # ---------------------------------------------------------------- Branch-1
+  - name: BR1-R1
+    role: branch1-router
+    function: "Branch-1 router A: OSPF p2p to EDGE1, VRRP master VLAN 10/99, IOS DHCP (split scope), floating default"
+    site: BR1
+    zone: branch1
+    platform: iol
+    boot: {wave: 3, order: 5}
+    layout: {x: 1160, y: -640}
+    profiles: {aaa: branch-radius, syslog: branch-router, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["3.2.d", "3.3.a", "3.3.b", "3.3.c", "3.4", "1.7", "2.1.a"]
+    loopback0: {ipv4: 10.0.0.11/32, ipv6: "2001:db8:0:1::11/128"}
+    interfaces:
+      - {slot: 0, desc: "WAN to EDGE1", ipv4: 10.255.1.2/30, ipv6: "2001:db8:255:1::b/127", ospf: {network: point-to-point}}
+      - {slot: 1, desc: "Trunk to BR1-SW1 (router-on-a-stick)", mode: trunk-subif}
+    subinterfaces:
+      - {parent_slot: 1, vlan: 10, ipv4: 10.21.10.2/24, ipv6: "2001:db8:21:10::2/64", ospf: {passive: true}, fhrp: {protocol: vrrp, group: 10, vip: 10.21.10.1, priority: 110, ipv6_vip: "fe80::1"}}
+      - {parent_slot: 1, vlan: 20, ipv4: 10.21.20.2/24, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 20, vip: 10.21.20.1, priority: 100}}
+      - {parent_slot: 1, vlan: 99, ipv4: 10.21.99.2/24, ipv6: "2001:db8:21:99::2/64", ospf: {network: broadcast}, fhrp: {protocol: vrrp, group: 99, vip: 10.21.99.1, priority: 110}}
+    ospf: {router_id: 10.0.0.11}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 10.255.1.1, distance: 250, kind: floating, purpose: "Backup for the OSPF default (AD 110)"}
+      - {prefix: "::/0", next_hop: "2001:db8:255:1::a", distance: 250, kind: floating, purpose: "Backup for the OSPFv3 default"}
+    dhcp_server:
+      pools:
+        - name: BR1-USERS-A
+          network: 10.21.10.0/24
+          default_router: 10.21.10.1
+          dns: [10.10.50.53, 10.10.50.54]
+          domain: corp.example
+          exclude: [10.21.10.1-10.21.10.99, 10.21.10.200-10.21.10.254]
+          lease_days: 1
+        - name: BR1-VOICE-A
+          network: 10.21.20.0/24
+          default_router: 10.21.20.1
+          dns: [10.10.50.53, 10.10.50.54]
+          domain: corp.example
+          exclude: [10.21.20.1-10.21.20.99, 10.21.20.200-10.21.20.254]
+          lease_days: 1
+  - name: BR1-R2
+    role: branch1-router
+    function: "Branch-1 router B: OSPF p2p to EDGE2 through WAN-EMU1, VRRP master VLAN 20, IOS DHCP (split scope), floating default"
+    site: BR1
+    zone: branch1
+    platform: iol
+    boot: {wave: 3, order: 4}
+    layout: {x: 1360, y: -640}
+    profiles: {aaa: branch-radius, syslog: branch-router, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["3.2.d", "3.3.a", "3.3.b", "3.3.c", "3.4", "1.7"]
+    loopback0: {ipv4: 10.0.0.12/32, ipv6: "2001:db8:0:1::12/128"}
+    interfaces:
+      - {slot: 0, desc: "WAN to EDGE2 through WAN-EMU1", ipv4: 10.255.2.2/30, ipv6: "2001:db8:255:2::b/127", ospf: {network: point-to-point}}
+      - {slot: 1, desc: "Trunk to BR1-SW1 (router-on-a-stick)", mode: trunk-subif}
+    subinterfaces:
+      - {parent_slot: 1, vlan: 10, ipv4: 10.21.10.3/24, ipv6: "2001:db8:21:10::3/64", ospf: {passive: true}, fhrp: {protocol: vrrp, group: 10, vip: 10.21.10.1, priority: 100, ipv6_vip: "fe80::1"}}
+      - {parent_slot: 1, vlan: 20, ipv4: 10.21.20.3/24, ospf: {passive: true}, fhrp: {protocol: vrrp, group: 20, vip: 10.21.20.1, priority: 110}}
+      - {parent_slot: 1, vlan: 99, ipv4: 10.21.99.3/24, ipv6: "2001:db8:21:99::3/64", ospf: {network: broadcast}, fhrp: {protocol: vrrp, group: 99, vip: 10.21.99.1, priority: 100}}
+    ospf: {router_id: 10.0.0.12}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 10.255.2.1, distance: 250, kind: floating, purpose: "Backup for the OSPF default (AD 110)"}
+      - {prefix: "::/0", next_hop: "2001:db8:255:2::a", distance: 250, kind: floating, purpose: "Backup for the OSPFv3 default"}
+    dhcp_server:
+      pools:
+        - {name: BR1-USERS-B, network: 10.21.10.0/24, default_router: 10.21.10.1, dns: [10.10.50.53, 10.10.50.54], domain: corp.example, exclude: ["10.21.10.1-10.21.10.199"], lease_days: 1}
+        - {name: BR1-VOICE-B, network: 10.21.20.0/24, default_router: 10.21.20.1, dns: [10.10.50.53, 10.10.50.54], domain: corp.example, exclude: ["10.21.20.1-10.21.20.199"], lease_days: 1}
+  - name: BR1-SW1
+    role: branch1-access
+    function: "Branch-1 access switch: trunks to both routers, users and phone, L2 security"
+    site: BR1
+    zone: branch1
+    platform: iol-l2
+    boot: {wave: 3, order: 6}
+    layout: {x: 1260, y: -400}
+    profiles: {aaa: branch-radius, syslog: branch-switch, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.1.b", "2.2.a", "2.2.c", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
+    ip_routing: false
+    default_gateway: 10.21.99.1
+    vlans: [10, 20, 99, 998, 999]
+    stp: {mode: rapid-pvst, priority: {"24576": [10, 20, 99, 998, 999]}}
+    l2_security: {dhcp_snooping_vlans: [10, 20], option82: disabled, dai_vlans: [10, 20], errdisable_recovery: [bpduguard, psecure-violation], errdisable_interval: 300}
+    svis:
+      - {vlan: 99, ipv4: 10.21.99.11/24}
+    interfaces:
+      - {slot: 0, desc: "Trunk to BR1-R1", profile: pp-router-trunk, allowed_vlans: [10, 20, 99, 999]}
+      - {slot: 1, desc: "Trunk to BR1-R2", profile: pp-router-trunk, allowed_vlans: [10, 20, 99, 999]}
+      - {slot: 2, desc: "BR1-PC1", profile: pp-desktop}
+      - {slot: 3, desc: "BR1-PC2", profile: pp-desktop}
+      - {slot: 4, desc: "BR1-PHONE1", profile: pp-phone}
+  - name: BR1-PC1
+    role: desktop
+    function: Branch-1 user (DHCP split scope, SLAAC)
+    site: BR1
+    zone: branch1
+    platform: alpine
+    boot: {wave: 5, order: 14}
+    layout: {x: 1140, y: -240}
+    leaf_ids: ['1.7', '3.4']
+    interfaces: [{slot: 0, desc: BR1-SW1, ipv4: dhcp, ipv6: slaac}]
+  - name: BR1-PC2
+    role: desktop
+    function: Branch-1 user (DHCP split scope, SLAAC)
+    site: BR1
+    zone: branch1
+    platform: alpine
+    boot: {wave: 5, order: 15}
+    layout: {x: 1260, y: -240}
+    leaf_ids: ['1.6']
+    interfaces: [{slot: 0, desc: BR1-SW1, ipv4: dhcp, ipv6: slaac}]
+  - name: BR1-PHONE1
+    role: ip-phone
+    function: Branch-1 IP phone (voice VLAN 20)
+    site: BR1
+    zone: branch1
+    platform: alpine
+    boot: {wave: 5, order: 16}
+    layout: {x: 1380, y: -240}
+    leaf_ids: [2.2.c]
+    interfaces: [{slot: 0, desc: BR1-SW1 voice port, ipv4: dhcp, subinterfaces: [{vlan: 20, ipv4: dhcp}]}]
+  # ---------------------------------------------------------------- Branch-2
+  - name: BR2-R1
+    role: branch2-router
+    function: "Branch-2: static routing only (IPv4/IPv6 default, network, floating), router-on-a-stick, DHCP client to ISP2, PAT"
+    site: BR2
+    zone: branch2
+    platform: iol
+    boot: {wave: 3, order: 7}
+    layout: {x: 1720, y: -480}
+    profiles: {aaa: branch-radius, syslog: branch-router, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["3.1", "3.2.a", "3.2.b", "3.2.d", "1.3", "1.4", "1.7", "4.3", "2.1.a"]
+    loopback0: {ipv4: 10.0.0.21/32, ipv6: "2001:db8:0:1::21/128"}
+    interfaces:
+      - {slot: 0, desc: "Private WAN to EDGE2 (/31)", ipv4: 10.255.5.1/31, ipv6: "2001:db8:255:5::b/127"}
+      - {slot: 1, desc: "Internet to ISP2 (DHCP client)", ipv4: dhcp, nat: outside, cdp: false, lldp: false}
+      - {slot: 2, desc: "Trunk to BR2-SW1 (router-on-a-stick)", mode: trunk-subif}
+    subinterfaces:
+      - {parent_slot: 2, vlan: 10, ipv4: 10.22.10.1/24, ipv6_eui64: "2001:db8:22:10::/64", ipv6_ll: "fe80::1", nat: inside}
+      - {parent_slot: 2, vlan: 30, ipv4: 10.22.30.1/24, nat: inside}
+      - {parent_slot: 2, vlan: 99, ipv4: 10.22.99.1/24, nat: inside}
+    static_routes:
+      - {prefix: 0.0.0.0/0, next_hop: 192.0.2.9, kind: default, purpose: "Local Internet breakout via ISP2 (AD 1; the DHCP-learned default has AD 254)"}
+      - {prefix: 0.0.0.0/0, next_hop: 10.255.5.0, distance: 200, kind: floating, purpose: "Backup Internet through HQ (EDGE2 PAT)"}
+      - {prefix: 10.0.0.0/8, next_hop: 10.255.5.0, kind: network, purpose: "All corporate IPv4 through the private WAN"}
+      - {prefix: "::/0", next_hop: "2001:db8:255:5::a", kind: default, purpose: "IPv6 Internet through HQ"}
+      - {prefix: "2001:db8:10::/48", next_hop: "2001:db8:255:5::a", kind: network, purpose: "HQ IPv6"}
+      - {prefix: "2001:db8:21::/48", next_hop: "2001:db8:255:5::a", kind: network, purpose: "Branch-1 IPv6"}
+      - {prefix: "2001:db8:0:1::/64", next_hop: "2001:db8:255:5::a", kind: network, purpose: "Loopbacks IPv6"}
+    nat:
+      pat: {acl: NAT-INSIDE-BR2, outside_slot: 1}
+    dhcp_server:
+      pools:
+        - {name: BR2-USERS, network: 10.22.10.0/24, default_router: 10.22.10.1, dns: [10.10.50.53, 10.10.50.54], domain: corp.example, exclude: ["10.22.10.1-10.22.10.99"], lease_days: 1}
+  - name: BR2-SW1
+    role: branch2-access
+    function: "Branch-2 switch: 802.1Q trunk to BR2-R1, users, printer, IPv6 host, L2 security"
+    site: BR2
+    zone: branch2
+    platform: iol-l2
+    boot: {wave: 3, order: 8}
+    layout: {x: 1720, y: -320}
+    profiles: {aaa: branch-radius, syslog: branch-switch, snmp: company, ntp: client, mgmt: company}
+    leaf_ids: ["2.1.b", "2.2.a", "4.7.a", "4.7.b", "4.7.c", "4.7.d", "4.7.e"]
+    ip_routing: false
+    default_gateway: 10.22.99.1
+    vlans: [10, 30, 99, 998, 999]
+    stp: {mode: rapid-pvst, priority: {"24576": [10, 30, 99, 998, 999]}}
+    l2_security: {dhcp_snooping_vlans: [10, 30], option82: disabled, dai_vlans: [10], errdisable_recovery: [bpduguard, psecure-violation], errdisable_interval: 300}
+    svis:
+      - {vlan: 99, ipv4: 10.22.99.11/24}
+    interfaces:
+      - {slot: 0, desc: "Trunk to BR2-R1", profile: pp-router-trunk, allowed_vlans: [10, 30, 99, 999]}
+      - {slot: 1, desc: "BR2-PC1", profile: pp-desktop}
+      - {slot: 2, desc: "BR2-PC2", profile: pp-desktop}
+      - {slot: 3, desc: "BR2-PRN1 printer", profile: pp-printer-iot}
+      - {slot: 4, desc: "BR2-V6HOST1 (IPv6 only)", profile: pp-desktop}
+  - name: BR2-PC1
+    role: desktop
+    function: Branch-2 user (DHCP, SLAAC)
+    site: BR2
+    zone: branch2
+    platform: alpine
+    boot: {wave: 5, order: 17}
+    layout: {x: 1540, y: -160}
+    leaf_ids: ['1.3', 3.2.a]
+    interfaces: [{slot: 0, desc: BR2-SW1, ipv4: dhcp, ipv6: slaac}]
+  - name: BR2-PC2
+    role: desktop
+    function: Branch-2 user (DHCP, SLAAC)
+    site: BR2
+    zone: branch2
+    platform: alpine
+    boot: {wave: 5, order: 18}
+    layout: {x: 1660, y: -160}
+    leaf_ids: ['1.6']
+    interfaces: [{slot: 0, desc: BR2-SW1, ipv4: dhcp, ipv6: slaac}]
+  - name: BR2-PRN1
+    role: printer
+    function: Branch-2 printer (static address)
+    site: BR2
+    zone: branch2
+    platform: alpine
+    boot: {wave: 5, order: 19}
+    layout: {x: 1780, y: -160}
+    leaf_ids: ['1.3', 2.2.a]
+    interfaces: [{slot: 0, desc: BR2-SW1, ipv4: 10.22.30.10/24, gw4: 10.22.30.1}]
+  - name: BR2-V6HOST1
+    role: ipv6-host
+    function: IPv6-only host with a static address (IPv6 static routing tests)
+    site: BR2
+    zone: branch2
+    platform: alpine
+    boot: {wave: 5, order: 20}
+    layout: {x: 1900, y: -160}
+    leaf_ids: ['1.4', 3.2.b]
+    interfaces: [{slot: 0, desc: BR2-SW1, ipv6: '2001:db8:22:10::10/64', gw6: 'fe80::1'}]
+  # ------------------------------------------------------------ WAN emulation
+  - name: WAN-EMU1
+    role: wan-emulator
+    function: "Transparent link conditioning between EDGE2 and BR1-R2 (delay, jitter, loss)"
+    site: INFRA
+    zone: wan
+    platform: wan-emulator
+    boot: {wave: 1, order: 9}
+    layout: {x: 760, y: -480}
+    leaf_ids: ["2.4", "1.1"]
+    conditioning: {delay_ms: 30, jitter_ms: 5, loss_pct: 0, golden: true}
+    interfaces:
+      - {slot: 0, desc: "EDGE2 side", bridge: true}
+      - {slot: 1, desc: "BR1-R2 side", bridge: true}
+  # -------------------------------------------------------------- OOB plumbing
+  - name: EXT-NAT1
+    role: external-connector
+    function: "External Connector in NAT mode: package egress for Ubuntu servers only"
+    site: OOB
+    zone: oob
+    platform: ext-connector
+    boot: {wave: 1, order: 7}
+    layout: {x: -1400, y: -480}
+    leaf_ids: []
+    config: {mode: nat}
+    interfaces:
+      - {slot: 0, desc: "to OOB-SW1"}
+  - name: OOB-SW1
+    role: oob-switch
+    function: "Unmanaged switch for the OOB segment"
+    site: OOB
+    zone: oob
+    platform: unmanaged-switch
+    boot: {wave: 1, order: 8}
+    layout: {x: -1400, y: -320}
+    leaf_ids: []
+    interfaces:
+      - {slot: 0, desc: "EXT-NAT1"}
+      - {slot: 1, desc: "DNS1 OOB"}
+      - {slot: 2, desc: "DNS2 OOB"}
+      - {slot: 3, desc: "SFTP1 OOB"}
+      - {slot: 4, desc: "ANSIBLE1 OOB"}
+      - {slot: 5, desc: "HV1 OOB"}
+
+# Physical (CML) links. Each endpoint is [node, slot]. One interface, one link.
+links:
+  # HQ core and data centre
+  - {a: [CORE1, 0], b: [CORE2, 0], purpose: "Po1 L2 LACP trunk member 1"}
+  - {a: [CORE1, 1], b: [CORE2, 1], purpose: "Po1 L2 LACP trunk member 2"}
+  - {a: [CORE1, 2], b: [DCSW1, 0], purpose: "CORE1 Po2 / DCSW1 Po1 L3 LACP member 1"}
+  - {a: [CORE1, 3], b: [DCSW1, 1], purpose: "CORE1 Po2 / DCSW1 Po1 L3 LACP member 2"}
+  - {a: [CORE2, 2], b: [DCSW1, 2], purpose: "CORE2 Po2 / DCSW1 Po2 L3 LACP member 1"}
+  - {a: [CORE2, 3], b: [DCSW1, 3], purpose: "CORE2 Po2 / DCSW1 Po2 L3 LACP member 2"}
+  - {a: [CORE1, 4], b: [ACC1, 0], purpose: "Trunk CORE1 - ACC1"}
+  - {a: [CORE1, 5], b: [ACC2, 0], purpose: "Trunk CORE1 - ACC2"}
+  - {a: [CORE1, 6], b: [ACC3, 0], purpose: "Trunk CORE1 - ACC3"}
+  - {a: [CORE2, 4], b: [ACC1, 1], purpose: "Trunk CORE2 - ACC1"}
+  - {a: [CORE2, 5], b: [ACC2, 1], purpose: "Trunk CORE2 - ACC2"}
+  - {a: [CORE2, 6], b: [ACC3, 1], purpose: "Trunk CORE2 - ACC3"}
+  - {a: [CORE1, 7], b: [EDGE1, 1], purpose: "VLAN 900 access port to EDGE1"}
+  - {a: [CORE2, 7], b: [EDGE2, 1], purpose: "VLAN 900 access port to EDGE2"}
+  - {a: [CORE1, 8], b: [WLC1, 1], purpose: "WLC1 appliance trunk"}
+  - {a: [DCSW1, 4], b: [HV1, 0], purpose: "Po10 LACP trunk member 1 (bond0)"}
+  - {a: [DCSW1, 5], b: [HV1, 1], purpose: "Po10 LACP trunk member 2 (bond0)"}
+  - {a: [DCSW1, 6], b: [DNS1, 0], purpose: "Server port DNS1"}
+  - {a: [DCSW1, 7], b: [DNS2, 0], purpose: "Server port DNS2"}
+  - {a: [DCSW1, 8], b: [TACACS1, 0], purpose: "Server port TACACS1"}
+  - {a: [DCSW1, 9], b: [RADIUS1, 0], purpose: "Server port RADIUS1"}
+  - {a: [DCSW1, 10], b: [SYSLOG1, 0], purpose: "Server port SYSLOG1"}
+  - {a: [DCSW1, 11], b: [DHCP-EXT1, 0], purpose: "Server port DHCP-EXT1"}
+  - {a: [DCSW1, 12], b: [WEB1, 0], purpose: "Server port WEB1"}
+  - {a: [DCSW1, 13], b: [SFTP1, 0], purpose: "Server port SFTP1"}
+  - {a: [DCSW1, 14], b: [ANSIBLE1, 0], purpose: "Server port ANSIBLE1"}
+  - {a: [DCSW1, 15], b: [MAIL1, 0], purpose: "Server port MAIL1"}
+  # HQ access edge
+  - {a: [ACC1, 2], b: [PC1, 0], purpose: "Desktop port"}
+  - {a: [ACC1, 3], b: [PC2, 0], purpose: "Desktop port"}
+  - {a: [ACC1, 4], b: [PHONE1, 0], purpose: "Phone port (voice VLAN)"}
+  - {a: [ACC1, 5], b: [PRN1, 0], purpose: "Printer port"}
+  - {a: [ACC1, 6], b: [IOT1, 0], purpose: "IoT port"}
+  - {a: [ACC2, 2], b: [PC3, 0], purpose: "Desktop port"}
+  - {a: [ACC2, 3], b: [PC4, 0], purpose: "Desktop port"}
+  - {a: [ACC2, 4], b: [PHONE2, 0], purpose: "Phone port (voice VLAN)"}
+  - {a: [ACC2, 5], b: [GUEST1, 0], purpose: "Guest port"}
+  - {a: [ACC2, 6], b: [V6HOST1, 0], purpose: "Desktop port (IPv6 host)"}
+  - {a: [ACC2, 7], b: [ROGUE1, 0], purpose: "Desktop port (validation host)"}
+  - {a: [ACC3, 2], b: [AP1, 0], purpose: "Controller-based AP access port"}
+  - {a: [ACC3, 3], b: [AP2, 0], purpose: "Standalone AP trunk"}
+  - {a: [ACC3, 4], b: [ADMIN1, 0], purpose: "Management host port"}
+  - {a: [ACC3, 5], b: [NMS1, 0], purpose: "Management host port"}
+  # HQ edge, DMZ and WAN
+  - {a: [ISP1, 0], b: [EDGE1, 0], purpose: "Provider A access"}
+  - {a: [EDGE1, 2], b: [BR1-R1, 0], purpose: "WAN EDGE1 - BR1-R1"}
+  - {a: [EDGE1, 3], b: [WEB-DMZ, 0], purpose: "DMZ"}
+  - {a: [ISP2, 0], b: [EDGE2, 0], purpose: "Provider B access"}
+  - {a: [EDGE2, 2], b: [WAN-EMU1, 0], purpose: "WAN EDGE2 - BR1-R2 (EDGE2 side of WAN-EMU1)"}
+  - {a: [WAN-EMU1, 1], b: [BR1-R2, 0], purpose: "WAN EDGE2 - BR1-R2 (BR1-R2 side of WAN-EMU1)"}
+  - {a: [EDGE2, 3], b: [BR2-R1, 0], purpose: "Private WAN EDGE2 - BR2-R1 (/31)"}
+  # Branch-1
+  - {a: [BR1-R1, 1], b: [BR1-SW1, 0], purpose: "Router-on-a-stick trunk"}
+  - {a: [BR1-R2, 1], b: [BR1-SW1, 1], purpose: "Router-on-a-stick trunk"}
+  - {a: [BR1-SW1, 2], b: [BR1-PC1, 0], purpose: "Desktop port"}
+  - {a: [BR1-SW1, 3], b: [BR1-PC2, 0], purpose: "Desktop port"}
+  - {a: [BR1-SW1, 4], b: [BR1-PHONE1, 0], purpose: "Phone port (voice VLAN)"}
+  # Branch-2
+  - {a: [ISP2, 1], b: [BR2-R1, 1], purpose: "Provider B access for Branch-2 (DHCP)"}
+  - {a: [BR2-R1, 2], b: [BR2-SW1, 0], purpose: "Router-on-a-stick trunk"}
+  - {a: [BR2-SW1, 1], b: [BR2-PC1, 0], purpose: "Desktop port"}
+  - {a: [BR2-SW1, 2], b: [BR2-PC2, 0], purpose: "Desktop port"}
+  - {a: [BR2-SW1, 3], b: [BR2-PRN1, 0], purpose: "Printer port"}
+  - {a: [BR2-SW1, 4], b: [BR2-V6HOST1, 0], purpose: "Desktop port (IPv6 only)"}
+  # Providers, Internet and SOHO
+  - {a: [INET, 0], b: [ISP1, 1], purpose: "Internet core - Provider A"}
+  - {a: [INET, 1], b: [ISP2, 2], purpose: "Internet core - Provider B"}
+  - {a: [INET, 2], b: [PUB-DNS, 0], purpose: "Public DNS segment"}
+  - {a: [INET, 3], b: [PUB-WEB, 0], purpose: "Public web segment"}
+  - {a: [INET, 4], b: [SOHO1, 0], purpose: "SOHO broadband"}
+  - {a: [SOHO1, 1], b: [REMOTE1, 0], purpose: "SOHO LAN"}
+  # OOB package egress
+  - {a: [OOB-SW1, 0], b: [EXT-NAT1, 0], purpose: "OOB uplink to the CML NAT connector"}
+  - {a: [OOB-SW1, 1], b: [DNS1, 1], purpose: "OOB DNS1"}
+  - {a: [OOB-SW1, 2], b: [DNS2, 1], purpose: "OOB DNS2"}
+  - {a: [OOB-SW1, 3], b: [SFTP1, 1], purpose: "OOB SFTP1"}
+  - {a: [OOB-SW1, 4], b: [ANSIBLE1, 1], purpose: "OOB ANSIBLE1"}
+  - {a: [OOB-SW1, 5], b: [HV1, 2], purpose: "OOB HV1"}
