@@ -4,7 +4,7 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 
 ## S1-1 Design (60-node lab) — 2026-12-14
 
-**Status**: done, waiting for the owner's design review. The environment lock from REF-EXPORT.yaml is in place (0 values pending); 14 values are CONFIRM-IN-CML (below).
+**Status**: done; design approved by the owner on 2026-12-15, waiting for the merges. The environment lock from REF-EXPORT.yaml is in place (0 values pending); 14 values are CONFIRM-IN-CML (below).
 
 **Update 2026-12-14 (REF-EXPORT.yaml)**: the owner uploaded REF-EXPORT.yaml (CML 2.11, 45 nodes of 42 node definitions, no links). Schema 0.3.1, node_definition IDs, interface labels, configuration format and the boot priority field are copied into `inventory/lab.yml` (v0.2.0, D-130 to D-133). Kali is not in the export: ROGUE1 runs on the spec §6 fallback Alpine (D-131). The digest `design/ref-export-digest.yml` lets CI check the lock (D-135). G01, G02 and G09 PASS.
 
@@ -24,7 +24,7 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 - Makefile: `design`, `ref-digest`, `validate`, `selftest`, `determinism` are live; `build` renders design/ only until S2-1; `docs` stays a stub.
 - CI (`.github/workflows/validate.yml`): lint, generated-files diff, determinism, self-test, validate. Without the raw export, G01, G02 and G09 run against the committed digest.
 
-**Decisions**: D-101 … D-135 in DECISIONS.md. Owner to confirm: D-108 (SOHO1 reserved slot), D-109 (IP-plan additions), D-124 (base-state management). Settled by the owner: COUNTED_LIMIT 60 (D-129), the repository (D-134).
+**Decisions**: D-101 … D-135 in DECISIONS.md. Settled by the owner: D-108 (SOHO1 reserved slot), D-109 (IP-plan additions) and D-124 (console-first base state), approved 2026-12-15; COUNTED_LIMIT 60 (D-129), the repository (D-134).
 
 **CONFIRM-IN-CML** (list and how to close each: `design/PENDING-REF-EXPORT.md` section 4)
 - Image versions of every platform (the export uses each node definition's default image and does not show its version).
@@ -38,7 +38,7 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 - Expected features become Verified or Unsupported only in the Stage 2 CML test (feature-support.md).
 
 **Exact next steps**
-1. Owner: review `reports/design-review-stage1.md`, answer its two questions (D-108/D-109, D-124), and merge the S0 pull request, then the S1 pull request.
+1. Owner: merge the S0 pull request, then the S1 pull request (design approved 2026-12-15: D-108, D-109, D-124).
 2. Optional before the Stage 2 CML test: node_definitions.json, or REF-EXPORT.yaml again after starting each node once (closes the CONFIRM-IN-CML file names; add a Kali node if the CML has one). Then `make ref-digest REF_EXPORT=<path>` and `make design validate`.
 3. Stage 2 (S2-1) after the owner's approval: configs and both CML topology files from `inventory/lab.yml`, using node_definition, labels, configuration files, `priority` and `node_staging` from the lock.
 

@@ -55,7 +55,7 @@ The company is fictional: Example Corp, internal domain `corp.example`, public d
 - **IPv4.** HQ 10.10.0.0/16, Branch-1 10.21.0.0/16, Branch-2 10.22.0.0/16 with 10.x.V.0/24 per VLAN V; loopbacks 10.0.0.x/32 equal to the OSPF router IDs; transit links 10.255.x.0/30 and one /31 (EDGE2-BR2-R1, 10.255.5.0/31). Every LAN gateway is .1: the FHRP virtual address at HQ and Branch-1 (the cores and the Branch-1 routers use .2 and .3), the router address at Branch-2 and SOHO.
 - **Public space.** Provider A and the HQ public block in 198.51.100.0/24 (HQ block 198.51.100.64/27, WEB-DMZ published as 198.51.100.80); provider B, EDGE2 and the Branch-2 DHCP WAN in 192.0.2.0/24; the Internet core, public services and the SOHO broadband link in 203.0.113.0/24.
 - **IPv6.** 2001:db8:10::/48 HQ, 2001:db8:21::/48 Branch-1, 2001:db8:22::/48 Branch-2, /64 LANs, /127 transit links, /128 loopbacks, LAN gateways on FE80::1. USERS VLAN 10 at HQ, Branch-1 and Branch-2 use SLAAC; V6HOST1 shows modified EUI-64. IPv6 Internet access is single-homed through EDGE1 and ISP1.
-- **Additions to the spec §6 plan** (D-109, owner to confirm): VLAN 900 transit 10.255.90.0/29, because the HQ pattern 10.10.V.0/24 cannot hold V = 900 (an octet ends at 255); the DMZ 10.10.100.0/24 as a routed segment on EDGE1 (no VLAN 100); the SOHO block 10.23.0.0/16 for the reserved slot.
+- **Additions to the spec §6 plan** (D-109, approved by the owner on 2026-12-15): VLAN 900 transit 10.255.90.0/29, because the HQ pattern 10.10.V.0/24 cannot hold V = 900 (an octet ends at 255); the DMZ 10.10.100.0/24 as a routed segment on EDGE1 (no VLAN 100); the SOHO block 10.23.0.0/16 for the reserved slot.
 
 The full address list is [ip-plan.csv](ip-plan.csv); gates G13-G18 check overlaps, prefix rules, gateways, DHCP and DNS against it.
 
@@ -114,5 +114,5 @@ The management VLAN 99 carries the switch SVIs, WLC1, the APs, ADMIN1 and NMS1. 
 ## 14. Open items for Stage 2
 
 - REF-EXPORT.yaml is locked (G01, G02, G09 PASS). Still to confirm on the owner's CML: image versions, the configuration file names of the Wireless AP, Wireless Client and WAN Emulator nodes, the wireless link representation and the node staging order ([PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md), D-133).
-- Owner confirmations: the SOHO1 reserved slot and the IP-plan additions (D-108, D-109), the base-state management approach (D-124). The licence question is closed (COUNTED_LIMIT 60, D-129).
+- Owner decisions: the SOHO1 reserved slot and the IP-plan additions (D-108, D-109) and the console-first base state (D-124) were approved on 2026-12-15. The licence question is closed (COUNTED_LIMIT 60, D-129).
 - The first CML test turns Expected features into Verified or Unsupported ([feature-support.md](feature-support.md)).

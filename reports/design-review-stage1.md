@@ -15,7 +15,7 @@ For the owner's review before Stage 2. Details: [design/HLD.md](../design/HLD.md
 | Environment lock | REF-EXPORT.yaml: schema 0.3.1 (release notes say 0.3.2, D-130); 17 of 18 platforms present; Kali missing, so ROGUE1 runs on Alpine (D-131); all interface labels match the export (D-132) | 0 values pending |
 | Gates | 38 PASS, 0 FAIL, 0 PENDING, 1 N/A (G29: no configs before Stage 2); self-test 27 of 27 injected faults caught | 0 FAIL |
 
-## The 10 decisions to check
+## The 10 key decisions
 
 1. **D-108 Reserved slot = SOHO1** (IOL teleworker router: PAT, DHCP, IPsec static VTI to EDGE2) with REMOTE1 behind it; covers 4.5 with a real tunnel, fallback concept + SAMPLE.
 2. **D-109 IP-plan additions**: VLAN 900 transit 10.255.90.0/29, DMZ 10.10.100.0/24 (routed, no VLAN), SOHO 10.23.0.0/16, HQ public block 198.51.100.64/27.
@@ -28,10 +28,9 @@ For the owner's review before Stage 2. Details: [design/HLD.md](../design/HLD.md
 9. **D-118 NMS1 and ADMIN1 in MGMT VLAN 99** on ACC3, because DCSW1's 16 interfaces are all used.
 10. **D-124 Base state**: management interface and address plus SSH ready on every device, CML console as the guaranteed path; inter-device paths are built by the learner.
 
-## Open questions
+## Owner decisions
 
-1. Do you approve the SOHO1 reserved slot and the IP-plan additions of D-109?
-2. Should the base state include pre-built management paths (D-124), or is console-first right?
+Approved on 2026-12-15: the SOHO1 reserved slot (D-108), the IP-plan additions (D-109) and the console-first base state (D-124).
 
 ## Needed before Stage 2
 
