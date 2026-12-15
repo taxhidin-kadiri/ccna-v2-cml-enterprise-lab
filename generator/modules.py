@@ -295,6 +295,38 @@ class ModuleContext:
                 out.append(cur)
         return out
 
+    def fhrp(self, names=None):
+        """FHRP groups of the golden lab, one row per router, interface and address family (S3-3, M16):
+        [{node, ifname, proto, group, af, vip, prio, preempt, role, peer, vmac, real}]. The role follows the rule of
+        golden.add_fhrp: the highest priority, then the highest interface address, is active/master."""
+        groups = {}
+        for i in self.lab.all_l3():
+            if i.fhrp and (not names or i.node in names):
+                groups.setdefault((str(i.ipv4.network), i.fhrp["protocol"]), []).append(i)
+        out = []
+        for (_, proto), members in groups.items():
+            top = max(members, key=lambda m: (int(m.fhrp["priority"]), int(m.ipv4.ip)))
+            for m in members:
+                f = m.fhrp
+                peer = next((x.node for x in members if x is not m), "")
+                fams = [("IPv4", f["group"], f["vip"])]
+                if f.get("ipv6_vip"):
+                    fams.append(("IPv6", f.get("ipv6_group", f["group"]), f["ipv6_vip"]))
+                for af, grp, vip in fams:
+                    if proto == "hsrp":
+                        role = "Active" if m is top else "Standby"
+                        vmac = f"0000.0c9f.f{grp:03x}" if af == "IPv4" else f"0005.73a0.0{grp:03x}"
+                        preempt = bool(f.get("preempt"))
+                    else:
+                        role = "Master" if m is top else "Backup"
+                        vmac = f"0000.5e00.01{grp:02x}" if af == "IPv4" else f"0000.5e00.02{grp:02x}"
+                        preempt = True
+                    out.append({"node": m.node, "ifname": m.name, "proto": proto, "group": grp, "af": af, "vip": vip,
+                                "prio": int(f["priority"]), "preempt": preempt, "role": role, "peer": peer,
+                                "vmac": vmac, "real": str(m.ipv4.ip)})
+        out.sort(key=lambda r: (r["node"], [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", r["ifname"])], r["af"]))
+        return out
+
     def rid(self, name):
         return self.lab.node[name]["ospf"]["router_id"]
 
