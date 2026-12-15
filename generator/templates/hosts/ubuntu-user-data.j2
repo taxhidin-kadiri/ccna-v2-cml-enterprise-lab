@@ -11,3 +11,16 @@ system_info:
 password: {{ c.user.password }}
 chpasswd: {expire: false}
 ssh_pwauth: true
+{% if c.svc %}
+# Services (S2-2): {{ c.svc.services | join(', ') }}. Files are staged under {{ c.svc.stage }} and placed by
+# {{ c.svc.bootstrap }} after the packages are installed over the OOB NIC (result: {{ c.svc.status }}).
+write_files:
+{% for f in c.svc.write %}
+  - path: {{ f.path }}
+    permissions: "{{ f.mode }}"
+    content: |
+      {{ f.content | indent(6) }}
+{% endfor %}
+runcmd:
+  - [bash, {{ c.svc.bootstrap }}]
+{% endif %}

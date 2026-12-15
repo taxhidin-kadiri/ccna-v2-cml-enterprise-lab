@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.3.0"
-  stage: S2-1
+  inventory_version: "0.4.0"
+  stage: S2-2
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -60,7 +60,15 @@ sources:
   cml-9800: {url: "https://developer.cisco.com/docs/modeling-labs/catalyst-9800-cl/", retrieved: "2026-12-13"}
   cml-vm-images: {url: "https://developer.cisco.com/docs/modeling-labs/vm-images-for-cml-labs/", retrieved: "2026-12-13"}
   cml-free: {url: "https://developer.cisco.com/docs/modeling-labs/cml-free/", retrieved: "2026-12-13"}
-  cml-containers: {url: "https://github.com/CiscoLearning/cml-docker-containers", retrieved: "2026-12-13", note: "node-definition templates and Dockerfiles, main branch"}
+  cml-containers:
+    url: https://github.com/CiscoLearning/cml-docker-containers
+    retrieved: "2026-12-15"
+    note: "node-definition templates (mounted files) and Dockerfiles, main branch at commit bbc330a5fea6560798d76b264696824c4e37cb49"
+  cml-nat: {url: "https://developer.cisco.com/docs/modeling-labs/nat-mode-default/", retrieved: "2026-12-15", note: "External Connector NAT: DHCP pool and gateway documented, DNS not mentioned"}
+  cml-alpine:
+    url: https://developer.cisco.com/docs/modeling-labs/alpine
+    retrieved: "2026-12-15"
+    note: "WebFetch stored copy of 2026-12-14: pre-installed iperf, routem, tcpdump, traceroute, ping, telnet, ssh, sshd; no lldpd"
   ref-export:
     file: REF-EXPORT.yaml
     retrieved: "2026-12-14"
@@ -899,6 +907,65 @@ oob:
   default_route: "via the OOB NIC (package mirrors only)"
   rule: "OOB never carries lab traffic: every lab prefix is routed through the lab NIC (spec §5)."
 
+# Services of the auxiliary nodes (S2-2, D-147..D-156). Nodes name their services in `services:`;
+# generator/services.py renders services/<service>/ from this section, the DNS data and the
+# credentials, and hosts.py embeds the same text in each node's CML configuration files
+# (spec §5: nothing depends on state saved inside a container).
+services:
+  ubuntu:
+    # Ubuntu servers stage every file under stage_dir with cloud-init write_files; the bootstrap script
+    # installs packages over the OOB NIC (resolver of the OOB DHCP lease, used only while apt runs),
+    # then places the files and starts the services. Its log and a status file prove the result.
+    stage_dir: /opt/lab
+    bootstrap: /usr/local/sbin/lab-bootstrap.sh
+    log: /var/log/lab-bootstrap.log
+    status: /var/lib/lab-bootstrap.status
+    apt_attempts: 5
+    apt_retry_seconds: 20
+    packages:
+      common: [bind9-dnsutils, tcpdump, traceroute]
+      bind-primary: [bind9, bind9-utils]
+      bind-secondary: [bind9, bind9-utils]
+      sftp: []              # openssh-server is part of the Ubuntu cloud image
+      ansible-control: [python3-venv, python3-pip, sshpass, git, snmp]
+      hypervisor: []        # iproute2 (bridge, netns, veth) is part of the Ubuntu cloud image
+      lldpd: [lldpd]
+  bind:
+    ttl: 3600
+    soa: {refresh: 3600, retry: 600, expire: 604800, negative_ttl: 300}
+    contact: hostmaster
+    clients: [10.0.0.0/8, "2001:db8::/32"]   # allow-query and allow-recursion (plus localhost)
+    dnssec_validation: "no"                  # the lab Internet has no signed root; validation would SERVFAIL forwarded names
+  tacacs:
+    accounting_file: /var/log/tacplus-acct.log
+    # one tac_plus group per privilege level of credentials.aaa_users
+  radius:
+    clients:
+      - {name: lab-devices, network: 10.0.0.0/8}   # Loopback0 of the routers and Vlan99 of the switches and WLC1
+    device_users_service_type: NAS-Prompt-User
+  syslog:
+    port: 514
+    log_dir: /var/log/lab
+    version: "4.3"      # @version of syslog-ng.conf: oldest release the config is checked with (sandbox 4.3.1; container 4.8.1)
+  sftp:
+    root: /srv/lab
+    dirs: [backups, start-states, software]
+  web:
+    health_path: /health
+  ansible_control:
+    python: "3.13"                 # ansible-core 2.22.1 requires Python >= 3.13 (PyPI metadata); Ubuntu 24.04 ships 3.12
+    uv: "0.13.15"                  # installs CPython 3.13 and the venv (D-150)
+    venv: /opt/ansible-venv
+    workdir: lab                   # relative to the lab user's home
+    pip: ["ansible-core==2.22.1", "ansible-pylibssh==1.4.0"]
+    pip_fallback: "ansible==15.1.0"   # bundles the pinned collections when Galaxy is unreachable (D-005)
+    ssh_host_patterns: ["10.*", "198.51.100.*", "203.0.113.*", "192.0.2.*", "*.corp.example"]   # IOS XE SSH settings on ANSIBLE1 (F81)
+  snmp_manager:
+    snmp_conf: /root/.snmp/snmp.conf
+  smtp:
+    port: 25
+    banner: "220 mail.corp.example ESMTP LAB-ONLY listener"
+
 nodes:
   # ---------------------------------------------------------------- Internet
   - name: INET
@@ -972,6 +1039,7 @@ nodes:
     site: INTERNET
     zone: internet
     platform: ctr-dnsmasq
+    services: [public-dns]
     boot: {wave: 4, order: 14}
     layout: {x: -200, y: -880}
     leaf_ids: ["4.4"]
@@ -983,6 +1051,8 @@ nodes:
     site: INTERNET
     zone: internet
     platform: ctr-nginx
+    services: [web]
+    web: {server_name: web.example.net, aliases: [www.example.net], title: "web.example.net (simulated Internet site)"}
     boot: {wave: 4, order: 15}
     layout: {x: 200, y: -880}
     leaf_ids: ["4.3", "4.4", "1.6"]
@@ -1125,6 +1195,8 @@ nodes:
     site: HQ
     zone: dmz
     platform: ctr-nginx
+    services: [web]
+    web: {server_name: www.corp.example, aliases: [], title: "Example Corp public web site (DMZ, static NAT 198.51.100.80)"}
     boot: {wave: 4, order: 13}
     layout: {x: -640, y: -480}
     leaf_ids: ["4.3", "4.4", "4.6"]
@@ -1337,6 +1409,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ubuntu
+    services: [bind-primary, lldpd]
     boot: {wave: 4, order: 1}
     layout: {x: -1400, y: -80}
     leaf_ids: ["4.4", "1.6"]
@@ -1349,6 +1422,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ubuntu
+    services: [bind-secondary, lldpd]
     boot: {wave: 4, order: 2}
     layout: {x: -1280, y: -80}
     leaf_ids: ["4.4"]
@@ -1361,6 +1435,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ctr-tacplus
+    services: [tacacs]
     boot: {wave: 4, order: 3}
     layout: {x: -1160, y: -80}
     leaf_ids: ["4.1"]
@@ -1372,6 +1447,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ctr-radius
+    services: [radius]
     boot: {wave: 4, order: 4}
     layout: {x: -1040, y: -80}
     leaf_ids: ["4.1", "1.5.c"]
@@ -1383,6 +1459,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ctr-syslog
+    services: [syslog]
     boot: {wave: 4, order: 5}
     layout: {x: -920, y: -80}
     leaf_ids: ["5.6"]
@@ -1394,6 +1471,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ctr-dnsmasq
+    services: [dhcp-ext]
     boot: {wave: 4, order: 6}
     layout: {x: -1400, y: 40}
     leaf_ids: ["1.7"]
@@ -1409,6 +1487,8 @@ nodes:
     site: HQ
     zone: dc
     platform: ctr-nginx
+    services: [web]
+    web: {server_name: intranet.corp.example, aliases: [portal.corp.example], title: "Example Corp intranet (internal)"}
     boot: {wave: 4, order: 7}
     layout: {x: -1280, y: 40}
     leaf_ids: ["4.4", "1.6"]
@@ -1420,6 +1500,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ubuntu
+    services: [sftp, lldpd]
     boot: {wave: 4, order: 8}
     layout: {x: -1160, y: 40}
     leaf_ids: ["4.2"]
@@ -1432,6 +1513,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ubuntu
+    services: [ansible-control, lldpd]
     boot: {wave: 4, order: 9}
     layout: {x: -1040, y: 40}
     leaf_ids: ["5.5", "5.3"]
@@ -1444,6 +1526,7 @@ nodes:
     site: HQ
     zone: dc
     platform: alpine
+    services: [smtp]
     boot: {wave: 4, order: 10}
     layout: {x: -920, y: 40}
     leaf_ids: ["4.4"]
@@ -1455,6 +1538,7 @@ nodes:
     site: HQ
     zone: dc
     platform: ubuntu
+    services: [hypervisor, lldpd]
     boot: {wave: 4, order: 11}
     layout: {x: -1000, y: -240}
     leaf_ids: ["1.2", "2.2.d", "2.1.c"]
@@ -1601,6 +1685,7 @@ nodes:
     site: HQ
     zone: hq-hosts
     platform: ctr-nettools
+    services: [snmp-manager]
     boot: {wave: 4, order: 16}
     layout: {x: 1020, y: 0}
     leaf_ids: ['5.4']

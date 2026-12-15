@@ -6,15 +6,20 @@ PYTHON ?= python3
 STAGE ?= 2
 YAMLLINT_PATHS := .github ansible inventory cml configs services design
 
-.PHONY: help deps design ref-digest build validate selftest lint determinism docs
+.PHONY: help deps service-tools design ref-digest build validate selftest lint determinism docs
 
 help:
-	@echo "Targets: deps design ref-digest build validate selftest lint determinism docs (STAGE=$(STAGE))"
+	@echo "Targets: deps service-tools design ref-digest build validate selftest lint determinism docs (STAGE=$(STAGE))"
 
 deps:  ## install pinned Python packages; collections come from the ansible package
 	$(PYTHON) -m pip install -r requirements.txt
 	@ansible-galaxy collection install -r ansible/requirements.yml \
 	  || echo "NOTE: Galaxy unreachable; using collections bundled in ansible==15.1.0"
+
+SERVICE_TOOLS := bind9-utils syslog-ng-core dnsmasq-base nginx-light freeradius openssh-server openssh-client cloud-init netplan.io
+
+service-tools:  ## Ubuntu/Debian: install the real tools gate G41 runs on the service files (needs root or sudo)
+	$(if $(filter 0,$(shell id -u)),,sudo) env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(SERVICE_TOOLS)
 
 design:  ## render design/ (CSVs, topology.svg, LLD.md, PENDING-REF-EXPORT.md) from inventory/lab.yml
 	$(PYTHON) generator/build.py design
@@ -22,7 +27,7 @@ design:  ## render design/ (CSVs, topology.svg, LLD.md, PENDING-REF-EXPORT.md) f
 ref-digest:  ## rewrite design/ref-export-digest.yml from the raw export: make ref-digest REF_EXPORT=<path>
 	$(PYTHON) generator/refexport.py digest $(if $(REF_EXPORT),--ref $(REF_EXPORT),)
 
-build:  ## render design/, configs/golden, configs/base and both CML topology files from inventory/lab.yml
+build:  ## render design/, configs/, services/, ansible/ (cfg, inventory) and both CML topology files from inventory/lab.yml
 	$(PYTHON) generator/build.py all
 
 validate:  ## spec §9 gates; writes reports/validation-stage$(STAGE).md; exit 1 on any FAIL

@@ -10,7 +10,8 @@ docs. Gates G01, G02 and G09 check the environment lock against the committed
 digest design/ref-export-digest.yml (and against REF-EXPORT.yaml when present);
 S2-1 adds the config checks of G29 (leftovers, `end`, configs = text embedded in
 the CML files), G40 (generated CML files against REF-EXPORT and the inventory) and
-extends G34/G35 to configs/ and cml/. S2-3 extends this file.
+extends G34/G35 to configs/ and cml/. S2-2 adds G41 (service files, generator/servicecheck.py)
+and extends G35 to services/ and ansible/. S2-3 extends this file.
 Exit code: 0 when no gate FAILs, 1 otherwise.
 """
 from __future__ import annotations
@@ -34,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import model  # noqa: E402
 import refexport  # noqa: E402
+import servicecheck  # noqa: E402
 
 ROOT = model.ROOT
 DOC_V4 = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
@@ -1410,6 +1412,14 @@ def g_cmlfiles(lab):
                                f"{lab.limits['nodes_total']} nodes, {len(lab.links)} links, labels per REF-EXPORT and pattern"])
 
 
+@gate("G41", "Configs", "Service files: carried unchanged by the CML files, consistent with the device configs, accepted by the real tools")
+def g_services(lab):
+    if not (ROOT / "services").is_dir() or not any((ROOT / "services").rglob("*.conf")):
+        return result([], na=True, info=["no service files yet: run make build"])
+    probs, info = servicecheck.check(lab, ROOT)
+    return result(probs, info=info)
+
+
 @gate("G30", "Configs", "yamllint clean (make lint)")
 def g_yamllint(lab):
     dirs = [d for d in (".github", "ansible", "inventory", "cml", "configs", "services", "design") if (ROOT / d).exists()]
@@ -1768,7 +1778,7 @@ def versions():
         ("ansible-core", pkg("ansible-core")),
         ("ansible-lint", pkg("ansible-lint")),
         ("ansible (bundles cisco.ios)", pkg("ansible")),
-    ]
+    ] + servicecheck.tool_versions()
 
 
 def run(stage):
@@ -1816,7 +1826,7 @@ def write_report(path, stage, lab, results):
             lines.append("")
     lines += ["## Tool versions", "", "| Tool | Version |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in versions()]
-    lines += ["", "## Commands", "", "```text", "make deps", "make build", "make lint", "make determinism",
+    lines += ["", "## Commands", "", "```text", "make deps", "make service-tools   # Ubuntu packages for gate G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan)", "make build", "make lint", "make determinism",
               "make selftest   # injects known faults into a scratch copy; each must make its gate FAIL",
               f"make validate   # python generator/validate.py --stage {stage} --report {path}", "```", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8", newline="\n")

@@ -310,3 +310,13 @@ Fallback: {{ wireless.fallback }}
 | WLAN PSKs | GUEST {{ cred.wlan_psk_guest }}, AP2 corporate {{ cred.wlan_psk_ap2_corp }} |
 | 802.1X user | {{ cred.wlan_8021x_user.username }} / {{ cred.wlan_8021x_user.password }} |
 | Linux user | {{ cred.linux_user.username }} / {{ cred.linux_user.password }} |
+
+## 19. Services of the auxiliary nodes
+
+Rendered by `generator/services.py` into `services/<service>/<NODE>/` and embedded unchanged in each node's CML configuration (gate G41). Ubuntu servers stage their files under `{{ svc_cfg.ubuntu.stage_dir }}` and `{{ svc_cfg.ubuntu.bootstrap }}` installs the packages over the OOB NIC, places the files and starts the services; the result of every step is in `{{ svc_cfg.ubuntu.status }}`. Containers receive their files as the CML configuration files that their node definition mounts, or from `boot.sh`.
+
+| Node | Platform | Services | Files on the node |
+| --- | --- | --- | --- |
+{% for r in service_rows %}
+| {{ r.node }} | {{ r.platform }} | {{ r.services }} | {{ r.files }} |
+{% endfor %}
