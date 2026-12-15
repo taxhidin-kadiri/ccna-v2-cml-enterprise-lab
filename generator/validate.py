@@ -8,7 +8,9 @@ Stage 1 (S1-1) implements every design gate: YAML/topology structure,
 resources, addressing, L2/L3 consistency, coverage, determinism, hygiene and
 docs. Gates G01, G02 and G09 check the environment lock against the committed
 digest design/ref-export-digest.yml (and against REF-EXPORT.yaml when present);
-config gates report N/A until Stage 2 renders configs. S2-3 extends this file.
+S2-1 adds the config checks of G29 (leftovers, `end`, configs = text embedded in
+the CML files), G40 (generated CML files against REF-EXPORT and the inventory) and
+extends G34/G35 to configs/ and cml/. S2-3 extends this file.
 Exit code: 0 when no gate FAILs, 1 otherwise.
 """
 from __future__ import annotations
@@ -1270,12 +1272,142 @@ def g_lacp(lab):
 
 
 # =========================================================================== configs
+LEFTOVER = re.compile(r"\{\{|\}\}|\{%|%\}|\{#|#\}|\bNone\b|\bTrue\b|\bFalse\b|PENDING-REF-EXPORT|CONFIRM-IN-CML|Undefined")
+LOGICAL_IF = re.compile(r"^(Loopback\d+|Vlan\d+|Port-channel\d+|Tunnel\d+)$")
+
+
+def cml_docs():
+    """{state: parsed CML topology} for the committed files (None when missing)."""
+    out = {}
+    for state, rel in build.CML_FILES.items():
+        path = ROOT / rel
+        out[state] = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return out
+
+
 @gate("G29", "Configs", "No template leftovers; `end` present; Ansible syntax-check and ansible-lint clean")
 def g_configs(lab):
-    cfgs = sorted(ROOT.glob("configs/*/*.cfg"))
-    if not cfgs:
-        return result([], na=True, info=["no device configs yet: S2-1 renders configs/, S2-3 adds these checks"])
-    return result(["config checks are implemented in S2-3"])
+    files = sorted(p for p in (ROOT / "configs").rglob("*") if p.is_file() and p.name != ".gitkeep")
+    if not files:
+        return result([], na=True, info=["no device configs yet: run make build"])
+    probs = []
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        for k, line in enumerate(text.splitlines(), start=1):
+            if LEFTOVER.search(line):
+                probs.append(f"{f.relative_to(ROOT)}:{k}: template leftover: {line.strip()[:80]}")
+            if line != line.rstrip():
+                probs.append(f"{f.relative_to(ROOT)}:{k}: trailing whitespace")
+    docs = cml_docs()
+    cisco = [n for n in lab.nodes if lab.is_cisco(n)]
+    n_cfg = 0
+    for state in build.STATES:
+        doc = docs[state]
+        if doc is None:
+            probs.append(f"{build.CML_FILES[state]} missing: run make build")
+            continue
+        by_label = {n["label"]: n for n in doc["nodes"]}
+        for n in lab.nodes:
+            embedded = {c["name"]: c["content"] for c in (by_label.get(n["name"]) or {}).get("configuration", [])}
+            if lab.is_cisco(n):
+                f = ROOT / "configs" / state / f"{n['name']}.cfg"
+                if not f.is_file():
+                    probs.append(f"configs/{state}/{n['name']}.cfg missing")
+                    continue
+                n_cfg += 1
+                text = f.read_text(encoding="utf-8")
+                lines = text.splitlines()
+                if not lines or lines[-1] != "end":
+                    probs.append(f"configs/{state}/{n['name']}.cfg: last line is not `end`")
+                if f"hostname {n['name']}" not in lines:
+                    probs.append(f"configs/{state}/{n['name']}.cfg: hostname {n['name']} missing")
+                cfg_name = lab.plat(n)["config_files"][0]
+                if embedded.get(cfg_name) != text:
+                    probs.append(f"{build.CML_FILES[state]} {n['name']} {cfg_name} differs from configs/{state}/{n['name']}.cfg")
+                names = {i["label"] for i in by_label[n["name"]]["interfaces"]}
+                for line in lines:
+                    if line.startswith("interface "):
+                        ifname = line.split(" ", 1)[1]
+                        parent = ifname.split(".")[0]
+                        if not LOGICAL_IF.match(ifname) and parent not in names:
+                            probs.append(f"configs/{state}/{n['name']}.cfg: {ifname} is not an interface of the CML node")
+            else:
+                d = ROOT / "configs" / state / n["name"]
+                on_disk = {p.name: p.read_text(encoding="utf-8") for p in d.iterdir()} if d.is_dir() else {}
+                if on_disk != embedded:
+                    probs.append(f"{build.CML_FILES[state]} {n['name']}: embedded files differ from configs/{state}/{n['name']}/")
+    pb = sorted((ROOT / "ansible" / "playbooks").glob("*.yml")) if (ROOT / "ansible" / "playbooks").is_dir() else []
+    info = [f"{len(files)} generated configuration files scanned; {n_cfg} Cisco configs end with `end` and match "
+            "the text embedded in both CML files",
+            f"Ansible syntax-check and ansible-lint: {len(pb)} playbooks yet (verify_golden.yml arrives in S2-3)"]
+    return result(probs, info=info)
+
+
+@gate("G40", "YAML", "Generated CML files: schema, keys, node definitions, labels and links follow REF-EXPORT and the inventory")
+def g_cmlfiles(lab):
+    digest = ref_digest()[0]
+    docs = cml_docs()
+    if all(d is None for d in docs.values()):
+        return result([], na=True, info=["no CML files yet: run make build"])
+    probs = []
+    for state, doc in docs.items():
+        rel = build.CML_FILES[state]
+        if doc is None:
+            probs.append(f"{rel} missing")
+            continue
+        if sorted(doc) != sorted(digest["top_keys"]):
+            probs.append(f"{rel}: top-level keys {sorted(doc)} != REF-EXPORT {digest['top_keys']}")
+        if sorted(doc["lab"]) != sorted(digest["lab_keys"]):
+            probs.append(f"{rel}: lab keys differ from REF-EXPORT")
+        if str(doc["lab"]["version"]) != str(digest["schema_version"]):
+            probs.append(f"{rel}: schema {doc['lab']['version']} != REF-EXPORT {digest['schema_version']}")
+        nodes = doc["nodes"]
+        if len(nodes) != lab.limits["nodes_total"]:
+            probs.append(f"{rel}: {len(nodes)} nodes")
+        ids = [n["id"] for n in nodes]
+        labels = [n["label"] for n in nodes]
+        if len(set(ids)) != len(ids) or len(set(labels)) != len(labels):
+            probs.append(f"{rel}: duplicate node id or label")
+        ifmap = {}
+        for n in nodes:
+            if sorted(n) != sorted(digest["node_keys"]):
+                probs.append(f"{rel} {n['label']}: node keys differ from REF-EXPORT")
+            nd = digest["node_definitions"].get(n["node_definition"])
+            if nd is None:
+                probs.append(f"{rel} {n['label']}: node_definition {n['node_definition']} not in REF-EXPORT")
+                continue
+            if not isinstance(n["configuration"], list):
+                probs.append(f"{rel} {n['label']}: configuration is not a list of files")
+            ref_labels = {i["slot"]: i["label"] for i in nd["interfaces"]}
+            loops = [i["label"] for i in n["interfaces"] if i["type"] == "loopback"]
+            if loops != list(nd.get("loopbacks", [])):
+                probs.append(f"{rel} {n['label']}: loopbacks {loops} != REF-EXPORT {nd.get('loopbacks')}")
+            inv = lab.node.get(n["label"])
+            for i in n["interfaces"]:
+                if sorted(i) != sorted(digest["interface_keys"]) and i["type"] == "physical":
+                    probs.append(f"{rel} {n['label']} {i['id']}: interface keys differ from REF-EXPORT")
+                if i["type"] == "physical":
+                    if i["slot"] in ref_labels and ref_labels[i["slot"]] != i["label"]:
+                        probs.append(f"{rel} {n['label']} slot {i['slot']}: {i['label']} != REF-EXPORT {ref_labels[i['slot']]}")
+                    if inv is not None and lab.label(inv, i["slot"]) != i["label"]:
+                        probs.append(f"{rel} {n['label']} slot {i['slot']}: label does not follow the platform pattern")
+                ifmap[(n["id"], i["id"])] = (n["label"], i)
+        used = set()
+        for ln in doc["links"]:
+            for nk, ik in (("n1", "i1"), ("n2", "i2")):
+                key = (ln[nk], ln[ik])
+                if key not in ifmap:
+                    probs.append(f"{rel} {ln['id']}: endpoint {key} does not exist")
+                    continue
+                if ifmap[key][1]["type"] != "physical":
+                    probs.append(f"{rel} {ln['id']}: endpoint {key} is not a physical interface")
+                if key in used:
+                    probs.append(f"{rel} {ln['id']}: interface {key} used twice")
+                used.add(key)
+        if len(doc["links"]) != len(lab.links):
+            probs.append(f"{rel}: {len(doc['links'])} links, inventory has {len(lab.links)}")
+    return result(probs, info=[f"{len(docs)} CML files: schema {digest['schema_version']}, REF-EXPORT keys, "
+                               f"{lab.limits['nodes_total']} nodes, {len(lab.links)} links, labels per REF-EXPORT and pattern"])
 
 
 @gate("G30", "Configs", "yamllint clean (make lint)")
@@ -1412,9 +1544,11 @@ def render_tmp(lab):
 @gate("G34", "Determinism", "Two builds from inventory/lab.yml are byte-identical")
 def g_det(lab):
     a, b = render_tmp(model.load()), render_tmp(model.load())
-    probs = [f"{f} differs between builds" for f in build.DESIGN_FILES
+    probs = [f"design/{f} differs between builds" for f in build.DESIGN_FILES
              if (a / f).read_bytes() != (b / f).read_bytes()]
-    return result(probs, info=[f"{len(build.DESIGN_FILES)} generated design files compared"])
+    la, lb = build.render_lab_files(model.load()), build.render_lab_files(model.load())
+    probs += [f"{f} differs between builds" for f in la if la[f] != lb.get(f)]
+    return result(probs, info=[f"{len(build.DESIGN_FILES)} design files and {len(la)} configs/ and cml/ files compared"])
 
 
 @gate("G35", "Determinism", "A fresh build leaves no diff on generated paths")
@@ -1427,7 +1561,19 @@ def g_fresh(lab):
             probs.append(f"design/{f} missing: run make design")
         elif committed.read_bytes() != (a / f).read_bytes():
             probs.append(f"design/{f} is stale or hand-edited: run make design")
-    return result(probs, info=["design/ matches a fresh build"])
+    fresh = build.render_lab_files(model.load())
+    for rel, text in fresh.items():
+        path = ROOT / rel
+        if not path.is_file():
+            probs.append(f"{rel} missing: run make build")
+        elif path.read_text(encoding="utf-8") != text:
+            probs.append(f"{rel} is stale or hand-edited: run make build")
+    for d in build.LAB_DIRS:
+        for p in sorted((ROOT / d).rglob("*")) if (ROOT / d).is_dir() else []:
+            rel = str(p.relative_to(ROOT))
+            if p.is_file() and rel not in fresh:
+                probs.append(f"{rel} is not generated by the current build: run make build")
+    return result(probs, info=[f"design/, configs/ and cml/ ({len(fresh)} files) match a fresh build"])
 
 
 # =========================================================================== hygiene
@@ -1628,7 +1774,7 @@ def versions():
 def run(stage):
     lab = model.load()
     out = []
-    for gid, area, title, fn in GATES:
+    for gid, area, title, fn in sorted(GATES, key=lambda g: g[0]):
         try:
             status, details = fn(lab)
         except Exception as exc:  # a crashing gate is a failing gate
@@ -1647,7 +1793,7 @@ def write_report(path, stage, lab, results):
         f"from inventory/lab.yml v{lab.meta['inventory_version']}.",
         "",
         f"**Result: {counts['PASS']} PASS / {counts['FAIL']} FAIL / {counts['PENDING']} PENDING (REF-EXPORT.yaml) / "
-        f"{counts['N/A']} N/A (Stage 2).**",
+        f"{counts['N/A']} N/A.**",
         "",
         f"Totals: {t['nodes']} nodes, {t['counted']} counted (limit {lab.limits['counted_limit']}), "
         f"{t['ram_mib']} MiB RAM (budget {lab.limits['ram_budget_mib']} MiB), {t['vcpus']} vCPU "

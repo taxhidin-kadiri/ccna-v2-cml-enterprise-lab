@@ -234,7 +234,8 @@ def interfaces(lab, node):
     out = []
     lo = node.get("loopback0")
     if lo:
-        e = {"name": "Loopback0", "kind": "loopback", "desc": "Management and OSPF router ID", "shutdown": False}
+        e = {"name": "Loopback0", "kind": "loopback", "shutdown": False,
+             "desc": "Management and OSPF router ID" if ospf_node else "Management"}
         e.update(l3_fields(lab, node, lo, ospf_node))
         if ospf_node:
             e["ospf"] = {"network": None, "priority": None, "passive": False}

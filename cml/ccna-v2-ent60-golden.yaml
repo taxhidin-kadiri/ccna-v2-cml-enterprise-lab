@@ -246,7 +246,7 @@ nodes:
           no ip http secure-server
           !
           interface Loopback0
-           description Management and OSPF router ID
+           description Management
            ip address 203.0.113.254 255.255.255.255
           !
           interface Ethernet0/0
@@ -415,7 +415,7 @@ nodes:
           no ip http secure-server
           !
           interface Loopback0
-           description Management and OSPF router ID
+           description Management
            ip address 198.51.100.254 255.255.255.255
           !
           interface Ethernet0/0
@@ -548,7 +548,7 @@ nodes:
            lease 1
           !
           interface Loopback0
-           description Management and OSPF router ID
+           description Management
            ip address 192.0.2.254 255.255.255.255
           !
           interface Ethernet0/0
@@ -813,7 +813,7 @@ nodes:
            set ikev2-profile IKEV2-PROF
           !
           interface Loopback0
-           description Management and OSPF router ID
+           description Management
            ip address 10.0.0.31 255.255.255.255
           !
           interface Tunnel0
@@ -6355,7 +6355,7 @@ nodes:
            lease 1
           !
           interface Loopback0
-           description Management and OSPF router ID
+           description Management
            ip address 10.0.0.21 255.255.255.255
            ipv6 address 2001:db8:0:1::21/128
           !
