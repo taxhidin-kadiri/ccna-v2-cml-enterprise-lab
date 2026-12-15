@@ -1,0 +1,30 @@
+{#- IOL-L2 switches, base state (spec §7, D-124): hostname, local admin, console/VTY, SSH v2 and the
+    management interface (Loopback0 on the cores and DCSW1; VLAN 99 SVI and default gateway on access switches). -#}
+{% import 'ios/_macros.j2' as m %}
+{{ m.header(c) }}
+{{ m.identity(c, lookup=false) }}
+{% if c.loopback %}
+{{ m.ssh(c, scp=false) }}
+interface Loopback0
+ description Management (base state)
+ ip address {{ c.loopback.ipv4 }}
+!
+{% else %}
+no ip routing
+ip default-gateway {{ c.default_gateway }}
+!
+{{ m.ssh(c, scp=false) }}
+vtp mode transparent
+!
+vlan 99
+ name MGMT
+!
+interface Vlan99
+ description Management (base state; comes up once the learner builds a VLAN 99 path)
+ ip address {{ c.mgmt_svi.ipv4 }}
+ no shutdown
+!
+{% endif %}
+{{ m.banner(c) }}
+{{ m.lines(c, base=true) }}
+end

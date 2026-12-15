@@ -2,6 +2,43 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S2-1 Generator, network devices and CML files — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 40 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage2.md`), self-test 32/32, yamllint clean, two builds byte-identical.
+
+**Done**
+- `make build` (`generator/build.py all`) renders from `inventory/lab.yml` v0.3.0: design/ (unchanged generator), `configs/golden/` and `configs/base/` (18 IOS XE/9800 configs per state as `<NODE>.cfg`, 41 files of the other nodes per state as `<NODE>/<file>`), `cml/ccna-v2-ent60-golden.yaml` and `cml/ccna-v2-ent60-base.yaml` (60 nodes, 72 links, schema 0.3.1, node staging, priority per wave, text annotations per zone).
+- New modules: `generator/devices.py` (Cisco contexts), `generator/hosts.py` (network part of host, server and container files), `generator/cml.py` (topology writer); role templates `generator/templates/ios/{router,switch-l3,switch-access,wlc,base-router,base-switch,base-wlc,_macros}.j2` and `generator/templates/hosts/` (D-137).
+- Golden configs carry every LLD feature of the network devices: OSPFv2/OSPFv3 single area (p2p, broadcast DR/BDR on VLAN 900, passive interfaces, default origination), HSRPv2 (+ IPv6 group) and VRRPv3, Rapid PVST+ roots, PortFast/BPDU/root/loop guard, L2 and L3 LACP, router-on-a-stick, IOS DHCP server/relay/client, option 82 trust, DHCP snooping, DAI, storm control, RA guard, port security, PAT and static NAT, numbered/named standard/extended ACLs (inbound only), IPv4/IPv6 static, host and floating routes, IPsec SVTI SOHO1-EDGE2, AAA (TACACS+ at HQ, RADIUS at the branches, local console list), SSH v2/SCP, SNMPv2c/v3, syslog facilities, NTP, CDP/LLDP, WLC1 WLANs and policy profiles.
+- Base configs (D-124, D-139): hostname, local admin, console/VTY, SSH v2 and the management interface only; the 40 auxiliary nodes keep the same files in both states.
+- Gates: G29 implemented, G40 new, G34/G35 extended to configs/ and cml/, five new self-test faults (D-146). CI regenerates and diffs design/, configs/ and cml/.
+
+**Changed**
+- `inventory/lab.yml` 0.3.0: `credentials.wlc_ssc_password` (D-144), provider domain `example.net` (D-142), ROGUE1 on Alpine confirmed final (D-136).
+- `design/feature-support.md`: F37 syntax note, F60 now "Expected, not configured" (D-145), new F92 and F93 (WLC bootstrap, AP1 policy tag).
+- Makefile `build` is live; `STAGE` defaults to 2.
+
+**Decisions**: D-136 … D-146 in DECISIONS.md.
+
+**Open issues**
+- Container service files (TACACS+, FreeRADIUS, Syslog NG, Dnsmasq, Nginx) and Ubuntu packages come in S2-2; until then the containers boot with addressing only (D-140). Do not run the Stage 2 CML test before S2-3.
+- wireless-ap, wireless-client and wan_emulator have empty configurations (file names CONFIRM-IN-CML); WAN-EMU1 impairment and the AP/client association are set by hand or documented in S2-3.
+- WLC1: the release-notes EEM applet is missing (D-145); the policy tag PT-HQ must be bound to AP1's MAC after first boot (D-144, F93).
+- Syntax that only the CML test can prove (Expected): `spanning-tree portfast [trunk]` on IOL-L2 (fallback `portfast edge`), VRRPv3, RA guard, storm control, IPsec on IOL, 9800 bootstrap lines (feature-support.md).
+
+**Exact next steps**
+1. Owner: review and merge the S2-1 pull request.
+2. S2-2 Services: extend `generator/hosts.py` and `generator/templates/hosts/` with the service files and packages listed in the brief; re-run `make build lint determinism selftest validate`.
+3. S2-3: validate.py Ansible checks, `docs/IMPORT-AND-BOOT.md` (include the AP1 policy-tag step and the WAN-EMU1 settings), `ansible/playbooks/verify_golden.yml`.
+
+**Sandbox bootstrap for every new thread**
+```
+python3 -m venv .venv && . .venv/bin/activate && make deps
+make build && make lint && make determinism && make selftest && make validate
+```
+
+**How the owner tests this in CML**: not yet (Stage 2 CML test after S2-3). An optional smoke test: import `cml/ccna-v2-ent60-base.yaml`, start wave 1 (priority 60) and check on the console that each IOL router boots with its hostname and shows no "% Invalid input" lines; report any line the parser rejects.
+
 ## S1-1 Design (60-node lab) — 2026-12-14
 
 **Status**: done; design approved by the owner on 2026-12-15, waiting for the merges. The environment lock from REF-EXPORT.yaml is in place (0 values pending); 14 values are CONFIRM-IN-CML (below).

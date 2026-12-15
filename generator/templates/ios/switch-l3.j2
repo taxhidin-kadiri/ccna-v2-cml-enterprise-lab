@@ -1,0 +1,30 @@
+{#- IOL-L2 multilayer switches (roles: hq-core, dc-switch). Golden state. -#}
+{% import 'ios/_macros.j2' as m %}
+{{ m.header(c) }}
+{{ m.identity(c) }}
+ip routing
+{% if c.ipv6_routing %}
+ipv6 unicast-routing
+{% endif %}
+!
+{% if c.vrrp %}
+fhrp version vrrp v3
+!
+{% endif %}
+{{ m.aaa(c) }}
+{{ m.ssh(c) }}
+{{ m.switching(c) }}
+{% for i in c.interfaces %}
+{{ m.interface(i, switch=true) }}
+{% endfor %}
+{{ m.routing(c) }}
+{{ m.acls(c) }}
+{{ m.logging(c) }}
+{{ m.login_logging(c) }}
+{{ m.snmp(c) }}
+{{ m.ntp(c) }}
+lldp run
+!
+{{ m.banner(c) }}
+{{ m.lines(c) }}
+end

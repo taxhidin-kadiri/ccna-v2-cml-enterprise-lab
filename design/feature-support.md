@@ -54,7 +54,7 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F34 | L3 port-channel with LACP (CORE1/CORE2 Po2, DCSW1 Po1/Po2) | 2.1.c, 3.3.b | Expected | S-ETHERCHANNEL | routed single links between the cores and DCSW1; L3 LACP shown as SAMPLE |
 | F35 | Spanning tree (per-VLAN) | 2.5.a, 2.5.b | Verified | cml-iol-l2 test table | - |
 | F36 | Rapid PVST+ mode, root primary/secondary, per-VLAN priority | 2.5.a, 2.5.b | Expected | S-STP | PVST+ (Verified) with the same roots |
-| F37 | PortFast, BPDU guard, root guard, loop guard | 2.5.c, 2.5.d | Expected | S-STP | SAMPLE output for the guard that fails |
+| F37 | PortFast, BPDU guard, root guard, loop guard | 2.5.c, 2.5.d | Expected | S-STP | SAMPLE output for the guard that fails; S2-1 uses `spanning-tree portfast` / `spanning-tree portfast trunk` (D-141): if IOL-L2 rejects them, `spanning-tree portfast edge [trunk]` |
 | F38 | Port security (maximum, violation shutdown, err-disable) | 4.7.e | Verified | cml-iol-l2 test table | - |
 | F39 | Port security sticky MAC and violation restrict | 4.7.e | Expected | S-PORTSEC | shutdown mode only |
 | F40 | Err-disable autorecovery | 4.7.e | Verified | cml-iol-l2 test table ("Autorecovery") | - |
@@ -82,10 +82,12 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | --- | --- | --- | --- | --- | --- |
 | F58 | Local-mode AP join (AP1) with 4 vCPU / 8 GB (Small profile) | 2.2.b, 1.5 | Expected | cml-9800 (Ultra-Low 2 vCPU/6 GB has no local mode) | Packet Tracer (WLC+Config.pkt, Day 58 Wireless LANs) or SAMPLE |
 | F59 | WLANs with WPA2-PSK and 802.1X to RADIUS1 | 1.5.c | Expected | cml-9800, S-9800 | PSK only; 802.1X as SAMPLE |
-| F60 | Day-0 EEM applet that re-imports the trustpoint after a wipe | - | Expected | cml-rn-211 known issue workaround | re-create the trustpoint by hand |
+| F60 | Day-0 EEM applet that re-imports the trustpoint after a wipe | - | Expected, not configured | cml-rn-211 known issue workaround; the release-notes text could not be read on 2026-12-15, so it is not in the WLC1 config (D-145) | re-run the `wireless config vwlc-ssc ...` line of configs/golden/WLC1.cfg after a wipe |
 | F61 | High availability (SSO) | - | Unsupported | cml-9800 | not used |
 | F62 | Controller as an L2 host (no STP participation); PortFast trunk on CORE1 | 2.2.e | Expected | S-9800BP (STP on uplink ports) | remove BPDU guard from pp-appliance-trunk if CORE1 sees BPDUs |
 | F63 | Web GUI from ADMIN1 | 5.3 | Expected | cml-9800 | CLI only |
+| F92 | 9800 bootstrap: `wireless management interface Vlan99`, `wireless config vwlc-ssc` self-signed certificate, `wireless country`, WLAN / policy profile / policy tag | 1.5.c, 2.2.b | Expected | TAC 9800 minimum bootstrap CLI recipe (D-144) | Packet Tracer or SAMPLE (spec §5) |
+| F93 | Policy tag PT-HQ assigned to AP1 by MAC (`ap <mac>`, `policy-tag PT-HQ`) after the first boot | 2.2.b | Expected | TAC 9800 recipe (D-144); AP MAC known only at boot | AP1 stays on the default policy tag; the WLAN-to-VLAN mapping is shown as SAMPLE output |
 
 ## Wireless AP and Wireless Client nodes (AP1 vAP, AP2 host AP, WCL1, WCL2), beta
 

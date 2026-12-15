@@ -65,6 +65,26 @@ def m_ext(d): d["platforms"]["iol-l2"]["interface_label"]["extension_sources"] =
 def m_kali(d): node(d, "ROGUE1")["platform"] = "kali"   # platform missing from REF-EXPORT
 
 
+# Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
+def f_leftover(dst): _edit(dst / "configs/golden/EDGE1.cfg", "hostname EDGE1", "hostname EDGE1\n{{ hostname }}")
+def f_noend(dst): _edit(dst / "configs/golden/CORE1.cfg", "\nend\n", "\n")
+def f_handedit(dst): _edit(dst / "configs/base/ACC1.cfg", "ip default-gateway 10.10.99.1", "ip default-gateway 10.10.99.2")
+def f_cmllabel(dst): _edit(dst / "cml/ccna-v2-ent60-golden.yaml", "label: Ethernet0/1\n", "label: Ethernet0/9\n")
+def f_cmllink(dst): _edit(dst / "cml/ccna-v2-ent60-base.yaml", "    i2: i1\n", "    i2: i99\n")
+
+
+def _edit(path, old, new):
+    text = path.read_text(encoding="utf-8")
+    if old not in text:
+        raise SystemExit(f"selftest: {old!r} not found in {path}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+FILE_CASES = [
+    ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
+    ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
+]
+
 CASES = [
     ("dup_ip", m_dup_ip, "G14"), ("stp", m_stp, "G21"), ("native", m_native, "G20"), ("ospf", m_ospf, "G22"),
     ("aclout", m_aclout, "G27"), ("dhcp", m_dhcp, "G16"), ("dns", m_dns, "G17"), ("static", m_static, "G23"),
@@ -85,12 +105,15 @@ def main():
     scratch = Path(tempfile.mkdtemp(prefix="selftest-"))
     caught = 0
     try:
-        for name, fn, gid in CASES:
+        for name, fn, gid in CASES + FILE_CASES:
             dst = scratch / name
             shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__"))
-            d = copy.deepcopy(base)
-            fn(d)
-            (dst / "inventory" / "lab.yml").write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
+            if (name, fn, gid) in FILE_CASES:
+                fn(dst)
+            else:
+                d = copy.deepcopy(base)
+                fn(d)
+                (dst / "inventory" / "lab.yml").write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
             out = subprocess.run([sys.executable, str(dst / "generator" / "validate.py"), "--only", gid],
                                  capture_output=True, text=True, check=False).stdout
             line = next((x for x in out.splitlines() if x.startswith(gid)), "")
@@ -101,8 +124,9 @@ def main():
     finally:
         if not args.keep:
             shutil.rmtree(scratch, ignore_errors=True)
-    print(f"{caught}/{len(CASES)} injected faults caught")
-    return 0 if caught == len(CASES) else 1
+    total = len(CASES) + len(FILE_CASES)
+    print(f"{caught}/{total} injected faults caught")
+    return 0 if caught == total else 1
 
 
 if __name__ == "__main__":

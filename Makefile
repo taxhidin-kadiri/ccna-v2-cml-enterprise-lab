@@ -3,7 +3,7 @@
 # lands; they never claim a PASS. Replace the stub, keep the target name.
 .DEFAULT_GOAL := help
 PYTHON ?= python3
-STAGE ?= 1
+STAGE ?= 2
 YAMLLINT_PATHS := .github ansible inventory cml configs services design
 
 .PHONY: help deps design ref-digest build validate selftest lint determinism docs
@@ -22,8 +22,8 @@ design:  ## render design/ (CSVs, topology.svg, LLD.md, PENDING-REF-EXPORT.md) f
 ref-digest:  ## rewrite design/ref-export-digest.yml from the raw export: make ref-digest REF_EXPORT=<path>
 	$(PYTHON) generator/refexport.py digest $(if $(REF_EXPORT),--ref $(REF_EXPORT),)
 
-build: design  ## Stage 1 renders design/ only; S2-1 adds device configs and both CML topology files
-	@echo "NOTE: device configs and CML YAML are rendered from Stage 2 (S2-1)."
+build:  ## render design/, configs/golden, configs/base and both CML topology files from inventory/lab.yml
+	$(PYTHON) generator/build.py all
 
 validate:  ## spec §9 gates; writes reports/validation-stage$(STAGE).md; exit 1 on any FAIL
 	$(PYTHON) generator/validate.py --stage $(STAGE) --report reports/validation-stage$(STAGE).md

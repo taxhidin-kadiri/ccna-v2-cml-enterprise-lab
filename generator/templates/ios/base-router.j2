@@ -1,0 +1,12 @@
+{#- IOL routers, base state (spec §7, D-124): hostname, local admin, console/VTY, SSH v2, Loopback0. -#}
+{% import 'ios/_macros.j2' as m %}
+{{ m.header(c) }}
+{{ m.identity(c, lookup=false) }}
+{{ m.ssh(c, scp=false) }}
+interface Loopback0
+ description Management (base state)
+ ip address {{ c.loopback.ipv4 }}
+!
+{{ m.banner(c) }}
+{{ m.lines(c, base=true) }}
+end

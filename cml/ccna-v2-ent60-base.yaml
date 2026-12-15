@@ -1,0 +1,4809 @@
+---
+annotations:
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: true
+    text_content: |-
+      CCNA 200-301 v2.0 enterprise lab, 60 nodes - Example Corp (fictional)
+      LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+      Boot: node staging by priority, waves 1-6 (spec §7). Guide: docs/IMPORT-AND-BOOT.md
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -1440.0
+    y1: -1080.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: INTERNET - providers ISP1/ISP2, INET core, public DNS/web (documentation ranges)
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -360.0
+    y1: -940.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: SOHO - teleworker router SOHO1 (PAT, DHCP, IPsec VTI to EDGE2) and REMOTE1
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: 600.0
+    y1: -860.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: HQ EDGE - EDGE1 (ISP1, PAT, static NAT, DHCP server) and EDGE2 (ISP2, Branch-2 WAN, IPsec hub)
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -360.0
+    y1: -540.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: HQ DMZ 10.10.100.0/24
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -680.0
+    y1: -540.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: 'HQ CORE - CORE1/CORE2: SVIs, HSRP/VRRP, Rapid PVST+ roots, OSPF VLAN 900'
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -280.0
+    y1: -380.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: 'HQ ACCESS - ACC1, ACC2, ACC3: edge ports and L2 security'
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -460.0
+    y1: -220.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: HQ DATA CENTRE - DCSW1 (VLAN 50, L3 LACP to both cores) and servers
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -1440.0
+    y1: -300.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: HQ ENDPOINTS - users, phones, printer, IoT, guest, IPv6 host, ROGUE1, ADMIN1, NMS1
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -700.0
+    y1: -60.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: HQ WIRELESS (beta) - WLC1, AP1 (local mode), AP2 (standalone), WCL1, WCL2
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -640.0
+    y1: -420.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: BRANCH-1 - BR1-R1/BR1-R2 (OSPF, VRRP, DHCP), BR1-SW1 and hosts
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: 1100.0
+    y1: -700.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: BRANCH-2 - BR2-R1 (static routing only, DHCP client, PAT), BR2-SW1 and hosts
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: 1500.0
+    y1: -540.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: WAN EMULATION - WAN-EMU1 between EDGE2 and BR1-R2
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: 720.0
+    y1: -540.0
+    z_index: 0
+  - border_color: '#00000000'
+    border_style: ''
+    color: '#808080FF'
+    rotation: 0
+    text_bold: false
+    text_content: OOB - package egress for Ubuntu servers only (CML NAT), never lab traffic
+    text_font: monospace
+    text_italic: false
+    text_size: 12
+    text_unit: pt
+    thickness: 1
+    type: text
+    x1: -1440.0
+    y1: -540.0
+    z_index: 0
+smart_annotations: []
+nodes:
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! INET (base state): Simulated Internet core: public services, static routes to both providers
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname INET
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name example.net
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 203.0.113.254 255.255.255.255
+          !
+          banner motd #LAB-ONLY simulated provider router.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n0
+    image_definition: null
+    label: INET
+    node_definition: iol-xe
+    parameters: {}
+    priority: 60
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - INTERNET
+      - internet
+      - wave-1
+    x: 0
+    y: -800
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! ISP1 (base state): Provider A: static default to INET, static routes to the HQ public block and HQ IPv6
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname ISP1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name example.net
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 198.51.100.254 255.255.255.255
+          !
+          banner motd #LAB-ONLY simulated provider router.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n1
+    image_definition: null
+    label: ISP1
+    node_definition: iol-xe
+    parameters: {}
+    priority: 60
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - INTERNET
+      - internet
+      - wave-1
+    x: -320
+    y: -640
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! ISP2 (base state): Provider B: DHCP server for BR2-R1, static default to INET
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname ISP2
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name example.net
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 192.0.2.254 255.255.255.255
+          !
+          banner motd #LAB-ONLY simulated provider router.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n2
+    image_definition: null
+    label: ISP2
+    node_definition: iol-xe
+    parameters: {}
+    priority: 60
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - INTERNET
+      - internet
+      - wave-1
+    x: 320
+    y: -640
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PUB-DNS: Public resolver and public zone (www.corp.example public view, example.net)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: to INET
+          ip address add dev eth0 203.0.113.53/27
+          ip -6 address add dev eth0 2001:db8:f:53::53/64
+          ip link set dev eth0 up
+          ip route add default via 203.0.113.33
+          ip -6 route add default via fe80::1 dev eth0
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n3
+    image_definition: null
+    label: PUB-DNS
+    node_definition: dnsmasq
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - INTERNET
+      - internet
+      - wave-4
+    x: -200
+    y: -880
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: eth1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: eth2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i3
+        label: eth3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PUB-WEB: Public web site web.example.net
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: to INET
+          ip address add dev eth0 203.0.113.80/27
+          ip -6 address add dev eth0 2001:db8:f:80::80/64
+          ip link set dev eth0 up
+          ip route add default via 203.0.113.65
+          ip -6 route add default via fe80::1 dev eth0
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n4
+    image_definition: null
+    label: PUB-WEB
+    node_definition: nginx
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - INTERNET
+      - internet
+      - wave-4
+    x: 200
+    y: -880
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! SOHO1 (base state): Reserved slot: teleworker router, PAT, DHCP server, IPsec static VTI to EDGE2 (4.5)
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname SOHO1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.31 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n5
+    image_definition: null
+    label: SOHO1
+    node_definition: iol-xe
+    parameters: {}
+    priority: 60
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - SOHO
+      - soho
+      - wave-1
+    x: 640
+    y: -800
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # REMOTE1: Teleworker PC behind SOHO1; Internet client for the published DMZ web site
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname remote1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: to SOHO1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n6
+    image_definition: null
+    label: REMOTE1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - SOHO
+      - soho
+      - wave-5
+    x: 800
+    y: -800
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! EDGE1 (base state): HQ Internet edge A: PAT, static NAT for the DMZ, edge ACLs, IOS DHCP server, OSPF default (primary)
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname EDGE1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.1 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n7
+    image_definition: null
+    label: EDGE1
+    node_definition: iol-xe
+    parameters: {}
+    priority: 60
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - hq-edge
+      - wave-1
+    x: -320
+    y: -480
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! EDGE2 (base state): HQ Internet edge B: PAT, OSPF default (backup), Branch-2 static WAN, IPsec hub for SOHO1, WAN to BR1-R2
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname EDGE2
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.2 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n8
+    image_definition: null
+    label: EDGE2
+    node_definition: iol-xe
+    parameters: {}
+    priority: 60
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - hq-edge
+      - wave-1
+    x: 320
+    y: -480
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # WEB-DMZ: Public web server in the DMZ (static NAT 198.51.100.80)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: to EDGE1 DMZ
+          ip address add dev eth0 10.10.100.80/24
+          ip -6 address add dev eth0 2001:db8:10:100::80/64
+          ip link set dev eth0 up
+          ip route add default via 10.10.100.1
+          ip -6 route add default via fe80::1 dev eth0
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n9
+    image_definition: null
+    label: WEB-DMZ
+    node_definition: nginx
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dmz
+      - wave-4
+    x: -640
+    y: -480
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! CORE1 (base state): HQ collapsed core A: SVIs, HSRP/VRRP, STP root for VLANs 10,30,70,99,900, DHCP relay, OSPF DR on VLAN 900
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname CORE1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.3 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n10
+    image_definition: null
+    label: CORE1
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 50
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - hq-core
+      - wave-2
+    x: -240
+    y: -320
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+      - id: i9
+        label: Ethernet2/0
+        mac_address: null
+        type: physical
+        slot: 8
+      - id: i10
+        label: Ethernet2/1
+        mac_address: null
+        type: physical
+        slot: 9
+      - id: i11
+        label: Ethernet2/2
+        mac_address: null
+        type: physical
+        slot: 10
+      - id: i12
+        label: Ethernet2/3
+        mac_address: null
+        type: physical
+        slot: 11
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! CORE2 (base state): HQ collapsed core B: SVIs, HSRP/VRRP, STP root for VLANs 20,40,60, DHCP relay, OSPF BDR on VLAN 900
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname CORE2
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.4 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n11
+    image_definition: null
+    label: CORE2
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 50
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - hq-core
+      - wave-2
+    x: 240
+    y: -320
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! ACC1 (base state): HQ access 1: desktops, phone, printer, IoT; DHCP snooping (option 82), DAI, storm control, RA guard, port security
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname ACC1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          no ip routing
+          ip default-gateway 10.10.99.1
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          vtp mode transparent
+          !
+          vlan 99
+           name MGMT
+          !
+          interface Vlan99
+           description Management (base state; comes up once the learner builds a VLAN 99 path)
+           ip address 10.10.99.11 255.255.255.0
+           no shutdown
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n12
+    image_definition: null
+    label: ACC1
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - hq-access
+      - wave-3
+    x: -420
+    y: -160
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! ACC2 (base state): HQ access 2: desktops, phone, guest, IPv6 host, validation host ROGUE1
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname ACC2
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          no ip routing
+          ip default-gateway 10.10.99.1
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          vtp mode transparent
+          !
+          vlan 99
+           name MGMT
+          !
+          interface Vlan99
+           description Management (base state; comes up once the learner builds a VLAN 99 path)
+           ip address 10.10.99.12 255.255.255.0
+           no shutdown
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n13
+    image_definition: null
+    label: ACC2
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - hq-access
+      - wave-3
+    x: 180
+    y: -160
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! ACC3 (base state): HQ access 3: controller-based AP (access), standalone AP (trunk), ADMIN1, NMS1
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname ACC3
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          no ip routing
+          ip default-gateway 10.10.99.1
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          vtp mode transparent
+          !
+          vlan 99
+           name MGMT
+          !
+          interface Vlan99
+           description Management (base state; comes up once the learner builds a VLAN 99 path)
+           ip address 10.10.99.13 255.255.255.0
+           no shutdown
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n14
+    image_definition: null
+    label: ACC3
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - hq-access
+      - wave-3
+    x: 840
+    y: -160
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! DCSW1 (base state): Server switch: routed SERVERS gateway, L3 LACP to both cores, LACP trunk to HV1
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname DCSW1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.5 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n15
+    image_definition: null
+    label: DCSW1
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 50
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-2
+    x: -760
+    y: -240
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+      - id: i9
+        label: Ethernet2/0
+        mac_address: null
+        type: physical
+        slot: 8
+      - id: i10
+        label: Ethernet2/1
+        mac_address: null
+        type: physical
+        slot: 9
+      - id: i11
+        label: Ethernet2/2
+        mac_address: null
+        type: physical
+        slot: 10
+      - id: i12
+        label: Ethernet2/3
+        mac_address: null
+        type: physical
+        slot: 11
+      - id: i13
+        label: Ethernet3/0
+        mac_address: null
+        type: physical
+        slot: 12
+      - id: i14
+        label: Ethernet3/1
+        mac_address: null
+        type: physical
+        slot: 13
+      - id: i15
+        label: Ethernet3/2
+        mac_address: null
+        type: physical
+        slot: 14
+      - id: i16
+        label: Ethernet3/3
+        mac_address: null
+        type: physical
+        slot: 15
+  - boot_disk_size: null
+    configuration:
+      - name: user-data
+        content: |
+          #cloud-config
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # DNS1: BIND9 primary for corp.example and the reverse zones; forwards to PUB-DNS
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname: dns1
+          fqdn: dns1.corp.example
+          manage_etc_hosts: true
+          system_info:
+            default_user:
+              name: labadmin
+          password: LabOnly-Admin-2027
+          chpasswd: {expire: false}
+          ssh_pwauth: true
+      - name: network-config
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # DNS1: lab prefixes via the lab NIC, default route via the OOB NIC (package mirrors only).
+          network:
+            version: 2
+            ethernets:
+              ens2:
+                dhcp4: false
+                dhcp6: false
+                accept-ra: false
+                addresses:
+                  - 10.10.50.53/24
+                  - "2001:db8:10:50::53/64"
+                nameservers:
+                  search: [corp.example]
+                  addresses: [10.10.50.53, 10.10.50.54]
+                routes:
+                  - to: 10.0.0.0/8
+                    via: 10.10.50.1
+                  - to: 192.0.2.0/24
+                    via: 10.10.50.1
+                  - to: 198.51.100.0/24
+                    via: 10.10.50.1
+                  - to: 203.0.113.0/24
+                    via: 10.10.50.1
+                  - to: "2001:db8::/32"
+                    via: "fe80::1"
+              ens3:
+                dhcp4: true
+                dhcp4-overrides:
+                  use-dns: false
+                dhcp6: false
+                accept-ra: false
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n16
+    image_definition: null
+    label: DNS1
+    node_definition: ubuntu
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1400
+    y: -80
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: ens3
+        mac_address: null
+        type: physical
+        slot: 1
+  - boot_disk_size: null
+    configuration:
+      - name: user-data
+        content: |
+          #cloud-config
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # DNS2: BIND9 secondary (zone transfer from DNS1)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname: dns2
+          fqdn: dns2.corp.example
+          manage_etc_hosts: true
+          system_info:
+            default_user:
+              name: labadmin
+          password: LabOnly-Admin-2027
+          chpasswd: {expire: false}
+          ssh_pwauth: true
+      - name: network-config
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # DNS2: lab prefixes via the lab NIC, default route via the OOB NIC (package mirrors only).
+          network:
+            version: 2
+            ethernets:
+              ens2:
+                dhcp4: false
+                dhcp6: false
+                accept-ra: false
+                addresses:
+                  - 10.10.50.54/24
+                  - "2001:db8:10:50::54/64"
+                nameservers:
+                  search: [corp.example]
+                  addresses: [10.10.50.53, 10.10.50.54]
+                routes:
+                  - to: 10.0.0.0/8
+                    via: 10.10.50.1
+                  - to: 192.0.2.0/24
+                    via: 10.10.50.1
+                  - to: 198.51.100.0/24
+                    via: 10.10.50.1
+                  - to: 203.0.113.0/24
+                    via: 10.10.50.1
+                  - to: "2001:db8::/32"
+                    via: "fe80::1"
+              ens3:
+                dhcp4: true
+                dhcp4-overrides:
+                  use-dns: false
+                dhcp6: false
+                accept-ra: false
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n17
+    image_definition: null
+    label: DNS2
+    node_definition: ubuntu
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1280
+    y: -80
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: ens3
+        mac_address: null
+        type: physical
+        slot: 1
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # TACACS1: TACACS+ server for HQ device administration
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: SERVERS VLAN 50 (DCSW1)
+          ip address add dev eth0 10.10.50.49/24
+          ip link set dev eth0 up
+          ip route add default via 10.10.50.1
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n18
+    image_definition: null
+    label: TACACS1
+    node_definition: tacplus
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1160
+    y: -80
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: eth1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: eth2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i3
+        label: eth3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # RADIUS1: FreeRADIUS for branch device administration and WLAN 802.1X
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: SERVERS VLAN 50 (DCSW1)
+          ip address add dev eth0 10.10.50.18/24
+          ip link set dev eth0 up
+          ip route add default via 10.10.50.1
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n19
+    image_definition: null
+    label: RADIUS1
+    node_definition: radius
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1040
+    y: -80
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: eth1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: eth2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i3
+        label: eth3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # SYSLOG1: Syslog NG collector: one file per facility, severity in every line
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: SERVERS VLAN 50 (DCSW1)
+          ip address add dev eth0 10.10.50.51/24
+          ip link set dev eth0 up
+          ip route add default via 10.10.50.1
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n20
+    image_definition: null
+    label: SYSLOG1
+    node_definition: syslog
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -920
+    y: -80
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: eth1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: eth2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i3
+        label: eth3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # DHCP-EXT1: Dnsmasq: external DHCP for GUEST VLAN 40 and WLAN-GUEST VLAN 70 through the core relays
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: SERVERS VLAN 50 (DCSW1)
+          ip address add dev eth0 10.10.50.67/24
+          ip link set dev eth0 up
+          ip route add default via 10.10.50.1
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n21
+    image_definition: null
+    label: DHCP-EXT1
+    node_definition: dnsmasq
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1400
+    y: 40
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: eth1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: eth2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i3
+        label: eth3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # WEB1: Intranet web server intranet.corp.example
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: SERVERS VLAN 50 (DCSW1)
+          ip address add dev eth0 10.10.50.80/24
+          ip -6 address add dev eth0 2001:db8:10:50::80/64
+          ip link set dev eth0 up
+          ip route add default via 10.10.50.1
+          ip -6 route add default via fe80::1 dev eth0
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n22
+    image_definition: null
+    label: WEB1
+    node_definition: nginx
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1280
+    y: 40
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: user-data
+        content: |
+          #cloud-config
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # SFTP1: OpenSSH SFTP/SCP server: config backups, module start-state files, software files
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname: sftp1
+          fqdn: sftp1.corp.example
+          manage_etc_hosts: true
+          system_info:
+            default_user:
+              name: labadmin
+          password: LabOnly-Admin-2027
+          chpasswd: {expire: false}
+          ssh_pwauth: true
+      - name: network-config
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # SFTP1: lab prefixes via the lab NIC, default route via the OOB NIC (package mirrors only).
+          network:
+            version: 2
+            ethernets:
+              ens2:
+                dhcp4: false
+                dhcp6: false
+                accept-ra: false
+                addresses:
+                  - 10.10.50.22/24
+                  - "2001:db8:10:50::22/64"
+                nameservers:
+                  search: [corp.example]
+                  addresses: [10.10.50.53, 10.10.50.54]
+                routes:
+                  - to: 10.0.0.0/8
+                    via: 10.10.50.1
+                  - to: 192.0.2.0/24
+                    via: 10.10.50.1
+                  - to: 198.51.100.0/24
+                    via: 10.10.50.1
+                  - to: 203.0.113.0/24
+                    via: 10.10.50.1
+                  - to: "2001:db8::/32"
+                    via: "fe80::1"
+              ens3:
+                dhcp4: true
+                dhcp4-overrides:
+                  use-dns: false
+                dhcp6: false
+                accept-ra: false
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n23
+    image_definition: null
+    label: SFTP1
+    node_definition: ubuntu
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1160
+    y: 40
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: ens3
+        mac_address: null
+        type: physical
+        slot: 1
+  - boot_disk_size: null
+    configuration:
+      - name: user-data
+        content: |
+          #cloud-config
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # ANSIBLE1: Ansible control node (pinned ansible-core and cisco.ios)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname: ansible1
+          fqdn: ansible1.corp.example
+          manage_etc_hosts: true
+          system_info:
+            default_user:
+              name: labadmin
+          password: LabOnly-Admin-2027
+          chpasswd: {expire: false}
+          ssh_pwauth: true
+      - name: network-config
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # ANSIBLE1: lab prefixes via the lab NIC, default route via the OOB NIC (package mirrors only).
+          network:
+            version: 2
+            ethernets:
+              ens2:
+                dhcp4: false
+                dhcp6: false
+                accept-ra: false
+                addresses:
+                  - 10.10.50.30/24
+                nameservers:
+                  search: [corp.example]
+                  addresses: [10.10.50.53, 10.10.50.54]
+                routes:
+                  - to: 10.0.0.0/8
+                    via: 10.10.50.1
+                  - to: 192.0.2.0/24
+                    via: 10.10.50.1
+                  - to: 198.51.100.0/24
+                    via: 10.10.50.1
+                  - to: 203.0.113.0/24
+                    via: 10.10.50.1
+              ens3:
+                dhcp4: true
+                dhcp4-overrides:
+                  use-dns: false
+                dhcp6: false
+                accept-ra: false
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n24
+    image_definition: null
+    label: ANSIBLE1
+    node_definition: ubuntu
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1040
+    y: 40
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: ens3
+        mac_address: null
+        type: physical
+        slot: 1
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # MAIL1: MX target mail.corp.example (minimal SMTP listener)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname mail1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: SERVERS VLAN 50 (DCSW1)
+          ip link set dev eth0 up
+          ip address add 10.10.50.25/24 dev eth0
+          ip route add default via 10.10.50.1
+          ip -6 address add 2001:db8:10:50::25/64 dev eth0
+          ip -6 route add default via fe80::1 dev eth0
+          echo "search corp.example" > /etc/resolv.conf
+          echo "nameserver 10.10.50.53" >> /etc/resolv.conf
+          echo "nameserver 10.10.50.54" >> /etc/resolv.conf
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n25
+    image_definition: null
+    label: MAIL1
+    node_definition: alpine
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -920
+    y: 40
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: user-data
+        content: |
+          #cloud-config
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # HV1: Virtualised host: LACP bond + 802.1Q trunk, two VMs simulated as network namespaces
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname: hv1
+          fqdn: hv1.corp.example
+          manage_etc_hosts: true
+          system_info:
+            default_user:
+              name: labadmin
+          password: LabOnly-Admin-2027
+          chpasswd: {expire: false}
+          ssh_pwauth: true
+      - name: network-config
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # HV1: lab prefixes via the lab NIC, default route via the OOB NIC (package mirrors only).
+          network:
+            version: 2
+            ethernets:
+              ens2:
+                dhcp4: false
+                dhcp6: false
+                accept-ra: false
+              ens3:
+                dhcp4: false
+                dhcp6: false
+                accept-ra: false
+              ens4:
+                dhcp4: true
+                dhcp4-overrides:
+                  use-dns: false
+                dhcp6: false
+                accept-ra: false
+            bonds:
+              bond0:
+                interfaces: [ens2, ens3]
+                dhcp4: false
+                dhcp6: false
+                accept-ra: false
+                parameters:
+                  mode: 802.3ad
+                  lacp-rate: fast
+                  mii-monitor-interval: 100
+            vlans:
+              bond0.50:
+                id: 50
+                link: bond0
+                dhcp4: false
+                accept-ra: false
+                addresses:
+                  - 10.10.50.100/24
+                nameservers:
+                  search: [corp.example]
+                  addresses: [10.10.50.53, 10.10.50.54]
+                routes:
+                  - to: 10.0.0.0/8
+                    via: 10.10.50.1
+                  - to: 192.0.2.0/24
+                    via: 10.10.50.1
+                  - to: 198.51.100.0/24
+                    via: 10.10.50.1
+                  - to: 203.0.113.0/24
+                    via: 10.10.50.1
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n26
+    image_definition: null
+    label: HV1
+    node_definition: ubuntu
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - dc
+      - wave-4
+    x: -1000
+    y: -240
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: ens3
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: ens4
+        mac_address: null
+        type: physical
+        slot: 2
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PC1: Wired user (DHCP, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname pc1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC1
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n27
+    image_definition: null
+    label: PC1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: -660
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PC2: Wired user (DHCP, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname pc2
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC1
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n28
+    image_definition: null
+    label: PC2
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: -540
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PHONE1: IP phone: tagged VLAN 20 (voice), untagged VLAN 10 (PC port)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname phone1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC1 voice port
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+          # eth0.20: tagged VLAN 20
+          ip link add link eth0 name eth0.20 type vlan id 20
+          ip link set dev eth0.20 up
+          udhcpc -b -i eth0.20
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n29
+    image_definition: null
+    label: PHONE1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: -420
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PRN1: Network printer (static address)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname prn1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC1
+          ip link set dev eth0 up
+          ip address add 10.10.30.10/24 dev eth0
+          ip route add default via 10.10.30.1
+          echo "search corp.example" > /etc/resolv.conf
+          echo "nameserver 10.10.50.53" >> /etc/resolv.conf
+          echo "nameserver 10.10.50.54" >> /etc/resolv.conf
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n30
+    image_definition: null
+    label: PRN1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: -300
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: iosxe_config.txt
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # IOT1: Minimal IoT appliance (static address)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname iot1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          TC_PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC1
+          ifconfig eth0 10.10.30.20 netmask 255.255.255.0 up
+          route add default gw 10.10.30.1
+          echo "nameserver 10.10.50.53" > /etc/resolv.conf
+          echo "nameserver 10.10.50.54" >> /etc/resolv.conf
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n31
+    image_definition: null
+    label: IOT1
+    node_definition: server
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: -180
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PC3: Wired user (DHCP, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname pc3
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC2
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n32
+    image_definition: null
+    label: PC3
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: -60
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PC4: Wired user (DHCP, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname pc4
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC2
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n33
+    image_definition: null
+    label: PC4
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: 60
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # PHONE2: IP phone: tagged VLAN 20 (voice), untagged VLAN 10 (PC port)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname phone2
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC2 voice port
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+          # eth0.20: tagged VLAN 20
+          ip link add link eth0 name eth0.20 type vlan id 20
+          ip link set dev eth0.20 up
+          udhcpc -b -i eth0.20
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n34
+    image_definition: null
+    label: PHONE2
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: 180
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # GUEST1: Wired guest (external DHCP, Internet only)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname guest1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC2
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n35
+    image_definition: null
+    label: GUEST1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: 300
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # V6HOST1: IPv6 host: SLAAC with modified EUI-64, DHCPv4
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname v6host1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC2
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          sysctl -w net.ipv6.conf.eth0.addr_gen_mode=0
+          sysctl -w net.ipv6.conf.eth0.use_tempaddr=0
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n36
+    image_definition: null
+    label: V6HOST1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: 420
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # ROGUE1: Validation host: proves DHCP snooping, DAI and RA guard block rogue DHCP, ARP and RA
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname rogue1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC2
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n37
+    image_definition: null
+    label: ROGUE1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-5
+    x: 540
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # ADMIN1: Admin desktop with browser (WLC GUI, web tests), SSH to devices
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname admin1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: ACC3 MGMT VLAN 99
+          ip link set dev eth0 up
+          ip address add 10.10.99.10/24 dev eth0
+          ip route add default via 10.10.99.1
+          echo "search corp.example" > /etc/resolv.conf
+          echo "nameserver 10.10.50.53" >> /etc/resolv.conf
+          echo "nameserver 10.10.50.54" >> /etc/resolv.conf
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n38
+    image_definition: null
+    label: ADMIN1
+    node_definition: desktop
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: 1024
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-4
+    x: 900
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: boot.sh
+        content: |
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # NMS1: SNMP manager (snmpget/snmpwalk), packet tools
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          # eth0: ACC3 MGMT VLAN 99
+          ip address add dev eth0 10.10.99.161/24
+          ip link set dev eth0 up
+          ip route add default via 10.10.99.1
+          #
+          # keep the next line to indicate that the machine is ready
+          echo "READY" >/dev/console
+          exit 0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n39
+    image_definition: null
+    label: NMS1
+    node_definition: net-tools
+    parameters: {}
+    priority: 30
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - hq-hosts
+      - wave-4
+    x: 1020
+    y: 0
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: eth1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: eth2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i3
+        label: eth3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: iosxe_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! WLC1 (base state): Catalyst 9800-CL: WLANs CORP-WIFI (802.1X) and GUEST-WIFI (PSK) for AP1 in local mode
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          platform console serial
+          !
+          hostname WLC1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          no ip http server
+          !
+          vlan 99
+           name MGMT
+          vlan 999
+           name NATIVE
+          !
+          interface GigabitEthernet2
+           description Trunk to CORE1 (VLANs 60,70,99; native 999)
+           switchport mode trunk
+           switchport trunk native vlan 999
+           switchport trunk allowed vlan 99,999
+           no shutdown
+          !
+          interface Vlan99
+           description Management (base state)
+           ip address 10.10.99.5 255.255.255.0
+           no shutdown
+          !
+          ip route 0.0.0.0 0.0.0.0 10.10.99.1
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: 4
+    data_volume: null
+    hide_links: false
+    id: n40
+    image_definition: null
+    label: WLC1
+    node_definition: cat9800
+    parameters: {}
+    priority: 10
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: 8192
+    tags:
+      - HQ
+      - wireless
+      - wave-6
+    x: -600
+    y: -360
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: GigabitEthernet1
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: GigabitEthernet2
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: GigabitEthernet3
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: GigabitEthernet4
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration: []
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n41
+    image_definition: null
+    label: AP1
+    node_definition: wireless-ap
+    parameters: {}
+    priority: 10
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - wireless
+      - wave-6
+    x: 660
+    y: 0
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration: []
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n42
+    image_definition: null
+    label: AP2
+    node_definition: wireless-ap
+    parameters: {}
+    priority: 10
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - wireless
+      - wave-6
+    x: 780
+    y: 0
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration: []
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n43
+    image_definition: null
+    label: WCL1
+    node_definition: wireless-client
+    parameters: {}
+    priority: 10
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - wireless
+      - wave-6
+    x: 660
+    y: 160
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration: []
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n44
+    image_definition: null
+    label: WCL2
+    node_definition: wireless-client
+    parameters: {}
+    priority: 10
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - HQ
+      - wireless
+      - wave-6
+    x: 780
+    y: 160
+    interfaces:
+      - id: i0
+        label: ens2
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! BR1-R1 (base state): Branch-1 router A: OSPF p2p to EDGE1, VRRP master VLAN 10/99, IOS DHCP (split scope), floating default
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname BR1-R1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.11 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n45
+    image_definition: null
+    label: BR1-R1
+    node_definition: iol-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - BR1
+      - branch1
+      - wave-3
+    x: 1160
+    y: -640
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! BR1-R2 (base state): Branch-1 router B: OSPF p2p to EDGE2 through WAN-EMU1, VRRP master VLAN 20, IOS DHCP (split scope), floating default
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname BR1-R2
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.12 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n46
+    image_definition: null
+    label: BR1-R2
+    node_definition: iol-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - BR1
+      - branch1
+      - wave-3
+    x: 1360
+    y: -640
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! BR1-SW1 (base state): Branch-1 access switch: trunks to both routers, users and phone, L2 security
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname BR1-SW1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          no ip routing
+          ip default-gateway 10.21.99.1
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          vtp mode transparent
+          !
+          vlan 99
+           name MGMT
+          !
+          interface Vlan99
+           description Management (base state; comes up once the learner builds a VLAN 99 path)
+           ip address 10.21.99.11 255.255.255.0
+           no shutdown
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n47
+    image_definition: null
+    label: BR1-SW1
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - BR1
+      - branch1
+      - wave-3
+    x: 1260
+    y: -400
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # BR1-PC1: Branch-1 user (DHCP split scope, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname br1-pc1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: BR1-SW1
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n48
+    image_definition: null
+    label: BR1-PC1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - BR1
+      - branch1
+      - wave-5
+    x: 1140
+    y: -240
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # BR1-PC2: Branch-1 user (DHCP split scope, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname br1-pc2
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: BR1-SW1
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n49
+    image_definition: null
+    label: BR1-PC2
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - BR1
+      - branch1
+      - wave-5
+    x: 1260
+    y: -240
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # BR1-PHONE1: Branch-1 IP phone (voice VLAN 20)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname br1-phone1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: BR1-SW1 voice port
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+          # eth0.20: tagged VLAN 20
+          ip link add link eth0 name eth0.20 type vlan id 20
+          ip link set dev eth0.20 up
+          udhcpc -b -i eth0.20
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n50
+    image_definition: null
+    label: BR1-PHONE1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - BR1
+      - branch1
+      - wave-5
+    x: 1380
+    y: -240
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! BR2-R1 (base state): Branch-2: static routing only (IPv4/IPv6 default, network, floating), router-on-a-stick, DHCP client to ISP2, PAT
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname BR2-R1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          interface Loopback0
+           description Management (base state)
+           ip address 10.0.0.21 255.255.255.255
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n51
+    image_definition: null
+    label: BR2-R1
+    node_definition: iol-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - BR2
+      - branch2
+      - wave-3
+    x: 1720
+    y: -480
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+  - boot_disk_size: null
+    configuration:
+      - name: ios_config.txt
+        content: |
+          ! GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          ! BR2-SW1 (base state): Branch-2 switch: 802.1Q trunk to BR2-R1, users, printer, IPv6 host, L2 security
+          ! LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          !
+          hostname BR2-SW1
+          !
+          service timestamps debug datetime msec localtime show-timezone
+          service timestamps log datetime msec localtime show-timezone
+          service password-encryption
+          clock timezone UTC 0 0
+          !
+          ip domain name corp.example
+          no ip domain lookup
+          !
+          username labadmin privilege 15 secret LabOnly-Admin-2027
+          enable secret LabOnly-Enable-2027
+          !
+          no ip routing
+          ip default-gateway 10.22.99.1
+          !
+          crypto key generate rsa general-keys modulus 2048
+          ip ssh version 2
+          ip ssh time-out 60
+          ip ssh authentication-retries 3
+          no ip http server
+          no ip http secure-server
+          !
+          vtp mode transparent
+          !
+          vlan 99
+           name MGMT
+          !
+          interface Vlan99
+           description Management (base state; comes up once the learner builds a VLAN 99 path)
+           ip address 10.22.99.11 255.255.255.0
+           no shutdown
+          !
+          banner motd #LAB-ONLY device of Example Corp (fictional). Authorized lab users only.#
+          !
+          line con 0
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           login local
+          line vty 0 4
+           exec-timeout 15 0
+           logging synchronous
+           transport preferred none
+           transport input ssh
+           login local
+          !
+          end
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n52
+    image_definition: null
+    label: BR2-SW1
+    node_definition: ioll2-xe
+    parameters: {}
+    priority: 40
+    pyats:
+      username: labadmin
+      password: LabOnly-Admin-2027
+      enable_password: LabOnly-Enable-2027
+    ram: null
+    tags:
+      - BR2
+      - branch2
+      - wave-3
+    x: 1720
+    y: -320
+    interfaces:
+      - id: i0
+        label: Loopback0
+        mac_address: null
+        type: loopback
+      - id: i1
+        label: Ethernet0/0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i2
+        label: Ethernet0/1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i3
+        label: Ethernet0/2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i4
+        label: Ethernet0/3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i5
+        label: Ethernet1/0
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i6
+        label: Ethernet1/1
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i7
+        label: Ethernet1/2
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i8
+        label: Ethernet1/3
+        mac_address: null
+        type: physical
+        slot: 7
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # BR2-PC1: Branch-2 user (DHCP, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname br2-pc1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: BR2-SW1
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n53
+    image_definition: null
+    label: BR2-PC1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - BR2
+      - branch2
+      - wave-5
+    x: 1540
+    y: -160
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # BR2-PC2: Branch-2 user (DHCP, SLAAC)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname br2-pc2
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: BR2-SW1
+          sysctl -w net.ipv6.conf.eth0.accept_ra=1
+          sysctl -w net.ipv6.conf.eth0.autoconf=1
+          ip link set dev eth0 up
+          udhcpc -b -i eth0
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n54
+    image_definition: null
+    label: BR2-PC2
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - BR2
+      - branch2
+      - wave-5
+    x: 1660
+    y: -160
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # BR2-PRN1: Branch-2 printer (static address)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname br2-prn1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: BR2-SW1
+          ip link set dev eth0 up
+          ip address add 10.22.30.10/24 dev eth0
+          ip route add default via 10.22.30.1
+          echo "search corp.example" > /etc/resolv.conf
+          echo "nameserver 10.10.50.53" >> /etc/resolv.conf
+          echo "nameserver 10.10.50.54" >> /etc/resolv.conf
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n55
+    image_definition: null
+    label: BR2-PRN1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - BR2
+      - branch2
+      - wave-5
+    x: 1780
+    y: -160
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration:
+      - name: node.cfg
+        content: |
+          # this is a shell script which will be sourced at boot
+          # GENERATED by generator/build.py from inventory/lab.yml v0.3.0 - do not edit.
+          # BR2-V6HOST1: IPv6-only host with a static address (IPv6 static routing tests)
+          # LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.
+          hostname br2-v6host1
+          # configurable user account
+          USERNAME=labadmin
+          PASSWORD=LabOnly-Admin-2027
+          # eth0: BR2-SW1
+          ip link set dev eth0 up
+          ip -6 address add 2001:db8:22:10::10/64 dev eth0
+          ip -6 route add default via fe80::1 dev eth0
+          echo "search corp.example" > /etc/resolv.conf
+          echo "nameserver 10.10.50.53" >> /etc/resolv.conf
+          echo "nameserver 10.10.50.54" >> /etc/resolv.conf
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n56
+    image_definition: null
+    label: BR2-V6HOST1
+    node_definition: alpine
+    parameters: {}
+    priority: 20
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - BR2
+      - branch2
+      - wave-5
+    x: 1900
+    y: -160
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration: []
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n57
+    image_definition: null
+    label: WAN-EMU1
+    node_definition: wan_emulator
+    parameters: {}
+    priority: 60
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - INFRA
+      - wan
+      - wave-1
+    x: 760
+    y: -480
+    interfaces:
+      - id: i0
+        label: eth0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: eth1
+        mac_address: null
+        type: physical
+        slot: 1
+  - boot_disk_size: null
+    configuration:
+      - name: default
+        content: NAT
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n58
+    image_definition: null
+    label: EXT-NAT1
+    node_definition: external_connector
+    parameters: {}
+    priority: 60
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - OOB
+      - oob
+      - wave-1
+    x: -1400
+    y: -480
+    interfaces:
+      - id: i0
+        label: port
+        mac_address: null
+        type: physical
+        slot: 0
+  - boot_disk_size: null
+    configuration: []
+    cpu_limit: null
+    cpus: null
+    data_volume: null
+    hide_links: false
+    id: n59
+    image_definition: null
+    label: OOB-SW1
+    node_definition: unmanaged_switch
+    parameters: {}
+    priority: 60
+    pyats:
+      username: null
+      password: null
+      enable_password: null
+    ram: null
+    tags:
+      - OOB
+      - oob
+      - wave-1
+    x: -1400
+    y: -320
+    interfaces:
+      - id: i0
+        label: port0
+        mac_address: null
+        type: physical
+        slot: 0
+      - id: i1
+        label: port1
+        mac_address: null
+        type: physical
+        slot: 1
+      - id: i2
+        label: port2
+        mac_address: null
+        type: physical
+        slot: 2
+      - id: i3
+        label: port3
+        mac_address: null
+        type: physical
+        slot: 3
+      - id: i4
+        label: port4
+        mac_address: null
+        type: physical
+        slot: 4
+      - id: i5
+        label: port5
+        mac_address: null
+        type: physical
+        slot: 5
+      - id: i6
+        label: port6
+        mac_address: null
+        type: physical
+        slot: 6
+      - id: i7
+        label: port7
+        mac_address: null
+        type: physical
+        slot: 7
+links:
+  - id: l0
+    n1: n10
+    n2: n11
+    i1: i1
+    i2: i1
+    conditioning: {}
+    label: CORE1-Ethernet0/0<->CORE2-Ethernet0/0
+  - id: l1
+    n1: n10
+    n2: n11
+    i1: i2
+    i2: i2
+    conditioning: {}
+    label: CORE1-Ethernet0/1<->CORE2-Ethernet0/1
+  - id: l2
+    n1: n10
+    n2: n15
+    i1: i3
+    i2: i1
+    conditioning: {}
+    label: CORE1-Ethernet0/2<->DCSW1-Ethernet0/0
+  - id: l3
+    n1: n10
+    n2: n15
+    i1: i4
+    i2: i2
+    conditioning: {}
+    label: CORE1-Ethernet0/3<->DCSW1-Ethernet0/1
+  - id: l4
+    n1: n11
+    n2: n15
+    i1: i3
+    i2: i3
+    conditioning: {}
+    label: CORE2-Ethernet0/2<->DCSW1-Ethernet0/2
+  - id: l5
+    n1: n11
+    n2: n15
+    i1: i4
+    i2: i4
+    conditioning: {}
+    label: CORE2-Ethernet0/3<->DCSW1-Ethernet0/3
+  - id: l6
+    n1: n10
+    n2: n12
+    i1: i5
+    i2: i1
+    conditioning: {}
+    label: CORE1-Ethernet1/0<->ACC1-Ethernet0/0
+  - id: l7
+    n1: n10
+    n2: n13
+    i1: i6
+    i2: i1
+    conditioning: {}
+    label: CORE1-Ethernet1/1<->ACC2-Ethernet0/0
+  - id: l8
+    n1: n10
+    n2: n14
+    i1: i7
+    i2: i1
+    conditioning: {}
+    label: CORE1-Ethernet1/2<->ACC3-Ethernet0/0
+  - id: l9
+    n1: n11
+    n2: n12
+    i1: i5
+    i2: i2
+    conditioning: {}
+    label: CORE2-Ethernet1/0<->ACC1-Ethernet0/1
+  - id: l10
+    n1: n11
+    n2: n13
+    i1: i6
+    i2: i2
+    conditioning: {}
+    label: CORE2-Ethernet1/1<->ACC2-Ethernet0/1
+  - id: l11
+    n1: n11
+    n2: n14
+    i1: i7
+    i2: i2
+    conditioning: {}
+    label: CORE2-Ethernet1/2<->ACC3-Ethernet0/1
+  - id: l12
+    n1: n10
+    n2: n7
+    i1: i8
+    i2: i2
+    conditioning: {}
+    label: CORE1-Ethernet1/3<->EDGE1-Ethernet0/1
+  - id: l13
+    n1: n11
+    n2: n8
+    i1: i8
+    i2: i2
+    conditioning: {}
+    label: CORE2-Ethernet1/3<->EDGE2-Ethernet0/1
+  - id: l14
+    n1: n10
+    n2: n40
+    i1: i9
+    i2: i2
+    conditioning: {}
+    label: CORE1-Ethernet2/0<->WLC1-GigabitEthernet2
+  - id: l15
+    n1: n15
+    n2: n26
+    i1: i5
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet1/0<->HV1-ens2
+  - id: l16
+    n1: n15
+    n2: n26
+    i1: i6
+    i2: i1
+    conditioning: {}
+    label: DCSW1-Ethernet1/1<->HV1-ens3
+  - id: l17
+    n1: n15
+    n2: n16
+    i1: i7
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet1/2<->DNS1-ens2
+  - id: l18
+    n1: n15
+    n2: n17
+    i1: i8
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet1/3<->DNS2-ens2
+  - id: l19
+    n1: n15
+    n2: n18
+    i1: i9
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet2/0<->TACACS1-eth0
+  - id: l20
+    n1: n15
+    n2: n19
+    i1: i10
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet2/1<->RADIUS1-eth0
+  - id: l21
+    n1: n15
+    n2: n20
+    i1: i11
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet2/2<->SYSLOG1-eth0
+  - id: l22
+    n1: n15
+    n2: n21
+    i1: i12
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet2/3<->DHCP-EXT1-eth0
+  - id: l23
+    n1: n15
+    n2: n22
+    i1: i13
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet3/0<->WEB1-eth0
+  - id: l24
+    n1: n15
+    n2: n23
+    i1: i14
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet3/1<->SFTP1-ens2
+  - id: l25
+    n1: n15
+    n2: n24
+    i1: i15
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet3/2<->ANSIBLE1-ens2
+  - id: l26
+    n1: n15
+    n2: n25
+    i1: i16
+    i2: i0
+    conditioning: {}
+    label: DCSW1-Ethernet3/3<->MAIL1-eth0
+  - id: l27
+    n1: n12
+    n2: n27
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: ACC1-Ethernet0/2<->PC1-eth0
+  - id: l28
+    n1: n12
+    n2: n28
+    i1: i4
+    i2: i0
+    conditioning: {}
+    label: ACC1-Ethernet0/3<->PC2-eth0
+  - id: l29
+    n1: n12
+    n2: n29
+    i1: i5
+    i2: i0
+    conditioning: {}
+    label: ACC1-Ethernet1/0<->PHONE1-eth0
+  - id: l30
+    n1: n12
+    n2: n30
+    i1: i6
+    i2: i0
+    conditioning: {}
+    label: ACC1-Ethernet1/1<->PRN1-eth0
+  - id: l31
+    n1: n12
+    n2: n31
+    i1: i7
+    i2: i0
+    conditioning: {}
+    label: ACC1-Ethernet1/2<->IOT1-eth0
+  - id: l32
+    n1: n13
+    n2: n32
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: ACC2-Ethernet0/2<->PC3-eth0
+  - id: l33
+    n1: n13
+    n2: n33
+    i1: i4
+    i2: i0
+    conditioning: {}
+    label: ACC2-Ethernet0/3<->PC4-eth0
+  - id: l34
+    n1: n13
+    n2: n34
+    i1: i5
+    i2: i0
+    conditioning: {}
+    label: ACC2-Ethernet1/0<->PHONE2-eth0
+  - id: l35
+    n1: n13
+    n2: n35
+    i1: i6
+    i2: i0
+    conditioning: {}
+    label: ACC2-Ethernet1/1<->GUEST1-eth0
+  - id: l36
+    n1: n13
+    n2: n36
+    i1: i7
+    i2: i0
+    conditioning: {}
+    label: ACC2-Ethernet1/2<->V6HOST1-eth0
+  - id: l37
+    n1: n13
+    n2: n37
+    i1: i8
+    i2: i0
+    conditioning: {}
+    label: ACC2-Ethernet1/3<->ROGUE1-eth0
+  - id: l38
+    n1: n14
+    n2: n41
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: ACC3-Ethernet0/2<->AP1-ens2
+  - id: l39
+    n1: n14
+    n2: n42
+    i1: i4
+    i2: i0
+    conditioning: {}
+    label: ACC3-Ethernet0/3<->AP2-ens2
+  - id: l40
+    n1: n14
+    n2: n38
+    i1: i5
+    i2: i0
+    conditioning: {}
+    label: ACC3-Ethernet1/0<->ADMIN1-eth0
+  - id: l41
+    n1: n14
+    n2: n39
+    i1: i6
+    i2: i0
+    conditioning: {}
+    label: ACC3-Ethernet1/1<->NMS1-eth0
+  - id: l42
+    n1: n1
+    n2: n7
+    i1: i1
+    i2: i1
+    conditioning: {}
+    label: ISP1-Ethernet0/0<->EDGE1-Ethernet0/0
+  - id: l43
+    n1: n7
+    n2: n45
+    i1: i3
+    i2: i1
+    conditioning: {}
+    label: EDGE1-Ethernet0/2<->BR1-R1-Ethernet0/0
+  - id: l44
+    n1: n7
+    n2: n9
+    i1: i4
+    i2: i0
+    conditioning: {}
+    label: EDGE1-Ethernet0/3<->WEB-DMZ-eth0
+  - id: l45
+    n1: n2
+    n2: n8
+    i1: i1
+    i2: i1
+    conditioning: {}
+    label: ISP2-Ethernet0/0<->EDGE2-Ethernet0/0
+  - id: l46
+    n1: n8
+    n2: n57
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: EDGE2-Ethernet0/2<->WAN-EMU1-eth0
+  - id: l47
+    n1: n57
+    n2: n46
+    i1: i1
+    i2: i1
+    conditioning: {}
+    label: WAN-EMU1-eth1<->BR1-R2-Ethernet0/0
+  - id: l48
+    n1: n8
+    n2: n51
+    i1: i4
+    i2: i1
+    conditioning: {}
+    label: EDGE2-Ethernet0/3<->BR2-R1-Ethernet0/0
+  - id: l49
+    n1: n45
+    n2: n47
+    i1: i2
+    i2: i1
+    conditioning: {}
+    label: BR1-R1-Ethernet0/1<->BR1-SW1-Ethernet0/0
+  - id: l50
+    n1: n46
+    n2: n47
+    i1: i2
+    i2: i2
+    conditioning: {}
+    label: BR1-R2-Ethernet0/1<->BR1-SW1-Ethernet0/1
+  - id: l51
+    n1: n47
+    n2: n48
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: BR1-SW1-Ethernet0/2<->BR1-PC1-eth0
+  - id: l52
+    n1: n47
+    n2: n49
+    i1: i4
+    i2: i0
+    conditioning: {}
+    label: BR1-SW1-Ethernet0/3<->BR1-PC2-eth0
+  - id: l53
+    n1: n47
+    n2: n50
+    i1: i5
+    i2: i0
+    conditioning: {}
+    label: BR1-SW1-Ethernet1/0<->BR1-PHONE1-eth0
+  - id: l54
+    n1: n2
+    n2: n51
+    i1: i2
+    i2: i2
+    conditioning: {}
+    label: ISP2-Ethernet0/1<->BR2-R1-Ethernet0/1
+  - id: l55
+    n1: n51
+    n2: n52
+    i1: i3
+    i2: i1
+    conditioning: {}
+    label: BR2-R1-Ethernet0/2<->BR2-SW1-Ethernet0/0
+  - id: l56
+    n1: n52
+    n2: n53
+    i1: i2
+    i2: i0
+    conditioning: {}
+    label: BR2-SW1-Ethernet0/1<->BR2-PC1-eth0
+  - id: l57
+    n1: n52
+    n2: n54
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: BR2-SW1-Ethernet0/2<->BR2-PC2-eth0
+  - id: l58
+    n1: n52
+    n2: n55
+    i1: i4
+    i2: i0
+    conditioning: {}
+    label: BR2-SW1-Ethernet0/3<->BR2-PRN1-eth0
+  - id: l59
+    n1: n52
+    n2: n56
+    i1: i5
+    i2: i0
+    conditioning: {}
+    label: BR2-SW1-Ethernet1/0<->BR2-V6HOST1-eth0
+  - id: l60
+    n1: n0
+    n2: n1
+    i1: i1
+    i2: i2
+    conditioning: {}
+    label: INET-Ethernet0/0<->ISP1-Ethernet0/1
+  - id: l61
+    n1: n0
+    n2: n2
+    i1: i2
+    i2: i3
+    conditioning: {}
+    label: INET-Ethernet0/1<->ISP2-Ethernet0/2
+  - id: l62
+    n1: n0
+    n2: n3
+    i1: i3
+    i2: i0
+    conditioning: {}
+    label: INET-Ethernet0/2<->PUB-DNS-eth0
+  - id: l63
+    n1: n0
+    n2: n4
+    i1: i4
+    i2: i0
+    conditioning: {}
+    label: INET-Ethernet0/3<->PUB-WEB-eth0
+  - id: l64
+    n1: n0
+    n2: n5
+    i1: i5
+    i2: i1
+    conditioning: {}
+    label: INET-Ethernet1/0<->SOHO1-Ethernet0/0
+  - id: l65
+    n1: n5
+    n2: n6
+    i1: i2
+    i2: i0
+    conditioning: {}
+    label: SOHO1-Ethernet0/1<->REMOTE1-eth0
+  - id: l66
+    n1: n59
+    n2: n58
+    i1: i0
+    i2: i0
+    conditioning: {}
+    label: OOB-SW1-port0<->EXT-NAT1-port
+  - id: l67
+    n1: n59
+    n2: n16
+    i1: i1
+    i2: i1
+    conditioning: {}
+    label: OOB-SW1-port1<->DNS1-ens3
+  - id: l68
+    n1: n59
+    n2: n17
+    i1: i2
+    i2: i1
+    conditioning: {}
+    label: OOB-SW1-port2<->DNS2-ens3
+  - id: l69
+    n1: n59
+    n2: n23
+    i1: i3
+    i2: i1
+    conditioning: {}
+    label: OOB-SW1-port3<->SFTP1-ens3
+  - id: l70
+    n1: n59
+    n2: n24
+    i1: i4
+    i2: i1
+    conditioning: {}
+    label: OOB-SW1-port4<->ANSIBLE1-ens3
+  - id: l71
+    n1: n59
+    n2: n26
+    i1: i5
+    i2: i2
+    conditioning: {}
+    label: OOB-SW1-port5<->HV1-ens4
+lab:
+  description: 'Base state of the CCNA 200-301 v2.0 portfolio lab of Example Corp (fictional): 60 nodes (20 licence-counted), 72 links. Cisco devices have hostname,
+    local admin, console/VTY, SSH v2 and the management interface only.'
+  notes: |-
+    # CCNA 200-301 v2.0 enterprise lab, 60 nodes (base)
+
+    Generated by generator/build.py from inventory/lab.yml v0.3.0. Do not edit:
+    change the inventory or the templates and rebuild (spec §8).
+
+    **LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment.** Credentials: README and inventory/lab.yml `credentials`.
+
+    - Resources: 59264 MiB RAM, 61 vCPU; boot in six waves by node priority (60 = wave 1 ... 10 = wave 6, node staging).
+    - Wireless (WLC1, AP1, AP2, WCL1, WCL2) is beta in CML 2.11: best effort (spec §5).
+    - Import and boot guide: docs/IMPORT-AND-BOOT.md.
+  title: CCNA 200-301 v2.0 enterprise lab, 60 nodes (base)
+  node_staging:
+    enabled: true
+    start_remaining: true
+    abort_on_failure: false
+  version: 0.3.1

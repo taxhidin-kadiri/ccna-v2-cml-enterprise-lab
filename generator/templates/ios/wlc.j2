@@ -1,0 +1,104 @@
+{#- Catalyst 9800-CL wireless controller (role: wlc). Golden state. Wireless is beta in CML 2.11 (spec §5).
+    Bootstrap commands follow the Cisco TAC "minimum bootstrap CLI" recipe for the 9800 (document 217368);
+    `platform console serial` is the CML 9800-CL node-definition default (cml-9800). -#}
+{% import 'ios/_macros.j2' as m %}
+{% set w = c.wlc %}
+{{ m.header(c) }}
+platform console serial
+!
+{{ m.identity(c) }}
+aaa new-model
+!
+radius server {{ c.aaa.server.name }}
+ address ipv4 {{ c.aaa.server.ipv4 }} auth-port {{ c.aaa.server.auth_port }} acct-port {{ c.aaa.server.acct_port }}
+ key {{ c.aaa.key }}
+!
+aaa group server radius RADGRP
+ server name {{ c.aaa.server.name }}
+ ip radius source-interface Vlan99
+!
+aaa authentication login default local
+aaa authentication login CONSOLE local
+aaa authorization exec default local
+aaa authentication dot1x {{ w.dot1x_list }} group RADGRP
+!
+crypto key generate rsa general-keys modulus {{ c.mgmt.rsa_modulus }}
+ip ssh version {{ c.mgmt.ssh_version }}
+ip ssh time-out 60
+ip ssh authentication-retries 3
+no ip http server
+ip http secure-server
+!
+{% for v in w.vlans %}
+vlan {{ v.id }}
+ name {{ v.name }}
+{% endfor %}
+!
+{% for i in c.interfaces %}
+{% if i.kind == 'svi' %}
+interface {{ i.name }}
+ description {{ i.desc }}
+ ip address {{ i.ipv4 }}
+ no shutdown
+!
+{% elif i.kind == 'phys' %}
+interface {{ i.name }}
+ description {{ i.desc }}
+ switchport mode trunk
+ switchport trunk native vlan {{ i.l2.native_vlan }}
+ switchport trunk allowed vlan {{ i.l2.allowed }}
+ no shutdown
+!
+{% elif i.kind == 'unused' %}
+interface {{ i.name }}
+ description UNUSED
+ shutdown
+!
+{% endif %}
+{% endfor %}
+ip route 0.0.0.0 0.0.0.0 {{ w.default_gateway }}
+!
+wireless management interface Vlan99
+wireless config vwlc-ssc key-size 2048 signature-algo sha256 password 0 {{ w.ssc_password }}
+wireless country {{ w.country }}
+!
+{% for wl in w.wlans %}
+wlan {{ wl.ssid }} {{ wl.id }} {{ wl.ssid }}
+{% if wl.dot1x %}
+ security dot1x authentication-list {{ w.dot1x_list }}
+{% else %}
+ security wpa psk set-key ascii 0 {{ wl.psk }}
+ no security wpa akm dot1x
+ security wpa akm psk
+{% endif %}
+ no shutdown
+!
+{% endfor %}
+{% for wl in w.wlans %}
+wireless profile policy {{ wl.policy }}
+ description {{ wl.ssid }} clients in VLAN {{ wl.vlan }}
+ vlan {{ wl.vlan }}
+ no shutdown
+!
+{% endfor %}
+wireless tag policy {{ w.policy_tag }}
+ description WLANs for HQ access points in local mode
+{% for wl in w.wlans %}
+ wlan {{ wl.ssid }} policy {{ wl.policy }}
+{% endfor %}
+!
+{{ m.logging(c) }}
+{{ m.login_logging(c) }}
+{{ m.ntp(c) }}
+{{ m.banner(c) }}
+line con 0
+ exec-timeout {{ c.mgmt.exec_timeout_min }} 0
+ logging synchronous
+ login authentication CONSOLE
+line vty 0 4
+ access-class {{ c.vty_acl.name }} in
+ exec-timeout {{ c.mgmt.exec_timeout_min }} 0
+ transport input {{ c.mgmt.vty_transport }}
+!
+{{ m.acls(c) }}
+end

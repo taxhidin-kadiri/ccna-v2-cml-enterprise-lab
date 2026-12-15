@@ -1,0 +1,31 @@
+{#- IOL routers (roles: hq-edge, branch1-router, branch2-router, soho-router, provider-a/b, internet-core). Golden state. -#}
+{% import 'ios/_macros.j2' as m %}
+{{ m.header(c) }}
+{{ m.identity(c) }}
+{% if c.ipv6_routing %}
+ipv6 unicast-routing
+!
+{% endif %}
+{% if c.vrrp %}
+fhrp version vrrp v3
+!
+{% endif %}
+{{ m.aaa(c) }}
+{{ m.ssh(c, scp=(c.mgmt_profile == 'company')) }}
+{{ m.dhcp(c) }}
+{{ m.ipsec(c) }}
+{% for i in c.interfaces %}
+{{ m.interface(i) }}
+{% endfor %}
+{{ m.routing(c) }}
+{{ m.nat(c) }}
+{{ m.acls(c) }}
+{{ m.logging(c) }}
+{{ m.login_logging(c) }}
+{{ m.snmp(c) }}
+{{ m.ntp(c) }}
+lldp run
+!
+{{ m.banner(c) }}
+{{ m.lines(c) }}
+end
