@@ -18,6 +18,9 @@ write_files:
 {% for f in c.svc.write %}
   - path: {{ f.path }}
     permissions: "{{ f.mode }}"
+{% if f.encoding %}
+    encoding: {{ f.encoding }}
+{% endif %}
     content: |
       {{ f.content | indent(6) }}
 {% endfor %}

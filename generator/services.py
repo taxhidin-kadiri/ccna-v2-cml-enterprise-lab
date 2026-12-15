@@ -70,11 +70,15 @@ def first_v6(node):
     return None
 
 
-def entry(svc, name, content, target=None, mode="0644", owner="root:root", cml_file=None):
+def entry(svc, name, content, target=None, mode="0644", owner="root:root", cml_file=None, repo_path=None,
+          source=False, encoding=None):
     """One service file. target = absolute path on the node (None for a CML-mounted container file);
-    cml_file = name of the CML configuration file that carries it (containers)."""
+    cml_file = name of the CML configuration file that carries it (containers); repo_path = readable copy
+    outside services/ (source=True: a hand-written repository file carried verbatim, not written by the build);
+    encoding = "b64" for cloud-init write_files (files that contain Jinja or Python, D-158)."""
     return {"service": svc, "dir": SERVICE_DIR[svc], "name": name, "content": content, "target": target,
-            "mode": mode, "owner": owner, "cml_file": cml_file}
+            "mode": mode, "owner": owner, "cml_file": cml_file, "repo_path": repo_path, "source": source,
+            "encoding": encoding}
 
 
 # --------------------------------------------------------------------- DNS (BIND9)
@@ -171,8 +175,11 @@ def syslog_files(lab, env, node):
         if p and profiles.get(p) and profiles[p].get("host"):
             senders.append({"node": n["name"], "facility": profiles[p]["facility"], "trap": profiles[p]["trap"],
                             "source": profiles[p]["source"]})
-    ctx = {"v": lab.meta["inventory_version"], "node": node["name"], "cfg": lab.data["services"]["syslog"],
-           "senders": senders}
+    cfg = lab.data["services"]["syslog"]
+    relay = cfg.get("verify_relay")
+    if relay:
+        relay = dict(relay, ip=first_v4(lab.node[relay["node"]]))
+    ctx = {"v": lab.meta["inventory_version"], "node": node["name"], "cfg": cfg, "senders": senders, "relay": relay}
     return [entry("syslog", "syslog-ng.conf", env.get_template(T + "syslog/syslog-ng.conf.j2").render(c=ctx),
                   cml_file="syslog-ng.conf")]
 
@@ -286,7 +293,25 @@ def ansible_files(lab, env, node):
               env.get_template(T + "ansible/requirements-control-node.txt.j2").render(c=ctx), f"~/{wd}/requirements-control-node.txt"),
         entry("ansible-control", "ssh_config", env.get_template(T + "ansible/ssh_config.j2").render(c=ctx), "~/.ssh/config", mode="0600"),
         entry("ansible-control", "lab-ansible.sh", env.get_template(T + "ansible/profile.sh.j2").render(c=ctx), "/etc/profile.d/lab-ansible.sh"),
-    ]
+    ] + verify_files(lab, wd)
+
+
+VERIFY_SOURCES = ("ansible/playbooks/verify_golden.yml", "ansible/playbooks/filter_plugins/golden.py")
+VERIFY_VARS = "ansible/playbooks/vars/golden_expected.yml"
+
+
+def verify_files(lab, wd):
+    """verify_golden.yml, its filter plugin (hand-written, carried verbatim) and the generated expectations (S2-3)."""
+    import golden
+    from model import ROOT
+    out = []
+    for rel in VERIFY_SOURCES:
+        sub = rel.split("ansible/", 1)[1]
+        out.append(entry("ansible-control", rel.rsplit("/", 1)[1], (ROOT / rel).read_text(encoding="utf-8"),
+                         f"~/{wd}/{sub}", repo_path=rel, source=True, encoding="b64"))
+    out.append(entry("ansible-control", VERIFY_VARS.rsplit("/", 1)[1], golden.vars_text(lab),
+                     f"~/{wd}/{VERIFY_VARS.split('ansible/', 1)[1]}", repo_path=VERIFY_VARS))
+    return out
 
 
 def lab_collections():
@@ -342,6 +367,10 @@ def tree(lab, env):
     files = {}
     for n in lab.nodes:
         for f in node_files(lab, env, n):
+            if f["repo_path"] and f["name"] not in ("ansible.cfg", "hosts.yml"):
+                if not f["source"]:
+                    files[f["repo_path"]] = f["content"]
+                continue
             files[f"services/{f['dir']}/{n['name']}/{f['name']}"] = f["content"]
             if f["service"] == "ansible-control" and f["name"] in ("ansible.cfg", "hosts.yml"):
                 rel = {"ansible.cfg": "ansible/ansible.cfg", "hosts.yml": "ansible/inventory/hosts.yml"}[f["name"]]

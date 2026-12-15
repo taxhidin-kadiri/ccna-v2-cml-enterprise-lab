@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 2, S2-3)
+- `ansible/playbooks/verify_golden.yml` + filter plugin `filter_plugins/golden.py`: 327 checks (205 show-command checks on 18 Cisco devices, 107 probes from ANSIBLE1, 15 syslog arrivals) in the ten brief areas plus interfaces, STP roots, services, reachability and wireless; PASS/FAIL/WARN per check, report file, assert (D-157, D-159).
+- `generator/golden.py` generates `ansible/playbooks/vars/golden_expected.yml` and `docs/IMPORT-AND-BOOT.md` (sizing, import, boot waves, first boot, AP1 policy tag, the ten manual checks with SAMPLE output, running verify_golden, troubleshooting, what to send back) (D-163).
+- ANSIBLE1 receives the playbook, plugin and expectations in its user-data (D-158); SYSLOG1 relays to ANSIBLE1 UDP 5514 for the arrival check (D-160); PAT checked with a live ICMP flow (D-161).
+- Gates G42 (boot guide) and G43 (verify_golden expectations); G29 runs ansible-playbook --syntax-check and ansible-lint (production profile); spec §9 traceability table in the report; self-test 39 cases (D-164).
+
+### Changed (Stage 2, S2-3)
+- Inventory 0.5.0 (`services.syslog.verify_relay`, D-165); feature support F100-F104, sources S-TESTAAA and S-SENDLOG; risks R23-R24; CI diff covers docs/.
+
 ### Added (Stage 2, S2-2)
 - Services of the auxiliary nodes rendered from the inventory by `generator/services.py` into `services/<service>/<NODE>/` and embedded unchanged in both CML files: BIND9 primary/secondary (5 zones, zone transfer), tac_plus, FreeRADIUS (device login + 802.1X user), Syslog NG (file per facility and per sender), Dnsmasq external DHCP (guest VLANs via relay) and public resolver, Nginx sites with `/health`, OpenSSH SFTP/SCP, Ansible control node (Python 3.13 via uv, pinned ansible-core and collections), HV1 bridge + namespace VMs, lldpd on the Ubuntu servers, NMS1 SNMPv3 defaults, MAIL1 SMTP banner (D-147..D-156).
 - Ubuntu first-boot bootstrap `services/cloud-init/<NODE>/lab-bootstrap.sh`: packages over the OOB NIC, PASS/FAIL per step in `/var/lib/lab-bootstrap.status`.

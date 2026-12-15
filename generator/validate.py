@@ -11,7 +11,12 @@ digest design/ref-export-digest.yml (and against REF-EXPORT.yaml when present);
 S2-1 adds the config checks of G29 (leftovers, `end`, configs = text embedded in
 the CML files), G40 (generated CML files against REF-EXPORT and the inventory) and
 extends G34/G35 to configs/ and cml/. S2-2 adds G41 (service files, generator/servicecheck.py)
-and extends G35 to services/ and ansible/. S2-3 extends this file.
+and extends G35 to services/ and ansible/. S2-3 completes spec §9: G29 runs ansible-playbook
+--syntax-check and ansible-lint on ansible/playbooks/, G42 checks docs/IMPORT-AND-BOOT.md
+(devices, interfaces, addresses and commands against the generated configs, SAMPLE labels,
+leaf IDs) and G43 checks the verify_golden expectations (coverage, regexes against their
+SAMPLE output, commands against the device configs). The report maps every spec §9 bullet
+to its gates (SPEC9 below).
 Exit code: 0 when no gate FAILs, 1 otherwise.
 """
 from __future__ import annotations
@@ -33,9 +38,11 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
+import golden  # noqa: E402
 import model  # noqa: E402
 import refexport  # noqa: E402
 import servicecheck  # noqa: E402
+import services  # noqa: E402
 
 ROOT = model.ROOT
 DOC_V4 = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
@@ -1338,11 +1345,40 @@ def g_configs(lab):
                 on_disk = {p.name: p.read_text(encoding="utf-8") for p in d.iterdir()} if d.is_dir() else {}
                 if on_disk != embedded:
                     probs.append(f"{build.CML_FILES[state]} {n['name']}: embedded files differ from configs/{state}/{n['name']}/")
-    pb = sorted((ROOT / "ansible" / "playbooks").glob("*.yml")) if (ROOT / "ansible" / "playbooks").is_dir() else []
+    a_probs, a_info = ansible_checks()
+    probs += a_probs
     info = [f"{len(files)} generated configuration files scanned; {n_cfg} Cisco configs end with `end` and match "
-            "the text embedded in both CML files",
-            f"Ansible syntax-check and ansible-lint: {len(pb)} playbooks yet (verify_golden.yml arrives in S2-3)"]
+            "the text embedded in both CML files"] + a_info
     return result(probs, info=info)
+
+
+def ansible_checks():
+    """ansible-playbook --syntax-check and ansible-lint (production profile) on every playbook."""
+    pdir = ROOT / "ansible" / "playbooks"
+    pbs = sorted(pdir.glob("*.yml")) if pdir.is_dir() else []
+    if not pbs:
+        return ["no playbook in ansible/playbooks (verify_golden.yml expected)"], []
+    probs, info = [], []
+    env = dict(os.environ, ANSIBLE_CONFIG=str(ROOT / "ansible" / "ansible.cfg"), ANSIBLE_NOCOLOR="1",
+               ANSIBLE_DEPRECATION_WARNINGS="false", PYTHONWARNINGS="ignore")
+    bindir = Path(sys.executable).parent
+    tool = {t: str(bindir / t) if (bindir / t).exists() else t for t in ("ansible-playbook", "ansible-lint")}
+    for pb in pbs:
+        rel = pb.relative_to(ROOT)
+        r = subprocess.run([tool["ansible-playbook"], "--syntax-check", str(rel)], cwd=ROOT,
+                           capture_output=True, text=True, env=env, check=False)
+        if r.returncode != 0:
+            probs.append(f"{rel}: ansible-playbook --syntax-check failed: {(r.stderr or r.stdout).strip().splitlines()[-1:]}")
+    r = subprocess.run([tool["ansible-lint"], "--profile", "production", "--offline", "--nocolor",
+                        *[str(p.relative_to(ROOT / "ansible")) for p in pbs]],
+                       cwd=ROOT / "ansible", capture_output=True, text=True, env=env, check=False)
+    last = [x for x in (r.stdout + r.stderr).splitlines() if x.startswith(("Passed", "Failed"))]
+    if r.returncode != 0:
+        probs.append(f"ansible-lint --profile production: {last[-1] if last else 'exit ' + str(r.returncode)}")
+        probs += [x for x in r.stdout.splitlines() if ":" in x and "playbooks/" in x][:10]
+    info.append(f"Ansible: {len(pbs)} playbook(s) ({', '.join(p.name for p in pbs)}): ansible-playbook --syntax-check exit 0; "
+                f"ansible-lint --profile production: {last[-1] if last else 'no summary'}")
+    return probs, info
 
 
 @gate("G40", "YAML", "Generated CML files: schema, keys, node definitions, labels and links follow REF-EXPORT and the inventory")
@@ -1695,9 +1731,8 @@ def node_regex(lab):
     return re.compile(r"(?<![\w-])((?:%s)\d+)(?![\w])" % "|".join(re.escape(s) for s in stems if s))
 
 
-@gate("G39", "Docs", "Every device and address shown in the design docs exists in the inventory")
-def g_docs(lab):
-    probs = []
+def plan_refs(lab):
+    """(known addresses, known prefixes) of the plan: interface addresses, VIPs, NAT globals, gateways, pools, ACLs."""
     known = set()
     for i in lab.all_l3():
         for ipi in (i.ipv4, i.ipv6):
@@ -1730,6 +1765,38 @@ def g_docs(lab):
             for t in e.split():
                 if IPV4_RE.fullmatch(t):
                     known.add(t)
+    return known, prefixes
+
+
+def address_problems(rel, text, known, prefixes):
+    """(problems, references) for every IPv4 literal of a document that is not in the plan."""
+    probs, nref = [], 0
+    for m in IPV4_RE.finditer(text):
+        ip = m.group(1)
+        if ip.startswith(("0.", "255.")):
+            continue
+        nref += 1
+        try:
+            ipaddress.ip_address(ip)
+        except ValueError:
+            probs.append(f"{rel}: {ip} is not a valid IPv4 address")
+            continue
+        if m.group(2):
+            try:
+                net = ipaddress.ip_network(f"{ip}/{m.group(2)}", strict=False)
+            except ValueError:
+                continue
+            if net not in prefixes and ip not in known:
+                probs.append(f"{rel}: prefix {ip}/{m.group(2)} not in the plan")
+        elif ip not in known and not any(p.network_address == ipaddress.ip_address(ip) for p in prefixes if p.version == 4):
+            probs.append(f"{rel}: address {ip} not in the inventory")
+    return probs, nref
+
+
+@gate("G39", "Docs", "Every device and address shown in the design docs exists in the inventory")
+def g_docs(lab):
+    probs = []
+    known, prefixes = plan_refs(lab)
     rx = node_regex(lab)
     docs = [p for p in sorted((ROOT / "design").glob("*.md"))] + [ROOT / "HANDOFF.md"]
     nref = 0
@@ -1739,31 +1806,272 @@ def g_docs(lab):
             nref += 1
             if m.group(1) not in lab.node:
                 probs.append(f"{path.relative_to(ROOT)}: unknown device {m.group(1)}")
-        for m in IPV4_RE.finditer(t):
-            ip = m.group(1)
-            if ip.startswith(("0.", "255.")):
-                continue
-            nref += 1
-            try:
-                ipaddress.ip_address(ip)
-            except ValueError:
-                probs.append(f"{path.relative_to(ROOT)}: {ip} is not a valid IPv4 address")
-                continue
-            if m.group(2):
-                try:
-                    net = ipaddress.ip_network(f"{ip}/{m.group(2)}", strict=False)
-                except ValueError:
-                    continue
-                if net not in prefixes and ip not in known:
-                    probs.append(f"{path.relative_to(ROOT)}: prefix {ip}/{m.group(2)} not in the plan")
-            elif ip not in known and not any(ipaddress.ip_network(f"{ip}/32").subnet_of(p) and p.network_address == ipaddress.ip_address(ip)
-                                             for p in prefixes if p.version == 4):
-                probs.append(f"{path.relative_to(ROOT)}: address {ip} not in the inventory")
+        p2, n2 = address_problems(path.relative_to(ROOT), t, known, prefixes)
+        probs += p2
+        nref += n2
     return result(sorted(set(probs)), info=[f"{nref} device and address references in {len(docs)} documents; "
-                                            "command checks against configs start in Stage 2"])
+                                            "commands, interfaces and the boot guide: G42"])
+
+
+# =========================================================================== docs and verification (S2-3)
+# A command shown in docs/IMPORT-AND-BOOT.md or run by verify_golden.yml needs this line in the device's golden config.
+COMMAND_FEATURES = [
+    (r"^show ip interface brief$", None),
+    (r"^show ipv6 ospf neighbor$", r"^ipv6 router ospf "),
+    (r"^show ip ospf (neighbor|interface \S+)$", r"^router ospf "),
+    (r"^show standby$", r"^ standby \d+ (ip|ipv6) "),
+    (r"^show vrrp$", r"^ vrrp \d+ address-family "),
+    (r"^show etherchannel summary$", r"^ channel-group \d+ mode "),
+    (r"^show interfaces trunk$", r"^ switchport mode trunk$"),
+    (r"^show spanning-tree vlan (?P<vlan>\d+)$", r"^spanning-tree vlan .*priority "),
+    (r"^show ip dhcp pool (?P<pool>\S+)$", r"^ip dhcp pool {pool}$"),
+    (r"^show ip dhcp snooping binding$", r"^ip dhcp snooping$"),
+    (r"^show ip nat translations$", r"^ip nat inside source "),
+    (r"^test aaa group (?P<group>\S+) \S+ \S+ legacy$", r"^aaa group server (tacacs\+|radius) {group}$"),
+    (r"^show logging$", r"^logging host "),
+    (r"^send log 5 .+$", r"^logging host "),
+    (r"^show ap (summary|tag summary)$", r"^wireless "),
+    (r"^show wlan summary$", r"^wlan "),
+    (r"^configure terminal$", None),
+    (r"^end$", None),
+    (r"^ap <.*>$", r"^wireless tag policy "),
+    (r"^policy-tag (?P<tag>\S+)$", r"^wireless tag policy {tag}$"),
+]
+IFNAME_RE = re.compile(r"(?<![\w/-])((?:GigabitEthernet|Ethernet|Port-channel|Vlan|Loopback|Tunnel)\d+(?:/\d+)?(?:\.\d+)?)(?![\w/])")
+SHORT_RE = re.compile(r"(?<![\w/-])((?:Et|Gi|Po)\d+(?:/\d+)?)(?=\(|\s|,|$)")
+PROMPT_RE = re.compile(r"^(?P<dev>[A-Z][A-Z0-9-]*)(?:\((?:config[^)]*)\))?# (?P<cmd>.+)$")
+SHELL_RE = re.compile(r"^\S+@\S+:\S*\$ (?P<cmd>.+)$")
+
+
+def golden_cfg(name):
+    p = ROOT / "configs" / "golden" / f"{name}.cfg"
+    return p.read_text(encoding="utf-8") if p.is_file() else ""
+
+
+def cfg_ifnames(text):
+    return {line.split(" ", 1)[1] for line in text.splitlines() if line.startswith("interface ")}
+
+
+def expand_if(name):
+    for short, full in (("Et", "Ethernet"), ("Gi", "GigabitEthernet"), ("Po", "Port-channel")):
+        if name.startswith(short) and not name.startswith(full):
+            return full + name[len(short):]
+    return name
+
+
+def command_problem(dev, cmd, cfg):
+    """None when the command fits the device's golden config, else the problem text."""
+    for rx, need in COMMAND_FEATURES:
+        m = re.match(rx, cmd)
+        if not m:
+            continue
+        if need is None:
+            return None
+        need = need.format(**{k: re.escape(v) for k, v in m.groupdict().items()})
+        if not re.search(need, cfg, re.M):
+            return f"{dev}: `{cmd}` but the golden config has no line matching {need}"
+        if m.groupdict().get("vlan") and not re.search(rf"^spanning-tree vlan \S*\b{m['vlan']}\b", cfg, re.M):
+            return f"{dev}: `{cmd}` but VLAN {m['vlan']} has no spanning-tree priority"
+        return None
+    return f"{dev}: `{cmd}` is not a known verification command (COMMAND_FEATURES)"
+
+
+@gate("G42", "Docs", "IMPORT-AND-BOOT.md: every device, interface, address and command shown exists in the generated configs; output is SAMPLE")
+def g_bootdoc(lab):
+    path = ROOT / golden.BOOT_DOC
+    if not path.is_file():
+        return result([f"{golden.BOOT_DOC} missing: run make build"])
+    text = path.read_text(encoding="utf-8")
+    rel = golden.BOOT_DOC
+    probs = []
+    known, prefixes = plan_refs(lab)
+    p2, n_addr = address_problems(rel, text, known, prefixes)
+    probs += p2
+    n_dev = 0
+    for m in node_regex(lab).finditer(text):
+        n_dev += 1
+        if m.group(1) not in lab.node:
+            probs.append(f"{rel}: unknown device {m.group(1)}")
+    for m in re.finditer(r"\(blueprint ([^)]+)\)", text):
+        for leaf in m.group(1).split():
+            if leaf not in lab.leaf:
+                probs.append(f"{rel}: unknown blueprint leaf {leaf}")
+    all_ifs = set()
+    for n in lab.nodes:
+        if lab.is_cisco(n):
+            all_ifs |= cfg_ifnames(golden_cfg(n["name"]))
+    # sections "On **DEV**:" give the device context of the code blocks that follow
+    blocks = re.findall(r"(?ms)^(.*?)```text\n(.*?)```", text)
+    n_cmd = n_if = n_sample = 0
+    current = None
+    prev_text = ""
+    for before, body in blocks:
+        on = re.findall(r"On \*\*([A-Z0-9-]+)\*\*", before)
+        if on:
+            current = on[-1]
+        lines = [x for x in body.splitlines() if x.strip()]
+        is_cmd = bool(lines) and all(PROMPT_RE.match(x) or SHELL_RE.match(x) for x in lines)
+        if not is_cmd:
+            n_sample += 1
+            lead = [x for x in (prev_text + before).splitlines() if x.strip()]
+            if not lead or "SAMPLE" not in lead[-1]:
+                probs.append(f"{rel}: output block without a SAMPLE label: {lines[0][:60] if lines else '(empty)'}")
+        prev_text = before
+        for line in lines:
+            m = PROMPT_RE.match(line)
+            if not m:
+                continue
+            dev, cmd = m["dev"], m["cmd"]
+            n_cmd += 1
+            if dev not in lab.node or not lab.is_cisco(lab.node[dev]):
+                probs.append(f"{rel}: prompt of unknown Cisco device {dev}")
+                continue
+            cfg = golden_cfg(dev)
+            prob = command_problem(dev, cmd, cfg)
+            if prob:
+                probs.append(f"{rel}: {prob}")
+            for im in IFNAME_RE.finditer(cmd):
+                n_if += 1
+                if im.group(1) not in cfg_ifnames(cfg):
+                    probs.append(f"{rel}: {dev} has no interface {im.group(1)}")
+        if current and current in lab.node and lab.is_cisco(lab.node[current]) and not is_cmd:
+            ifs = cfg_ifnames(golden_cfg(current))
+            for rx in (IFNAME_RE, SHORT_RE):
+                for im in rx.finditer(body):
+                    n_if += 1
+                    name = expand_if(im.group(1))
+                    if name not in ifs:
+                        probs.append(f"{rel}: SAMPLE output of {current} names {im.group(1)}, not an interface of {current}")
+    for im in IFNAME_RE.finditer(re.sub(r"(?ms)```text.*?```", "", text)):
+        n_if += 1
+        if im.group(1) not in all_ifs:
+            probs.append(f"{rel}: interface {im.group(1)} is in no generated config")
+    return result(sorted(set(probs)), info=[
+        f"{n_dev} device and {n_addr} address references, {n_cmd} device commands (each matches a feature in the device's "
+        f"golden config), {n_if} interface references, {n_sample} output blocks all labelled SAMPLE"])
+
+
+def load_plugin():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("golden_filters", ROOT / "ansible" / "playbooks" / "filter_plugins" / "golden.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@gate("G43", "Configs", "verify_golden: checks cover every device feature and service, regexes match their SAMPLE output, commands fit the configs")
+def g_verify(lab):
+    probs = []
+    exp, samples = golden.build(lab)
+    plugin = load_plugin()
+    devs = exp["golden_devices"]
+    # 1. regexes compile and every id is unique
+    checks = [c for d in devs.values() for c in d["checks"]] + exp["golden_probes"] + exp["golden_syslog_checks"]
+    ids = [c["id"] for c in checks]
+    if len(ids) != len(set(ids)):
+        probs.append("duplicate check ids")
+    for c in checks:
+        for w in c.get("want", []) + c.get("absent", []):
+            try:
+                re.compile(w["re"].replace(golden.RUN, "X"))
+            except re.error as exc:
+                probs.append(f"{c['id']}: regex does not compile: {exc}")
+    # 2. positive self-test: every check PASSes on its SAMPLE output (the plugin of the playbook evaluates it)
+    run = "SAMPLE"
+    for dev, d in devs.items():
+        outs = {cmd.replace(golden.RUN, run): samples["devices"].get((dev, cmd), "") for cmd in d["commands"]}
+        for r in plugin.golden_eval(d["checks"], outs, run, dev):
+            if r["result"] != "PASS":
+                probs.append(f"{r['id']}: does not PASS on its SAMPLE output ({r['detail']})")
+        # 3. negative self-test: without its own fragment every check that has one FAILs (or WARNs)
+        for c in d["checks"]:
+            frag = samples["by_check"].get(c["id"], "")
+            if not frag.strip():
+                continue
+            parts = [f for f in samples["fragments"][(dev, c["cmd"])] if f != frag]
+            outs2 = dict(outs, **{c["cmd"].replace(golden.RUN, run): golden.sample_text(c["cmd"], parts) if parts else ""})
+            if plugin.golden_eval([c], outs2, run, dev)[0]["result"] == "PASS":
+                probs.append(f"{c['id']}: still PASSes without its SAMPLE line (regex too loose)")
+    for r in plugin.golden_eval(exp["golden_probes"], samples["probes"], run):
+        if r["result"] != "PASS":
+            probs.append(f"{r['id']}: does not PASS on its SAMPLE output ({r['detail']})")
+    for r in plugin.golden_eval(exp["golden_probes"], {p["id"]: "" for p in exp["golden_probes"]}, run):
+        if r["result"] == "PASS":
+            probs.append(f"{r['id']}: PASSes on empty output")
+    relay = samples["syslog"].replace(golden.RUN, run)
+    for r in plugin.golden_eval(exp["golden_syslog_checks"], {"syslog-relay": relay}, run):
+        if r["result"] != "PASS":
+            probs.append(f"{r['id']}: does not PASS on its SAMPLE output ({r['detail']})")
+    # 4. commands fit the device configs; interfaces named in commands exist
+    n_cmd = 0
+    for dev, d in devs.items():
+        cfg = golden_cfg(dev)
+        for cmd in d["commands"]:
+            n_cmd += 1
+            prob = command_problem(dev, cmd.replace(golden.RUN, run), cfg)
+            if prob:
+                probs.append(prob)
+            for im in IFNAME_RE.finditer(cmd):
+                if im.group(1) not in cfg_ifnames(cfg):
+                    probs.append(f"{dev}: `{cmd}` names {im.group(1)}, not in its golden config")
+    # 5. coverage against the inventory
+    area = {k: [c for c in checks if c["area"] == v] for k, v in golden.AREAS.items()}
+    def covered(key, needle):
+        return any(needle in c["text"] or needle in c["id"] for c in area[key])
+    for n in lab.nodes:
+        name = n["name"]
+        if n.get("ospf") and not any(c["id"].startswith(f"{name}-ospf-") for c in area["ospf"]):
+            probs.append(f"{name}: OSPF router without a neighbour check")
+        for pc in n.get("port_channels", []):
+            if not covered("lacp", f"Port-channel{pc['id']} ") or not any(c["id"].startswith(f"{name}-lacp") for c in area["lacp"]):
+                probs.append(f"{name}: Port-channel{pc['id']} without a check")
+        for st in (n.get("nat") or {}).get("static", []):
+            if not covered("nat", st["outside"]):
+                probs.append(f"{name}: static NAT {st['outside']} without a check")
+        aaa = n.get("profiles", {}).get("aaa")
+        if aaa in ("hq-tacacs", "branch-radius") and not any(c["id"].startswith(f"{name}-aaa") for c in area["aaa"]):
+            probs.append(f"{name}: AAA client without a login check")
+        sp = n.get("profiles", {}).get("syslog")
+        if sp and lab.profiles["syslog"].get(sp, {}).get("host") and not covered("syslog", f"from {name} "):
+            probs.append(f"{name}: syslog sender without an arrival check")
+        if n.get("services") and n["name"] not in " ".join(c["id"] + " " + c["text"] for c in area["svc"] + area["dns"] + area["reach"] + area["aaa"]):
+            probs.append(f"{name}: service node ({', '.join(n['services'])}) without a health check")
+        if not lab.is_cisco(n) and golden.first_v4(n) and name != "ANSIBLE1" and not covered("reach", f"{name} ("):
+            probs.append(f"{name}: statically addressed node without a reachability check")
+    for i in lab.all_l3():
+        if i.fhrp and not covered("fhrp", f"{i.name} group {i.fhrp['group']}"):
+            probs.append(f"{i.node} {i.name}: FHRP group without a check")
+    for z in services.zone_data(lab)[:1]:
+        for owner, rtype, data in z["records"]:
+            name = z["name"] if owner == "@" else f"{owner}.{z['name']}"
+            if not covered("dns", f"{name} {rtype} {data}"):
+                probs.append(f"DNS {name} {rtype}: no lookup check")
+    counts = golden.summary(exp)
+    return result(sorted(set(probs)), info=[
+        f"{len(checks)} checks ({sum(len(d['checks']) for d in devs.values())} on {len(devs)} devices, {len(exp['golden_probes'])} "
+        f"probes, {len(exp['golden_syslog_checks'])} syslog arrivals); every check PASSes on its SAMPLE output and FAILs without it",
+        f"{n_cmd} device commands match a feature of the device's golden config",
+        "; ".join(f"{a}: {d + p}" for a, (d, p) in counts.items())])
 
 
 # =========================================================================== report
+SPEC9 = [
+    ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
+     "G01 G02 G03 G04 G05 G06 G07 G08 G09 G40"),
+    ("Resources: RAM within RAM_BUDGET; total vCPU recorded", "G10 G11 G12"),
+    ("Addressing: no overlaps; gateways, SVIs, VIPs; DHCP pools and exclusions; DNS forward and reverse", "G13 G14 G15 G16 G17 G18"),
+    ("L2/L3: VLANs on trunks; native VLAN; STP root = FHRP active; OSPF; ACL/NAT/AAA references; no outbound ACL IOL-IOL",
+     "G19 G20 G21 G22 G23 G24 G25 G26 G27 G28"),
+    ("Configs: no template leftovers; `end`; Ansible syntax-check, ansible-lint, yamllint", "G29 G30 G41 G43"),
+    ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
+    ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
+    ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42"),
+    ("Report with PASS/FAIL per check and tool versions", "this file"),
+]
+
+
+
 def versions():
     def pkg(name):
         try:
@@ -1817,6 +2125,8 @@ def write_report(path, stage, lab, results):
         if len(details) > 3:
             ev += f"; ... ({len(details)} lines, see below)"
         lines.append(f"| {gid} | {area} | {title} | {status} | {ev} |")
+    lines += ["", "## Spec §9 traceability", "", "| Spec §9 check | Gates |", "| --- | --- |"]
+    lines += [f"| {k} | {v} |" for k, v in SPEC9]
     lines += ["", "## Details", ""]
     for gid, area, title, status, details in results:
         if len(details) > 3 or status in ("FAIL", "PENDING"):

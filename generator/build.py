@@ -28,6 +28,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cml  # noqa: E402
 import devices  # noqa: E402
+import golden  # noqa: E402
 import hosts  # noqa: E402
 import model  # noqa: E402
 import services  # noqa: E402
@@ -769,7 +770,7 @@ def refexport_digest():
 
 # --------------------------------------------------------------------- configs and CML files (S2-1)
 STATES = ("golden", "base")
-LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory")
+LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory", "ansible/playbooks/vars")
 CML_FILES = {state: f"cml/{'ccna-v2-ent60'}-{state}.yaml" for state in STATES}
 
 
@@ -825,6 +826,7 @@ def render_lab_files(lab):
                     files[f"configs/{state}/{n['name']}/{fname}"] = content
         files[CML_FILES[state]] = cml.dump(cml.topology(lab, digest, state, cfgs))
     files.update({rel: tidy(text) for rel, text in services.tree(lab, env).items()})
+    files[golden.BOOT_DOC] = tidy(golden.boot_doc(lab, env))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)

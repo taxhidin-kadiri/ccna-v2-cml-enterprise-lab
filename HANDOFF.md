@@ -2,6 +2,50 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S2-3 Validation, boot guide and golden verification — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 43 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage2.md`, with a spec §9 traceability table), self-test 39/39, yamllint clean, two builds byte-identical.
+
+**Done**
+- `generator/validate.py` implements every spec §9 check: G01-G43 (new G42 boot guide, G43 verify_golden expectations; G29 now also runs `ansible-playbook --syntax-check` and `ansible-lint --profile production` on `ansible/playbooks/`). `make validate` and CI run it (D-164).
+- `docs/IMPORT-AND-BOOT.md` (generated): sizing calculator, import, WAN-EMU1 settings by hand, boot waves by node priority with a manual fallback by tag, console logins (local account), LAB-BOOTSTRAP PASS on the Ubuntu servers (Internet through EXT-NAT1, R20), AP1 policy tag by MAC (D-144), the ten manual checks with exact commands and SAMPLE output, running verify_golden, troubleshooting, what to send back (D-163).
+- `ansible/playbooks/verify_golden.yml` + `filter_plugins/golden.py` + generated `vars/golden_expected.yml`: 327 checks, PASS/FAIL/WARN per check, totals per area, report file, fails the play on any FAIL (D-157, D-159). Delivered to ANSIBLE1 `~/lab/playbooks/` through its user-data (D-158).
+- End-to-end syslog arrival (SYSLOG1 relays to ANSIBLE1 UDP 5514, D-160) and a live PAT flow (D-161).
+- Sandbox dry run (`--limit localhost,CORE1,ACC1`, no lab): the three plays run end to end in 1 min 47 s and write the report; every check FAILs as expected without devices.
+
+**Changed**
+- `inventory/lab.yml` 0.5.0 (D-165); syslog-ng.conf of SYSLOG1 (relay destination); lab-bootstrap.sh of ANSIBLE1 (syntax-check step); `design/feature-support.md` F100-F104, sources S-TESTAAA/S-SENDLOG; `design/risks.md` R23-R24; CI diff covers docs/.
+
+**Decisions**: D-157 … D-166 in DECISIONS.md.
+
+**Open issues**
+- Every verify_golden regex follows a documented output format and is Expected (F100-F102, R23): a FAIL for a working feature is a regex fix in the fix loop.
+- Still CONFIRM-IN-CML: node staging order (D-133), image versions, file names of wireless-ap, wireless-client and wan_emulator, AP1 MAC.
+- D-145 retried: CML 2.11 release notes still unreadable (D-166); the 9800 EEM applet is not configured.
+- ANSIBLE1 user-data is about 164 KB (R24).
+
+**Exact next steps**
+1. Owner: review and merge the S2-3 pull request.
+2. Owner: Stage 2 CML test (below), then send the results; the coordinator starts the fix loop.
+3. Stage 3 plan after the CML test is PASS (or the owner says continue).
+
+**Sandbox bootstrap for every new thread**
+```
+python3 -m venv .venv && . .venv/bin/activate && make deps
+make service-tools        # Ubuntu packages for gate G41 (root in the sandbox)
+apt-get install -y dnsutils iputils-ping sshpass   # only for a dry run of verify_golden.yml
+make build && make lint && make determinism && make selftest && make validate
+```
+
+**How the owner tests this in CML** (full steps: `docs/IMPORT-AND-BOOT.md`)
+1. Paste `cml/ccna-v2-ent60-golden.yaml` into the sizing calculator (section 2).
+2. Import it into CML 2.11; set WAN-EMU1 by hand (section 3).
+3. Start the lab; check that the waves start in priority order, else start by tag `wave-1` … `wave-6` (section 4).
+4. Wait for `LAB-BOOTSTRAP PASS` on DNS1, DNS2, SFTP1, ANSIBLE1, HV1 (section 5.2); bind AP1's policy tag (section 5.3).
+5. Optional: the ten manual checks (section 6).
+6. On the ANSIBLE1 console as labadmin: `cd ~/lab && ansible-playbook playbooks/verify_golden.yml`.
+7. Send back: `~/lab/reports/verify_golden-<run>.txt`, the five `/var/lib/lab-bootstrap.status` files, every `% Invalid input` line with its device, and the CONFIRM-IN-CML values (section 9).
+
 ## S2-2 Services — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 41 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage2.md`), self-test 35/35, yamllint clean, two builds byte-identical.

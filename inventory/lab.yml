@@ -14,7 +14,7 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.4.0"
+  inventory_version: "0.5.0"
   stage: S2-2
   company: "Example Corp (fictional)"
   domain: corp.example
@@ -946,6 +946,9 @@ services:
   syslog:
     port: 514
     log_dir: /var/log/lab
+    # verify_golden (S2-3, D-160): SYSLOG1 also relays every message it receives to a UDP listener that
+    # ansible/playbooks/verify_golden.yml starts on ANSIBLE1 for the run; nobody listens otherwise (beyond v2.0 plumbing).
+    verify_relay: {node: ANSIBLE1, port: 5514, listen_seconds: 900}
     version: "4.3"      # @version of syslog-ng.conf: oldest release the config is checked with (sandbox 4.3.1; container 4.8.1)
   sftp:
     root: /srv/lab
