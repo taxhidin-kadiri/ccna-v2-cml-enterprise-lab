@@ -407,6 +407,28 @@ class ModuleContext:
         out.sort(key=lambda r: (r["node"], [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", r["ifname"])], r["af"]))
         return out
 
+    def dns(self):
+        """Internal DNS facts for the DNS module (S3-4, M19): {zone, serial, zones, rec(owner, type) -> [data],
+        ptr(ip) -> name, public: [records of the public view]}."""
+        import services
+        zones = services.zone_data(self.lab)
+        fwd = zones[0]
+
+        def rec(owner, rtype):
+            return [d for o, t, d in fwd["records"] if o == owner and t == rtype]
+
+        def ptr(ip):
+            want = ipaddress.ip_address(ip).reverse_pointer + "."
+            for z in zones[1:]:
+                for o, t, d in z["records"]:
+                    if o == want and t == "PTR":
+                        return d
+            raise KeyError(f"no PTR record for {ip}")
+
+        return {"zone": fwd["name"], "serial": self.lab.meta["dns_serial"], "zones": [z["name"] for z in zones],
+                "axfr": len(fwd["records"]) + 2,     # AXFR: the SOA, every record, the SOA again
+                "rec": rec, "ptr": ptr, "public": self.lab.data["dns"]["public"]["records"]}
+
     def rid(self, name):
         return self.lab.node[name]["ospf"]["router_id"]
 

@@ -1,0 +1,64 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set d = c.dns() %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+No Cisco device changes in this module: it works on the golden DNS servers and on the hosts.
+
+| Host | Role | Address | Tools |
+| --- | --- | --- | --- |
+| DNS1 | primary (BIND), zones {{ d.zones | join(', ') }} | {{ c.addr('DNS1') }} | `dig`, `named-checkzone`, zone files in `/var/lib/bind` |
+| DNS2 | secondary (BIND), copies of the same zones by zone transfer | {{ c.addr('DNS2') }} | `dig` |
+| PUB-DNS | public resolver of the simulated Internet (dnsmasq), public view of {{ d.zone }} | {{ c.addr('PUB-DNS') }} | - |
+| PC1 | HQ client (DHCP: DNS servers and domain {{ d.zone }}) | DHCP, VLAN 10 | `nslookup` (BusyBox) |
+| ANSIBLE1 | HQ server, not allowed to transfer zones | {{ c.addr('ANSIBLE1') }} | `dig` |
+| REMOTE1 | teleworker client behind SOHO1 | DHCP, SOHO LAN | `nslookup` (BusyBox) |
+
+## Topology excerpt
+
+{{ mod.topology(c, ['DNS1', 'DNS2', 'PUB-DNS']) }}
+
+DNS1 answers for the internal zones and forwards every other name to PUB-DNS ({{ c.addr('PUB-DNS') }},
+`forward only`); DNS2 is a secondary that copies the zones from DNS1 (`allow-transfer` DNS2 only, `also-notify`
+DNS2). The DHCP pools hand out both servers and the suffix {{ d.zone }}. PUB-DNS knows only the public names, among them
+the public view of www.{{ d.zone }} (the static NAT address of WEB-DMZ, module M18).
+
+## Start state
+
+- Golden: no Cisco device and no zone changes (D-202). The faults of this module are the lookups that fail on purpose:
+  names that do not exist, record types a name does not have, the wrong server, a refused zone transfer.
+- The DNS probes of `verify_golden.yml` (every record on both servers, the SOA serial, forwarding and the public view)
+  are the automated check.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Follow the resolution path.** On PC1 read which DNS servers and search domain DHCP gave it, resolve `intranet`
+   without the domain, and explain who answers, who forwards and who is authoritative for an internal and for an
+   Internet name (web.example.net).
+2. **Read every record type.** From ANSIBLE1 query DNS1 for the A, AAAA, CNAME, MX, NS, SOA and PTR records of the
+   zone: the web server intranet, the alias portal, the mail exchanger of {{ d.zone }}, the name servers and the reverse
+   name of {{ c.addr('WEB1') }}. State what each type is for when a user opens a web page or sends mail.
+3. **Tell the error types apart.** Query a name that is not in the zone (printer), an IPv6 address of a host that has
+   only IPv4 (tacacs) and a name from outside through DNS1. For each, read the status, the answer count and the
+   authority section, and say what a user would see and where you would fix it.
+4. **Compare the views.** Resolve www.{{ d.zone }} on DNS1 and on PUB-DNS (from PC1 and from REMOTE1) and explain why the
+   addresses differ and which one each user must get.
+5. **Check the secondary.** Compare the SOA serial on DNS1 and DNS2, transfer the zone from DNS2 and from ANSIBLE1, and
+   explain the result, the role of the serial and of NOTIFY, and what happens on DNS2 if DNS1 is down for longer than
+   the expire time.
+6. **Read the zone file.** On DNS1 read `/var/lib/bind/db.{{ d.zone }}`, check it with `named-checkzone`, and explain the
+   TTL, the SOA timers and why the CNAME target and the MX target are A/AAAA names, not aliases.
+
+## Success criteria
+
+- You can name for each lookup of tasks 2 to 4 the answering server, the record type and the status (NOERROR with an
+  answer, NOERROR without an answer, NXDOMAIN, REFUSED or a failed transfer).
+- The serial is {{ d.serial }} on DNS1 and DNS2; the transfer works from DNS2 and fails from ANSIBLE1.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS` (DNS probes).

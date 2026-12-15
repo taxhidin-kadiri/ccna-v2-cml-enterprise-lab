@@ -5879,10 +5879,10 @@ write_files:
               text: The console uses the method list CONSOLE (local users), the VTY lines the default list
               cmd: show running-config | include login authentication
               want:
-              - re: (?m)^ login authentication CONSOLE$
+              - re: (?m)^\s*login authentication CONSOLE$
                 what: console list CONSOLE
               absent:
-              - re: (?m)^ login local$
+              - re: (?m)^\s*login local$
                 what: line login local left over
             BR1-R1:
             - id: M17-BR1-R1-01
@@ -6126,7 +6126,7 @@ write_files:
               text: The VTY lines accept SSH only from ACL 10
               cmd: show running-config | include access-class
               want:
-              - re: (?m)^ access-class 10 in$
+              - re: (?m)^\s*access-class 10 in$
                 what: access-class 10 in
             CORE2:
             - id: M21-CORE2-01

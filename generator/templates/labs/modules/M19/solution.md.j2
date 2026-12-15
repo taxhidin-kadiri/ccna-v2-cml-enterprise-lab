@@ -1,0 +1,67 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set d = c.dns() %}
+{% set z = d.zone %}
+{{ mod.header(c, 'solution') }}
+
+No configuration changes: this module is solved with lookups and their reading. The commands and the SAMPLE output are
+in `verify.md`, sections 1 to 6.
+
+## Task 1: the resolution path
+
+PC1 has `nameserver {{ c.addr('DNS1') }}`, `nameserver {{ c.addr('DNS2') }}` and `search {{ z }}` in
+`/etc/resolv.conf` (DHCP options 6 and 15 of the pool HQ-USERS on EDGE1). `nslookup intranet` appends the search
+domain, so PC1 asks DNS1 for `intranet.{{ z }}`; DNS1 is authoritative and answers from its zone (flag `aa`). For
+`web.example.net` DNS1 is not authoritative: it forwards the query to PUB-DNS ({{ c.addr('PUB-DNS') }}), caches the
+answer for its TTL and answers PC1 without `aa`. PC1 asks DNS2 only when DNS1 does not answer at all; an NXDOMAIN from
+DNS1 is a final answer.
+
+## Task 2: the record types
+
+| Query | Answer | Used for |
+| --- | --- | --- |
+| intranet.{{ z }} A | {{ d.rec('intranet', 'A') | join(', ') }} | IPv4 address of a name (web page over IPv4) |
+| intranet.{{ z }} AAAA | {{ d.rec('intranet', 'AAAA') | join(', ') }} | IPv6 address of a name; dual-stack clients prefer it |
+| portal.{{ z }} CNAME | {{ d.rec('portal', 'CNAME') | join(', ') }} | alias: the client resolves the target next (same server, same answer) |
+| {{ z }} MX | {{ d.rec('@', 'MX') | join(', ') }} | the mail exchanger for addresses `@{{ z }}`; the lowest preference is tried first |
+| {{ z }} NS | {{ d.rec('@', 'NS') | join(', ') }} | the authoritative servers of the zone (delegation, secondaries) |
+| {{ z }} SOA | ns1.{{ z }}., serial {{ d.serial }} | primary server, contact, serial and the timers of the secondaries |
+| {{ c.addr('WEB1') }} PTR | {{ d.ptr(c.addr('WEB1')) }} | reverse lookup (logs, traceroute names, mail server checks) |
+
+A user who opens `http://portal.{{ z }}/` needs the CNAME and then the A or AAAA record; a mail server that sends to
+`user@{{ z }}` needs the MX record, then the A or AAAA record of {{ d.rec('@', 'MX')[0].split()[1] }}.
+
+## Task 3: the error types
+
+| Query | Status | Answer section | Authority section | Meaning |
+| --- | --- | --- | --- | --- |
+| printer.{{ z }} A | NXDOMAIN | empty | SOA of {{ z }} | the name does not exist (the printer is `prn1`): fix the name or add a record on DNS1 |
+| tacacs.{{ z }} AAAA | NOERROR | empty (ANSWER: 0) | SOA of {{ z }} | NODATA: the name exists, only not with this type; the client falls back to IPv4 |
+| web.example.net A on DNS1 | NOERROR | {{ c.addr('PUB-WEB') }} | none, no `aa` flag | forwarded and cached; the authoritative data lives on PUB-DNS |
+
+Both negative answers carry the SOA: its last field (negative-answer TTL, 300 s) is how long resolvers cache the
+"does not exist". A user sees "unknown host" for NXDOMAIN and for NODATA alike; only the status tells them apart. A
+SERVFAIL or a timeout would point at the server or the path instead (forwarder unreachable, ACL, `allow-query`).
+
+## Task 4: split DNS
+
+DNS1 answers www.{{ z }} with {{ d.rec('www', 'A') | join(', ') }}, the inside address of WEB-DMZ; PUB-DNS answers with
+198.51.100.80, the inside global address of the static NAT on EDGE1. Users inside must get the inside address (their
+packets reach the DMZ directly; EDGE1 does not translate traffic that stays inside); users on the Internet must get the
+public one. REMOTE1 asks DNS1 first (through the tunnel) and so gets the inside address; asked directly, PUB-DNS gives
+the public one. The AAAA record is the same in both views: IPv6 is not translated.
+
+## Task 5: primary and secondary
+
+Both servers report serial {{ d.serial }}. The transfer from DNS2 lists every record of the zone (AXFR) because DNS1
+allows it to {{ c.addr('DNS2') }} only; from ANSIBLE1 it ends with `Transfer failed.` (the zone data is not public
+information). DNS1 sends a NOTIFY to DNS2 when its zone changes; DNS2 compares the serial and transfers only when it is
+higher, so every change needs a higher serial. Without NOTIFY DNS2 checks after the refresh time (3600 s), retries every
+600 s when DNS1 does not answer and stops answering for the zone after the expire time (604800 s, one week).
+
+## Task 6: the zone file
+
+`$TTL 3600` is the default lifetime of every record in caches. The SOA lists the primary name server, the contact
+(`hostmaster.{{ z }}.` = hostmaster@{{ z }}), the serial and the timers of task 5. `named-checkzone` loads the file
+like BIND does and prints `OK` with the serial. A CNAME may not stand next to other records of the same name, and MX
+and NS targets must be names with A/AAAA records, not aliases (RFC 2181 section 10.3), so mail and delegation never
+depend on an extra lookup.

@@ -206,8 +206,8 @@ On **CORE1**:
 CORE1# show running-config | include login authentication
 ```
 
-- must match `(?m)^ login authentication CONSOLE$` (console list CONSOLE)
-- must not match `(?m)^ login local$` (line login local left over)
+- must match `(?m)^\s*login authentication CONSOLE$` (console list CONSOLE)
+- must not match `(?m)^\s*login local$` (line login local left over)
 
 SAMPLE (not captured from a device), the lines the check reads:
 

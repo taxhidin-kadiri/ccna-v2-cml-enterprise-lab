@@ -1,0 +1,135 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set d = c.dns() %}
+{% set z = d.zone %}
+{% set soa = 'ns1.' ~ z ~ '. hostmaster.' ~ z ~ '. ' ~ d.serial ~ ' 3600 600 604800 300' %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Resolution path (task 1)
+
+```console
+PC1:~$ cat /etc/resolv.conf
+PC1:~$ nslookup intranet
+PC1:~$ nslookup web.example.net
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+search {{ z }}
+nameserver {{ c.addr('DNS1') }}
+nameserver {{ c.addr('DNS2') }}
+Server:    {{ c.addr('DNS1') }}
+Name:      intranet.{{ z }}
+Address:   {{ d.rec('intranet', 'A')[0] }}
+Address:   {{ d.rec('intranet', 'AAAA')[0] }}
+Name:      web.example.net
+Address:   {{ c.addr('PUB-WEB') }}
+```
+
+## 2. Record types (task 2)
+
+```console
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} intranet.{{ z }} A +noall +answer
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} intranet.{{ z }} AAAA +noall +answer
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} portal.{{ z }} A +noall +answer
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} {{ z }} MX +noall +answer
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} {{ z }} NS +noall +answer
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} {{ z }} SOA +noall +answer
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} -x {{ c.addr('WEB1') }} +noall +answer
+```
+
+SAMPLE (not captured from a device), the answer sections (`dig` prints the TTL in the second column):
+
+```text
+intranet.{{ z }}.  3600  IN  A      {{ d.rec('intranet', 'A')[0] }}
+intranet.{{ z }}.  3600  IN  AAAA   {{ d.rec('intranet', 'AAAA')[0] }}
+portal.{{ z }}.    3600  IN  CNAME  {{ d.rec('portal', 'CNAME')[0] }}
+intranet.{{ z }}.  3600  IN  A      {{ d.rec('intranet', 'A')[0] }}
+{{ z }}.           3600  IN  MX     {{ d.rec('@', 'MX')[0] }}
+{{ z }}.           3600  IN  NS     {{ d.rec('@', 'NS')[0] }}
+{{ z }}.           3600  IN  NS     {{ d.rec('@', 'NS')[1] }}
+{{ z }}.           3600  IN  SOA    {{ soa }}
+{{ c.addr('WEB1').split('.') | reverse | join('.') }}.in-addr.arpa. 3600 IN PTR {{ d.ptr(c.addr('WEB1')) }}
+```
+
+## 3. Error types (task 3)
+
+```console
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} printer.{{ z }} A
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} tacacs.{{ z }} AAAA
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} web.example.net A
+```
+
+SAMPLE (not captured from a device), key lines of the three answers in order:
+
+```text
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 4711
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+;; AUTHORITY SECTION:
+{{ z }}.  300  IN  SOA  {{ soa }}
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4712
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4713
+;; flags: qr rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+web.example.net.  0  IN  A  {{ c.addr('PUB-WEB') }}
+```
+
+The forwarded answer has no `aa` flag. Its TTL is the one PUB-DNS sends (dnsmasq answers its own records with TTL 0 by
+default), so DNS1 caches it only briefly.
+
+## 4. Split DNS (task 4)
+
+```console
+PC1:~$ nslookup www.{{ z }}
+PC1:~$ nslookup www.{{ z }} {{ c.addr('PUB-DNS') }}
+REMOTE1:~$ nslookup www.{{ z }}
+REMOTE1:~$ nslookup www.{{ z }} {{ c.addr('PUB-DNS') }}
+```
+
+SAMPLE (not captured from a device), the IPv4 addresses of the four answers in order:
+
+```text
+Address:   {{ d.rec('www', 'A')[0] }}
+Address:   198.51.100.80
+Address:   {{ d.rec('www', 'A')[0] }}
+Address:   198.51.100.80
+```
+
+## 5. Primary and secondary (task 5)
+
+```console
+labadmin@DNS2:~$ dig @{{ c.addr('DNS1') }} {{ z }} SOA +short
+labadmin@DNS2:~$ dig @{{ c.addr('DNS2') }} {{ z }} SOA +short
+labadmin@DNS2:~$ dig @{{ c.addr('DNS1') }} {{ z }} AXFR
+labadmin@ANSIBLE1:~/lab$ dig @{{ c.addr('DNS1') }} {{ z }} AXFR
+```
+
+The output below shows, in order, the two serials, the end of the transfer to DNS2 and the refused transfer to
+ANSIBLE1.
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+{{ soa }}
+{{ soa }}
+;; XFR size: {{ d.axfr }} records
+; Transfer failed.
+```
+
+## 6. Zone file (task 6)
+
+```console
+labadmin@DNS1:~$ cat /var/lib/bind/db.{{ z }}
+labadmin@DNS1:~$ named-checkzone {{ z }} /var/lib/bind/db.{{ z }}
+```
+
+SAMPLE (not captured from a device), output of `named-checkzone`:
+
+```text
+zone {{ z }}/IN: loaded serial {{ d.serial }}
+OK
+```
+
+The file is generated from `inventory/lab.yml` (`services/bind/DNS1/db.{{ z }}` in the repository).
+
+{{ mod.automated(c) }}

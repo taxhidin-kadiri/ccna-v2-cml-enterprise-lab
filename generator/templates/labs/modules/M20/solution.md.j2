@@ -1,0 +1,77 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set ike = ['^crypto ikev2 '] %}
+{% set tun = ['^crypto ipsec ', '^interface Tunnel', '^ip route '] %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the symptom
+
+SOHO1 has one static route left, the default to INET, so `show ip route {{ c.addr('WEB1') }}` on SOHO1 shows the
+default via {{ c.routes('SOHO1')[0].nh }}. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
+source to {{ c.ip4('SOHO1', 'Ethernet0/0') }}, and INET drops the packet because the destination {{ c.addr('WEB1') }}
+is a private address that no Internet router has a route for. PUB-WEB works because its address is public.
+
+## Task 2: VPN types and IPsec parts
+
+| | Site-to-site VPN | Remote-access VPN |
+| --- | --- | --- |
+| Tunnel between | two gateways (routers or firewalls) | a user device and a VPN gateway |
+| Client software | none on the hosts; the hosts do not know about the tunnel | VPN client on the device (for example Cisco Secure Client), or a browser for clientless TLS |
+| Protocols | IPsec (IKEv2, ESP) | TLS/DTLS or IPsec (IKEv2) |
+| Typical use | branch or small office to HQ, always on | teleworkers and travellers, on demand |
+| In this lab | SOHO1 to EDGE2 (Tunnel0) for the whole SOHO LAN | not built; REMOTE1 would run a client to EDGE2 instead of sitting behind SOHO1 |
+
+- IKE (here IKEv2, UDP 500, or 4500 behind NAT) authenticates the peers and negotiates the keys: first the IKE SA, then
+  the IPsec SAs (child SAs) for the data.
+- ESP (IP protocol 50) encrypts and authenticates the data; AH (IP protocol 51) authenticates only, does not encrypt and
+  cannot cross NAT, so it is rarely used.
+- Tunnel mode wraps the whole original packet (new outer IP header with the gateway addresses): site-to-site VPNs.
+  Transport mode keeps the original IP header and protects only the payload: host to host, or GRE over IPsec, where
+  GRE already supplies the outer header.
+- A crypto map selects the traffic with an ACL on the physical interface; a static VTI (here) is a routed tunnel
+  interface: whatever the routing table sends into Tunnel0 is encrypted. GRE over IPsec adds a GRE header, which can
+  carry multicast and routing protocols and non-IP traffic.
+
+## Task 3: IKEv2
+
+{{ mod.restore(c, 'SOHO1', ike) }}
+
+{{ mod.restore(c, 'EDGE2', ike) }}
+
+The proposal, the key and the identities must match on both sides: `match identity remote address` names the peer's
+public address, which is also the keyring entry. A different key fails the authentication (the SA never reaches
+READY); a different proposal fails the negotiation (`NO_PROPOSAL_CHOSEN`).
+
+## Task 4: transform set, IPsec profile, Tunnel0 and routes
+
+{{ mod.restore(c, 'SOHO1', tun) }}
+
+{{ mod.restore(c, 'EDGE2', tun) }}
+
+The line protocol of Tunnel0 follows the IPsec SAs: up once IKEv2 has built them. Routes over a VTI are ordinary
+static routes, so no ACL defines the "interesting traffic".
+
+## Task 5: verification
+
+On **SOHO1**:
+
+```console
+SOHO1# show crypto ikev2 sa
+SOHO1# show crypto ipsec sa
+SOHO1# show interfaces Tunnel0
+SOHO1# ping {{ c.ip4('EDGE2', 'Tunnel0') }}
+```
+
+```console
+REMOTE1:~$ ping -c 3 {{ c.addr('WEB1') }}
+labadmin@ANSIBLE1:~/lab$ ssh labadmin@{{ c.ip4('SOHO1', 'Loopback0') }}
+```
+
+SOHO1 is not an AAA client: its method lists use the local user `labadmin` only.
+The expected lines are in `verify.md` section 2.
+
+## Task 6: on the wire
+
+An observer between SOHO1 and INET sees UDP 500 (IKEv2) and ESP packets between {{ c.ip4('SOHO1', 'Ethernet0/0') }} and
+{{ c.ip4('EDGE2', 'Ethernet0/0') }}, their sizes and timing, and the SPI of each SA. The inner source and destination
+(the SOHO LAN and HQ), the protocol (ICMP) and the payload are encrypted. ESP's sequence number and integrity check stop
+a replayed or changed packet.

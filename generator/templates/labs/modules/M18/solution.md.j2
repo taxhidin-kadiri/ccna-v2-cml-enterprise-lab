@@ -1,0 +1,79 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set pat = ['^ip access-list standard ', '^interface ', '^ip nat inside source list '] %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the symptom
+
+PC1 sends its ping with the source address of its DHCP lease in 10.10.10.0/24. EDGE1 forwards it to ISP1 unchanged,
+INET delivers it to PUB-WEB, and PUB-WEB answers to 10.10.10.x: INET has no route for 10.0.0.0/8 (private addresses are
+not routed on the Internet, RFC 1918), so the reply is dropped. `ping {{ c.addr('PUB-WEB') }} source Ethernet0/0` on
+EDGE1 works because its source {{ c.ip4('EDGE1', 'Ethernet0/0') }} is a public address the providers route. REMOTE1 and
+BR2-PC1 fail for the same reason behind SOHO1 and BR2-R1.
+
+## Task 2: the four addresses
+
+| Flow | Inside local | Inside global | Outside local | Outside global |
+| --- | --- | --- | --- | --- |
+| PC1 to PUB-WEB through EDGE1 (PAT) | PC1's lease in 10.10.10.0/24 | {{ c.ip4('EDGE1', 'Ethernet0/0') }} (Ethernet0/0) | {{ c.addr('PUB-WEB') }} | {{ c.addr('PUB-WEB') }} |
+| REMOTE1 to WEB-DMZ (static NAT on EDGE1) | {{ c.addr('WEB-DMZ') }} | 198.51.100.80 | {{ c.ip4('SOHO1', 'Ethernet0/0') }} | {{ c.ip4('SOHO1', 'Ethernet0/0') }} |
+
+Inside and outside say where the host is (on an inside or an outside interface of the router); local and global say on
+which side of the router the address is seen. The lab never translates outside addresses, so outside local equals
+outside global. In the second flow the outside host is SOHO1's PAT address: REMOTE1 itself is the inside local host of
+SOHO1.
+
+- Static NAT (one to one, permanent, both directions): WEB-DMZ, a server that must be reachable from outside.
+- Dynamic NAT (one to one from a pool, only outbound): not used; it needs as many public addresses as active hosts.
+- PAT (many to one with ports, `overload`): every user network, because each edge has one public address.
+
+## Task 3: PAT on EDGE1
+
+Create the ACL first: a NAT rule that names a missing ACL translates nothing.
+
+{{ mod.restore(c, 'EDGE1', pat) }}
+
+## Task 4: SOHO1 PAT and the published web server
+
+REMOTE1's request reaches EDGE1 only once SOHO1 translates the SOHO LAN:
+
+{{ mod.restore(c, 'SOHO1', pat) }}
+
+{{ mod.restore(c, 'EDGE1', ['^ip nat inside source static ']) }}
+
+```console
+REMOTE1:~$ wget -q -O - http://198.51.100.80/
+```
+
+The request enters EDGE1 on Ethernet0/0 (outside) for 198.51.100.80; ACL 120 permits it, the static entry rewrites the
+destination to {{ c.addr('WEB-DMZ') }}, and the reply from the DMZ (inside) gets 198.51.100.80 back as its source.
+
+## Task 5: EDGE2 and BR2-R1
+
+{{ mod.restore(c, 'EDGE2', pat) }}
+
+{{ mod.restore(c, 'BR2-R1', pat) }}
+
+`interface Ethernet0/1 overload` follows the address that BR2-R1 leases from ISP2: when the lease changes, PAT uses the
+new address without a configuration change. EDGE2 translates only when HQ traffic reaches it, that is when EDGE1's
+default (metric 10) is gone and EDGE2's (metric 20) is the best OSPF default.
+
+```console
+BR2-PC1:~$ ping -c 3 {{ c.addr('PUB-WEB') }}
+```
+
+## Task 6: reading the translations
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip nat translations
+EDGE1# show ip nat statistics
+EDGE1# clear ip nat translation *
+EDGE1# show ip nat translations
+```
+
+`clear ip nat translation *` removes the dynamic (PAT) entries only; the static entry of WEB-DMZ stays, because it is
+configuration, not state. PAT keeps the hosts apart by the port (for ICMP: the query ID): each flow gets an inside
+global port that is unique on the outside address, and the reply's destination port selects the entry and so the
+inside local host. Translations expire when idle (ICMP after 60 s, UDP after 300 s, TCP 24 h or shortly after the
+FIN or RST).
