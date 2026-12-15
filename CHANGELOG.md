@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 2, S2-2)
+- Services of the auxiliary nodes rendered from the inventory by `generator/services.py` into `services/<service>/<NODE>/` and embedded unchanged in both CML files: BIND9 primary/secondary (5 zones, zone transfer), tac_plus, FreeRADIUS (device login + 802.1X user), Syslog NG (file per facility and per sender), Dnsmasq external DHCP (guest VLANs via relay) and public resolver, Nginx sites with `/health`, OpenSSH SFTP/SCP, Ansible control node (Python 3.13 via uv, pinned ansible-core and collections), HV1 bridge + namespace VMs, lldpd on the Ubuntu servers, NMS1 SNMPv3 defaults, MAIL1 SMTP banner (D-147..D-156).
+- Ubuntu first-boot bootstrap `services/cloud-init/<NODE>/lab-bootstrap.sh`: packages over the OOB NIC, PASS/FAIL per step in `/var/lib/lab-bootstrap.status`.
+- Generated `ansible/ansible.cfg` and `ansible/inventory/hosts.yml` (18 Cisco devices, groups per platform and site).
+- Gate G41 (service files: embedded unchanged, consistent with the device configs, accepted by named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan, ansible); `make service-tools`; CI installs the tools; self-test 35 cases.
+
+### Changed (Stage 2, S2-2)
+- Inventory 0.4.0: `services:` section, `nodes[].services`, `nodes[].web`; LLD section 19; feature support F68-F83 updated, F94-F99 new; risks R20-R22.
+
 ### Added (Stage 2, S2-1)
 - Generator for the lab itself: `generator/devices.py`, `generator/hosts.py`, `generator/cml.py` and Jinja2 role templates (`templates/ios/`, `templates/hosts/`); `make build` renders design/, configs/ and cml/ (D-137).
 - `cml/ccna-v2-ent60-golden.yaml` and `cml/ccna-v2-ent60-base.yaml` (60 nodes, 72 links, schema 0.3.1, node staging by priority) and 120 configuration files under `configs/golden/` and `configs/base/` (D-138, D-139).

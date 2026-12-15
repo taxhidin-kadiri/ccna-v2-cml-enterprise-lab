@@ -1826,7 +1826,7 @@ def write_report(path, stage, lab, results):
             lines.append("")
     lines += ["## Tool versions", "", "| Tool | Version |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in versions()]
-    lines += ["", "## Commands", "", "```text", "make deps", "make build", "make lint", "make determinism",
+    lines += ["", "## Commands", "", "```text", "make deps", "make service-tools   # Ubuntu packages for gate G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan)", "make build", "make lint", "make determinism",
               "make selftest   # injects known faults into a scratch copy; each must make its gate FAIL",
               f"make validate   # python generator/validate.py --stage {stage} --report {path}", "```", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8", newline="\n")

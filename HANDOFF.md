@@ -2,6 +2,47 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S2-2 Services — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 41 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage2.md`), self-test 35/35, yamllint clean, two builds byte-identical.
+
+**Done**
+- `generator/services.py` + `generator/templates/services/` render every service a node names in `inventory/lab.yml` (v0.4.0, `nodes[].services`) into `services/<service>/<NODE>/`; `hosts.py` embeds the same text in the node's CML configuration (both states): Ubuntu servers through cloud-init `write_files` + `runcmd`, containers as the CML files their node definition mounts or `boot.sh` heredocs, MAIL1 through node.cfg (D-149, D-155).
+- DNS1/DNS2: BIND9 primary/secondary, zones corp.example, 10.in-addr.arpa and three ip6.arpa zones (A, AAAA, CNAME, MX, NS, PTR, 111 records), zone transfer and notify to DNS2, `forward only` to PUB-DNS (D-148).
+- TACACS1 tac_plus (netadmin priv 15, netoper priv 1), RADIUS1 FreeRADIUS (client 10.0.0.0/8, Cisco-AVPair priv-lvl, 802.1X user wifi-user1), SYSLOG1 Syslog NG (UDP/TCP 514, `facility-<f>.log`, `host-<ip>.log`, `warnings.log`, `<facility>.<severity>` in every line).
+- DHCP-EXT1 Dnsmasq: GUEST-WIRED 10.10.40.0/24 and GUEST-WIRELESS 10.10.70.0/24 behind the core relays; PUB-DNS public resolver (www.corp.example public view, example.net).
+- WEB1, WEB-DMZ, PUB-WEB Nginx sites with `/health` (`OK <NODE> <name>`); NMS1 SNMPv3 defaults and device list; MAIL1 banner-only SMTP on TCP 25 (D-152).
+- SFTP1 (sshd drop-in, /srv/lab/{backups,start-states,software}), ANSIBLE1 (Python 3.13 via uv, ansible-core 2.22.1, ansible-pylibssh 1.4.0, collections pinned, `~/lab/ansible.cfg` + inventory, SSH client fallbacks for IOS XE; D-150, D-153), HV1 (br50 over bond0.50, namespace VMs vm1/vm2 via lab-vms.service; D-154), lldpd on the five Ubuntu servers (D-151).
+- Ubuntu bootstrap `/usr/local/sbin/lab-bootstrap.sh` (copy in `services/cloud-init/<NODE>/`): packages over the OOB NIC with the OOB resolver only while apt/pip run, files placed afterwards, PASS/FAIL per step in `/var/lib/lab-bootstrap.status`, LAB-BOOTSTRAP PASS/FAIL on the console (D-147).
+- Generated `ansible/ansible.cfg` and `ansible/inventory/hosts.yml` (18 Cisco devices).
+- Gate G41 + `make service-tools`; CI installs the tools; self-test +3 faults (tackey, dhcprange, zone).
+
+**Changed**
+- `inventory/lab.yml` 0.4.0 (D-156); `design/LLD.md` section 19 (services table); `design/feature-support.md` F68-F83 updated, F94-F99 new; `design/risks.md` R20-R22; CI diff covers services/ and ansible/.
+
+**Decisions**: D-147 … D-156 in DECISIONS.md.
+
+**Open issues**
+- Expected until the CML test: the OOB resolver from the DHCP lease (F95), Python 3.13 download by uv (F96), container file mounts on the owner's 2.11 node definitions (F97, R22), busybox `nc -l` on MAIL1 (F99), every container and Ubuntu service in feature-support.md.
+- The CML server needs Internet access through the NAT External Connector for the Ubuntu packages (R20). Without it DNS1/DNS2 have no BIND9, ANSIBLE1 no Ansible; SFTP1 and HV1 still work (only lldpd is missing).
+- freeradius -XC needs root: it ran in the sandbox, CI (non-root) lists it as skipped.
+- No SNMP trap receiver on NMS1 (F74, unchanged). LLDP is not available on the Alpine/Desktop/Tiny Core endpoints (F98).
+- Golden configs are not yet staged on SFTP1 for configure replace (S3-0 start states).
+
+**Exact next steps**
+1. Owner: review and merge the S2-2 pull request.
+2. S2-3: validate.py Ansible checks; `docs/IMPORT-AND-BOOT.md` (include: wait for LAB-BOOTSTRAP PASS on DNS1, DNS2, SFTP1, ANSIBLE1, HV1; AP1 policy tag; WAN-EMU1 settings); `ansible/playbooks/verify_golden.yml` (reads /var/lib/lab-bootstrap.status, `/health` of the three web sites, dig against DNS1/DNS2/PUB-DNS, AXFR on DNS2, TACACS+/RADIUS logins, syslog arrival, DHCP-EXT1 leases).
+3. Stage 2 CML test by the owner after S2-3.
+
+**Sandbox bootstrap for every new thread**
+```
+python3 -m venv .venv && . .venv/bin/activate && make deps
+make service-tools        # Ubuntu packages for gate G41 (root in the sandbox)
+make build && make lint && make determinism && make selftest && make validate
+```
+
+**How the owner tests this in CML**: full test after S2-3. Optional smoke test now: import `cml/ccna-v2-ent60-golden.yaml`, start waves 1-4, open the console of DNS1 and wait for `LAB-BOOTSTRAP PASS`, then `cat /var/lib/lab-bootstrap.status` and `dig @10.10.50.54 www.corp.example` on DNS2; on TACACS1 run `cat /etc/tac_plus.conf | head -5` to confirm the mounted file. Report any FAIL line.
+
 ## S2-1 Generator, network devices and CML files — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 40 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage2.md`), self-test 32/32, yamllint clean, two builds byte-identical.
