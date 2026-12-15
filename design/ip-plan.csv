@@ -44,8 +44,8 @@ HQ,hq-v30,30,4,10.10.30.0/24,CORE1,Vlan30,10.10.30.1,fhrp-vip,,HSRP group 30 pri
 HQ,hq-v30,30,4,10.10.30.0/24,CORE2,Vlan30,10.10.30.1,fhrp-vip,,HSRP group 30 priority 100
 HQ,hq-v30,30,4,10.10.30.0/24,CORE1,Vlan30,10.10.30.2/24,interface,,
 HQ,hq-v30,30,4,10.10.30.0/24,CORE2,Vlan30,10.10.30.3/24,interface,,
-HQ,hq-v30,30,4,10.10.30.0/24,PRN1,slot0,10.10.30.10/24,interface,,ACC1
-HQ,hq-v30,30,4,10.10.30.0/24,IOT1,slot0,10.10.30.20/24,interface,,ACC1
+HQ,hq-v30,30,4,10.10.30.0/24,PRN1,eth0,10.10.30.10/24,interface,,ACC1
+HQ,hq-v30,30,4,10.10.30.0/24,IOT1,eth0,10.10.30.20/24,interface,,ACC1
 HQ,hq-v30,30,4,10.10.30.0/24,EDGE1,pool HQ-PRINT-IOT,network minus excluded: 10.10.30.1-10.10.30.99,dhcp-pool,,router 10.10.30.1; dns 10.10.50.53 10.10.50.54
 HQ,hq-v40,40,4,10.10.40.0/24,,,10.10.40.0/24,subnet,passive,GUEST
 HQ,hq-v40,40,4,10.10.40.0/24,,,10.10.40.1,gateway,,default gateway for hosts
@@ -58,13 +58,13 @@ HQ,hq-v50,50,4,10.10.50.0/24,,,10.10.50.0/24,subnet,passive,SERVERS
 HQ,hq-v50,50,4,10.10.50.0/24,,,10.10.50.1,gateway,,default gateway for hosts
 HQ,hq-v50,50,4,10.10.50.0/24,DCSW1,Vlan50,10.10.50.1/24,interface,,
 HQ,hq-v50,50,4,10.10.50.0/24,RADIUS1,eth0,10.10.50.18/24,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,4,10.10.50.0/24,SFTP1,slot0,10.10.50.22/24,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,4,10.10.50.0/24,MAIL1,slot0,10.10.50.25/24,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,4,10.10.50.0/24,ANSIBLE1,slot0,10.10.50.30/24,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,4,10.10.50.0/24,SFTP1,ens2,10.10.50.22/24,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,4,10.10.50.0/24,MAIL1,eth0,10.10.50.25/24,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,4,10.10.50.0/24,ANSIBLE1,ens2,10.10.50.30/24,interface,,SERVERS VLAN 50 (DCSW1)
 HQ,hq-v50,50,4,10.10.50.0/24,TACACS1,eth0,10.10.50.49/24,interface,,SERVERS VLAN 50 (DCSW1)
 HQ,hq-v50,50,4,10.10.50.0/24,SYSLOG1,eth0,10.10.50.51/24,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,4,10.10.50.0/24,DNS1,slot0,10.10.50.53/24,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,4,10.10.50.0/24,DNS2,slot0,10.10.50.54/24,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,4,10.10.50.0/24,DNS1,ens2,10.10.50.53/24,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,4,10.10.50.0/24,DNS2,ens2,10.10.50.54/24,interface,,SERVERS VLAN 50 (DCSW1)
 HQ,hq-v50,50,4,10.10.50.0/24,DHCP-EXT1,eth0,10.10.50.67/24,interface,,SERVERS VLAN 50 (DCSW1)
 HQ,hq-v50,50,4,10.10.50.0/24,WEB1,eth0,10.10.50.80/24,interface,,SERVERS VLAN 50 (DCSW1)
 HQ,hq-v50,50,4,10.10.50.0/24,HV1,bond0.50,10.10.50.100/24,interface,,
@@ -73,10 +73,10 @@ HQ,hq-v50,50,4,10.10.50.0/24,HV1,vm2,10.10.50.102/24,interface,,
 HQ,hq-v50,50,6,2001:db8:10:50::/64,,,2001:db8:10:50::/64,subnet,passive,SERVERS
 HQ,hq-v50,50,6,2001:db8:10:50::/64,,,fe80::1,gateway,,default gateway for hosts
 HQ,hq-v50,50,6,2001:db8:10:50::/64,DCSW1,Vlan50,2001:db8:10:50::1/64,interface,,
-HQ,hq-v50,50,6,2001:db8:10:50::/64,SFTP1,slot0,2001:db8:10:50::22/64,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,6,2001:db8:10:50::/64,MAIL1,slot0,2001:db8:10:50::25/64,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,6,2001:db8:10:50::/64,DNS1,slot0,2001:db8:10:50::53/64,interface,,SERVERS VLAN 50 (DCSW1)
-HQ,hq-v50,50,6,2001:db8:10:50::/64,DNS2,slot0,2001:db8:10:50::54/64,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,6,2001:db8:10:50::/64,SFTP1,ens2,2001:db8:10:50::22/64,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,6,2001:db8:10:50::/64,MAIL1,eth0,2001:db8:10:50::25/64,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,6,2001:db8:10:50::/64,DNS1,ens2,2001:db8:10:50::53/64,interface,,SERVERS VLAN 50 (DCSW1)
+HQ,hq-v50,50,6,2001:db8:10:50::/64,DNS2,ens2,2001:db8:10:50::54/64,interface,,SERVERS VLAN 50 (DCSW1)
 HQ,hq-v50,50,6,2001:db8:10:50::/64,WEB1,eth0,2001:db8:10:50::80/64,interface,,SERVERS VLAN 50 (DCSW1)
 HQ,hq-v60,60,4,10.10.60.0/24,,,10.10.60.0/24,subnet,passive,WLAN-CORP
 HQ,hq-v60,60,4,10.10.60.0/24,,,10.10.60.1,gateway,,default gateway for hosts
@@ -99,11 +99,11 @@ HQ,hq-v99,99,4,10.10.99.0/24,CORE2,Vlan99,10.10.99.1,fhrp-vip,,HSRP group 99 pri
 HQ,hq-v99,99,4,10.10.99.0/24,CORE1,Vlan99,10.10.99.2/24,interface,,
 HQ,hq-v99,99,4,10.10.99.0/24,CORE2,Vlan99,10.10.99.3/24,interface,,
 HQ,hq-v99,99,4,10.10.99.0/24,WLC1,Vlan99,10.10.99.5/24,interface,,wireless management interface
-HQ,hq-v99,99,4,10.10.99.0/24,ADMIN1,slot0,10.10.99.10/24,interface,,ACC3 MGMT VLAN 99
+HQ,hq-v99,99,4,10.10.99.0/24,ADMIN1,eth0,10.10.99.10/24,interface,,ACC3 MGMT VLAN 99
 HQ,hq-v99,99,4,10.10.99.0/24,ACC1,Vlan99,10.10.99.11/24,interface,,
 HQ,hq-v99,99,4,10.10.99.0/24,ACC2,Vlan99,10.10.99.12/24,interface,,
 HQ,hq-v99,99,4,10.10.99.0/24,ACC3,Vlan99,10.10.99.13/24,interface,,
-HQ,hq-v99,99,4,10.10.99.0/24,AP2,slot0.99,10.10.99.21/24,interface,,
+HQ,hq-v99,99,4,10.10.99.0/24,AP2,ens2.99,10.10.99.21/24,interface,,
 HQ,hq-v99,99,4,10.10.99.0/24,NMS1,eth0,10.10.99.161/24,interface,,ACC3 MGMT VLAN 99
 HQ,hq-v99,99,4,10.10.99.0/24,EDGE1,pool HQ-AP-MGMT,"network minus excluded: 10.10.99.1-10.10.99.199, 10.10.99.221-10.10.99.254",dhcp-pool,,router 10.10.99.1; dns 10.10.50.53 10.10.50.54
 HQ,hq-dmz,,4,10.10.100.0/24,,,10.10.100.0/24,subnet,passive,"DMZ (routed segment on EDGE1, not a VLAN)"
@@ -162,12 +162,12 @@ BR2,br2-v10,10,4,10.22.10.0/24,BR2-R1,Ethernet0/2.10,10.22.10.1/24,interface,,
 BR2,br2-v10,10,4,10.22.10.0/24,BR2-R1,pool BR2-USERS,network minus excluded: 10.22.10.1-10.22.10.99,dhcp-pool,,router 10.22.10.1; dns 10.10.50.53 10.10.50.54
 BR2,br2-v10,10,6,2001:db8:22:10::/64,,,2001:db8:22:10::/64,subnet,none,USERS (router EUI-64 address)
 BR2,br2-v10,10,6,2001:db8:22:10::/64,,,fe80::1,gateway,,default gateway for hosts
-BR2,br2-v10,10,6,2001:db8:22:10::/64,BR2-V6HOST1,slot0,2001:db8:22:10::10/64,interface,,BR2-SW1
+BR2,br2-v10,10,6,2001:db8:22:10::/64,BR2-V6HOST1,eth0,2001:db8:22:10::10/64,interface,,BR2-SW1
 BR2,br2-v10,10,6,2001:db8:22:10::/64,BR2-R1,Ethernet0/2.10,2001:db8:22:10::/64 eui-64,eui64,,address derived from the interface MAC (modified EUI-64)
 BR2,br2-v30,30,4,10.22.30.0/24,,,10.22.30.0/24,subnet,none,PRINT-IOT
 BR2,br2-v30,30,4,10.22.30.0/24,,,10.22.30.1,gateway,,default gateway for hosts
 BR2,br2-v30,30,4,10.22.30.0/24,BR2-R1,Ethernet0/2.30,10.22.30.1/24,interface,,
-BR2,br2-v30,30,4,10.22.30.0/24,BR2-PRN1,slot0,10.22.30.10/24,interface,,BR2-SW1
+BR2,br2-v30,30,4,10.22.30.0/24,BR2-PRN1,eth0,10.22.30.10/24,interface,,BR2-SW1
 BR2,br2-v99,99,4,10.22.99.0/24,,,10.22.99.0/24,subnet,none,MGMT
 BR2,br2-v99,99,4,10.22.99.0/24,,,10.22.99.1,gateway,,default gateway for hosts
 BR2,br2-v99,99,4,10.22.99.0/24,BR2-R1,Ethernet0/2.99,10.22.99.1/24,interface,,
@@ -258,39 +258,39 @@ INTERNET,p-inet-soho1,,4,203.0.113.96/30,INET,Ethernet1/0,203.0.113.97/30,interf
 INTERNET,p-inet-soho1,,4,203.0.113.96/30,SOHO1,Ethernet0/0,203.0.113.98/30,interface,,WAN to INET (broadband)
 INTERNET,p-inet-lo,,4,203.0.113.254/32,,,203.0.113.254/32,subnet,none,INET Loopback0
 INTERNET,p-inet-lo,,4,203.0.113.254/32,INET,Loopback0,203.0.113.254/32,loopback,,
-,,,4,,REMOTE1,slot0,dhcp,dhcp-client,,to SOHO1
-OOB,oob,,4,CML NAT network,DNS1,slot1,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
-OOB,oob,,4,CML NAT network,DNS2,slot1,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
-OOB,oob,,4,CML NAT network,SFTP1,slot1,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
-OOB,oob,,4,CML NAT network,ANSIBLE1,slot1,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
-OOB,oob,,4,CML NAT network,HV1,slot2,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
-,,,4,,PC1,slot0,dhcp,dhcp-client,,ACC1
-,,,6,,PC1,slot0,slaac,slaac,,ACC1
-,,,4,,PC2,slot0,dhcp,dhcp-client,,ACC1
-,,,6,,PC2,slot0,slaac,slaac,,ACC1
-,,,4,,PHONE1,slot0,dhcp,dhcp-client,,ACC1 voice port
-,,,4,,PHONE1,slot0.20,dhcp,dhcp-client,,
-,,,4,,PC3,slot0,dhcp,dhcp-client,,ACC2
-,,,6,,PC3,slot0,slaac,slaac,,ACC2
-,,,4,,PC4,slot0,dhcp,dhcp-client,,ACC2
-,,,6,,PC4,slot0,slaac,slaac,,ACC2
-,,,4,,PHONE2,slot0,dhcp,dhcp-client,,ACC2 voice port
-,,,4,,PHONE2,slot0.20,dhcp,dhcp-client,,
-,,,4,,GUEST1,slot0,dhcp,dhcp-client,,ACC2
-,,,4,,V6HOST1,slot0,dhcp,dhcp-client,,ACC2
-,,,6,,V6HOST1,slot0,slaac-eui64,slaac,,ACC2
-,,,4,,ROGUE1,slot0,dhcp,dhcp-client,,ACC2
-,,,4,,AP1,slot0,dhcp,dhcp-client,,ACC3 access port VLAN 99
+,,,4,,REMOTE1,eth0,dhcp,dhcp-client,,to SOHO1
+OOB,oob,,4,CML NAT network,DNS1,ens3,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
+OOB,oob,,4,CML NAT network,DNS2,ens3,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
+OOB,oob,,4,CML NAT network,SFTP1,ens3,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
+OOB,oob,,4,CML NAT network,ANSIBLE1,ens3,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
+OOB,oob,,4,CML NAT network,HV1,ens4,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
+,,,4,,PC1,eth0,dhcp,dhcp-client,,ACC1
+,,,6,,PC1,eth0,slaac,slaac,,ACC1
+,,,4,,PC2,eth0,dhcp,dhcp-client,,ACC1
+,,,6,,PC2,eth0,slaac,slaac,,ACC1
+,,,4,,PHONE1,eth0,dhcp,dhcp-client,,ACC1 voice port
+,,,4,,PHONE1,eth0.20,dhcp,dhcp-client,,
+,,,4,,PC3,eth0,dhcp,dhcp-client,,ACC2
+,,,6,,PC3,eth0,slaac,slaac,,ACC2
+,,,4,,PC4,eth0,dhcp,dhcp-client,,ACC2
+,,,6,,PC4,eth0,slaac,slaac,,ACC2
+,,,4,,PHONE2,eth0,dhcp,dhcp-client,,ACC2 voice port
+,,,4,,PHONE2,eth0.20,dhcp,dhcp-client,,
+,,,4,,GUEST1,eth0,dhcp,dhcp-client,,ACC2
+,,,4,,V6HOST1,eth0,dhcp,dhcp-client,,ACC2
+,,,6,,V6HOST1,eth0,slaac-eui64,slaac,,ACC2
+,,,4,,ROGUE1,eth0,dhcp,dhcp-client,,ACC2
+,,,4,,AP1,ens2,dhcp,dhcp-client,,ACC3 access port VLAN 99
 ,,,4,,WCL1,wireless (CORP-WIFI),dhcp,dhcp-client,,
 ,,,4,,WCL2,wireless (GUEST-AP2),dhcp,dhcp-client,,
-,,,4,,BR1-PC1,slot0,dhcp,dhcp-client,,BR1-SW1
-,,,6,,BR1-PC1,slot0,slaac,slaac,,BR1-SW1
-,,,4,,BR1-PC2,slot0,dhcp,dhcp-client,,BR1-SW1
-,,,6,,BR1-PC2,slot0,slaac,slaac,,BR1-SW1
-,,,4,,BR1-PHONE1,slot0,dhcp,dhcp-client,,BR1-SW1 voice port
-,,,4,,BR1-PHONE1,slot0.20,dhcp,dhcp-client,,
+,,,4,,BR1-PC1,eth0,dhcp,dhcp-client,,BR1-SW1
+,,,6,,BR1-PC1,eth0,slaac,slaac,,BR1-SW1
+,,,4,,BR1-PC2,eth0,dhcp,dhcp-client,,BR1-SW1
+,,,6,,BR1-PC2,eth0,slaac,slaac,,BR1-SW1
+,,,4,,BR1-PHONE1,eth0,dhcp,dhcp-client,,BR1-SW1 voice port
+,,,4,,BR1-PHONE1,eth0.20,dhcp,dhcp-client,,
 ,,,4,,BR2-R1,Ethernet0/1,dhcp,dhcp-client,,Internet to ISP2 (DHCP client)
-,,,4,,BR2-PC1,slot0,dhcp,dhcp-client,,BR2-SW1
-,,,6,,BR2-PC1,slot0,slaac,slaac,,BR2-SW1
-,,,4,,BR2-PC2,slot0,dhcp,dhcp-client,,BR2-SW1
-,,,6,,BR2-PC2,slot0,slaac,slaac,,BR2-SW1
+,,,4,,BR2-PC1,eth0,dhcp,dhcp-client,,BR2-SW1
+,,,6,,BR2-PC1,eth0,slaac,slaac,,BR2-SW1
+,,,4,,BR2-PC2,eth0,dhcp,dhcp-client,,BR2-SW1
+,,,6,,BR2-PC2,eth0,slaac,slaac,,BR2-SW1

@@ -14,6 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 PENDING = "PENDING-REF-EXPORT"
+CONFIRM = "CONFIRM-IN-CML"   # a value REF-EXPORT.yaml cannot give; closed on the owner's CML (D-132)
 LINUX_KINDS = {"linux", "container"}
 
 
@@ -139,14 +140,22 @@ class Lab:
         return node["platform"] in ("iol", "iol-l2")
 
     def label(self, node, slot):
-        """Expected interface label for a slot, or 'slotN' when no pattern is known."""
-        pattern = self.plat(node).get("interface_label", {}).get("expected_pattern")
-        if not pattern:
-            return f"slot{slot}"
-        return pattern.format(s4=slot // 4, m4=slot % 4, n1=slot + 1, n0=slot)
+        """Interface label of a slot from the platform pattern (REF-EXPORT.yaml, D-132), or 'slotN' without one."""
+        return label_for(self.plat(node), slot)
 
-    def label_confirmed(self, node):
-        return self.plat(node).get("interface_label", {}).get("status") != PENDING
+    def label_source(self, node, slot):
+        """Where the label of a slot comes from: ref-export (default interface in the export),
+        documented (an extension source covers it) or the platform status when neither holds."""
+        il = self.plat(node).get("interface_label") or {}
+        if il.get("status") == "ref-export" and slot < int(il.get("ref_export_slots") or 0):
+            return "ref-export"
+        if il.get("status") == "ref-export" and il.get("extension_sources"):
+            return "documented"
+        return str(il.get("status") or PENDING)
+
+    def cml_priority(self, node):
+        """CML node priority for node staging: wave 1 = 60 ... wave 6 = 10, higher starts first (D-133)."""
+        return 70 - 10 * int(node["boot"]["wave"])
 
     # ------------------------------------------------------------ links
     def peers(self, name, slot):
@@ -375,14 +384,23 @@ def load(root=ROOT):
     return Lab(data, bp)
 
 
-def pending_items(data, path=""):
-    """Yield (dotted path, value) for every PENDING-REF-EXPORT value in the inventory."""
+def label_for(platform, slot):
+    """Label of a slot from a platform's interface_label.pattern. Placeholders: s4 = slot div 4,
+    m4 = slot mod 4, n0 = slot, n1 = slot + 1, n2 = slot + 2. A pattern without placeholders is a fixed label."""
+    pattern = (platform.get("interface_label") or {}).get("pattern")
+    if not pattern:
+        return f"slot{slot}"
+    return pattern.format(s4=slot // 4, m4=slot % 4, n0=slot, n1=slot + 1, n2=slot + 2)
+
+
+def pending_items(data, path="", marker=PENDING):
+    """Yield (dotted path, value) for every value equal to marker (default PENDING-REF-EXPORT)."""
     if isinstance(data, dict):
         for k, v in data.items():
-            yield from pending_items(v, f"{path}.{k}" if path else str(k))
+            yield from pending_items(v, f"{path}.{k}" if path else str(k), marker)
     elif isinstance(data, list):
         for idx, v in enumerate(data):
             key = v.get("name", v.get("id", idx)) if isinstance(v, dict) else idx
-            yield from pending_items(v, f"{path}[{key}]")
-    elif data == PENDING:
+            yield from pending_items(v, f"{path}[{key}]", marker)
+    elif data == marker:
         yield path, data

@@ -5,15 +5,16 @@
 # design/topology.svg are generated from it by generator/design.py.
 # Never hand-edit generated files: change this file or the templates.
 #
-# Values marked PENDING-REF-EXPORT are not known yet. They must be copied from
-# the owner's REF-EXPORT.yaml (spec §2, §5); see design/PENDING-REF-EXPORT.md.
-# "expected" values next to them come from the cited public sources and are
-# NOT used in device configs until confirmed.
+# Environment lock (D-101): schema version, node_definition IDs, interface
+# labels and the configuration format are copied from the owner's
+# REF-EXPORT.yaml (digest: design/ref-export-digest.yml; gates G01, G02, G09).
+# Values the export cannot give are CONFIRM-IN-CML; design/PENDING-REF-EXPORT.md
+# lists them with the way to close each one.
 
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.1.0"
+  inventory_version: "0.2.0"
   stage: S1-1
   company: "Example Corp (fictional)"
   domain: corp.example
@@ -31,17 +32,24 @@ limits:
 
 environment:
   cml_version: "2.11"
-  topology_schema_version: PENDING-REF-EXPORT
-  topology_schema_version_expected: "0.3.2"
-  topology_schema_source: cml-rn-211
-  boot_priority_field: PENDING-REF-EXPORT
-  mac_address_field: PENDING-REF-EXPORT
-  wireless_link_representation: PENDING-REF-EXPORT
+  ref_export: {file: REF-EXPORT.yaml, received: "2026-12-14", digest: design/ref-export-digest.yml}
+  topology_schema_version: "0.3.1"  # REF-EXPORT lab.version; the CML 2.11 release notes say 0.3.2 (conflict, REF-EXPORT wins: D-130)
+  topology_schema_version_release_notes: "0.3.2"
+  topology_schema_source: ref-export
+  config_format: "configuration is a list of {name, content} files"  # REF-EXPORT (empty lists) and every schema 0.3.1 sample (cml-community-s4e2)
+  image_definition_rule: "null = default image of the node definition, as in every REF-EXPORT node"
+  boot_priority_field: priority      # node key in REF-EXPORT (null there); D-133
+  boot_priority_rule: "priority = 70 - 10 x wave: wave 1 = 60 ... wave 6 = 10; a higher value starts first (expected, D-133)"
+  node_staging: {enabled: true, start_remaining: true, abort_on_failure: false}  # lab.node_staging; REF-EXPORT shows the default (enabled false)
+  mac_address_field: mac_address     # interface key in REF-EXPORT (null = CML assigns the MAC)
+  link_keys: [id, n1, n2, i1, i2, conditioning, label]  # REF-EXPORT has no links; keys from cml-community-s4e2 (schema 0.3.1)
+  wireless_link_representation: CONFIRM-IN-CML  # REF-EXPORT has no links and no AP-client association; see design/PENDING-REF-EXPORT.md
   ios_xe_train_note: >-
     Spec says IOS XE 17.x. The CML 2.11 FAQ lists IOL, IOL-L2 and CAT 8000V
-    as 26.02.01 (IOS XE 26 is the release train after 17.18). The image on the
-    owner's server is read from REF-EXPORT.yaml. Only commands documented for
-    both 17.x and 26.x are used.
+    as 26.02.01 (IOS XE 26 is the release train after 17.18). REF-EXPORT.yaml
+    uses the default image of each node definition and does not show its
+    version; Stage 2 reads it with "show version". Only commands documented for
+    both 17.x and 26.x are used (D-103).
 
 # Sources cited by id in platforms, features and DECISIONS.md.
 sources:
@@ -53,212 +61,288 @@ sources:
   cml-vm-images: {url: "https://developer.cisco.com/docs/modeling-labs/vm-images-for-cml-labs/", retrieved: "2026-12-13"}
   cml-free: {url: "https://developer.cisco.com/docs/modeling-labs/cml-free/", retrieved: "2026-12-13"}
   cml-containers: {url: "https://github.com/CiscoLearning/cml-docker-containers", retrieved: "2026-12-13", note: "node-definition templates and Dockerfiles, main branch"}
+  ref-export:
+    file: REF-EXPORT.yaml
+    retrieved: "2026-12-14"
+    note: owner's CML 2.11 export, sha256 748cbf6a1092..., 45 nodes of 42 node definitions, no links; digest in design/ref-export-digest.yml
+  eve2cml:
+    url: https://github.com/CiscoDevNet/eve2cml/blob/08c974540cdd33cf3f5f31c8154326ff84485eb1/README.md
+    retrieved: "2026-12-14"
+    note: 'section IOL interfaces: 16 IOL/IOL-L2 interfaces up to Ethernet3/3; IOSv Gi0/4 maps to IOL Ethernet1/0'
+  cml-community-s4e2:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s4e2/CCNA_Prep_2026_S4E2_-_Isolating_Faults_from_Layer_1_to_Layer_7_.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.1; ioll2-xe slots 4-5 = Ethernet1/0-1/1; ios_config.txt; alpine node.cfg; link keys
+  cml-community-s4e4:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s4e4/CCNA_Prep_2026_S4E4_Secure_Management.yaml
+    retrieved: "2026-12-14"
+    note: 'schema 0.3.1 with node_staging enabled: external_connector 10, routers and switches 9, hosts null; tacplus tac_plus.conf + boot.sh'
+  cml-community-hybrid:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/cml-free/hybrid-networking/hybrid-networking-cml-topology.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.0; ubuntu ens2-ens6 with user-data + network-config; server iosxe_config.txt; desktop node.cfg
+  cml-community-s1e4:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s1e4/CCNA_Prep_2024_S1E4_Static_Routing.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.2.2; external_connector configuration file default = NAT
+  cml-community-s3e2:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s3e2/CCNA_Prep_2025_S3E2_Fundamentals_of_ACLs.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.0; nginx boot.sh, environment, mounts
+  cml-community-s3e1:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/lab-topologies/ccna-prep/s3e1/CCNA_Prep_S03E01_-_Layer_2_Security.yaml
+    retrieved: "2026-12-14"
+    note: schema 0.3.0; dnsmasq dnsmasq.conf + boot.sh
+  cml-community-nd-cat9800:
+    url: https://github.com/CiscoDevNet/cml-community/blob/1e4dd698d978bb335cbc4acb0b898218318c942e/node-definitions/cisco/wireless/cat9800.yaml
+    retrieved: "2026-12-14"
+    note: 'community node definition with the same id cat9800 (not the CML 2.11 shipped file): iosxe_config.txt, 4 default interfaces'
 
 # Platform facts. RAM/vCPU are the CML nominal values (cml-faq Section 8)
-# unless a node overrides them with a reason.
+# unless a node overrides them with a reason; REF-EXPORT.yaml leaves ram and
+# cpus null (node definition defaults), so node_definitions.json would confirm them.
+# node_definition, interface labels and the configuration format come from
+# REF-EXPORT.yaml (D-130..D-132). interface_label.pattern placeholders:
+# s4 = slot div 4, m4 = slot mod 4, n0 = slot, n1 = slot + 1, n2 = slot + 2.
+# ref_export_slots = default interfaces shown in REF-EXPORT.yaml (labels checked
+# by G09); slots above it need extension_sources. config_files_status: sample =
+# seen in an official Cisco sample lab of the same node definition; expected =
+# documented elsewhere; none = no source yet (config_files is CONFIRM-IN-CML).
 platforms:
   iol:
     description: "IOL router (IOS XE, runs without a full VM)"
     image_family: IOL
     counted: true
     kind: cisco
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
+    node_definition: iol-xe
+    image_definition: null   # REF-EXPORT: default image of the node definition
+    image_version: CONFIRM-IN-CML
     image_version_expected: "26.02.01 (cml-faq); 17.18.02 on the CML 2.10 refplat"
-    config_format: PENDING-REF-EXPORT
+    config_files: [ios_config.txt]
+    config_files_status: sample
+    config_files_source: cml-community-s4e2
     ram_mib: 1024
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 16
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "Ethernet{s4}/{m4}", source: cml-iol, note: "16 Ethernet interfaces; doc examples use Et0/0 and Ethernet0/1"}
+    interface_label:
+      status: ref-export
+      pattern: "Ethernet{s4}/{m4}"
+      ref_export_slots: 4
+      extension_sources: [cml-iol, eve2cml]
+      loopback: Loopback0
+      note: REF-EXPORT shows Ethernet0/0-0/3; slots 4-15 continue as Ethernet1/0-3/3 (16 interfaces)
   iol-l2:
     description: "IOL-L2 switch (IOS XE, L2 with some L3)"
     image_family: IOL-L2
     counted: true
     kind: cisco
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
+    node_definition: ioll2-xe
+    image_definition: null
+    image_version: CONFIRM-IN-CML
     image_version_expected: "26.02.01 (cml-faq); 17.18.02 on the CML 2.10 refplat"
-    config_format: PENDING-REF-EXPORT
+    config_files: [ios_config.txt]
+    config_files_status: sample
+    config_files_source: cml-community-s4e2
     ram_mib: 1024
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 16
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "Ethernet{s4}/{m4}", source: cml-iol-l2, note: "16 Ethernet interfaces; doc examples use Et0/0, Ethernet0/1, Vl100"}
+    interface_label:
+      status: ref-export
+      pattern: "Ethernet{s4}/{m4}"
+      ref_export_slots: 4
+      extension_sources: [cml-iol-l2, cml-community-s4e2, eve2cml]
+      loopback: Loopback0
+      note: REF-EXPORT shows Ethernet0/0-0/3; the official S4E2 lab uses slots 4-5 as Ethernet1/0-1/1
   cat9800cl:
     description: "Catalyst 9800-CL wireless controller (wireless beta in CML 2.11)"
     image_family: CAT9800-CL
     counted: true
     kind: cisco
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
+    node_definition: cat9800
+    image_definition: null
+    image_version: CONFIRM-IN-CML
     image_version_expected: "26.02.01 on refplat-20261113-wireless.iso (cml-faq)"
-    config_format: PENDING-REF-EXPORT
+    config_files: [iosxe_config.txt]
+    config_files_status: expected
+    config_files_source: cml-community-nd-cat9800
     ram_mib: 6144
     vcpus: 2
     resource_source: cml-faq
-    max_interfaces: 3
+    max_interfaces: 4        # REF-EXPORT default count (was 3 from the CML page); the design uses one
     interface_label:
-      status: PENDING-REF-EXPORT
-      expected_pattern: GigabitEthernet{n1}
-      source: cml-9800
-      note: label pattern not stated in the CML page; GigabitEthernet1-3 is the 9800-CL convention
+      status: ref-export
+      pattern: "GigabitEthernet{n1}"
+      ref_export_slots: 4
+      extension_sources: []
+      loopback: Loopback0
   wireless-ap:
     description: "Wireless AP node (Ubuntu 24.04 with host AP, beta); the vAP image runs on this node type"
     image_family: WIRELESS-AP
     counted: true            # spec §2 counts Wireless AP; cml-faq Section 3 lists it as a third-party node that does not count (D-105)
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: wireless-ap
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: CONFIRM-IN-CML
+    config_files_status: none
     ram_mib: 2048
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 2
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-faq}
+    interface_label: {status: ref-export, pattern: "ens{n2}", ref_export_slots: 1, extension_sources: []}
   wireless-client:
     description: "Wireless Client node (Ubuntu 24.04 with wpa_supplicant, beta)"
     image_family: WIRELESS-CLIENT
     counted: false
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: wireless-client
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: CONFIRM-IN-CML
+    config_files_status: none
     ram_mib: 2048
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 1
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-faq}
+    interface_label: {status: ref-export, pattern: "ens{n2}", ref_export_slots: 1, extension_sources: []}
   ubuntu:
     description: "Ubuntu 24.04 LTS VM with cloud-init"
     image_family: UBUNTU
     counted: false
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: ubuntu
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [user-data, network-config]
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
     ram_mib: 2048
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 8
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-vm-images}
+    interface_label: {status: ref-export, pattern: "ens{n2}", ref_export_slots: 1, extension_sources: [cml-community-hybrid]}
   alpine:
     description: "Alpine Linux host with network troubleshooting tools"
     image_family: ALPINE
     counted: false
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: alpine
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [node.cfg]
+    config_files_status: sample
+    config_files_source: cml-community-s4e2
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 4
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-vm-images}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
   desktop:
     description: "Desktop (Alpine with Xfce, VNC console)"
     image_family: DESKTOP
     counted: false
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: desktop
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [node.cfg]
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 2
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-vm-images}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
   server:
     description: "Server (Tiny Core Linux, minimal host)"
     image_family: SERVER
     counted: false
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: server
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: [iosxe_config.txt]   # the file name the official samples use for this Tiny Core node
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
     ram_mib: 128
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 2
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-vm-images}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
   kali:
     description: "Kali Linux Xfce desktop (validation host only)"
     image_family: KALI
+    available: false         # not in the owner's REF-EXPORT.yaml of 2026-12-14: ROGUE1 uses the spec §6 fallback alpine (D-131)
     counted: false           # cml-faq Section 3: third-party VMs, incl. Kali, do not count outside CML-Free
-    licence_unconfirmed: true  # spec §2: Kali counting is undocumented; G05 counts it in the worst case (D-106)
+    licence_unconfirmed: true  # spec §2: Kali counting is undocumented (D-106)
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
-    ram_mib: 4096            # cml-faq does not list Kali: conservative placeholder until node_definitions.json
+    node_definition: null
+    ram_mib: 4096            # placeholder from D-106; no node uses this platform while it is unavailable
     vcpus: 2
     resource_source: assumption
     max_interfaces: 2
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-faq}
+    interface_label: {status: not-in-ref-export, pattern: null, ref_export_slots: 0, extension_sources: []}
   wan-emulator:
     description: "WAN Emulator (Alpine with WanEM), transparent link conditioning"
     image_family: WAN-EMULATOR
     counted: false
     kind: linux
-    node_definition: PENDING-REF-EXPORT
-    image_definition: PENDING-REF-EXPORT
-    image_version: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: wan_emulator
+    image_definition: null
+    image_version: CONFIRM-IN-CML
+    config_files: CONFIRM-IN-CML
+    config_files_status: none
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 2
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-vm-images}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 2, extension_sources: []}
   ext-connector:
     description: "External Connector (NAT mode) for OOB package egress"
     image_family: EXTERNAL-CONNECTOR
     counted: false
     kind: plumbing
-    node_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: external_connector
+    config_files: [default]  # content NAT selects NAT mode (cml-community-s1e4)
+    config_files_status: expected
+    config_files_source: cml-community-s1e4
     ram_mib: 0
     vcpus: 0
     resource_source: cml-faq
     max_interfaces: 1
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-free}
+    interface_label: {status: ref-export, pattern: port, ref_export_slots: 1, extension_sources: []}
   unmanaged-switch:
     description: "Unmanaged Switch for the OOB segment"
     image_family: UNMANAGED-SWITCH
     counted: false
     kind: plumbing
-    node_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
+    node_definition: unmanaged_switch
+    config_files: []
+    config_files_status: sample
+    config_files_source: cml-community-hybrid
     ram_mib: 0
     vcpus: 0
     resource_source: cml-faq
     max_interfaces: 8
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: null, source: cml-free}
+    interface_label: {status: ref-export, pattern: "port{n0}", ref_export_slots: 8, extension_sources: []}
   ctr-tacplus:
     description: "Tacacs+ container (tac_plus F4.0.4.32)"
     image_family: CONTAINER
     counted: false           # container counting is undocumented for paid editions (D-104); no constraint with COUNTED_LIMIT 60 (D-129)
     licence_unconfirmed: true
     kind: container
-    node_definition: PENDING-REF-EXPORT
-    node_definition_expected: tacplus
-    image_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
-    config_files_expected: [boot.sh, tac_plus.conf]
+    node_definition: tacplus
+    image_definition: null
+    config_files: [tac_plus.conf, boot.sh]
+    config_files_status: sample
+    config_files_source: cml-community-s4e4
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 4
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
     fallback_platform: ubuntu
     fallback_ram_mib: 1536   # spec §5 fallback (image missing or unstable): Ubuntu sized for one small service; all nine stay inside RAM_BUDGET (G10)
   ctr-radius:
@@ -267,16 +351,16 @@ platforms:
     counted: false
     licence_unconfirmed: true
     kind: container
-    node_definition: PENDING-REF-EXPORT
-    node_definition_expected: radius
-    image_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
-    config_files_expected: [boot.sh, radiusd.conf, users]
+    node_definition: radius
+    image_definition: null
+    config_files: [boot.sh, radiusd.conf, users]
+    config_files_status: expected
+    config_files_source: cml-containers
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 4
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
     fallback_platform: ubuntu
     fallback_ram_mib: 1536
   ctr-syslog:
@@ -285,16 +369,16 @@ platforms:
     counted: false
     licence_unconfirmed: true
     kind: container
-    node_definition: PENDING-REF-EXPORT
-    node_definition_expected: syslog
-    image_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
-    config_files_expected: [boot.sh, syslog-ng.conf]
+    node_definition: syslog
+    image_definition: null
+    config_files: [boot.sh, syslog-ng.conf]
+    config_files_status: expected
+    config_files_source: cml-containers
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 4
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
     fallback_platform: ubuntu
     fallback_ram_mib: 1536
   ctr-nettools:
@@ -303,16 +387,16 @@ platforms:
     counted: false
     licence_unconfirmed: true
     kind: container
-    node_definition: PENDING-REF-EXPORT
-    node_definition_expected: net-tools
-    image_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
-    config_files_expected: [boot.sh]
+    node_definition: net-tools
+    image_definition: null
+    config_files: [boot.sh]
+    config_files_status: expected
+    config_files_source: cml-containers
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 4
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
     fallback_platform: ubuntu
     fallback_ram_mib: 1536
   ctr-dnsmasq:
@@ -321,16 +405,16 @@ platforms:
     counted: false
     licence_unconfirmed: true
     kind: container
-    node_definition: PENDING-REF-EXPORT
-    node_definition_expected: dnsmasq
-    image_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
-    config_files_expected: [boot.sh, dnsmasq.conf, hosts]
+    node_definition: dnsmasq
+    image_definition: null
+    config_files: [dnsmasq.conf, boot.sh]   # records go into dnsmasq.conf (host-record); a separate hosts file is not needed
+    config_files_status: sample
+    config_files_source: cml-community-s3e1
     ram_mib: 512
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 4
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 4, extension_sources: []}
     fallback_platform: ubuntu
     fallback_ram_mib: 1536
   ctr-nginx:
@@ -339,16 +423,16 @@ platforms:
     counted: false
     licence_unconfirmed: true
     kind: container
-    node_definition: PENDING-REF-EXPORT
-    node_definition_expected: nginx
-    image_definition: PENDING-REF-EXPORT
-    config_format: PENDING-REF-EXPORT
-    config_files_expected: [boot.sh, environment, mounts]
+    node_definition: nginx
+    image_definition: null
+    config_files: [boot.sh, environment, mounts]
+    config_files_status: sample
+    config_files_source: cml-community-s3e2
     ram_mib: 256
     vcpus: 1
     resource_source: cml-faq
     max_interfaces: 4
-    interface_label: {status: PENDING-REF-EXPORT, expected_pattern: "eth{n0}", source: cml-containers}
+    interface_label: {status: ref-export, pattern: "eth{n0}", ref_export_slots: 1, extension_sources: []}
     fallback_platform: ubuntu
     fallback_ram_mib: 1536
 
@@ -1492,12 +1576,12 @@ nodes:
     function: 'Validation host: proves DHCP snooping, DAI and RA guard block rogue DHCP, ARP and RA'
     site: HQ
     zone: hq-hosts
-    platform: kali
+    platform: alpine           # spec §6 fallback: Kali is not in REF-EXPORT.yaml (D-131)
+    preferred_platform: kali   # switch back when a Kali node appears in a new REF-EXPORT.yaml
     boot: {wave: 5, order: 11}
     layout: {x: 540, y: 0}
     leaf_ids: [4.7.a, 4.7.b, 4.7.d]
     interfaces: [{slot: 0, desc: ACC2, ipv4: dhcp}]
-    fallback_platform: alpine
   - name: ADMIN1
     role: admin-workstation
     function: Admin desktop with browser (WLC GUI, web tests), SSH to devices

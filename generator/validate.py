@@ -6,7 +6,8 @@ Usage:
 
 Stage 1 (S1-1) implements every design gate: YAML/topology structure,
 resources, addressing, L2/L3 consistency, coverage, determinism, hygiene and
-docs. Gates that need REF-EXPORT.yaml report PENDING until the file exists;
+docs. Gates G01, G02 and G09 check the environment lock against the committed
+digest design/ref-export-digest.yml (and against REF-EXPORT.yaml when present);
 config gates report N/A until Stage 2 renders configs. S2-3 extends this file.
 Exit code: 0 when no gate FAILs, 1 otherwise.
 """
@@ -30,6 +31,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import model  # noqa: E402
+import refexport  # noqa: E402
 
 ROOT = model.ROOT
 DOC_V4 = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
@@ -74,42 +76,63 @@ def result(problems, pending=False, na=False, info=None):
     return "PASS", info
 
 
-def ref_export():
-    for cand in (os.environ.get("REF_EXPORT"), ROOT / "REF-EXPORT.yaml", Path("/mnt/project-files/REF-EXPORT.yaml")):
-        if cand and Path(cand).is_file():
-            return Path(cand)
-    return None
+def ref_digest():
+    """(digest, problems, note): the committed REF-EXPORT digest, stale-digest problems and a provenance note."""
+    probs, note = refexport.check()
+    return refexport.load(), probs, note
 
 
 # =========================================================================== YAML
 @gate("G01", "YAML", "Schema version equals REF-EXPORT")
 def g_schema(lab):
-    path = ref_export()
-    have = lab.data["environment"]["topology_schema_version"]
-    if path is None:
-        return result([], pending=True, info=[f"REF-EXPORT.yaml not found; inventory value {have}, expected "
-                                               f"{lab.data['environment']['topology_schema_version_expected']} (cml-rn-211)"])
-    ref = yaml.safe_load(path.read_text(encoding="utf-8"))
-    want = str(((ref or {}).get("lab") or {}).get("version"))
-    probs = [] if str(have) == want else [f"inventory {have} != REF-EXPORT {want}"]
-    return result(probs, info=[f"REF-EXPORT schema {want}"])
+    dg, probs, note = ref_digest()
+    env = lab.data["environment"]
+    have = str(env["topology_schema_version"])
+    if dg is None:
+        return result(probs, pending=True, info=["design/ref-export-digest.yml missing"])
+    want = str(dg["schema_version"])
+    if have != want:
+        probs.append(f"inventory {have} != REF-EXPORT {want}")
+    info = [f"REF-EXPORT schema {want} (digest sha256 {dg['source']['sha256'][:12]}); {note}"]
+    rn = env.get("topology_schema_version_release_notes")
+    if rn and str(rn) != want:
+        info.append(f"release notes say {rn}: conflict recorded in D-130, REF-EXPORT wins")
+    for key, want_key in (("boot_priority_field", "node_keys"), ("mac_address_field", "interface_keys")):
+        if env.get(key) not in dg.get(want_key, []):
+            probs.append(f"environment.{key} {env.get(key)} is not a {want_key[:-1].replace('_', ' ')} in REF-EXPORT")
+    if "node_staging" in env and "node_staging" not in dg.get("lab_keys", []):
+        probs.append("environment.node_staging set but REF-EXPORT has no lab.node_staging")
+    if dg.get("configuration_types") != ["list"]:
+        probs.append(f"REF-EXPORT configuration types {dg.get('configuration_types')}, the design expects a list of files")
+    return result(probs, info=info)
 
 
 @gate("G02", "YAML", "Every node_definition exists in REF-EXPORT (or is documented)")
 def g_nodedefs(lab):
-    path = ref_export()
+    dg, probs, note = ref_digest()
     used = sorted({n["platform"] for n in lab.nodes})
-    if path is None:
-        return result([], pending=True, info=[f"REF-EXPORT.yaml not found; {len(used)} platforms wait for IDs: {', '.join(used)} "
-                                               "(design/PENDING-REF-EXPORT.md)"])
-    ref = yaml.safe_load(path.read_text(encoding="utf-8"))
-    defs = {n.get("node_definition") for n in (ref or {}).get("nodes", [])}
-    probs = []
+    if dg is None:
+        return result(probs, pending=True, info=["design/ref-export-digest.yml missing"])
+    defs = dg["node_definitions"]
+    info = []
     for p in used:
-        nd = lab.platforms[p].get("node_definition")
-        if nd == model.PENDING or nd not in defs:
+        plat = lab.platforms[p]
+        nd = plat.get("node_definition")
+        count = sum(1 for n in lab.nodes if n["platform"] == p)
+        if plat.get("available") is False:
+            probs.append(f"platform {p} is marked unavailable but {count} node(s) use it")
+        elif nd in (None, model.PENDING) or nd not in defs:
             probs.append(f"platform {p}: node_definition {nd} not in REF-EXPORT")
-    return result(probs)
+        else:
+            info.append(f"{p} -> {nd} ({count} node{'s' if count != 1 else ''})")
+        if plat.get("image_definition", None) is not None and plat["image_definition"] not in dg["image_definition_values"]:
+            probs.append(f"platform {p}: image_definition {plat['image_definition']} not seen in REF-EXPORT")
+    for p, plat in sorted(lab.platforms.items()):
+        if plat.get("available") is False:
+            subs = [f"{n['name']} on {n['platform']}" for n in lab.nodes if n.get("preferred_platform") == p]
+            info.append(f"{p}: not in REF-EXPORT; spec fallback in use: {', '.join(subs) or 'no node'}")
+    info.append(note)
+    return result(probs, info=info)
 
 
 @gate("G03", "YAML", "Inventory and design YAML parse")
@@ -138,9 +161,10 @@ def g_counted(lab):
     worst = lab.totals()["counted_worst"]
     probs = [] if len(c) <= lim else [f"{len(c)} counted > {lim}"]
     if worst > lim:
-        probs.append(f"worst case {worst} counted (Kali and every container also counted) > {lim}")
+        probs.append(f"worst case {worst} counted (every node of undocumented licence status also counted) > {lim}")
     return result(probs, info=[f"{len(c)} counted (limit {lim}): {', '.join(c)}",
-                               f"worst case if Kali and every container also count (undocumented, spec §2): {worst}"])
+                               f"worst case if every node of undocumented licence status (Kali, containers; spec §2) "
+                               f"also counts: {worst}"])
 
 
 @gate("G06", "YAML", "Unique node IDs and labels")
@@ -197,16 +221,53 @@ def g_once(lab):
 
 @gate("G09", "YAML", "Interface labels follow each platform's naming")
 def g_labels(lab):
-    probs, info = [], []
-    for name, p in sorted(lab.platforms.items()):
-        il = p.get("interface_label") or {}
-        info.append(f"{name}: {il.get('expected_pattern') or 'no public pattern'} ({il.get('status', 'confirmed')})")
+    dg, probs, note = ref_digest()
+    if dg is None:
+        return result(probs, pending=True, info=["design/ref-export-digest.yml missing"])
+    defs = dg["node_definitions"]
+    info = []
+    for p in sorted({n["platform"] for n in lab.nodes}):
+        plat = lab.platforms[p]
+        il = plat.get("interface_label") or {}
+        ref = defs.get(plat.get("node_definition"))
+        if ref is None:
+            probs.append(f"{p}: no REF-EXPORT interfaces for node_definition {plat.get('node_definition')} (see G02)")
+            continue
+        if il.get("status") != "ref-export" or not il.get("pattern"):
+            probs.append(f"{p}: interface_label status {il.get('status')} / pattern {il.get('pattern')} not locked to REF-EXPORT")
+            continue
+        exported = {i["slot"]: i["label"] for i in ref["interfaces"]}
+        for slot, want in sorted(exported.items()):
+            got = model.label_for(plat, slot)
+            if got != want:
+                probs.append(f"{p}: slot {slot} pattern gives {got}, REF-EXPORT has {want}")
+        if int(il.get("ref_export_slots", -1)) != len(exported):
+            probs.append(f"{p}: ref_export_slots {il.get('ref_export_slots')} != {len(exported)} default interfaces in REF-EXPORT")
+        used = sorted({i["slot"] for n in lab.nodes if n["platform"] == p for i in n.get("interfaces", [])})
+        beyond = [s for s in used if s not in exported]
+        ext = il.get("extension_sources") or []
+        unknown = [s for s in ext if s not in lab.data.get("sources", {})]
+        if unknown:
+            probs.append(f"{p}: extension sources {unknown} not defined under sources")
+        if beyond and not ext:
+            probs.append(f"{p}: slots {beyond} are beyond the REF-EXPORT defaults and no extension source documents their labels")
+        loop = il.get("loopback")
+        if any(n.get("loopback0") for n in lab.nodes if n["platform"] == p) and loop not in ref.get("loopbacks", []):
+            probs.append(f"{p}: nodes use Loopback0 but REF-EXPORT shows loopbacks {ref.get('loopbacks')}")
+        first, last = (model.label_for(plat, used[0]), model.label_for(plat, used[-1])) if used else ("", "")
+        span = "no cabled slot" if not used else first if first == last else f"{first}..{last}"
+        extra = ""
+        if beyond:
+            where = f"slot {beyond[0]}" if len(beyond) == 1 else f"slots {beyond[0]}-{beyond[-1]}"
+            extra = f"; {where} from {', '.join(ext)}"
+        info.append(f"{p} ({plat['node_definition']}): {len(exported)} default label{'s' if len(exported) != 1 else ''} "
+                    f"{'match' if len(exported) != 1 else 'matches'} REF-EXPORT; used {span}{extra}")
     for n in lab.nodes:
         labels = [lab.label(n, i["slot"]) for i in n.get("interfaces", [])]
         if len(labels) != len(set(labels)):
             probs.append(f"{n['name']}: generated labels collide")
-    pending = any((p.get("interface_label") or {}).get("status") == model.PENDING for p in lab.platforms.values())
-    return result(probs, pending=pending, info=info)
+    info.append(note)
+    return result(probs, info=info)
 
 
 # =========================================================================== resources

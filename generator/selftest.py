@@ -55,9 +55,14 @@ def m_vlanhost(d): itf(node(d, "ACC1"), 5)["profile"] = "pp-desktop"   # PRN1 st
 def m_floating(d): node(d, "BR1-R1")["static_routes"][0]["distance"] = 90
 def m_relay(d): svi(node(d, "CORE1"), 10)["helper"] = ["10.10.50.67"]
 def m_opt82(d): svi(node(d, "CORE2"), 30)["relay_trusted"] = False
-def m_ramworst(d): d["platforms"]["ctr-dnsmasq"]["fallback_ram_mib"] = 4096
+def m_ramworst(d): d["platforms"]["ctr-dnsmasq"]["fallback_ram_mib"] = 6144   # two nodes: worst case 69248 -> 78464 MiB
 def m_nodes(d): d["nodes"].pop(-1)
-def m_licence(d): d["limits"]["counted_limit"] = 25   # 20 counted fit, the worst case of 30 does not
+def m_licence(d): d["limits"]["counted_limit"] = 25   # 20 counted fit, the worst case of 29 does not
+def m_schema(d): d["environment"]["topology_schema_version"] = "0.3.2"   # release-notes value, not the export
+def m_nodedef(d): d["platforms"]["iol"]["node_definition"] = "iol"   # not a node definition in REF-EXPORT
+def m_label(d): d["platforms"]["ubuntu"]["interface_label"]["pattern"] = "eth{n0}"   # export says ens2
+def m_ext(d): d["platforms"]["iol-l2"]["interface_label"]["extension_sources"] = []   # slots 4-15 undocumented
+def m_kali(d): node(d, "ROGUE1")["platform"] = "kali"   # platform missing from REF-EXPORT
 
 
 CASES = [
@@ -67,6 +72,8 @@ CASES = [
     ("public", m_public, "G18"), ("fhrp", m_fhrp, "G15"), ("lacp", m_lacp, "G28"), ("vlanhost", m_vlanhost, "G19"),
     ("floating", m_floating, "G23"), ("relay", m_relay, "G16"), ("opt82", m_opt82, "G16"),
     ("ramworst", m_ramworst, "G10"), ("nodes", m_nodes, "G04"), ("licence", m_licence, "G05"),
+    ("schema", m_schema, "G01"), ("nodedef", m_nodedef, "G02"), ("label", m_label, "G09"),
+    ("ext", m_ext, "G09"), ("kali", m_kali, "G02"),
 ]
 
 

@@ -6,7 +6,7 @@ Every feature the design uses, classified on the image that runs it (spec §5, p
 - **Expected**: documented for IOS XE 17.x (or for the Linux/container software) but not in the CML test list for this image. Stage 2 proves it in CML; on failure the fallback applies and this file changes.
 - **Unsupported**: documented as not available on the image, or physically impossible on virtual gear. The fallback is the design.
 
-Images on the owner's CML are not confirmed yet (REF-EXPORT.yaml pending, see [PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md)). The CML 2.11 FAQ lists IOL and IOL-L2 as release 26.02.01, while the spec names IOS XE 17.x (D-103): Stage 2 uses only commands documented for both trains.
+Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every design platform except Kali is present (D-131), each with the default image of its node definition; the image versions are read at the first boot in Stage 2 ([PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md)). The CML 2.11 FAQ lists IOL and IOL-L2 as release 26.02.01, while the spec names IOS XE 17.x (D-103): Stage 2 uses only commands documented for both trains.
 
 ## IOL (routers: EDGE1, EDGE2, BR1-R1, BR1-R2, BR2-R1, ISP1, ISP2, INET, SOHO1)
 
@@ -108,9 +108,9 @@ Images on the owner's CML are not confirmed yet (REF-EXPORT.yaml pending, see [P
 | F73 | Net-Tools SNMP polling (snmpget, snmpwalk) | 5.4 | Expected | cml-containers (Net-Tools Dockerfile) | Ubuntu + snmp |
 | F74 | SNMP trap receiver | 5.4 | Unsupported | Net-Tools ships no snmptrapd | traps read from a CML link packet capture |
 | F75 | Configuration survives a full Docker storage | - | Unsupported | cml-rn-211 known issue (fixed in 2.11.1) | every container config is rendered from services/ into its node config |
-| F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | no constraint since COUNTED_LIMIT 60 (D-129): worst case 30 counted. Ubuntu + package at 1536 MiB stays the spec §5 fallback for a missing or unstable container image (all nine: 72832 MiB total, inside RAM_BUDGET) |
+| F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | no constraint since COUNTED_LIMIT 60 (D-129): worst case 29 counted. Ubuntu + package at 1536 MiB stays the spec §5 fallback for a missing or unstable container image (all nine: 69248 MiB total, inside RAM_BUDGET) |
 
-## Linux VMs (Ubuntu, Alpine, Desktop, Server, Kali, WAN Emulator)
+## Linux VMs (Ubuntu, Alpine, Desktop, Server, WAN Emulator; Kali not available)
 
 | ID | Feature | Leaf IDs | Status | Source | Fallback |
 | --- | --- | --- | --- | --- | --- |
@@ -122,11 +122,12 @@ Images on the owner's CML are not confirmed yet (REF-EXPORT.yaml pending, see [P
 | F82 | Linux bonding 802.3ad + 802.1Q + network namespaces (HV1) | 1.2, 2.2.d | Expected | Ubuntu netplan | single NIC access port (loses 2.1.c on HV1) |
 | F83 | lldpd on Linux servers | 2.3 | Expected | lldpd documentation | CDP/LLDP on switches only |
 | F84 | Alpine DHCP client, SLAAC, VLAN subinterface for phones | 1.6, 1.7, 2.2.c | Expected | Alpine busybox/iproute2 | phones as untagged hosts in VLAN 20 |
-| F85 | Kali tools for rogue DHCP, ARP and RA tests (ROGUE1) | 4.7.a, 4.7.b, 4.7.d | Expected | cml-faq (Kali node) | Alpine: busybox udhcpd and arping; rogue RA as SAMPLE |
-| F86 | Kali licence not counted | - | Expected | cml-faq Section 3 (third-party VMs) | no constraint since COUNTED_LIMIT 60 (D-129) |
+| F85 | Rogue DHCP, ARP and RA tests from ROGUE1 (Alpine fallback, D-131) | 4.7.a, 4.7.b, 4.7.d | Expected | spec §6 fallback; busybox applets udhcpd and arping, if the CML Alpine image ships them (checked at the first boot in Stage 2) | rogue DHCP or ARP as SAMPLE output when an applet is missing; the rogue RA test is SAMPLE output |
+| F86 | Kali node (ROGUE1) | 4.7.a, 4.7.b, 4.7.d | Unsupported | not in the owner's REF-EXPORT.yaml (2026-12-14) | Alpine (F85); switch back when a Kali node appears in a new export (D-131) |
 | F87 | Desktop browser for the WLC1 GUI (ADMIN1) | 5.3 | Expected | cml-faq (Desktop) | CLI only |
 | F88 | WAN Emulator delay, jitter and loss as a transparent bridge (WAN-EMU1) | 1.1, 2.4 | Expected | cml-vm-images (WAN Emulator) | direct link EDGE2-BR1-R2, impairment as SAMPLE |
 | F89 | Tiny Core Server node with a static address (IOT1) | 2.2.a, 1.3 | Expected | cml-faq (Server) | Alpine |
+| F91 | Node staging: CML starts nodes by `priority`, highest first (boot waves, D-133) | - | Expected | REF-EXPORT.yaml keys; cml-community S4E4 sample | start the waves by hand (D-123) |
 
 ## Sources
 

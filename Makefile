@@ -6,10 +6,10 @@ PYTHON ?= python3
 STAGE ?= 1
 YAMLLINT_PATHS := .github ansible inventory cml configs services design
 
-.PHONY: help deps design build validate selftest lint determinism docs
+.PHONY: help deps design ref-digest build validate selftest lint determinism docs
 
 help:
-	@echo "Targets: deps design build validate selftest lint determinism docs (STAGE=$(STAGE))"
+	@echo "Targets: deps design ref-digest build validate selftest lint determinism docs (STAGE=$(STAGE))"
 
 deps:  ## install pinned Python packages; collections come from the ansible package
 	$(PYTHON) -m pip install -r requirements.txt
@@ -18,6 +18,9 @@ deps:  ## install pinned Python packages; collections come from the ansible pack
 
 design:  ## render design/ (CSVs, topology.svg, LLD.md, PENDING-REF-EXPORT.md) from inventory/lab.yml
 	$(PYTHON) generator/build.py design
+
+ref-digest:  ## rewrite design/ref-export-digest.yml from the raw export: make ref-digest REF_EXPORT=<path>
+	$(PYTHON) generator/refexport.py digest $(if $(REF_EXPORT),--ref $(REF_EXPORT),)
 
 build: design  ## Stage 1 renders design/ only; S2-1 adds device configs and both CML topology files
 	@echo "NOTE: device configs and CML YAML are rendered from Stage 2 (S2-1)."

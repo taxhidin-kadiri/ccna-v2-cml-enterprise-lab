@@ -1,18 +1,19 @@
 # S1-1 design review summary (one page)
 
-For the owner's review before Stage 2. Details: [design/HLD.md](../design/HLD.md), [design/LLD.md](../design/LLD.md), [design/topology.svg](../design/topology.svg), [DECISIONS.md](../DECISIONS.md) D-101 to D-129, gate results in [validation-stage1.md](validation-stage1.md). Updated 2026-12-14 for the owner's licence report (60 counted nodes, D-129).
+For the owner's review before Stage 2. Details: [design/HLD.md](../design/HLD.md), [design/LLD.md](../design/LLD.md), [design/topology.svg](../design/topology.svg), [DECISIONS.md](../DECISIONS.md) D-101 to D-135, gate results in [validation-stage1.md](validation-stage1.md). Updated 2026-12-14 for the owner's licence report (60 counted nodes, D-129) and for REF-EXPORT.yaml (environment lock, D-130 to D-135).
 
 ## Totals
 
 | Item | Design | Limit |
 | --- | --- | --- |
 | Nodes | 60 = 20 counted + 40 auxiliary (spec §6 mix, unchanged) | exactly 60 |
-| Counted devices | 20: 9 IOL, 8 IOL-L2, 1 Catalyst 9800-CL, 2 Wireless AP; 30 in the worst case where Kali and all 9 containers also count | COUNTED_LIMIT 60 (owner's licence) |
-| RAM | 62848 MiB (61.4 GiB); 72832 MiB if all 9 containers fall back to Ubuntu (spec §5) | 76800 MiB (75 GiB), strict 75000 MiB |
-| vCPU | 62, booted in 6 waves of at most 20 | host 32 |
+| Counted devices | 20: 9 IOL, 8 IOL-L2, 1 Catalyst 9800-CL, 2 Wireless AP; 29 in the worst case where all 9 containers also count | COUNTED_LIMIT 60 (owner's licence) |
+| RAM | 59264 MiB (57.9 GiB); 69248 MiB if all 9 containers fall back to Ubuntu (spec §5) | 76800 MiB (75 GiB), strict 75000 MiB |
+| vCPU | 61, booted in 6 waves of at most 20 (CML node priority + node staging, D-133) | host 32 |
 | Links | 72 | one per interface |
 | Coverage | 52 of 52 leaves: 44 CML hands-on, 6 CML + SAMPLE output, 2 concept; 24 modules + AI-Ops + capstone; 40 tickets (20 one-fault, 14 two-fault, 6 three-plus) | every leaf, at least 2 tickets per spec §9 objective |
-| Gates | 35 PASS, 0 FAIL, 3 PENDING (G01, G02, G09: REF-EXPORT.yaml), 1 N/A (G29: no configs before Stage 2); self-test 22 of 22 injected faults caught | 0 FAIL |
+| Environment lock | REF-EXPORT.yaml: schema 0.3.1 (release notes say 0.3.2, D-130); 17 of 18 platforms present; Kali missing, so ROGUE1 runs on Alpine (D-131); all interface labels match the export (D-132) | 0 values pending |
+| Gates | 38 PASS, 0 FAIL, 0 PENDING, 1 N/A (G29: no configs before Stage 2); self-test 27 of 27 injected faults caught | 0 FAIL |
 
 ## The 10 decisions to check
 
@@ -34,6 +35,5 @@ For the owner's review before Stage 2. Details: [design/HLD.md](../design/HLD.md
 
 ## Needed before Stage 2
 
-- Upload REF-EXPORT.yaml (one node of each type, at least 2 links each) and, if possible, node_definitions.json. Every gap is listed in [design/PENDING-REF-EXPORT.md](../design/PENDING-REF-EXPORT.md).
-- Attach the GitHub repository to the project, so the branch can be pushed and the pull request opened.
+- Optional, closes the last CONFIRM-IN-CML items before the Stage 2 test: node_definitions.json, or the same reference lab exported again after starting its nodes once, with a Kali node if your CML has one ([design/PENDING-REF-EXPORT.md](../design/PENDING-REF-EXPORT.md) section 4).
 - Check the Stage 2 topology YAML in the CML sizing calculator (the cloud sandbox cannot reach it).

@@ -28,7 +28,7 @@ The company is fictional: Example Corp, internal domain `corp.example`, public d
 ## 3. Design principles
 
 1. **One source of truth.** `inventory/lab.yml` holds every node, link, address, VLAN, profile and service. `make design` renders the design files; `make validate` runs the spec §9 gates. Generated files are never edited by hand.
-2. **Nothing invented.** Node definition IDs, image IDs, interface labels, the schema version and the configuration format come only from REF-EXPORT.yaml. Until it arrives they are `PENDING-REF-EXPORT`, listed in one place: [PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md). Interface names in the LLD follow the documented IOL pattern and are marked expected.
+2. **Nothing invented.** Node definition IDs, interface labels, the schema version and the configuration format are copied from the owner's REF-EXPORT.yaml (locked 2026-12-14, D-130 to D-133; digest in [ref-export-digest.yml](ref-export-digest.yml)). Values the export cannot show (image versions, three configuration file names, the wireless link representation) are `CONFIRM-IN-CML` and listed in one place: [PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md). Kali is not in the export, so ROGUE1 runs on its spec §6 fallback, Alpine (D-131).
 3. **IOL first.** Routers run IOL and switches IOL-L2, the lightest images that cover the blueprint. No IOSv, IOSvL2 or Catalyst 8000v is used.
 4. **Design around the CML 2.11 known issues.** Every ACL is applied inbound (G27 enforces it); container configuration is rendered into the node configuration, never kept inside the container; WLC1 carries the day-0 trustpoint workaround; failover is tested with `shutdown` because IOL keeps an interface up when its CML link is set OFF.
 5. **Documented fallbacks only.** Every feature is Verified, Expected or Unsupported with a source and a fallback, so a failed Stage 2 test changes one row instead of the design.
@@ -42,13 +42,13 @@ The company is fictional: Example Corp, internal domain `corp.example`, public d
 | IOL-L2 switches (CORE1, CORE2, ACC1-ACC3, DCSW1, BR1-SW1, BR2-SW1) | 8 | 8 | 8192 | 8 |
 | Catalyst 9800-CL (WLC1) | 1 | 1 | 8192 | 4 |
 | Wireless AP (AP1, AP2) | 2 | 2 | 4096 | 2 |
-| Auxiliary nodes (Linux, containers, wireless clients, WAN emulator, plumbing) | 40 | 0 | 33152 | 39 |
-| **Total** | **60** | **20** | **62848** | **62** |
+| Auxiliary nodes (Linux, containers, wireless clients, WAN emulator, plumbing) | 40 | 0 | 29568 | 38 |
+| **Total** | **60** | **20** | **59264** | **61** |
 
-- Counted devices: 20 of COUNTED_LIMIT 60 (the owner's licence, D-129). The Wireless AP is counted as the spec says, although the CML FAQ lists it as not counted (D-105). Kali is not counted per the CML FAQ, and container counting is undocumented (D-104): even if Kali and all nine containers count, the lab needs 30 of 60. The node mix stays 20 counted + 40 auxiliary as spec §6 fixes it.
-- Container fallback (spec §5, image missing or unstable): Ubuntu + package at 1536 MiB each; with all nine replaced RAM is 72832 MiB, still inside the budget.
-- RAM: 62848 MiB of RAM_BUDGET 76800 MiB (75 GiB), 13952 MiB headroom.
-- vCPU: 62 on a 32-vCPU host, so the lab boots in six waves in the spec §7 order: providers, Internet and edges; core and DC; access and branches; servers; clients; wireless. No wave exceeds 20 vCPU (LLD §1).
+- Counted devices: 20 of COUNTED_LIMIT 60 (the owner's licence, D-129). The Wireless AP is counted as the spec says, although the CML FAQ lists it as not counted (D-105). Container counting is undocumented (D-104): even if all nine containers count, the lab needs 29 of 60 (Kali is not used, D-131). The node mix stays 20 counted + 40 auxiliary as spec §6 fixes it.
+- Container fallback (spec §5, image missing or unstable): Ubuntu + package at 1536 MiB each; with all nine replaced RAM is 69248 MiB, still inside the budget.
+- RAM: 59264 MiB of RAM_BUDGET 76800 MiB (75 GiB), 17536 MiB headroom.
+- vCPU: 61 on a 32-vCPU host, so the lab boots in six waves in the spec §7 order: providers, Internet and edges; core and DC; access and branches; servers; clients; wireless. No wave exceeds 20 vCPU (LLD §1). The CML topology carries the waves as node `priority` values with node staging enabled (D-133).
 
 ## 5. Addressing
 
@@ -113,6 +113,6 @@ The management VLAN 99 carries the switch SVIs, WLC1, the APs, ADMIN1 and NMS1. 
 
 ## 14. Open items for Stage 2
 
-- REF-EXPORT.yaml: schema version, node and image definition IDs, interface labels, configuration format, boot priority field ([PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md)).
+- REF-EXPORT.yaml is locked (G01, G02, G09 PASS). Still to confirm on the owner's CML: image versions, the configuration file names of the Wireless AP, Wireless Client and WAN Emulator nodes, the wireless link representation and the node staging order ([PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md), D-133).
 - Owner confirmations: the SOHO1 reserved slot and the IP-plan additions (D-108, D-109), the base-state management approach (D-124). The licence question is closed (COUNTED_LIMIT 60, D-129).
 - The first CML test turns Expected features into Verified or Unsupported ([feature-support.md](feature-support.md)).

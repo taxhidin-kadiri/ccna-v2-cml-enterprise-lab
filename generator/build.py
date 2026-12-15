@@ -5,7 +5,8 @@ Usage:
     python generator/build.py design [--out DIR]
 
 Stage 1 implements the `design` target: design/node-budget.csv, ip-plan.csv,
-cabling.csv, topology.svg, LLD.md and PENDING-REF-EXPORT.md. Stage 2 (S2-1)
+cabling.csv, topology.svg, LLD.md and PENDING-REF-EXPORT.md (REF-EXPORT lock
+status). Stage 2 (S2-1)
 adds the device configs and the two CML topology files to this script.
 Output is deterministic: sorted, no timestamps, LF line endings.
 """
@@ -75,7 +76,7 @@ def joined(items, sep=" "):
 def node_budget(lab):
     header = [
         "name", "role", "site", "zone", "platform", "image_family", "node_definition",
-        "counted", "licence_note", "ram_mib", "vcpus", "boot_wave", "boot_order",
+        "counted", "licence_note", "ram_mib", "vcpus", "boot_wave", "boot_order", "cml_priority",
         "links", "leaf_ids", "notes",
     ]
     rows = []
@@ -85,8 +86,8 @@ def node_budget(lab):
             notes.append(f"resource override: {n['ram_reason']}")
         if lab.plat(n).get("resource_source") == "assumption":
             notes.append("RAM/vCPU placeholder until node_definitions.json")
-        if n.get("fallback_platform"):
-            notes.append(f"fallback platform {n['fallback_platform']}")
+        if n.get("preferred_platform"):
+            notes.append(f"spec §6 fallback for {n['preferred_platform']} (not in REF-EXPORT.yaml, D-131)")
         if "fallback_ram_mib" in lab.plat(n):
             notes.append(f"fallback {lab.plat(n)['fallback_platform']} at {lab.plat(n)['fallback_ram_mib']} MiB "
                          "if the container image is missing or unstable (spec §5)")
@@ -95,20 +96,20 @@ def node_budget(lab):
             n["name"], n["role"], n["site"], n["zone"], n["platform"],
             lab.plat(n)["image_family"], lab.plat(n).get("node_definition", model.PENDING),
             "yes" if lab.counted(n) else "no", licence_note(lab, n),
-            lab.ram(n), lab.vcpus(n), n["boot"]["wave"], n["boot"]["order"], links,
+            lab.ram(n), lab.vcpus(n), n["boot"]["wave"], n["boot"]["order"], lab.cml_priority(n), links,
             joined(n.get("leaf_ids", [])), "; ".join(notes),
         ])
     t = lab.totals()
     rows.append([
         "TOTAL", "summary", "", "", "", "", "", t["counted"],
         f"{t['nodes']} nodes; counted limit {lab.limits['counted_limit']}",
-        t["ram_mib"], t["vcpus"], "", "", len(lab.links), "",
+        t["ram_mib"], t["vcpus"], "", "", "", len(lab.links), "",
         f"RAM budget {lab.limits['ram_budget_mib']} MiB; host vCPU {lab.limits['host_vcpu']} (boot in waves)",
     ])
     for w, wt in lab.wave_totals().items():
         rows.append([
             f"WAVE-{w}", "summary", "", "", "", "", "", "", f"{wt['nodes']} nodes",
-            wt["ram_mib"], wt["vcpus"], w, "", "", "", "",
+            wt["ram_mib"], wt["vcpus"], w, "", 70 - 10 * w, "", "", "",
         ])
     return csv_text(header, rows)
 
@@ -193,9 +194,9 @@ def cabling_rows(lab):
         rows.append({
             "id": f"L{idx:02d}",
             "a_node": an, "a_slot": aslot, "a_if": lab.label(a, aslot),
-            "a_status": "expected" if lab.plat(a).get("interface_label", {}).get("expected_pattern") else model.PENDING,
+            "a_status": lab.label_source(a, aslot),
             "b_node": bn, "b_slot": bslot, "b_if": lab.label(b, bslot),
-            "b_status": "expected" if lab.plat(b).get("interface_label", {}).get("expected_pattern") else model.PENDING,
+            "b_status": lab.label_source(b, bslot),
             "purpose": link["purpose"],
             "a_platform": a["platform"], "b_platform": b["platform"],
             "iol_to_iol": "yes" if lab.is_ios(a) and lab.is_ios(b) else "no",
@@ -332,7 +333,8 @@ def md(text):
 
 
 def lld_context(lab):
-    ctx = {"lab": lab, "meta": lab.meta, "limits": lab.limits, "totals": lab.totals(), "waves": lab.wave_totals()}
+    ctx = {"lab": lab, "meta": lab.meta, "limits": lab.limits, "totals": lab.totals(), "waves": lab.wave_totals(),
+           "env": lab.data["environment"]}
     ctx["nodes"] = lab.nodes
     ctx["sites"] = list(lab.sites.values())
     ctx["subnets"] = lab.subnets
@@ -689,23 +691,63 @@ def lld_context(lab):
 
 
 def pending_context(lab):
-    items = list(model.pending_items(lab.data))
+    """Context for design/PENDING-REF-EXPORT.md: the REF-EXPORT lock status of every platform."""
+    pending = list(model.pending_items(lab.data))
+    confirm = list(model.pending_items(lab.data, marker=model.CONFIRM))
     groups = {}
-    for path, _ in items:
-        top = path.split(".")[0].split("[")[0]
-        groups.setdefault(top, []).append(path)
+    for path, _ in confirm:
+        if path.startswith("platforms."):
+            key = path.split(".")[-1]
+            key = {"image_version": "image version", "config_files": "configuration file names"}.get(key, key)
+            groups.setdefault(key, []).append(path.split(".")[1])
+        else:
+            groups.setdefault(path, []).append(path.split(".")[0])
     plats = []
     for name, p in lab.platforms.items():
-        used = [n["name"] for n in lab.nodes if n["platform"] == name]
-        plats.append({"name": name, "family": p["image_family"], "expected_id": p.get("node_definition_expected", "-"),
-                      "pattern": (p.get("interface_label") or {}).get("expected_pattern") or "-",
-                      "files": ", ".join(p.get("config_files_expected", [])) or "-",
-                      "fallback": p.get("fallback_platform") or ", ".join(sorted(
-                          {n["fallback_platform"] for n in lab.nodes if n["platform"] == name and n.get("fallback_platform")}
-                      )) or "-",
-                      "count": len(used), "used": ", ".join(used)})
-    return {"lab": lab, "items": items, "groups": groups, "plats": plats, "meta": lab.meta,
-            "env": lab.data["environment"]}
+        used = [n for n in lab.nodes if n["platform"] == name]
+        il = p.get("interface_label") or {}
+        slots = sorted({i["slot"] for n in used for i in n.get("interfaces", [])})
+        ref_n = int(il.get("ref_export_slots") or 0)
+        files = p.get("config_files")
+        plats.append({
+            "name": name, "family": p["image_family"], "count": len(used),
+            "node_definition": p.get("node_definition") or ("not in REF-EXPORT" if p.get("available") is False else "-"),
+            "pattern": il.get("pattern") or "-",
+            "ref_labels": (f"{model.label_for(p, 0)}..{model.label_for(p, ref_n - 1)}" if ref_n > 1
+                           else model.label_for(p, 0) if ref_n == 1 else "-"),
+            "used": (f"{model.label_for(p, slots[0])}..{model.label_for(p, slots[-1])}" if len(slots) > 1
+                     else model.label_for(p, slots[0]) if slots else "-"),
+            "extension": ", ".join(il.get("extension_sources") or []) if any(s >= ref_n for s in slots) else "-",
+            "files": (", ".join(files) if isinstance(files, list) and files else
+                      "none" if isinstance(files, list) else files or "-"),
+            "files_status": p.get("config_files_status", "-"),
+            "files_source": p.get("config_files_source", "-"),
+            "available": p.get("available", True),
+            "substitutes": ", ".join(n["name"] for n in lab.nodes if n.get("preferred_platform") == name),
+        })
+    how = {
+        "image version": "`show version` on the Cisco nodes and `cat /etc/os-release` on the Linux nodes at the "
+                         "first boot in Stage 2, or the image definitions in node_definitions.json",
+        "configuration file names": "node_definitions.json, or a reference lab whose nodes were started once before "
+                                    "the export (CML then writes each node's default day-0 files into the YAML)",
+        "environment.wireless_link_representation": "export of a small lab with WLC1, one Wireless AP and one "
+                                                    "Wireless Client associated (S2-1 CML test)",
+    }
+    rows = [{"item": k, "where": ", ".join(v), "how": how.get(k, "Stage 2 CML test")} for k, v in groups.items()]
+    return {"lab": lab, "pending": pending, "confirm": confirm, "rows": rows, "plats": plats,
+            "meta": lab.meta, "env": lab.data["environment"], "sources": lab.data["sources"],
+            "digest": refexport_digest()}
+
+
+def refexport_digest():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import refexport  # noqa: E402
+    dg = refexport.load()
+    if dg is None:
+        return {"sha": "missing", "schema": "missing", "nodes": 0, "defs": 0, "links": 0}
+    src = dg["source"]
+    return {"sha": src["sha256"][:12], "schema": dg["schema_version"], "nodes": src["nodes"],
+            "defs": src["node_definitions"], "links": src["links"]}
 
 
 # --------------------------------------------------------------------- main

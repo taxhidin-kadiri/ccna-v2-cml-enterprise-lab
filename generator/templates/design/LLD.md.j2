@@ -4,7 +4,7 @@
 Inventory version {{ meta.inventory_version }} ({{ meta.stage }}). Company: {{ meta.company }}, internal domain `{{ meta.domain }}`, public domain `{{ meta.public_domain }}`.
 
 Conventions:
-- Interface names for IOL and IOL-L2 follow the documented pattern `Ethernet<slot div 4>/<slot mod 4>` (16 interfaces). They are **expected** values until REF-EXPORT.yaml confirms them; Linux and container nodes show `slotN` until their labels are copied from REF-EXPORT.yaml. Every open item is listed in [PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md).
+- Interface names come from the owner's REF-EXPORT.yaml (schema {{ env.topology_schema_version }}): IOL and IOL-L2 `Ethernet<slot div 4>/<slot mod 4>` (16 interfaces; slots above the four exported defaults are documented by Cisco sources), Catalyst 9800-CL `GigabitEthernet<slot + 1>`, Ubuntu and wireless nodes `ens<slot + 2>`, Alpine, Desktop, Server, WAN Emulator and containers `eth<slot>`. The lock status and the values still to confirm on the owner's CML are in [PENDING-REF-EXPORT.md](PENDING-REF-EXPORT.md).
 - /30 links: A end .1, B end .2. /31 link: A end .0, B end .1. /127 links: A end ::a, B end ::b. IPv6 LAN gateways use FE80::1.
 - Topics outside CCNA v2.0 (for example NTP and the IPsec configuration itself) appear only as plumbing and are labelled *beyond v2.0*.
 - Machine-readable copies: [node-budget.csv](node-budget.csv), [ip-plan.csv](ip-plan.csv), [cabling.csv](cabling.csv), [topology.svg](topology.svg).
@@ -15,20 +15,20 @@ Conventions:
 | --- | --- | --- |
 | Nodes | {{ totals.nodes }} | exactly {{ limits.nodes_total }} |
 | Counted devices | {{ totals.counted }} | COUNTED_LIMIT {{ limits.counted_limit }} |
-| Counted devices if Kali and every container also count (undocumented, spec §2) | {{ totals.counted_worst }} | COUNTED_LIMIT {{ limits.counted_limit }} |
+| Counted devices if every container also counts (undocumented, spec §2) | {{ totals.counted_worst }} | COUNTED_LIMIT {{ limits.counted_limit }} |
 | RAM (all nodes) | {{ totals.ram_mib }} MiB ({{ '%.1f' % (totals.ram_mib / 1024) }} GiB) | RAM_BUDGET {{ limits.ram_budget_mib }} MiB (75 GiB) |
 | RAM if the {{ totals.fallback_nodes }} containers move to their Ubuntu fallback (spec §5) | {{ totals.ram_worst_mib }} MiB ({{ '%.1f' % (totals.ram_worst_mib / 1024) }} GiB) | RAM_BUDGET {{ limits.ram_budget_mib }} MiB (75 GiB) |
 | vCPU (all nodes) | {{ totals.vcpus }} | host {{ limits.host_vcpu }} vCPU, so boot in waves |
 | Links | {{ lab.links | length }} | one link per interface |
 
-| Wave | Content | Nodes | RAM MiB | vCPU |
-| --- | --- | --- | --- | --- |
+| Wave | Content | CML priority | Nodes | RAM MiB | vCPU |
+| --- | --- | --- | --- | --- | --- |
 {% set wave_names = {1: 'providers, Internet, edges, SOHO, WAN emulator, OOB plumbing', 2: 'core and data centre switches', 3: 'access switches and branches', 4: 'servers, DMZ and public services', 5: 'clients', 6: 'wireless'} %}
 {% for w, t in waves.items() %}
-| {{ w }} | {{ wave_names[w] }} | {{ t.nodes }} | {{ t.ram_mib }} | {{ t.vcpus }} |
+| {{ w }} | {{ wave_names[w] }} | {{ 70 - 10 * w }} | {{ t.nodes }} | {{ t.ram_mib }} | {{ t.vcpus }} |
 {% endfor %}
 
-Start the next wave when every node of the current wave shows BOOTED in CML; inside a wave, start nodes in `boot.order`.
+The CML topology sets each node's `priority` from its wave and enables `node_staging` (D-133); CML is expected to start the waves in order, highest priority first, which the first CML test confirms. Without staging, start the next wave when every node of the current wave shows BOOTED; inside a wave, `boot.order` is the order for manual starts.
 
 ## 2. Sites and address blocks
 
