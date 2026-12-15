@@ -12,7 +12,7 @@ fhrp version vrrp v3
 !
 {% endif %}
 {{ m.aaa(c) }}
-{{ m.ssh(c) }}
+{{ m.ssh(c, scp=c.scp_server) }}
 {{ m.switching(c) }}
 {% for i in c.interfaces %}
 {{ m.interface(i, switch=true) }}

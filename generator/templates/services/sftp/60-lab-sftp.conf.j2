@@ -6,3 +6,7 @@ KbdInteractiveAuthentication no
 LogLevel VERBOSE
 MaxStartups 30:30:100
 ClientAliveInterval 60
+# IOS XE SCP clients (S3-0, F106): the devices copy their start-state files from here with `copy scp:`.
+# The legacy algorithms are appended to the OpenSSH defaults for older IOS XE SSH clients (lab-only, as F81).
+KexAlgorithms +diffie-hellman-group14-sha1
+HostKeyAlgorithms +ssh-rsa

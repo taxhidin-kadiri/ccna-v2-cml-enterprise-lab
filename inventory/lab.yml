@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.5.0"
-  stage: S2-2
+  inventory_version: "0.6.0"
+  stage: S3-0
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -968,6 +968,232 @@ services:
   smtp:
     port: 25
     banner: "220 mail.corp.example ESMTP LAB-ONLY listener"
+
+# Lab states (S3-0, spec §7). golden = every LLD feature; module start states = golden minus the
+# module's features, rendered by generator/startstates.py into labs/<module dir>/start-state/ and
+# applied to the running golden lab by ansible/playbooks/module_start.yml with configure replace
+# from files the devices copy from SFTP1 (bundle in SFTP1's user-data). LAB-STATES.md: labs/.
+lab_states:
+  file_server: SFTP1
+  scp_dir: start-states            # under services.sftp.root; also linked as /start-states on SFTP1
+  bundle: start-states.tar.xz      # staged in SFTP1's user-data, unpacked by lab-bootstrap.sh
+  device_files: {golden: lab-golden.cfg, start: lab-start.cfg}   # names on the device file system
+  fs_preference: ["bootflash:", "flash:", "unix:"]   # first one `show file systems` lists (IOL: unix:)
+  replace_unsafe:                  # golden lines a configure replace must not re-run (they regenerate keys)
+    - "^crypto key generate rsa "
+    - "^wireless config vwlc-ssc "
+  settle_seconds: 45               # pause before the second pass that retries unreachable devices
+  command_timeout: 120             # configure replace on a large config
+  # Only company devices: the provider routers (INET, ISP1, ISP2) cannot reach SFTP1 (no route to 10/8)
+  # and stay golden in every module; module tasks only read them.
+  managed_mgmt_profile: company
+  edge_profiles: [pp-desktop, pp-phone, pp-printer-iot, pp-guest, pp-mgmt-host, pp-ap-local, pp-ap-standalone,
+                  pp-appliance-trunk, pp-hypervisor-lacp, pp-server]
+
+# Practice modules (S3-0 registry; S3-1 .. S3-6 refine). One entry per row of design/modules.csv.
+# start: golden (devices are reset to golden), strip (golden minus the features under `strip`),
+# import-base (re-import cml/ccna-v2-ent60-base.yaml). strip: NODE -> list of features; a feature
+# is a name or {feature, interfaces, ...} (catalogue: generator/startstates.py FEATURES).
+# verify: areas of the golden device checks (generator/golden.py AREAS keys) and probe areas that
+# module_verify.yml runs; derived from the features when omitted. checks: extra module checks per
+# device, same schema as the golden checks (added by the module work packages).
+# status: draft until the module work package delivers README.md, verify.md and solution.md.
+modules:
+  - id: M01
+    dir: M01-interfaces-and-cables
+    status: draft
+    start: golden
+    devices: [EDGE2, BR1-R2, ACC1]
+    verify: {areas: [if], probes: [reach]}
+  - id: M02
+    dir: M02-hypervisors-vms-containers
+    status: draft
+    start: golden
+    devices: [DCSW1]
+    verify: {areas: [lacp, if], probes: [svc]}
+  - id: M03
+    dir: M03-ipv4-addressing
+    status: draft
+    start: golden
+    devices: [BR1-R1, BR2-R1]
+    verify: {areas: [if, dhcp], probes: [reach]}
+  - id: M04
+    dir: M04-ipv6-addressing
+    status: draft
+    start: strip
+    strip:
+      CORE1: [{feature: ipv6, interfaces: [Vlan10]}]
+      CORE2: [{feature: ipv6, interfaces: [Vlan10]}]
+      BR2-R1: [{feature: ipv6, interfaces: [Ethernet0/2.10]}]
+  - id: M05
+    dir: M05-wireless-principles
+    status: draft
+    start: strip
+    strip:
+      WLC1: [wlans]
+  - id: M06
+    dir: M06-client-connectivity
+    status: draft
+    start: golden
+    devices: []
+    verify: {areas: [], probes: [reach, dns]}
+  - id: M07
+    dir: M07-dhcpv4
+    status: draft
+    start: strip
+    strip:
+      EDGE1: [dhcp_server]
+      CORE1: [dhcp_relay]
+      CORE2: [dhcp_relay]
+      BR1-R1: [dhcp_server]
+      BR1-R2: [dhcp_server]
+      BR2-R1: [dhcp_server, dhcp_client]
+  - id: M08
+    dir: M08-interfaces-trunks-svis
+    status: draft
+    start: strip
+    strip:
+      ACC2: [trunks]
+      CORE1: [{feature: trunks, interfaces: [Ethernet1/1]}, {feature: svis, interfaces: [Vlan30]}]
+      CORE2: [{feature: trunks, interfaces: [Ethernet1/1]}, {feature: svis, interfaces: [Vlan30]}]
+      BR2-SW1: [trunks]
+  - id: M09
+    dir: M09-etherchannel-lacp
+    status: draft
+    start: strip
+    strip:
+      CORE1: [{feature: port_channels, interfaces: [Port-channel1]}]
+      CORE2: [{feature: port_channels, interfaces: [Port-channel1]}]
+      DCSW1: [{feature: port_channels, interfaces: [Port-channel10]}]
+  - id: M10
+    dir: M10-edge-ports
+    status: draft
+    start: strip
+    strip:
+      ACC1: [edge_ports]
+      ACC3: [{feature: edge_ports, profiles: [pp-ap-local, pp-ap-standalone]}]
+      CORE1: [{feature: edge_ports, profiles: [pp-appliance-trunk]}]
+  - id: M11
+    dir: M11-cdp-lldp-documentation
+    status: draft
+    start: golden
+    devices: [CORE1, CORE2, ACC1, ACC2, ACC3, DCSW1, BR1-SW1]
+    verify: {areas: [if, trunk], probes: []}
+  - id: M12
+    dir: M12-l2-l3-troubleshooting-toolkit
+    status: draft
+    start: golden
+    devices: [EDGE1, CORE1, ACC2]
+    verify: {areas: [if, ospf], probes: [reach]}
+  - id: M13
+    dir: M13-rapid-pvst
+    status: draft
+    start: strip
+    strip:
+      CORE1: [stp]
+      CORE2: [stp]
+      ACC1: [stp]
+      ACC2: [stp]
+      ACC3: [stp]
+  - id: M14
+    dir: M14-routing-table-static-routes
+    status: draft
+    start: strip
+    strip:
+      BR2-R1: [static_routes]
+      EDGE1: [static_routes]
+      EDGE2: [static_routes]
+      BR1-R1: [static_routes]
+      BR1-R2: [static_routes]
+  - id: M15
+    dir: M15-ospfv2-ospfv3
+    status: draft
+    start: strip
+    strip:
+      EDGE1: [ospf]
+      EDGE2: [ospf]
+      CORE1: [ospf]
+      CORE2: [ospf]
+      DCSW1: [ospf]
+      BR1-R1: [ospf]
+      BR1-R2: [ospf]
+  - id: M16
+    dir: M16-hsrp-vrrp
+    status: draft
+    start: strip
+    strip:
+      CORE1: [fhrp]
+      CORE2: [fhrp]
+      BR1-R1: [fhrp]
+      BR1-R2: [fhrp]
+  - id: M17
+    dir: M17-aaa-scp-sftp
+    status: draft
+    start: strip
+    strip:
+      EDGE1: [aaa, scp]
+      CORE1: [aaa, scp]
+      BR1-R1: [aaa, scp]
+  - id: M18
+    dir: M18-nat-pat
+    status: draft
+    start: strip
+    strip:
+      EDGE1: [nat]
+      EDGE2: [nat]
+      BR2-R1: [nat]
+      SOHO1: [nat]
+  - id: M19
+    dir: M19-dns-records
+    status: draft
+    start: golden
+    devices: []
+    verify: {areas: [], probes: [dns]}
+  - id: M20
+    dir: M20-ipsec-vpn
+    status: draft
+    start: strip
+    strip:
+      SOHO1: [ipsec]
+      EDGE2: [ipsec]
+  - id: M21
+    dir: M21-ipv4-acls
+    status: draft
+    start: strip
+    strip:
+      EDGE1: [acls]
+      CORE1: [acls]
+      CORE2: [acls]
+  - id: M22
+    dir: M22-layer2-security
+    status: draft
+    start: strip
+    strip:
+      ACC1: [l2_security]
+      ACC2: [l2_security]
+      ACC3: [l2_security]
+      BR1-SW1: [l2_security]
+      BR2-SW1: [l2_security]
+  - id: M23
+    dir: M23-management-and-ansible
+    status: draft
+    start: golden
+    devices: [CORE1, EDGE1]
+    verify: {areas: [if], probes: [svc]}
+  - id: M24
+    dir: M24-snmp-syslog
+    status: draft
+    start: strip
+    strip:
+      CORE1: [snmp, syslog]
+      ACC1: [snmp, syslog]
+      EDGE1: [snmp, syslog]
+  - id: CAP
+    dir: capstone
+    status: draft
+    start: import-base
+    devices: []
+    verify: {areas: [ospf, dr, fhrp, lacp, trunk, dhcp, nat, aaa, stp, if], probes: [reach, dns]}
 
 nodes:
   # ---------------------------------------------------------------- Internet

@@ -347,7 +347,7 @@ interface {{ i.name }}
  no ip address
 {% endif %}
  channel-group {{ i.channel_group.id }} mode {{ i.channel_group.mode }}
-{% elif not i.l2 and not i.trunk_parent %}
+{% elif not i.l2 and not i.trunk_parent and (not switch or i.routed) %}
 {{ l3(i) }}
 {% elif i.trunk_parent %}
  no ip address

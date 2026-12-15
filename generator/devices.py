@@ -462,4 +462,6 @@ def context(lab, node, state):
     ctx["vrrp"] = any(i.get("vrrp") for i in ifs)
     ctx["wlc"] = wlc_ctx(lab, node) if node["platform"] == "cat9800cl" else None
     ctx["default_gateway"] = node.get("default_gateway")
+    # SCP server (4.2): every company router and every IOL-L2 switch; the providers keep SSH only.
+    ctx["scp_server"] = node["platform"] == "iol-l2" or (node["platform"] == "iol" and ctx["mgmt_profile"] == "company")
     return ctx

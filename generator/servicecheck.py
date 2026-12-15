@@ -84,6 +84,8 @@ class Checker:
         n = 0
         for node in self.lab.nodes:
             for f in services.node_files(self.lab, self.env, node):
+                if isinstance(f["content"], bytes):
+                    continue  # SFTP1 start-state bundle: gate G44 compares it with labs/
                 rel = f["repo_path"] if f["repo_path"] and f["name"] not in ("ansible.cfg", "hosts.yml") \
                     else f"services/{f['dir']}/{node['name']}/{f['name']}"
                 text = self.read(rel)

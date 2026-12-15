@@ -32,6 +32,7 @@ import golden  # noqa: E402
 import hosts  # noqa: E402
 import model  # noqa: E402
 import services  # noqa: E402
+import startstates  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 DESIGN_FILES = [
@@ -827,6 +828,10 @@ def render_lab_files(lab):
         files[CML_FILES[state]] = cml.dump(cml.topology(lab, digest, state, cfgs))
     files.update({rel: tidy(text) for rel, text in services.tree(lab, env).items()})
     files[golden.BOOT_DOC] = tidy(golden.boot_doc(lab, env))
+    st_files, st_meta = startstates.lab_files(lab, env, model.ROOT)
+    files.update(st_files)
+    files[startstates.VARS] = startstates.vars_text(lab, st_meta)
+    files[startstates.DOC] = tidy(env.get_template("labs/LAB-STATES.md.j2").render(c=startstates.doc_context(lab, st_meta)))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)
@@ -838,7 +843,8 @@ def write_lab_files(lab, root):
     """Write configs/ and cml/ under root and remove stale generated files there."""
     root = Path(root)
     files = render_lab_files(lab)
-    for d in LAB_DIRS:
+    dirs = list(LAB_DIRS) + list(startstates.STATE_DIRS) + [f"labs/{m['dir']}/start-state" for m in lab.data.get("modules", [])]
+    for d in dirs:
         base = root / d
         if base.is_dir():
             for f in sorted(base.rglob("*"), reverse=True):
