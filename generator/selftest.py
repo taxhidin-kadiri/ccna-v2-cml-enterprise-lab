@@ -124,6 +124,14 @@ def f_modfloat(dst): _edit(dst / "labs/M14-routing-table-static-routes/solution.
                            "ip route 0.0.0.0 0.0.0.0 10.255.1.1\n")
 def f_modrid(dst): _edit(dst / "labs/M15-ospfv2-ospfv3/solution.md", " router-id 10.0.0.5\n", " router-id 10.0.0.15\n")
 def f_modprio(dst): _edit(dst / "labs/M16-hsrp-vrrp/solution.md", " standby 10 priority 110\n", " standby 10 priority 100\n")
+# Domain 4 module faults (S3-4, G45): AAA typed without `aaa new-model` (the lines keep `login local`), PAT without
+# overload, a guest ACL whose wildcard lets 10.x through, an access switch whose uplink stays untrusted.
+def f_modaaa(dst): _edit(dst / "labs/M17-aaa-scp-sftp/solution.md", "\naaa new-model\n", "\n")
+def f_modnat(dst): _edit(dst / "labs/M18-nat-pat/solution.md", "ip nat inside source list NAT-INSIDE interface Ethernet0/0 overload\n",
+                         "ip nat inside source list NAT-INSIDE interface Ethernet0/0\n")
+def f_modacl(dst): _edit(dst / "labs/M21-ipv4-acls/solution.md", " deny ip any 10.0.0.0 0.255.255.255 log\n",
+                         " deny ip any 10.0.0.0 0.0.255.255 log\n")
+def f_modl2(dst): _edit(dst / "labs/M22-layer2-security/solution.md", " ip dhcp snooping trust\n", "")
 
 
 def _edit(path, old, new):
@@ -142,6 +150,7 @@ FILE_CASES = [
     ("modsol", f_modsol, "G45"), ("modwhy", f_modwhy, "G45"), ("modsample", f_modsample, "G45"), ("modif", f_modif, "G45"),
     ("modaddr", f_modaddr, "G45"), ("modmember", f_modmember, "G45"), ("modcmd", f_modcmd, "G45"), ("moddesc", f_moddesc, "G45"),
     ("modfloat", f_modfloat, "G45"), ("modrid", f_modrid, "G45"), ("modprio", f_modprio, "G45"),
+    ("modaaa", f_modaaa, "G45"), ("modnat", f_modnat, "G45"), ("modacl", f_modacl, "G45"), ("modl2", f_modl2, "G45"),
 ]
 
 CASES = [

@@ -599,7 +599,7 @@ end
 ```
 
 ACC3's AP2 trunk port (Ethernet0/3) carries several WLAN VLANs and gets no port security (a standalone AP bridges many
-client MAC addresses); BR2-SW1 has storm control but no port security on its host ports, as in the plan.
+client MAC addresses). Unused ports stay shut down in the parking VLAN 998 and need nothing else.
 
 ## Task 5: proving the protection
 
