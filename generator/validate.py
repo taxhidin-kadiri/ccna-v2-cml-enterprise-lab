@@ -2263,11 +2263,12 @@ def module_command_problem(dev, cmd, cfg):
     return f"{dev}: `{cmd}` is not a known module command (MODULE_COMMANDS)"
 
 
-def module_address_problems(rel, text, known, prefixes):
-    """Like address_problems, but an address or prefix inside a plan subnet is accepted (subnetting answers,
-    DHCP leases, wrong masks shown on purpose); 127.0.0.0/8 is the loopback of the hosts."""
+def module_address_problems(rel, text, known, prefixes, subnets):
+    """Like address_problems, but an address or prefix inside a plan subnet (inventory `subnets`, not the wider
+    site blocks) is accepted: subnetting answers, DHCP leases, wrong masks shown on purpose. 127.0.0.0/8 is the
+    loopback of the hosts."""
     probs, nref = [], 0
-    nets = [p for p in prefixes if p.version == 4]
+    nets = subnets
     for m in IPV4_RE.finditer(text):
         ip = m.group(1)
         if ip.startswith(("0.", "255.")):
@@ -2286,10 +2287,10 @@ def module_address_problems(rel, text, known, prefixes):
             except ValueError:
                 probs.append(f"{rel}: {ip}/{m.group(2)} is not a valid prefix")
                 continue
-            if net in prefixes or any(net.subnet_of(p) for p in nets if p.prefixlen <= net.prefixlen):
+            if net in prefixes or any(net.subnet_of(p) for p in nets):
                 continue
             probs.append(f"{rel}: prefix {ip}/{m.group(2)} is outside every plan subnet")
-        elif not any(addr in p for p in nets if p.prefixlen < 32 and p.prefixlen >= 8):
+        elif not any(addr in p for p in nets):
             probs.append(f"{rel}: address {ip} is outside every plan subnet")
     return probs, nref
 
@@ -2327,6 +2328,7 @@ def g_modules(lab):
     import modules as mdocs
     probs = []
     known, prefixes = plan_refs(lab)
+    subnets4 = [s.net4 for s in lab.subnets if s.net4 is not None]
     rx_node = node_regex(lab)
     plugin = load_plugin()
     playbooks = {p.name for p in (ROOT / "ansible" / "playbooks").glob("*.yml")}
@@ -2398,7 +2400,7 @@ def g_modules(lab):
         replay = {}
         for d, text in docs.items():
             rel = f"{base}/{d}"
-            p2, na = module_address_problems(rel, text, known, prefixes)
+            p2, na = module_address_problems(rel, text, known, prefixes, subnets4)
             probs += p2
             n_addr += na
             for mm in rx_node.finditer(text):
