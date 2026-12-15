@@ -28,7 +28,11 @@ check() {  # check <step> <command...>
 place() {  # place <staged file> <target> <mode> <owner:group>
     local target=$2
     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+        result PASS "file $target"
+    else
+        result FAIL "file $target"
+    fi
 }
 
 oob_resolver() {  # on | off
@@ -60,7 +64,8 @@ apt_install() {
 
 # ---------------------------------------------------------------- packages (OOB)
 oob_resolver on || echo "no OOB resolver found"
-check "packages: {{ c.packages | join(' ') }}" apt_install {{ c.packages | join(' ') }}
+# {{ c.packages | join(', ') }}
+check "packages" apt_install {{ c.packages | join(' ') }}
 {% if 'ansible-control' in c.services %}
 ansible_venv() {
     python3 -m venv "$STAGE/uv-venv" &&
@@ -80,7 +85,7 @@ oob_resolver off
 
 # ---------------------------------------------------------------- files
 {% for f in c.files %}
-check "file {{ f.target }}" place {{ f.staged }} {{ f.target }} {{ f.mode }} {{ f.owner }}
+place {{ f.staged }} {{ f.target }} {{ f.mode }} {{ f.owner }}
 {% endfor %}
 {% if 'bind-primary' in c.services or 'bind-secondary' in c.services %}
 

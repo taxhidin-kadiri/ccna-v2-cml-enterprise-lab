@@ -2179,7 +2179,11 @@ nodes:
                 place() {  # place <staged file> <target> <mode> <owner:group>
                     local target=$2
                     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-                    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+                    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+                        result PASS "file $target"
+                    else
+                        result FAIL "file $target"
+                    fi
                 }
 
                 oob_resolver() {  # on | off
@@ -2211,18 +2215,19 @@ nodes:
 
                 # ---------------------------------------------------------------- packages (OOB)
                 oob_resolver on || echo "no OOB resolver found"
-                check "packages: bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd" apt_install bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd
+                # bind9-dnsutils, tcpdump, traceroute, bind9, bind9-utils, lldpd
+                check "packages" apt_install bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd
                 oob_resolver off
 
                 # ---------------------------------------------------------------- files
-                check "file /etc/bind/named.conf.options" place bind/named.conf.options /etc/bind/named.conf.options 0644 root:bind
-                check "file /etc/bind/named.conf.local" place bind/named.conf.local /etc/bind/named.conf.local 0644 root:bind
-                check "file /var/lib/bind/db.corp.example" place bind/db.corp.example /var/lib/bind/db.corp.example 0644 root:bind
-                check "file /var/lib/bind/db.10.in-addr.arpa" place bind/db.10.in-addr.arpa /var/lib/bind/db.10.in-addr.arpa 0644 root:bind
-                check "file /var/lib/bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa" place bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
-                check "file /var/lib/bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa" place bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
-                check "file /var/lib/bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa" place bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
-                check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+                place bind/named.conf.options /etc/bind/named.conf.options 0644 root:bind
+                place bind/named.conf.local /etc/bind/named.conf.local 0644 root:bind
+                place bind/db.corp.example /var/lib/bind/db.corp.example 0644 root:bind
+                place bind/db.10.in-addr.arpa /var/lib/bind/db.10.in-addr.arpa 0644 root:bind
+                place bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
+                place bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
+                place bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
+                place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
                 # ---------------------------------------------------------------- BIND9
                 check "bind: named-checkconf -z" named-checkconf -z
@@ -2429,7 +2434,11 @@ nodes:
                 place() {  # place <staged file> <target> <mode> <owner:group>
                     local target=$2
                     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-                    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+                    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+                        result PASS "file $target"
+                    else
+                        result FAIL "file $target"
+                    fi
                 }
 
                 oob_resolver() {  # on | off
@@ -2461,13 +2470,14 @@ nodes:
 
                 # ---------------------------------------------------------------- packages (OOB)
                 oob_resolver on || echo "no OOB resolver found"
-                check "packages: bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd" apt_install bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd
+                # bind9-dnsutils, tcpdump, traceroute, bind9, bind9-utils, lldpd
+                check "packages" apt_install bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd
                 oob_resolver off
 
                 # ---------------------------------------------------------------- files
-                check "file /etc/bind/named.conf.options" place bind/named.conf.options /etc/bind/named.conf.options 0644 root:bind
-                check "file /etc/bind/named.conf.local" place bind/named.conf.local /etc/bind/named.conf.local 0644 root:bind
-                check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+                place bind/named.conf.options /etc/bind/named.conf.options 0644 root:bind
+                place bind/named.conf.local /etc/bind/named.conf.local 0644 root:bind
+                place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
                 # ---------------------------------------------------------------- BIND9
                 check "bind: named-checkconf -z" named-checkconf -z
@@ -3144,7 +3154,11 @@ nodes:
                 place() {  # place <staged file> <target> <mode> <owner:group>
                     local target=$2
                     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-                    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+                    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+                        result PASS "file $target"
+                    else
+                        result FAIL "file $target"
+                    fi
                 }
 
                 oob_resolver() {  # on | off
@@ -3176,12 +3190,13 @@ nodes:
 
                 # ---------------------------------------------------------------- packages (OOB)
                 oob_resolver on || echo "no OOB resolver found"
-                check "packages: bind9-dnsutils tcpdump traceroute lldpd" apt_install bind9-dnsutils tcpdump traceroute lldpd
+                # bind9-dnsutils, tcpdump, traceroute, lldpd
+                check "packages" apt_install bind9-dnsutils tcpdump traceroute lldpd
                 oob_resolver off
 
                 # ---------------------------------------------------------------- files
-                check "file /etc/ssh/sshd_config.d/60-lab-sftp.conf" place sftp/60-lab-sftp.conf /etc/ssh/sshd_config.d/60-lab-sftp.conf 0644 root:root
-                check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+                place sftp/60-lab-sftp.conf /etc/ssh/sshd_config.d/60-lab-sftp.conf 0644 root:root
+                place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
                 # ---------------------------------------------------------------- SFTP/SCP
                 sftp_dirs() {
@@ -3535,7 +3550,11 @@ nodes:
                 place() {  # place <staged file> <target> <mode> <owner:group>
                     local target=$2
                     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-                    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+                    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+                        result PASS "file $target"
+                    else
+                        result FAIL "file $target"
+                    fi
                 }
 
                 oob_resolver() {  # on | off
@@ -3567,7 +3586,8 @@ nodes:
 
                 # ---------------------------------------------------------------- packages (OOB)
                 oob_resolver on || echo "no OOB resolver found"
-                check "packages: bind9-dnsutils tcpdump traceroute python3-venv python3-pip sshpass git snmp lldpd" apt_install bind9-dnsutils tcpdump traceroute python3-venv python3-pip sshpass git snmp lldpd
+                # bind9-dnsutils, tcpdump, traceroute, python3-venv, python3-pip, sshpass, git, snmp, lldpd
+                check "packages" apt_install bind9-dnsutils tcpdump traceroute python3-venv python3-pip sshpass git snmp lldpd
                 ansible_venv() {
                     python3 -m venv "$STAGE/uv-venv" &&
                     "$STAGE/uv-venv/bin/pip" install -q "uv==0.13.15" &&
@@ -3584,13 +3604,13 @@ nodes:
                 oob_resolver off
 
                 # ---------------------------------------------------------------- files
-                check "file ~/lab/ansible.cfg" place ansible/ansible.cfg ~/lab/ansible.cfg 0644 labadmin:labadmin
-                check "file ~/lab/inventory/hosts.yml" place ansible/hosts.yml ~/lab/inventory/hosts.yml 0644 labadmin:labadmin
-                check "file ~/lab/requirements.yml" place ansible/requirements.yml ~/lab/requirements.yml 0644 labadmin:labadmin
-                check "file ~/lab/requirements-control-node.txt" place ansible/requirements-control-node.txt ~/lab/requirements-control-node.txt 0644 labadmin:labadmin
-                check "file ~/.ssh/config" place ansible/ssh_config ~/.ssh/config 0600 labadmin:labadmin
-                check "file /etc/profile.d/lab-ansible.sh" place ansible/lab-ansible.sh /etc/profile.d/lab-ansible.sh 0644 root:root
-                check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+                place ansible/ansible.cfg ~/lab/ansible.cfg 0644 labadmin:labadmin
+                place ansible/hosts.yml ~/lab/inventory/hosts.yml 0644 labadmin:labadmin
+                place ansible/requirements.yml ~/lab/requirements.yml 0644 labadmin:labadmin
+                place ansible/requirements-control-node.txt ~/lab/requirements-control-node.txt 0644 labadmin:labadmin
+                place ansible/ssh_config ~/.ssh/config 0600 labadmin:labadmin
+                place ansible/lab-ansible.sh /etc/profile.d/lab-ansible.sh 0644 root:root
+                place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
                 # ---------------------------------------------------------------- Ansible control node
                 chown -R "$LABUSER:$LABUSER" "$LABHOME/lab" "$LABHOME/.ssh"
@@ -3826,7 +3846,11 @@ nodes:
                 place() {  # place <staged file> <target> <mode> <owner:group>
                     local target=$2
                     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-                    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+                    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+                        result PASS "file $target"
+                    else
+                        result FAIL "file $target"
+                    fi
                 }
 
                 oob_resolver() {  # on | off
@@ -3858,13 +3882,14 @@ nodes:
 
                 # ---------------------------------------------------------------- packages (OOB)
                 oob_resolver on || echo "no OOB resolver found"
-                check "packages: bind9-dnsutils tcpdump traceroute lldpd" apt_install bind9-dnsutils tcpdump traceroute lldpd
+                # bind9-dnsutils, tcpdump, traceroute, lldpd
+                check "packages" apt_install bind9-dnsutils tcpdump traceroute lldpd
                 oob_resolver off
 
                 # ---------------------------------------------------------------- files
-                check "file /usr/local/sbin/lab-vms.sh" place hypervisor/lab-vms.sh /usr/local/sbin/lab-vms.sh 0755 root:root
-                check "file /etc/systemd/system/lab-vms.service" place hypervisor/lab-vms.service /etc/systemd/system/lab-vms.service 0644 root:root
-                check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+                place hypervisor/lab-vms.sh /usr/local/sbin/lab-vms.sh 0755 root:root
+                place hypervisor/lab-vms.service /etc/systemd/system/lab-vms.service 0644 root:root
+                place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
                 # ---------------------------------------------------------------- HV1 namespaces
                 systemctl daemon-reload

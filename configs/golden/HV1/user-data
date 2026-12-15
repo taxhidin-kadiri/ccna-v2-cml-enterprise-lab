@@ -101,7 +101,11 @@ write_files:
       place() {  # place <staged file> <target> <mode> <owner:group>
           local target=$2
           case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-          install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+          if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+              result PASS "file $target"
+          else
+              result FAIL "file $target"
+          fi
       }
 
       oob_resolver() {  # on | off
@@ -133,13 +137,14 @@ write_files:
 
       # ---------------------------------------------------------------- packages (OOB)
       oob_resolver on || echo "no OOB resolver found"
-      check "packages: bind9-dnsutils tcpdump traceroute lldpd" apt_install bind9-dnsutils tcpdump traceroute lldpd
+      # bind9-dnsutils, tcpdump, traceroute, lldpd
+      check "packages" apt_install bind9-dnsutils tcpdump traceroute lldpd
       oob_resolver off
 
       # ---------------------------------------------------------------- files
-      check "file /usr/local/sbin/lab-vms.sh" place hypervisor/lab-vms.sh /usr/local/sbin/lab-vms.sh 0755 root:root
-      check "file /etc/systemd/system/lab-vms.service" place hypervisor/lab-vms.service /etc/systemd/system/lab-vms.service 0644 root:root
-      check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+      place hypervisor/lab-vms.sh /usr/local/sbin/lab-vms.sh 0755 root:root
+      place hypervisor/lab-vms.service /etc/systemd/system/lab-vms.service 0644 root:root
+      place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
       # ---------------------------------------------------------------- HV1 namespaces
       systemctl daemon-reload

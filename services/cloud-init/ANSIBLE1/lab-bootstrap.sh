@@ -28,7 +28,11 @@ check() {  # check <step> <command...>
 place() {  # place <staged file> <target> <mode> <owner:group>
     local target=$2
     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+        result PASS "file $target"
+    else
+        result FAIL "file $target"
+    fi
 }
 
 oob_resolver() {  # on | off
@@ -60,7 +64,8 @@ apt_install() {
 
 # ---------------------------------------------------------------- packages (OOB)
 oob_resolver on || echo "no OOB resolver found"
-check "packages: bind9-dnsutils tcpdump traceroute python3-venv python3-pip sshpass git snmp lldpd" apt_install bind9-dnsutils tcpdump traceroute python3-venv python3-pip sshpass git snmp lldpd
+# bind9-dnsutils, tcpdump, traceroute, python3-venv, python3-pip, sshpass, git, snmp, lldpd
+check "packages" apt_install bind9-dnsutils tcpdump traceroute python3-venv python3-pip sshpass git snmp lldpd
 ansible_venv() {
     python3 -m venv "$STAGE/uv-venv" &&
     "$STAGE/uv-venv/bin/pip" install -q "uv==0.13.15" &&
@@ -77,13 +82,13 @@ check "ansible: collections (cisco.ios 11.7.1, ansible.netcommon 8.8.0, ansible.
 oob_resolver off
 
 # ---------------------------------------------------------------- files
-check "file ~/lab/ansible.cfg" place ansible/ansible.cfg ~/lab/ansible.cfg 0644 labadmin:labadmin
-check "file ~/lab/inventory/hosts.yml" place ansible/hosts.yml ~/lab/inventory/hosts.yml 0644 labadmin:labadmin
-check "file ~/lab/requirements.yml" place ansible/requirements.yml ~/lab/requirements.yml 0644 labadmin:labadmin
-check "file ~/lab/requirements-control-node.txt" place ansible/requirements-control-node.txt ~/lab/requirements-control-node.txt 0644 labadmin:labadmin
-check "file ~/.ssh/config" place ansible/ssh_config ~/.ssh/config 0600 labadmin:labadmin
-check "file /etc/profile.d/lab-ansible.sh" place ansible/lab-ansible.sh /etc/profile.d/lab-ansible.sh 0644 root:root
-check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+place ansible/ansible.cfg ~/lab/ansible.cfg 0644 labadmin:labadmin
+place ansible/hosts.yml ~/lab/inventory/hosts.yml 0644 labadmin:labadmin
+place ansible/requirements.yml ~/lab/requirements.yml 0644 labadmin:labadmin
+place ansible/requirements-control-node.txt ~/lab/requirements-control-node.txt 0644 labadmin:labadmin
+place ansible/ssh_config ~/.ssh/config 0600 labadmin:labadmin
+place ansible/lab-ansible.sh /etc/profile.d/lab-ansible.sh 0644 root:root
+place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
 # ---------------------------------------------------------------- Ansible control node
 chown -R "$LABUSER:$LABUSER" "$LABHOME/lab" "$LABHOME/.ssh"

@@ -28,7 +28,11 @@ check() {  # check <step> <command...>
 place() {  # place <staged file> <target> <mode> <owner:group>
     local target=$2
     case "$target" in "~/"*) target="$LABHOME/${target#\~/}" ;; esac
-    install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"
+    if install -D -m "$3" "$STAGE/$1" "$target" && chown "$4" "$target"; then
+        result PASS "file $target"
+    else
+        result FAIL "file $target"
+    fi
 }
 
 oob_resolver() {  # on | off
@@ -60,18 +64,19 @@ apt_install() {
 
 # ---------------------------------------------------------------- packages (OOB)
 oob_resolver on || echo "no OOB resolver found"
-check "packages: bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd" apt_install bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd
+# bind9-dnsutils, tcpdump, traceroute, bind9, bind9-utils, lldpd
+check "packages" apt_install bind9-dnsutils tcpdump traceroute bind9 bind9-utils lldpd
 oob_resolver off
 
 # ---------------------------------------------------------------- files
-check "file /etc/bind/named.conf.options" place bind/named.conf.options /etc/bind/named.conf.options 0644 root:bind
-check "file /etc/bind/named.conf.local" place bind/named.conf.local /etc/bind/named.conf.local 0644 root:bind
-check "file /var/lib/bind/db.corp.example" place bind/db.corp.example /var/lib/bind/db.corp.example 0644 root:bind
-check "file /var/lib/bind/db.10.in-addr.arpa" place bind/db.10.in-addr.arpa /var/lib/bind/db.10.in-addr.arpa 0644 root:bind
-check "file /var/lib/bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa" place bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
-check "file /var/lib/bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa" place bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
-check "file /var/lib/bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa" place bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
-check "file /etc/lldpd.d/lab.conf" place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
+place bind/named.conf.options /etc/bind/named.conf.options 0644 root:bind
+place bind/named.conf.local /etc/bind/named.conf.local 0644 root:bind
+place bind/db.corp.example /var/lib/bind/db.corp.example 0644 root:bind
+place bind/db.10.in-addr.arpa /var/lib/bind/db.10.in-addr.arpa 0644 root:bind
+place bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
+place bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
+place bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa /var/lib/bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa 0644 root:bind
+place lldpd/lab.conf /etc/lldpd.d/lab.conf 0644 root:root
 
 # ---------------------------------------------------------------- BIND9
 check "bind: named-checkconf -z" named-checkconf -z

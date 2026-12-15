@@ -73,6 +73,19 @@ def f_cmllabel(dst): _edit(dst / "cml/ccna-v2-ent60-golden.yaml", "label: Ethern
 def f_cmllink(dst): _edit(dst / "cml/ccna-v2-ent60-base.yaml", "    i2: i1\n", "    i2: i99\n")
 
 
+# Service-file faults (S2-2): the same edit in services/ and in both embedded copies, so only the
+# semantic checks of G41 (keys, ranges, real-tool syntax) can catch them.
+def _edit_svc(dst, svc_rel, node, fname, old, new):
+    for rel in (svc_rel, f"configs/golden/{node}/{fname}", f"configs/base/{node}/{fname}"):
+        _edit(dst / rel, old, new)
+def f_tackey(dst): _edit_svc(dst, "services/tacacs/TACACS1/tac_plus.conf", "TACACS1", "tac_plus.conf",
+                             "key = LabOnly-TacKey-2027", "key = LabOnly-WrongKey-2027")
+def f_dhcprange(dst): _edit_svc(dst, "services/dnsmasq/DHCP-EXT1/dnsmasq.conf", "DHCP-EXT1", "dnsmasq.conf",
+                                "10.10.70.100,10.10.70.200", "10.10.71.100,10.10.71.200")
+def f_zone(dst): _edit_svc(dst, "services/bind/DNS1/db.corp.example", "DNS1", "user-data",
+                          "mail IN A 10.10.50.25", "mail IN A 10.10.50")   # named rejects the address
+
+
 def _edit(path, old, new):
     text = path.read_text(encoding="utf-8")
     if old not in text:
@@ -83,6 +96,7 @@ def _edit(path, old, new):
 FILE_CASES = [
     ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
     ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
+    ("tackey", f_tackey, "G41"), ("dhcprange", f_dhcprange, "G41"), ("zone", f_zone, "G41"),
 ]
 
 CASES = [
