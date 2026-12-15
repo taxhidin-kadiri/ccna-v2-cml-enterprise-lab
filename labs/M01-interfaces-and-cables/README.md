@@ -26,7 +26,7 @@ SAMPLE output.
 | BR1-R2 | iol | branch1-router | golden | inventory (AAA) | kept |
 
 WAN-EMU1 is a CML WAN Emulator node: a transparent bridge between EDGE2 and BR1-R2 that adds delay,
-jitter and loss (golden: 30 ms delay, 5 ms jitter, 0 % loss).
+jitter and loss (golden: 30 ms delay, 5 ms jitter, 0 % loss, set by hand after import as in `docs/IMPORT-AND-BOOT.md` section 3 step 3, because the lab file leaves its configuration empty).
 
 ## Topology excerpt
 

@@ -2,6 +2,41 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S3-1 Domain 1 modules (M01-M07) — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 51/51, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F111-F114, R28).
+
+**Done**
+- Seven modules, status `ready`, each with generated `README.md` (leaf IDs, devices, topology excerpt, start state, numbered work-order tasks, success criteria), `verify.md` (commands and key expected lines, SAMPLE labels, the module_verify checks) and `solution.md` (exact commands in order, a one-line reason before each):
+  - M01 Interfaces and cables (1.1): EDGE2, BR1-R2, ACC1, WAN-EMU1; counters, 200 x 1400-byte pings, loss on WAN-EMU1 vs zero interface errors, shut/no shut, SAMPLE duplex/cable/speed faults, cable choice table.
+  - M02 Hypervisors, VMs, containers (1.2): HV1 bond/bridge/namespace VMs, kernels of container vs VM nodes, DCSW1 MAC table on Po10.
+  - M03 IPv4 addressing (1.3): start state with three interface faults on BR1-R1 and BR2-R1 (D-179), subnet table, tickets, solution.
+  - M04 IPv6 addressing (1.4): IPv6 removed from HQ VLAN 10 (CORE1/CORE2) and BR2 VLAN 10; rebuild global, link-local, EUI-64, OSPFv3, HSRP IPv6.
+  - M05 Wireless principles (1.5.a-d): WLANs removed from WLC1; rebuild CORP-WIFI/GUEST-WIFI, policy profiles and tag; RF/AP-mode concept tasks with SAMPLE data.
+  - M06 Client connectivity (1.6): Linux client checks on PC1, PC3, GUEST1, REMOTE1, ADMIN1, WCL1; split DNS; Windows/macOS equivalents.
+  - M07 DHCPv4 (1.7): pools, relays and the BR2-R1 DHCP client removed; rebuild with reasons.
+- `generator/modules.py` + templates `generator/templates/labs/modules/<ID>/` (D-180); new start-state feature `ipv4_addresses` (D-179); replay with single-value semantics (D-182).
+- 16 module checks with `sample` in `inventory/lab.yml` (D-183); gate G45 (D-181, D-182); self-test +7 faults (51 cases).
+- Coverage matrix rows 1.1-1.7 point at M01-M07; modules.csv M03 row; feature support F111-F114; risk R28; inventory 0.7.0; source `cml-wan-emulator`.
+
+**Decisions**: D-179 … D-184 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML yet: show-command formats in the samples, the DUPADDR log (F112), WAN-EMU1 loss change (F113, configuration file name still CONFIRM-IN-CML), host commands on the containers (F114), wireless (beta, best-effort check).
+- M05 depends on WLC1 and the APs joining (F60-F66); fallback: concept tasks with SAMPLE output.
+- Sandbox dry run of `module_verify.yml -e module=M03` runs end to end and reports FAIL "not reachable" (no devices), as designed.
+
+**Exact next steps**
+1. Owner: review and merge the S3-1 pull request.
+2. S3-2: modules M08-M13 (Domain 2).
+3. Owner: Stage 2 CML test (pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules.
+
+**How the owner tests this in CML** (after the golden lab passes)
+1. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M03`; expect `MODULE-START PASS`; on BR1-R1 `show logging | include DUPADDR` (SAMPLE in `labs/M03-ipv4-addressing/verify.md`).
+2. `ansible-playbook playbooks/module_verify.yml -e module=M03`: expect FAIL on the M03 checks; enter the `solution.md` blocks on BR1-R1 and BR2-R1; run module_verify again: expect PASS.
+3. Same for M07 (DHCP) and M04 (IPv6); then `module_start.yml -e module=golden` and `verify_golden.yml`.
+4. Send back the `~/lab/reports/module_*` files and every output line that differs from a SAMPLE block (module and section).
+
 ## S3-0 Shared tooling (lab states) — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 44 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 44/44, yamllint and ansible-lint (production) clean, two builds byte-identical. Stage 3 started before the Stage 2 CML test (owner's "go"): nothing here is proven in CML yet (R27).

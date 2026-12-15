@@ -17,7 +17,7 @@ SAMPLE output.
 {{ mod.devices_table(c) }}
 
 WAN-EMU1 is a CML WAN Emulator node: a transparent bridge between EDGE2 and BR1-R2 that adds delay,
-jitter and loss (golden: {{ c.node('WAN-EMU1').conditioning.delay_ms }} ms delay, {{ c.node('WAN-EMU1').conditioning.jitter_ms }} ms jitter, {{ c.node('WAN-EMU1').conditioning.loss_pct }} % loss).
+jitter and loss (golden: {{ c.node('WAN-EMU1').conditioning.delay_ms }} ms delay, {{ c.node('WAN-EMU1').conditioning.jitter_ms }} ms jitter, {{ c.node('WAN-EMU1').conditioning.loss_pct }} % loss, set by hand after import as in `docs/IMPORT-AND-BOOT.md` section 3 step 3, because the lab file leaves its configuration empty).
 
 ## Topology excerpt
 
