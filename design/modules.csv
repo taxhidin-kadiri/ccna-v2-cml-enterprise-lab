@@ -12,9 +12,9 @@ M10,"Edge ports for endpoints, APs, phones, hosts and appliances",S3-2,2.2.a 2.2
 M11,CDP and LLDP against the documentation,S3-2,2.3,CORE1 CORE2 ACC1 ACC2 ACC3 DCSW1 DNS1 BR1-SW1,CML hands-on,golden with six drifted interface descriptions (D-188),
 M12,L2/L3 troubleshooting toolkit,S3-2,2.4,EDGE1 CORE1 ACC2 PC3 WEB1 BR1-PC1 PUB-WEB,CML hands-on,golden,CML link packet capture
 M13,"Rapid PVST+ roots, roles, PortFast and guards",S3-2,2.5.a 2.5.b 2.5.c 2.5.d,CORE1 CORE2 ACC1 ACC2 ACC3 ROGUE1,CML hands-on,golden minus STP tuning and guards,default root = lowest MAC (record it); BPDU guard event is SAMPLE (ROGUE1 runs no STP)
-M14,Routing table and static routing,S3-3,3.1 3.2.a 3.2.b 3.2.c 3.2.d,BR2-R1 EDGE1 EDGE2 ISP1 ISP2 INET BR1-R1 BR1-R2,CML hands-on,golden minus static routes,
-M15,Single-area OSPFv2 and OSPFv3,S3-3,3.3.a 3.3.b 3.3.c 3.3.d,EDGE1 EDGE2 CORE1 CORE2 DCSW1 BR1-R1 BR1-R2,CML hands-on,golden minus OSPF,
-M16,HSRP and VRRP status,S3-3,3.4,CORE1 CORE2 BR1-R1 BR1-R2,CML hands-on,golden minus FHRP,
+M14,Routing table and static routing,S3-3,3.1 3.2.a 3.2.b 3.2.c 3.2.d,BR2-R1 EDGE1 EDGE2 ISP1 ISP2 INET BR1-R1 BR1-R2,CML hands-on,golden minus static routes,BR2-R1 SSH path cut in the start state: console work; floating-static test with shutdown (D-194)
+M15,Single-area OSPFv2 and OSPFv3,S3-3,3.3.a 3.3.b 3.3.c 3.3.d,EDGE1 EDGE2 CORE1 CORE2 DCSW1 BR1-R1 BR1-R2,CML hands-on,golden minus OSPF,only DCSW1 keeps its SSH path: console work on the six others (D-195)
+M16,HSRP and VRRP status,S3-3,3.4,CORE1 CORE2 BR1-R1 BR1-R2,CML hands-on,golden minus FHRP,failover with shutdown of CORE1 Vlan10 and BR1-R1 Ethernet0/1.10 (D-196)
 M17,"Device access: local users, AAA, SCP and SFTP",S3-4,4.1 4.2,TACACS1 RADIUS1 SFTP1 EDGE1 CORE1 BR1-R1 ADMIN1,CML hands-on,golden minus AAA and SCP,
 M18,NAT and PAT,S3-4,4.3,EDGE1 EDGE2 BR2-R1 SOHO1 WEB-DMZ REMOTE1,CML hands-on,golden minus NAT,
 M19,DNS records,S3-4,4.4,DNS1 DNS2 PUB-DNS PC1 ADMIN1,CML hands-on,golden with incomplete zones,

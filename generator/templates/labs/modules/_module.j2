@@ -97,10 +97,10 @@ SAMPLE (not captured from a device), the lines the check reads:
 {% endmacro %}
 
 {# Configuration lines from a golden block, each preceded by its reason (generator/modules.py WHY). #}
-{% macro explained(c, lines) %}
+{% macro explained(c, lines, dev=None) %}
 {% for ln in lines %}
 {% set pad = ln[:(ln | length) - (ln | trim | length)] %}
-{{ pad }}! {{ c.why(ln) }}
+{{ pad }}! {{ c.why(ln, dev) }}
 {{ ln }}
 {% endfor %}
 {% endmacro %}
@@ -114,7 +114,7 @@ On **{{ dev }}**, configuration:
 configure terminal
 {% for p in (patterns or [None]) %}
 {% for blk in c.delta(dev, p) %}
-{{ explained(c, blk) }}
+{{ explained(c, blk, dev) }}
 {% endfor %}
 {% endfor %}
 end

@@ -84,12 +84,37 @@ WHY = [
     (r"^ipv6 ospf network point-to-point$", "OSPFv3 point-to-point network: no DR/BDR election on a two-router link"),
     (r"^router ospf (\d+)$", "Enter OSPFv2 process {0}"),
     (r"^passive-interface (\S+)$", "Advertise the subnet of {0} but send no OSPF hellos to the hosts there"),
+    # S3-3 Domain 3 (OSPF, FHRP; static routes take their reason from the inventory, ModuleContext.why)
+    (r"^ipv6 router ospf (\d+)$", "Enter OSPFv3 process {0} (IPv6 unicast routing is already on)"),
+    (r"^router-id (\S+)$", "Router ID {0} (Loopback0): set by hand so it never changes with interface addresses (3.3.d)"),
+    (r"^default-information originate metric (\d+) metric-type 2$", "Advertise this router's static default into OSPF as an external type 2 route, metric {0} (only while a default route is in the routing table)"),
+    (r"^default-information originate$", "Advertise this router's static IPv6 default into OSPFv3 (only while it is in the routing table)"),
+    (r"^ip ospf priority 0$", "OSPFv2 priority 0: never DR or BDR on this broadcast segment (3.3.c)"),
+    (r"^ip ospf priority (\d+)$", "OSPFv2 priority {0}: the highest priority on the segment wins the DR election, the next one is BDR (3.3.c)"),
+    (r"^ipv6 ospf priority 0$", "OSPFv3 priority 0: never DR or BDR on this broadcast segment (3.3.c)"),
+    (r"^ipv6 ospf priority (\d+)$", "OSPFv3 priority {0}: the same DR/BDR order as OSPFv2 (3.3.c)"),
+    (r"^fhrp version vrrp v3$", "VRRP version 3 (IPv4 and IPv6 address families); must come before any vrrp group"),
+    (r"^vrrp (\d+) address-family ipv4$", "VRRPv3 group {0} for IPv4"),
+    (r"^vrrp (\d+) address-family ipv6$", "VRRPv3 group {0} for IPv6"),
+    (r"^address (\S+) primary$", "Virtual address {0}: the gateway the hosts use (the same on both routers)"),
+    (r"^priority (\d+)$", "VRRP priority {0} (default 100; the higher priority becomes master, preemption is on by default)"),
+    (r"^exit-vrrp$", "Leave the VRRP group"),
+    (r"^standby (\d+) ipv6 (\S+)$", "HSRP IPv6 group {0}: virtual link-local gateway {1} (hosts learn it from the router advertisements)"),
     (r"^standby version 2$", "HSRP version 2 (group numbers above 255, IPv6 groups)"),
     (r"^standby (\d+) ip (\S+)$", "HSRP group {0}: virtual gateway {1} the hosts use"),
     (r"^standby (\d+) priority (\d+)$", "HSRP priority {1} in group {0} (the higher priority becomes active)"),
     (r"^standby (\d+) preempt$", "HSRP group {0}: take the active role back after a recovery"),
     (r"^no shutdown$", "Enable the interface"),
 ]
+
+
+# Route kinds of the inventory (`static_routes[].kind`, blueprint 3.2.a-d) as reason prefixes (S3-3).
+ROUTE_KIND = {
+    "default": "Default route (3.2.a)",
+    "network": "Network route (3.2.b)",
+    "host": "Host route, /32 or /128 (3.2.c)",
+    "floating": "Floating static, AD {ad} above the dynamic route it backs up (3.2.d)",
+}
 
 
 def why(line):
@@ -162,8 +187,156 @@ class ModuleContext:
         rx = re.compile(pattern)
         return [ln for ln in lines if rx.match(ln)]
 
-    def why(self, line):
+    def why(self, line, dev=None):
+        """Reason of a configuration line; static routes of dev take their reason from the inventory (S3-3, D-192)."""
+        if dev:
+            r = self.route(dev, line)
+            if r is not None:
+                return f"{ROUTE_KIND[r['kind']].format(ad=r['ad'])}: {r['purpose']}"
         return why(line)
+
+    def routes(self, name):
+        """Static routes of a device as the golden template renders them: [{line, af, kind, ad, purpose, prefix, nh}]."""
+        out = []
+        for r in self.lab.node[name].get("static_routes", []):
+            net = ipaddress.ip_network(r["prefix"])
+            ad = r.get("distance")
+            tail = f" {ad}" if ad else ""
+            if net.version == 4:
+                line = f"ip route {net.network_address} {net.netmask} {r['next_hop']}{tail}"
+            else:
+                line = f"ipv6 route {net} {r['next_hop']}{tail}"
+            out.append({"line": line, "af": net.version, "kind": r["kind"], "ad": ad or 1, "purpose": r["purpose"],
+                        "prefix": str(net), "nh": str(r["next_hop"])})
+        return out
+
+    def lookup(self, name, dest):
+        """Forwarding decision of a device for dest from its connected and static routes only (S3-3, task tables):
+        longest prefix first, then the lowest administrative distance. {prefix, ad, via, kind, others}."""
+        addr = ipaddress.ip_address(dest)
+        cands = []
+        for i in self.lab.l3_interfaces(self.lab.node[name]):
+            ip = i.ipv4 if addr.version == 4 else i.ipv6
+            if ip is not None and addr in ip.network:
+                cands.append({"prefix": str(ip.network), "ad": 0, "via": f"directly connected, {i.name}", "kind": "connected"})
+        for r in self.routes(name):
+            net = ipaddress.ip_network(r["prefix"])
+            if net.version == addr.version and addr in net:
+                via = f"via {r['nh']}" if r["nh"][0].isdigit() or ":" in r["nh"] else f"directly connected, {r['nh']}"
+                cands.append({"prefix": r["prefix"], "ad": r["ad"], "via": via, "kind": r["kind"]})
+        if not cands:
+            raise KeyError(f"{name}: no connected or static route for {dest}")
+        cands.sort(key=lambda x: (-ipaddress.ip_network(x["prefix"]).prefixlen, x["ad"]))
+        best = dict(cands[0])
+        best["others"] = [f"{x['prefix']} [{x['ad']}]" for x in cands[1:]]
+        return best
+
+    def addr(self, name, af=4):
+        """First static non-OOB address of a node (IPv4 or IPv6), without the prefix length."""
+        for i in self.l3(name):
+            ip = i.ipv4 if af == 4 else i.ipv6
+            if ip is not None and i.kind not in ("oob",):
+                return str(ip.ip)
+        raise KeyError(f"{name}: no IPv{af} address")
+
+    def ospf_segments(self, names=None):
+        """OSPF segments that form adjacencies (golden.ospf_segments), for module tables (S3-3):
+        [{sid, net4, net6, type, roles (or None), members: [{node, ifname, ip4, prio, role}]}]."""
+        out = []
+        for sid, members in golden.ospf_segments(self.lab).items():
+            if names and not any(m.node in names for m in members):
+                continue
+            s = self.lab.subnet[sid]
+            roles = golden.dr_roles(members) if s.ospf == "broadcast" else None
+            rows = []
+            for m in members:
+                prio = int(m.ospf.get("priority", 1)) if s.ospf == "broadcast" else None
+                role = roles[m.node] if roles else ("-" if s.ospf != "broadcast" else "election (equal priorities)")
+                rows.append({"node": m.node, "ifname": m.name, "ip4": str(m.ipv4.ip) if m.ipv4 is not None else "",
+                             "prio": prio, "role": role, "v6": m.ipv6 is not None})
+            out.append({"sid": sid, "net4": str(s.net4) if s.net4 else "", "net6": str(s.net6) if s.net6 else "",
+                        "type": s.ospf, "roles": roles, "members": rows})
+        return out
+
+    def neighbors(self, name, af=4):
+        """Expected OSPF neighbour rows of a router in golden (same rules as golden.add_ospf):
+        [{rid, prio, state, addr, ifname, node}] (addr = the neighbour's interface address, IPv4 only)."""
+        out = []
+        for seg in self.ospf_segments([name]):
+            me = next(m for m in seg["members"] if m["node"] == name)
+            for nb in seg["members"]:
+                if nb is me or (af == 6 and not (nb["v6"] and me["v6"])):
+                    continue
+                if seg["type"] == "point-to-point":
+                    state = "FULL/  -"
+                elif seg["roles"]:
+                    if nb["role"] in ("DR", "BDR"):
+                        state = f"FULL/{nb['role']}"
+                    elif me["role"] in ("DR", "BDR"):
+                        state = "FULL/DROTHER"
+                    else:
+                        state = "2WAY/DROTHER"
+                else:
+                    state = "FULL/DR"
+                out.append({"rid": self.rid(nb["node"]), "prio": nb["prio"] or 0, "state": state, "addr": nb["ip4"],
+                            "ifname": me["ifname"], "node": nb["node"]})
+        return out
+
+    def ospf_ifs(self, name, af=4):
+        """Interfaces of the golden configuration with `ip ospf <pid> area` (af 6: `ipv6 ospf <pid> area`)."""
+        key = " ip ospf " if af == 4 else " ipv6 ospf "
+        out, cur = [], None
+        for line in self.golden(name).splitlines():
+            if line.startswith("interface "):
+                cur = line.split(" ", 1)[1]
+            elif not line.startswith(" "):
+                cur = None
+            elif cur and line.startswith(key) and " area " in line and cur not in out:
+                out.append(cur)
+        return out
+
+    def fhrp(self, names=None):
+        """FHRP groups of the golden lab, one row per router, interface and address family (S3-3, M16):
+        [{node, ifname, proto, group, af, vip, prio, preempt, role, peer, vmac, real}]. The role follows the rule of
+        golden.add_fhrp: the highest priority, then the highest interface address, is active/master."""
+        groups = {}
+        for i in self.lab.all_l3():
+            if i.fhrp:
+                groups.setdefault((str(i.ipv4.network), i.fhrp["protocol"]), []).append(i)
+        out = []
+        for (_, proto), members in groups.items():
+            top = max(members, key=lambda m: (int(m.fhrp["priority"]), int(m.ipv4.ip)))
+            for m in members:
+                if names and m.node not in names:
+                    continue
+                f = m.fhrp
+                peer = next((x.node for x in members if x is not m), "")
+                fams = [("IPv4", f["group"], f["vip"])]
+                if f.get("ipv6_vip"):
+                    fams.append(("IPv6", f.get("ipv6_group", f["group"]), f["ipv6_vip"]))
+                for af, grp, vip in fams:
+                    if proto == "hsrp":
+                        role = "Active" if m is top else "Standby"
+                        vmac = f"0000.0c9f.f{grp:03x}" if af == "IPv4" else f"0005.73a0.0{grp:03x}"
+                        preempt = bool(f.get("preempt"))
+                    else:
+                        role = "Master" if m is top else "Backup"
+                        vmac = f"0000.5e00.01{grp:02x}" if af == "IPv4" else f"0000.5e00.02{grp:02x}"
+                        preempt = True
+                    out.append({"node": m.node, "ifname": m.name, "proto": proto, "group": grp, "af": af, "vip": vip,
+                                "prio": int(f["priority"]), "preempt": preempt, "role": role, "peer": peer,
+                                "vmac": vmac, "real": str(m.ipv4.ip)})
+        out.sort(key=lambda r: (r["node"], [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", r["ifname"])], r["af"]))
+        return out
+
+    def rid(self, name):
+        return self.lab.node[name]["ospf"]["router_id"]
+
+    def route(self, name, line):
+        for r in self.routes(name):
+            if r["line"] == line.strip():
+                return r
+        return None
 
     def delta(self, name, pattern=None):
         """Golden lines the start state lacks (S3-2, D-185): [[header, missing child lines ...], ...] in golden order,

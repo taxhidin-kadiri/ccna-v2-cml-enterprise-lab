@@ -1,0 +1,85 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set rdev = ['EDGE1', 'EDGE2', 'BR2-R1', 'BR1-R1', 'BR1-R2'] %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Read only: CORE1 (an OSPF router that learns the default from EDGE1 and EDGE2), the provider routers ISP1, ISP2 and INET
+(they stay golden in every module) and the hosts DNS1 ({{ c.addr('DNS1') }}) and PUB-WEB ({{ c.addr('PUB-WEB') }}) as
+ping targets.
+
+## Topology excerpt
+
+{{ mod.topology(c, ['BR2-R1', 'EDGE2', 'EDGE1', 'BR1-R1', 'BR1-R2']) }}
+
+Branch-2 runs no routing protocol (D-111): BR2-R1 reaches the company only through static routes over the private WAN
+to EDGE2 ({{ c.pfx4('BR2-R1', 'Ethernet0/0') }}), and the Internet through ISP2 on Ethernet0/1 (DHCP client, PAT).
+HQ and Branch-1 run OSPF (module M15); EDGE1 and EDGE2 originate a default into OSPF from their static defaults, and
+reach Branch-2 and the SOHO site with static routes, because the lab redistributes nothing.
+
+### Static routes of the plan (`inventory/lab.yml`)
+
+| Device | Route (golden configuration) | Kind | AD | Purpose |
+| --- | --- | --- | --- | --- |
+{% for d in rdev %}
+{% for r in c.routes(d) %}
+| {{ d }} | `{{ r.line }}` | {{ r.kind }} | {{ r.ad }} | {{ r.purpose }} |
+{% endfor %}
+{% endfor %}
+
+## Start state
+
+- EDGE1, EDGE2, BR2-R1, BR1-R1 and BR1-R2 have no `ip route` and no `ipv6 route` line (feature `static_routes`); OSPF,
+  NAT and the DHCP client stay as they are.
+- EDGE1 and EDGE2 lose their static defaults, so `default-information originate` (without `always`) stops advertising
+  0.0.0.0/0 and ::/0 into OSPF: CORE1, CORE2, DCSW1 and Branch-1 have no gateway of last resort, and HQ and Branch-1
+  users have no Internet.
+- HQ has no route to Branch-2 ({{ c.pfx4('BR2-R1', 'Ethernet0/2.10') }} and the other Branch-2 VLANs) or to the SOHO
+  site, and EDGE2 has nothing to send to Tunnel0.
+- BR2-R1 keeps its connected routes and the default its DHCP client installs from ISP2 (AD 254): Branch-2 users still
+  reach the Internet through PAT, but no company network. The SSH path from ANSIBLE1 to BR2-R1 is cut: work on the
+  BR2-R1 console. EDGE1, EDGE2, BR1-R1 and BR1-R2 stay reachable over OSPF.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Read the routing table.** On BR1-R1 read `show ip route` in the start state: for one connected, one local and one
+   OSPF entry name the protocol code, prefix and mask, administrative distance, metric, next hop and outgoing
+   interface, and state the gateway of last resort. On CORE1 explain why 0.0.0.0/0 is missing although EDGE1 still
+   runs `default-information originate`.
+2. **Predict forwarding decisions.** With the static-route table above (golden), write down for BR2-R1 and EDGE1 the
+   route each destination of the table in `solution.md` task 2 uses: longest prefix match first, then the lowest
+   administrative distance, then the lowest metric. Check two of them with `show ip route <address>` once the routes
+   are back.
+3. **Restore the default routes.** Give EDGE1 and EDGE2 their IPv4 and IPv6 defaults toward the providers and BR2-R1
+   its IPv4 default toward ISP2 and its IPv6 default toward EDGE2. Confirm that CORE1 learns 0.0.0.0/0 again as an
+   external OSPF route and say which edge router it prefers and why.
+4. **Restore the network and host routes.** Route Branch-2 and the SOHO site from EDGE1 through EDGE2, from EDGE2 to
+   BR2-R1 and into Tunnel0, and the company prefixes (IPv4 10.0.0.0/8, the IPv6 /48s and the loopback /64) from BR2-R1
+   to EDGE2. Explain why the loopbacks of BR2-R1 and SOHO1 need host routes and why a route to Tunnel0 needs no next
+   hop.
+5. **Add the floating statics.** Give BR2-R1 a backup default through EDGE2 with AD 200, and BR1-R1 and BR1-R2 IPv4 and
+   IPv6 defaults with AD 250 toward their WAN neighbours. Show that a floating route stays out of the routing table
+   while the better route exists; then on BR2-R1 shut Ethernet0/1, watch the backup default take over, test the
+   Internet from Branch-2 through EDGE2, and bring Ethernet0/1 back.
+6. **Verify end to end.** From BR2-R1 ping DNS1 and EDGE1 Loopback0 with source Loopback0; from CORE1 trace the path to
+   the Branch-2 gateway and name the route each hop used.
+
+## Success criteria
+
+- EDGE1, EDGE2, BR2-R1, BR1-R1 and BR1-R2 have the static routes of the table above; `show ip route static` and
+  `show ipv6 route static` list every one that is not floating.
+- CORE1 has `O*E2 0.0.0.0/0` via EDGE1 ({{ c.ip4('EDGE1', 'Ethernet0/1') }}); BR1-R1 uses the OSPF default, not its
+  floating static.
+- With BR2-R1 Ethernet0/1 shut, BR2-R1 uses `S* 0.0.0.0/0 [200/0] via {{ c.ip4('EDGE2', 'Ethernet0/3') }}`; after
+  `no shutdown` the default via ISP2 is back.
+- BR2-R1 pings DNS1 and {{ c.ip4('EDGE1', 'Loopback0') }} from Loopback0; the CORE1 traceroute reaches
+  {{ c.ip4('BR2-R1', 'Ethernet0/2.10') }} through EDGE1 and EDGE2.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

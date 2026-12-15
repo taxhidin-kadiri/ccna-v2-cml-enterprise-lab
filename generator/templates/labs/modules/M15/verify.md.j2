@@ -1,0 +1,172 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% macro nbr4(dev) %}
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+{% for n in c.neighbors(dev) %}
+{{ '%-15s %3d   %-15s 00:00:35    %-15s %s' | format(n.rid, n.prio, n.state, n.addr, n.ifname) }}
+{% endfor %}
+{% endmacro %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Start state (task 1)
+
+On **BR1-R1** (console):
+
+```console
+BR1-R1# show ip protocols
+BR1-R1# show ip route 0.0.0.0
+```
+
+`show ip protocols` prints nothing: no routing process runs. In `show ip route 0.0.0.0` the floating static is in use.
+
+SAMPLE (not captured from a device), start state, key lines of `show ip route 0.0.0.0`:
+
+```text
+Routing entry for 0.0.0.0/0, supernet
+  Known via "static", distance 250, metric 0, candidate default path
+  * {{ c.ip4('EDGE1', 'Ethernet0/2') }}
+```
+
+## 2. OSPFv2 neighbours and router IDs (tasks 3 and 5)
+
+On **CORE1**:
+
+```console
+CORE1# show ip ospf neighbor
+CORE1# show ip ospf
+```
+
+SAMPLE (not captured from a device), after the fix, `show ip ospf neighbor`:
+
+```text
+{{ nbr4('CORE1') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show ip ospf`:
+
+```text
+ Routing Process "ospf 1" with ID {{ c.rid('CORE1') }}
+ Number of areas in this router is 1. 1 normal 0 stub 0 nssa
+    Area BACKBONE(0)
+```
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip ospf neighbor
+EDGE1# show ip ospf
+EDGE1# show ip ospf interface brief
+```
+
+SAMPLE (not captured from a device), `show ip ospf neighbor` (EDGE2 stays 2WAY: two DROTHERs do not become FULL):
+
+```text
+{{ nbr4('EDGE1') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show ip ospf` (EDGE1 originates an external default):
+
+```text
+ Routing Process "ospf 1" with ID {{ c.rid('EDGE1') }}
+ It is an autonomous system boundary router
+```
+
+The DMZ interface is passive and alone on its segment, so EDGE1 is its DR.
+
+SAMPLE (not captured from a device), key lines of `show ip ospf interface brief`:
+
+```text
+Interface    PID   Area            IP Address/Mask    Cost  State Nbrs F/C
+Lo0          1     0               {{ '%-18s' | format(c.pfx4('EDGE1', 'Loopback0')) }} 1     LOOP  0/0
+Et0/1        1     0               {{ '%-18s' | format(c.pfx4('EDGE1', 'Ethernet0/1')) }} 10    DROTH 2/3
+Et0/2        1     0               {{ '%-18s' | format(c.pfx4('EDGE1', 'Ethernet0/2')) }} 10    P2P   1/1
+Et0/3        1     0               {{ '%-18s' | format(c.pfx4('EDGE1', 'Ethernet0/3')) }} 10    DR    0/0
+```
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show ip ospf neighbor
+```
+
+SAMPLE (not captured from a device): the DR on VLAN 99 depends on which router came up first (record yours):
+
+```text
+{{ nbr4('BR1-R1') }}
+```
+
+## 3. DR/BDR on VLAN 900 (task 5)
+
+On **CORE2**:
+
+```console
+CORE2# show ip ospf interface Vlan900
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+  Process ID 1, Router ID {{ c.rid('CORE2') }}, Network Type BROADCAST, Cost: 10
+  Transmit Delay is 1 sec, State BDR, Priority 200
+  Designated Router (ID) {{ c.rid('CORE1') }}, Interface address {{ c.ip4('CORE1', 'Vlan900') }}
+  Backup Designated router (ID) {{ c.rid('CORE2') }}, Interface address {{ c.ip4('CORE2', 'Vlan900') }}
+```
+
+## 4. OSPFv3 (task 4)
+
+On **DCSW1**:
+
+```console
+DCSW1# show ipv6 ospf neighbor
+DCSW1# show ipv6 ospf interface brief
+```
+
+Neighbours by router ID and interface ID; both port-channels point-to-point.
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Neighbor ID     Pri   State           Dead Time   Interface ID    Interface
+{% for n in c.neighbors('DCSW1', 6) %}
+{{ '%-15s %3d   %-15s 00:00:35    %-15s %s' | format(n.rid, n.prio, n.state, 13 + loop.index0, n.ifname) }}
+{% endfor %}
+Interface    PID   Area            Intf ID    Cost  State Nbrs F/C
+Po1          1     0               13         10    P2P   1/1
+Po2          1     0               14         10    P2P   1/1
+```
+
+On **EDGE1**:
+
+```console
+EDGE1# show ipv6 ospf
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+ OSPFv3 1 address-family ipv6
+ Router ID {{ c.rid('EDGE1') }}
+ It is an autonomous system boundary router
+```
+
+## 5. Routes (task 6)
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show ip route 0.0.0.0
+BR1-R1# show ip route ospf
+BR1-R1# ping {{ c.addr('DNS1') }} source Loopback0
+BR1-R1# ping {{ c.addr('DNS1', 6) }} source Loopback0
+```
+
+SAMPLE (not captured from a device), key lines: the OSPF default replaces the floating static:
+
+```text
+Routing entry for 0.0.0.0/0, supernet
+  Known via "ospf 1", distance 110, metric 10, candidate default path
+  Tag 1, type extern 2, forward metric 10
+O*E2  0.0.0.0/0 [110/10] via {{ c.ip4('EDGE1', 'Ethernet0/2') }}, 00:02:10, Ethernet0/0
+Success rate is 100 percent (5/5), round-trip min/avg/max = 2/2/4 ms
+```
+
+{{ mod.automated(c) }}
