@@ -1,0 +1,11 @@
+# Pinned Python dependencies (spec §8). Python 3.13 (see DECISIONS.md D-004).
+# Versions installed and verified in the S0-1 cloud sandbox on 2026-12-13.
+Jinja2==3.1.6
+PyYAML==6.0.4
+yamllint==1.38.0
+ansible-core==2.22.1
+ansible-lint==26.11.1
+# Full Ansible package: bundles cisco.ios 11.7.1, ansible.netcommon 8.8.0 and
+# ansible.utils 6.1.1. Used because Ansible Galaxy is unreachable from the
+# cloud sandbox (DECISIONS.md D-005).
+ansible==15.1.0

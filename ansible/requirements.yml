@@ -1,0 +1,11 @@
+---
+# Pinned Ansible collections. These are the exact versions bundled in the
+# `ansible==15.1.0` package (requirements.txt), so a Galaxy install and the
+# bundled install resolve to the same code.
+collections:
+  - name: cisco.ios
+    version: 11.7.1
+  - name: ansible.netcommon
+    version: 8.8.0
+  - name: ansible.utils
+    version: 6.1.1
