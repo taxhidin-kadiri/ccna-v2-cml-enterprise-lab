@@ -530,7 +530,7 @@ def _lab_files(lab, env, root):
             if name in m["strip"]:
                 node = lab.node[name]
                 text = start_text(lab, env, node, m["strip"][name], m["id"])
-                if text == goldens[name].replace("replace-safe golden", f"{m['id']} start state"):
+                if tree(text) == tree(goldens[name]):   # comments aside, identical to golden
                     raise StateError(f"{m['id']} {name}: stripping {[f for f, _ in m['strip'][name]]} changes nothing")
                 base = f"labs/{m['dir']}/start-state/{name}"
                 files[base + ".cfg"] = text

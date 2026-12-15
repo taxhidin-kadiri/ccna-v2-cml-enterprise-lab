@@ -38,3 +38,5 @@ v1.1-material/
 # verify_golden run reports (lab output, send back instead of committing)
 ansible/reports/
 verify_golden-*.txt
+# module_start lab-state record (lab output)
+ansible/state/

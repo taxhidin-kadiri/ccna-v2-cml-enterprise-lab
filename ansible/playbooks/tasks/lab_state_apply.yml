@@ -38,7 +38,7 @@
 - name: Copy the state files from SFTP1 with SCP
   cisco.ios.ios_command:
     commands:
-      - command: "copy scp://{{ lab_states_sftp.user }}:{{ lab_states_sftp.password }}@{{ lab_states_sftp.host }}/{{ lab_states_sftp.dir }}/{{ item.path }} {{ lab_fs }}{{ item.name }}"
+      - command: "copy {{ lab_src }}/{{ item.path }} {{ lab_fs }}{{ item.name }}"
         prompt:
           - 'remote host \['
           - 'Source username \['
@@ -53,6 +53,8 @@
           - ""
           - "{{ lab_states_sftp.password }}"
           - ""
+  vars:
+    lab_src: "scp://{{ lab_states_sftp.user }}:{{ lab_states_sftp.password }}@{{ lab_states_sftp.host }}/{{ lab_states_sftp.dir }}"
   loop: "{{ lab_copy_list }}"
   loop_control:
     label: "{{ lab_states_sftp.host }}:{{ lab_states_sftp.dir }}/{{ item.path }} -> {{ lab_fs }}{{ item.name }}"

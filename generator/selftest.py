@@ -65,6 +65,13 @@ def m_ext(d): d["platforms"]["iol-l2"]["interface_label"]["extension_sources"] =
 def m_kali(d): node(d, "ROGUE1")["platform"] = "kali"   # platform missing from REF-EXPORT
 
 
+# Lab-state registry faults (S3-0): a provider device in a start state, an unknown feature, a no-op strip.
+def _mod(d, mid): return next(m for m in d["modules"] if m["id"] == mid)
+def m_stprovider(d): _mod(d, "M14")["strip"]["ISP1"] = ["static_routes"]   # ISP1 cannot reach SFTP1
+def m_stfeature(d): _mod(d, "M15")["strip"]["EDGE1"] = ["ospf", "eigrp"]
+def m_stnoop(d): _mod(d, "M16")["strip"]["SOHO1"] = ["fhrp"]   # SOHO1 has no FHRP group: nothing to remove
+
+
 # Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
 def f_leftover(dst): _edit(dst / "configs/golden/EDGE1.cfg", "hostname EDGE1", "hostname EDGE1\n{{ hostname }}")
 def f_noend(dst): _edit(dst / "configs/golden/CORE1.cfg", "\nend\n", "\n")
@@ -91,6 +98,9 @@ def f_zone(dst): _edit_svc(dst, "services/bind/DNS1/db.corp.example", "DNS1", "u
 def f_ospfre(dst): _edit(dst / "generator/golden.py", 'state, label = r"FULL/\\s*-"', 'state, label = r"FULL/DR"')
 def f_nocover(dst): _edit(dst / "generator/golden.py", "    add_nat(lab, book, ctx)\n", "    pass\n")
 def f_docif(dst): _edit(dst / "docs/IMPORT-AND-BOOT.md", "CORE1# show ip ospf interface Vlan900", "CORE1# show ip ospf interface Vlan901")
+# Lab-state file faults (S3-0): a paste file that no longer matches, a hand-edited replace-safe golden file.
+def f_stpaste(dst): _edit(dst / "labs/M15-ospfv2-ospfv3/start-state/CORE1.paste.txt", "no router ospf 1\n", "")
+def f_stgolden(dst): _edit(dst / "labs/golden/EDGE1.cfg", "hostname EDGE1", "hostname EDGE1\nip domain lookup")
 def f_docsample(dst): _edit(dst / "docs/IMPORT-AND-BOOT.md", "\nSAMPLE:\n", "\nOutput:\n")
 
 
@@ -105,6 +115,7 @@ FILE_CASES = [
     ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
     ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
     ("tackey", f_tackey, "G41"), ("dhcprange", f_dhcprange, "G41"), ("zone", f_zone, "G41"),
+    ("stpaste", f_stpaste, "G44"), ("stgolden", f_stgolden, "G44"),
     ("ospfre", f_ospfre, "G43"), ("nocover", f_nocover, "G43"), ("docif", f_docif, "G42"), ("docsample", f_docsample, "G42"),
 ]
 
@@ -117,6 +128,7 @@ CASES = [
     ("ramworst", m_ramworst, "G10"), ("nodes", m_nodes, "G04"), ("licence", m_licence, "G05"),
     ("schema", m_schema, "G01"), ("nodedef", m_nodedef, "G02"), ("label", m_label, "G09"),
     ("ext", m_ext, "G09"), ("kali", m_kali, "G02"),
+    ("stprov", m_stprovider, "G44"), ("stfeat", m_stfeature, "G44"), ("stnoop", m_stnoop, "G44"),
 ]
 
 

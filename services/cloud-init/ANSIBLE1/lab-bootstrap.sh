@@ -105,7 +105,8 @@ chown -R "$LABUSER:$LABUSER" "$LABHOME/lab" "$LABHOME/.ssh"
 check "ansible: inventory parses" su - "$LABUSER" -c "cd lab && /opt/ansible-venv/bin/ansible-inventory --list >/dev/null"
 check "ansible: cisco.ios collection present" su - "$LABUSER" -c "/opt/ansible-venv/bin/ansible-doc -t module cisco.ios.ios_command >/dev/null"
 check "ansible: verify_golden.yml syntax-check" su - "$LABUSER" -c "cd lab && /opt/ansible-venv/bin/ansible-playbook --syntax-check playbooks/verify_golden.yml >/dev/null"
-check "ansible: module_start.yml and module_verify.yml syntax-check" su - "$LABUSER" -c "cd lab && /opt/ansible-venv/bin/ansible-playbook --syntax-check playbooks/module_start.yml playbooks/module_verify.yml >/dev/null"
+check "ansible: module_start.yml syntax-check" su - "$LABUSER" -c "cd lab && /opt/ansible-venv/bin/ansible-playbook --syntax-check playbooks/module_start.yml >/dev/null"
+check "ansible: module_verify.yml syntax-check" su - "$LABUSER" -c "cd lab && /opt/ansible-venv/bin/ansible-playbook --syntax-check playbooks/module_verify.yml >/dev/null"
 
 # ---------------------------------------------------------------- lldpd
 systemctl enable lldpd

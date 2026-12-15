@@ -96,7 +96,7 @@ class Checker:
                     if node["platform"] == "ubuntu":
                         ud = yaml.safe_load(self.node_file(node["name"], "user-data", state) or "") or {}
                         stage = self.lab.data["services"]["ubuntu"]["stage_dir"]
-                        wf = {w["path"]: (base64.b64decode(w["content"]).decode("utf-8") if w.get("encoding") == "b64"
+                        wf = {w["path"]: (base64.b64decode(w["content"]).decode("utf-8", errors="replace") if w.get("encoding") == "b64"
                                           else w["content"]) for w in ud.get("write_files", [])}
                         got = wf.get(f"{stage}/{f['dir']}/{f['name']}")
                         ok = got is not None and got.rstrip("\n") == text.rstrip("\n")
