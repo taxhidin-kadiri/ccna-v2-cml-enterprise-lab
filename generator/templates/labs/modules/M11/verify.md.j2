@@ -1,0 +1,114 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'verification') }}
+
+## 1. CDP evidence (task 1)
+
+On **ACC1**:
+
+```console
+ACC1# show cdp neighbors
+ACC1# show interfaces description
+```
+
+CDP names the neighbour by hostname and domain; IOL reports the platform `Linux Uni`. The description of `Et0/0` says
+CORE2 while CDP sees CORE1 on `Eth 0/0`.
+
+SAMPLE (not captured from a device), start state, key lines:
+
+```text
+Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID
+CORE1.corp.example
+                 Eth 0/0           143             R S I  Linux Uni Eth 1/0
+CORE2.corp.example
+                 Eth 0/1           151             R S I  Linux Uni Eth 1/0
+Interface                      Status         Protocol Description
+Et0/0                          up             up       Uplink to CORE2
+Et0/1                          up             up       Uplink to CORE1
+```
+
+On **CORE2**:
+
+```console
+CORE2# show cdp neighbors detail
+```
+
+SAMPLE (not captured from a device), key lines for the downlink in question:
+
+```text
+Device ID: ACC3.corp.example
+  IP address: 10.10.99.13
+Platform: Linux Unix,  Capabilities: Router Switch IGMP
+Interface: Ethernet1/2,  Port ID (outgoing port): Ethernet0/1
+Native VLAN: 999
+```
+
+## 2. LLDP evidence (task 2)
+
+On **DCSW1**:
+
+```console
+DCSW1# show lldp neighbors
+```
+
+SAMPLE (not captured from a device), key lines (lldpd sends the interface name as port ID, F83):
+
+```text
+Device ID           Local Intf     Hold-time  Capability      Port ID
+DNS1                Et1/2          120        S               ens2
+DNS2                Et1/3          120        S               ens2
+SFTP1               Et3/1          120        S               ens2
+ANSIBLE1            Et3/2          120        S               ens2
+```
+
+From the server side (DNS1 is a Linux host, the port names are DCSW1's):
+
+```console
+labadmin@DNS1:~$ lldpcli show neighbors
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Interface:    ens2, via: LLDP, RID: 1, Time: 0 day, 00:05:12
+    SysName:      DCSW1.corp.example
+    PortID:       ifname Et1/2
+    PortDescr:    DNS2
+```
+
+The port description DCSW1 sends is its own (drifted) interface description: LLDP carries the documentation error to
+the server, while the port ID proves the real cabling.
+
+## 3. After the corrections (tasks 4 and 6)
+
+On **BR1-SW1**:
+
+```console
+BR1-SW1# show cdp neighbors
+BR1-SW1# show interfaces description
+```
+
+SAMPLE (not captured from a device), key lines after the fix:
+
+```text
+BR1-R1.corp.example
+                 Eth 0/0           160              R B   Linux Uni Eth 0/1
+BR1-R2.corp.example
+                 Eth 0/1           155              R B   Linux Uni Eth 0/1
+Et0/0                          up             up       Trunk to BR1-R1
+Et0/1                          up             up       Trunk to BR1-R2
+```
+
+On **DCSW1**:
+
+```console
+DCSW1# show interfaces description
+```
+
+SAMPLE (not captured from a device), key lines after the fix:
+
+```text
+Et1/2                          up             up       DNS1
+Et1/3                          up             up       DNS2
+```
+
+{{ mod.automated(c) }}

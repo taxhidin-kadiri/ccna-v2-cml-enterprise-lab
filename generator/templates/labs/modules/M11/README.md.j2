@@ -1,0 +1,50 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Neighbours that speak a discovery protocol: every Cisco device (CDP on by default, LLDP enabled with `lldp run`) and the
+Ubuntu servers DNS1, DNS2, SFTP1, ANSIBLE1 and HV1 (lldpd on their lab NICs, F83). The Alpine, Desktop and Tiny Core
+endpoints send neither (F98).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['ACC1', 'CORE2', 'BR1-SW1']) }}
+
+The documentation of record is `design/cabling.csv` (every link with both interfaces) and `design/LLD.md`; the
+interface descriptions on the devices are the documentation an engineer reads in the field.
+
+## Start state
+
+The cabling and `design/cabling.csv` are right. Six interface descriptions on four devices were edited by hand and now
+name the wrong neighbour (feature `descriptions`, D-188). Nothing else changed: every link, trunk and protocol works.
+Which descriptions are wrong is for you to find; `solution.md` lists them.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Collect CDP evidence.** On CORE1, CORE2, ACC1, ACC2, ACC3, DCSW1 and BR1-SW1 list the CDP neighbours: device ID,
+   local interface, platform and port ID. Build a table local device and interface to neighbour and interface.
+2. **Collect LLDP evidence.** On DCSW1 list the LLDP neighbours (the Ubuntu servers answer only with LLDP). On DNS1 read
+   the LLDP neighbour of `ens2` from the server side.
+3. **Compare.** Put the evidence next to `show interfaces description` of each device and next to `design/cabling.csv`.
+   List each mismatch with the evidence line that proves it.
+4. **Correct the documentation.** Fix the wrong descriptions on the devices so that each names its real neighbour, in the
+   wording of the plan (`Uplink to`, `Downlink to`, `Trunk to`, server name).
+5. **CDP or LLDP.** Write when to use which (vendor support, standard, timers, what each advertises: VLAN, voice VLAN,
+   management address, capabilities) and which edge ports should not send them (security).
+6. **Verify.** The descriptions on ACC1, CORE2, DCSW1 and BR1-SW1 match CDP/LLDP and `design/cabling.csv`.
+
+## Success criteria
+
+- A mismatch table with six rows, each with its CDP or LLDP evidence line.
+- `show interfaces description` on ACC1, CORE2, DCSW1 and BR1-SW1 names the neighbour that CDP or LLDP reports on every
+  corrected port.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.
