@@ -2297,7 +2297,6 @@ MODULE_COMMANDS = [
     # S3-5 Domain 5 modules (D-205)
     (r"^show snmp( user| group| community)?$", r"^snmp-server "),
     (r"^send log [0-7] .+$", r"^logging host "),
-    (r"^show version \| include \S+$", None),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",

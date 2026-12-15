@@ -26,7 +26,7 @@ documented IOS XE or Linux format and are Expected until the CML test (`design/f
 | NMS1 | SNMP manager (Net-Tools container) | 10.10.99.161 | `snmpget`, `snmpwalk` (defaults in `/root/.snmp/snmp.conf`: SNMPv3 user nmsadmin, authPriv), `tshark` |
 | SYSLOG1 | syslog server (Syslog NG container) | 10.10.50.51 | files under `/var/log/lab/`, `tail`, `grep` |
 | ANSIBLE1 | a host that is not an SNMP manager | 10.10.50.30 | `snmpget` |
-| CORE2 | golden HQ core, the reference: it still polls and logs | 10.0.0.4 (Loopback0) | - |
+| CORE2 | golden HQ core, the reference: it still answers polls and sends syslog | 10.0.0.4 (Loopback0) | - |
 
 ## Topology excerpt
 

@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 3, S3-5)
+- Practice modules M23-M24 (Domain 5) under `labs/`: management approaches (device CLI, controller WLC1, standalone AP2, cloud as concept, Ansible, infrastructure as code) with Ansible inventory, ad-hoc commands, backups, check mode, idempotency and rollback; SNMP (v2c and v3 polls from NMS1, ACL 20, a config trap read with tshark) and syslog (message parts, severities, facilities, PRI, trap levels).
+- `ansible/playbooks/collect_show.yml`: show output and configuration backups per run on ANSIBLE1 (D-207); G45 checks of ad-hoc Ansible lines (D-206); Domain 5 module and host commands and WHY reasons (D-205); 11 module checks; four self-test faults (65 cases).
+
+### Changed (Stage 3, S3-5)
+- NMS1 `snmp.conf` comment uses numeric OIDs (D-209); inventory 0.11.0 (M23-M24 `ready`); modules.csv notes; feature support F129-F133, sources S-SNMPSEC to S-SYSLOGRFC; risk R32 (D-210).
+
 ### Added (Stage 3, S3-4)
 - Practice modules M17-M22 (Domain 4) under `labs/`: device access with local users, TACACS+/RADIUS AAA and SCP/SFTP; NAT and PAT (four addresses, static NAT of WEB-DMZ); DNS records (every record type, NXDOMAIN against NODATA, split DNS, zone transfer); IPsec VPN concepts with the SOHO1-EDGE2 static VTI; IPv4 ACLs (standard/extended, numbered/named, VTY, guest, edge); Layer 2 security (DHCP snooping, DAI, storm control, RA guard, port security and err-disable recovery) (D-198 … D-202).
 - 77 reasons and 18 module commands for Domain 4, host commands for SCP/SFTP, DNS and ARP tests, `ModuleContext.dns()` and `ifs_with()` (D-200); replay side effect of `aaa new-model` (D-199); 22 module checks; four self-test faults (61 cases).

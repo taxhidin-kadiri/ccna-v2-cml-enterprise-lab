@@ -16,7 +16,7 @@
 | NMS1 | SNMP manager (Net-Tools container) | {{ c.addr('NMS1') }} | `snmpget`, `snmpwalk` (defaults in `/root/.snmp/snmp.conf`: SNMPv3 user {{ sn.user }}, authPriv), `tshark` |
 | SYSLOG1 | syslog server (Syslog NG container) | {{ c.addr('SYSLOG1') }} | files under `/var/log/lab/`, `tail`, `grep` |
 | ANSIBLE1 | a host that is not an SNMP manager | {{ c.addr('ANSIBLE1') }} | `snmpget` |
-| CORE2 | golden HQ core, the reference: it still polls and logs | {{ c.ip4('CORE2', 'Loopback0') }} (Loopback0) | - |
+| CORE2 | golden HQ core, the reference: it still answers polls and sends syslog | {{ c.ip4('CORE2', 'Loopback0') }} (Loopback0) | - |
 
 ## Topology excerpt
 
