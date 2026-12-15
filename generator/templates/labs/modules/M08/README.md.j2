@@ -1,0 +1,64 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set ros = c.label('BR2-R1', 2) %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Hosts used: PC3 (ACC2, VLAN 10, DHCP), PRN1 (ACC1, VLAN 30, static {{ c.ip4('PRN1') }}), BR2-PC1 (BR2-SW1, VLAN 10, DHCP from
+BR2-R1), BR2-PRN1 (BR2-SW1, VLAN 30, static {{ c.ip4('BR2-PRN1') }}).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['ACC2', 'BR2-SW1']) }}
+
+Interface types in this module (`design/LLD.md`): L2 access ports (ACC2 Ethernet0/2), L2 802.1Q trunks (ACC2 uplinks,
+BR2-SW1 Ethernet0/0), routed physical ports (BR2-R1 Ethernet0/0, EDGE1 Ethernet0/1), routed port-channel members
+(CORE1 Ethernet0/2, `no switchport`), 802.1Q subinterfaces ({{ ros }}.10, .30, .99 on BR2-R1) and SVIs (CORE1 and
+CORE2 Vlan10 to Vlan900).
+
+## Start state
+
+- ACC2 Ethernet0/0 and Ethernet0/1 and the core ends CORE1/CORE2 Ethernet1/1 have no trunk settings (feature `trunks`):
+  no encapsulation, mode, native VLAN, allowed list or `nonegotiate`, and none of the uplink protections the trunk
+  profile carries (root/loop guard, DHCP snooping and ARP inspection trust, RA guard). The ports fall back to the
+  default switchport mode of IOL-L2.
+- CORE1 and CORE2 have no SVI Vlan30 (feature `svis`): the PRINT-IOT gateway 10.10.30.1 (HSRP group 30) is gone.
+- BR2-SW1 Ethernet0/0, the router-on-a-stick link to BR2-R1 {{ ros }}, has no trunk settings; the BR2-R1
+  subinterfaces stay as they are.
+- ACC2 and BR2-SW1 are managed in VLAN 99 through those trunks: after module_start their SSH path is cut. Work on their
+  consoles.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Reproduce the symptom.** From PC3 renew the DHCP lease, from PRN1 ping its gateway 10.10.30.1, from BR2-PC1 renew
+   its lease. On the ACC2 and BR2-SW1 consoles record the administrative and operational mode and the access VLAN of
+   the uplinks, and what `show interfaces trunk` lists. Explain the result with DTP.
+2. **Classify the interfaces.** For CORE1 Ethernet0/2, CORE1 Ethernet1/3, CORE1 Vlan900, BR2-R1 Ethernet0/0 and BR2-R1
+   {{ ros }}.30 write the interface type (L2 access, L2 trunk, routed physical, port-channel member, subinterface,
+   SVI), the layer it works at and the command that makes it so.
+3. **Rebuild the HQ trunks.** Configure both ends of ACC2's uplinks as static 802.1Q trunks with native VLAN 999 and only
+   the VLANs ACC2 serves (`design/LLD.md` trunk table), with DTP off. Restore the protections the uplink profile
+   carries on both ends.
+4. **Rebuild the router-on-a-stick trunk.** Make BR2-SW1 Ethernet0/0 a trunk that matches the BR2-R1 subinterfaces.
+   Explain why VLAN 999 needs no subinterface on BR2-R1, and what the router does with a frame tagged for a VLAN it has
+   no subinterface for.
+5. **Rebuild the SVIs.** Recreate Vlan30 on CORE1 and CORE2: address, DHCP relay, OSPF (advertised, no hellos to the
+   hosts) and HSRP group 30 with CORE1 active. State the three conditions for an SVI to be up/up.
+6. **Verify end to end.** PC3 and BR2-PC1 get leases, PRN1 and BR2-PRN1 reach their gateways, and the trunks list the
+   planned VLANs on both ends.
+
+## Success criteria
+
+- `show interfaces trunk` on ACC2, CORE1, CORE2 and BR2-SW1 shows the rebuilt links in mode `on`, 802.1q, trunking,
+  native 999, with the allowed VLANs of the plan.
+- Vlan30 is up/up on CORE1 (10.10.30.2, HSRP active) and CORE2 (10.10.30.3, standby); PRN1 pings 10.10.30.1.
+- PC3 leases an address in 10.10.10.0/24, BR2-PC1 in 10.22.10.0/24; BR2-R1 pings BR2-PRN1.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

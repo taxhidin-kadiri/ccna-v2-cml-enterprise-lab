@@ -1,0 +1,139 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Start state (task 1)
+
+On **CORE2**:
+
+```console
+CORE2# show spanning-tree vlan 10
+```
+
+CORE1 is the root of VLAN 10: one link forwards, the other one is the alternate port.
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Interface           Role Sts Cost      Prio.Nbr Type
+------------------- ---- --- --------- -------- --------------------------------
+Et0/0               Root FWD 100       128.1    P2p
+Et0/1               Altn BLK 100       128.2    P2p
+```
+
+On **DCSW1**:
+
+```console
+DCSW1# show ip ospf neighbor
+```
+
+SAMPLE (not captured from a device), start state: only CORE2 over Port-channel2:
+
+```text
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+{{ c.ip4('CORE2', 'Loopback0') }}          0   FULL/  -        00:00:35    {{ c.ip4('CORE2', 'Port-channel2') }}      Port-channel2
+```
+
+```console
+labadmin@HV1:~$ cat /proc/net/bonding/bond0
+```
+
+SAMPLE (not captured from a device), start state, key lines (no LACP partner):
+
+```text
+Bonding Mode: IEEE 802.3ad Dynamic link aggregation
+802.3ad info
+Active Aggregator Info:
+        Partner Mac Address: 00:00:00:00:00:00
+```
+
+## 2. Bundles (tasks 3 to 5)
+
+On **CORE1**:
+
+```console
+CORE1# show etherchannel summary
+CORE1# show lacp neighbor
+CORE1# show interfaces Port-channel2
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+Flags:  D - down        P - bundled in port-channel
+        I - stand-alone s - suspended
+        R - Layer3      S - Layer2
+        U - in use
+Group  Port-channel  Protocol    Ports
+------+-------------+-----------+-----------------------------------------------
+1      Po1(SU)         LACP      Et0/0(P)    Et0/1(P)
+2      Po2(RU)         LACP      Et0/2(P)    Et0/3(P)
+```
+
+SAMPLE (not captured from a device), key lines of `show lacp neighbor` (A = the partner is active):
+
+```text
+Channel group 1 neighbors
+Port      Flags   Priority  Dev ID          Age    key    Key    Number  State
+Et0/0     SA      32768     aabb.cc00.0400  12s    0x0    0x1    0x1     0x3D
+Et0/1     SA      32768     aabb.cc00.0400  14s    0x0    0x1    0x2     0x3D
+Channel group 2 neighbors
+Et0/2     SP      32768     aabb.cc00.0500  20s    0x0    0x1    0x1     0x3C
+Et0/3     SP      32768     aabb.cc00.0500  21s    0x0    0x1    0x2     0x3C
+```
+
+SAMPLE (not captured from a device), key lines of `show interfaces Port-channel2`:
+
+```text
+Port-channel2 is up, line protocol is up (connected)
+  Description: L3 LACP to DCSW1
+  Internet address is {{ c.pfx4('CORE1', 'Port-channel2') }}
+  Members in this channel: Et0/2 Et0/3
+```
+
+On **DCSW1**:
+
+```console
+DCSW1# show etherchannel summary
+DCSW1# show ip ospf neighbor
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+1      Po1(RU)         LACP      Et0/0(P)    Et0/1(P)
+2      Po2(RU)         LACP      Et0/2(P)    Et0/3(P)
+10     Po10(SU)        LACP      Et1/0(P)    Et1/1(P)
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+{{ c.ip4('CORE1', 'Loopback0') }}          0   FULL/  -        00:00:38    {{ c.ip4('CORE1', 'Port-channel2') }}      Port-channel1
+{{ c.ip4('CORE2', 'Loopback0') }}          0   FULL/  -        00:00:35    {{ c.ip4('CORE2', 'Port-channel2') }}      Port-channel2
+```
+
+## 3. STP sees one port (task 6)
+
+On **CORE2**:
+
+```console
+CORE2# show spanning-tree vlan 10
+```
+
+Po1 is now the root port of VLAN 10 and Ethernet0/0 and Ethernet0/1 are not listed: STP runs on the port-channel, not
+on its members, and no member is blocked.
+
+## 4. Hypervisor bond (task 5)
+
+```console
+labadmin@HV1:~$ cat /proc/net/bonding/bond0
+labadmin@ANSIBLE1:~/lab$ ping -c 3 {{ c.ip4('HV1', 'vm1') }}
+```
+
+SAMPLE (not captured from a device), key lines: the partner is DCSW1 (its system MAC), both members in one aggregator:
+
+```text
+Active Aggregator Info:
+        Aggregator ID: 1
+        Number of ports: 2
+        Partner Mac Address: aa:bb:cc:00:06:00
+3 packets transmitted, 3 received, 0% packet loss
+```
+
+{{ mod.automated(c) }}

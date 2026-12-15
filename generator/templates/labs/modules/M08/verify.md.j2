@@ -1,0 +1,189 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set ros = c.label('BR2-R1', 2) %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Symptom (task 1)
+
+```console
+PC3:~$ sudo udhcpc -i eth0 -n -q
+PRN1:~$ ping -c 3 10.10.30.1
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+udhcpc: started, v1.36.1
+udhcpc: broadcasting discover
+udhcpc: no lease, failing
+3 packets transmitted, 0 packets received, 100% packet loss
+```
+
+On **ACC2** (console):
+
+```console
+ACC2# show interfaces Ethernet0/0 switchport
+ACC2# show interfaces trunk
+```
+
+The default mode of IOL-L2 is Expected to be `dynamic auto` (F115): two such ends form an access link in VLAN 1, and
+`show interfaces trunk` prints nothing.
+
+SAMPLE (not captured from a device), start state:
+
+```text
+Name: Et0/0
+Switchport: Enabled
+Administrative Mode: dynamic auto
+Operational Mode: static access
+Administrative Trunking Encapsulation: negotiate
+Operational Trunking Encapsulation: native
+Negotiation of Trunking: On
+Access Mode VLAN: 1 (default)
+```
+
+## 2. Interface types (task 2)
+
+On **CORE1**:
+
+```console
+CORE1# show interfaces Ethernet0/2 switchport
+CORE1# show interfaces Ethernet1/3 switchport
+```
+
+A routed member has no switchport; the EDGE1 port is a static access port in VLAN 900.
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Name: Et0/2
+Switchport: Disabled
+Name: Et1/3
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Access Mode VLAN: 900 (OSPF-TRANSIT)
+```
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show interfaces {{ ros }}.30
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+{{ ros }}.30 is up, line protocol is up
+  Description: VLAN 30 PRINT-IOT
+  Internet address is {{ c.pfx4('BR2-R1', ros ~ '.30') }}
+  Encapsulation 802.1Q Virtual LAN, Vlan ID  30.
+```
+
+## 3. HQ trunks (task 3)
+
+On **ACC2**:
+
+```console
+ACC2# show interfaces trunk
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+Port        Mode             Encapsulation  Status        Native vlan
+Et0/0       on               802.1q         trunking      999
+Et0/1       on               802.1q         trunking      999
+Port        Vlans allowed on trunk
+Et0/0       10,20,40,99,999
+Et0/1       10,20,40,99,999
+Port        Vlans allowed and active in management domain
+Et0/0       10,20,40,99,999
+Et0/1       10,20,40,99,999
+Port        Vlans in spanning tree forwarding state and not pruned
+Et0/0       10,20,40,99,999
+Et0/1       10,20,40,99,999
+```
+
+The last section depends on STP: an alternate (blocking) port lists fewer VLANs there. Mode `on` means a static trunk
+(`switchport mode trunk` with `nonegotiate`); `desirable` or `auto` would mean DTP.
+
+On **CORE1** (CORE2 the same):
+
+```console
+CORE1# show interfaces trunk
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Et1/1       on               802.1q         trunking      999
+Et1/1       10,20,40,99,999
+```
+
+## 4. Router-on-a-stick (task 4)
+
+On **BR2-SW1**:
+
+```console
+BR2-SW1# show interfaces trunk
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+Port        Mode             Encapsulation  Status        Native vlan
+Et0/0       on               802.1q         trunking      999
+Port        Vlans allowed on trunk
+Et0/0       10,30,99,999
+```
+
+On **BR2-R1**:
+
+```console
+BR2-R1# ping {{ c.ip4('BR2-PRN1') }} repeat 5
+```
+
+SAMPLE (not captured from a device): the first echo can be lost to ARP.
+
+```text
+Sending 5, 100-byte ICMP Echos to {{ c.ip4('BR2-PRN1') }}, timeout is 2 seconds:
+.!!!!
+Success rate is 80 percent (4/5), round-trip min/avg/max = 1/1/2 ms
+```
+
+## 5. SVIs (task 5)
+
+On **CORE1**:
+
+```console
+CORE1# show ip interface Vlan30
+CORE1# show standby brief
+```
+
+SAMPLE (not captured from a device), key lines after the fix:
+
+```text
+Vlan30 is up, line protocol is up
+  Internet address is 10.10.30.2/24
+  Helper address is 10.0.0.1
+Interface   Grp  Pri P State   Active          Standby         Virtual IP
+Vl30        30   110 P Active  local           10.10.30.3      10.10.30.1
+```
+
+## 6. End to end (task 6)
+
+```console
+PC3:~$ sudo udhcpc -i eth0 -n -q
+PRN1:~$ ping -c 3 10.10.30.1
+BR2-PC1:~$ sudo udhcpc -i eth0 -n -q
+```
+
+SAMPLE (not captured from a device):
+
+```text
+udhcpc: lease of 10.10.10.101 obtained from 10.0.0.1, lease time 86400
+3 packets transmitted, 3 packets received, 0% packet loss
+udhcpc: lease of 10.22.10.100 obtained from 10.22.10.1, lease time 86400
+```
+
+{{ mod.automated(c) }}

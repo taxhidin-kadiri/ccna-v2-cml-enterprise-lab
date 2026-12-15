@@ -1,0 +1,63 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: symptom
+
+A bare switchport keeps the default administrative mode (`dynamic auto`, Expected on IOL-L2: F115) and access VLAN 1.
+The endpoints do not speak DTP, so every port is an access port in VLAN 1, where no gateway, relay or DHCP server
+exists: PC1 and PHONE1 get no lease, PRN1's static address cannot reach 10.10.30.1. AP2 and WLC1 send their VLAN 99
+frames tagged; an access port in VLAN 1 drops them, so ADMIN1 cannot reach them, and AP1 cannot find WLC1.
+
+## Task 2: desktops, printers and IoT
+
+Printers and IoT appliances never move and must never be replaced silently: one sticky MAC and violation `shutdown`
+make a swap visible (err-disabled port). A desktop port allows two MAC addresses (a virtual machine or a dock) and
+`restrict` drops the extra traffic without taking the user offline.
+
+{{ mod.restore(c, 'ACC1', ['^interface Ethernet0/[23]$', '^interface Ethernet1/[12]$']) }}
+
+## Task 3: VoIP phone
+
+The phone learns voice VLAN 20 from the switch through CDP (Cisco phones) or LLDP-MED, tags its own voice frames with
+VLAN 20 and passes the PC's frames untagged in access VLAN 10. In this lab PHONE1 is an Alpine node that tags VLAN 20 on
+`eth0.20` by configuration. The port stays an access port; the voice VLAN does not make it a trunk.
+
+{{ mod.restore(c, 'ACC1', ['^interface Ethernet1/0$']) }}
+
+PoE (IEEE 802.3, power at the switch port; not simulated by IOL-L2, F53):
+
+| Standard | Type | Classes | Power at the switch port | Typical device |
+| --- | --- | --- | --- | --- |
+| 802.3af (PoE) | 1 | 0 to 3 | 15.4 W | IP phone (class 1 or 2) |
+| 802.3at (PoE+) | 2 | 4 | 30 W | 802.11ac/ax access point |
+| 802.3bt | 3 | 5, 6 | 60 W | multi-radio AP, PTZ camera |
+| 802.3bt | 4 | 7, 8 | 90 W | displays, small switches |
+
+On a PoE switch `power inline auto` (default) powers a device after detection and classification, `power inline never`
+disables PoE on the port and `show power inline` lists the power budget and each powered device.
+
+## Task 4: wireless APs
+
+AP1 runs in local mode: it builds a CAPWAP tunnel to WLC1 and sends client traffic through it, so its port carries
+only the AP's management VLAN 99 untagged. AP2 is standalone: it maps each SSID to a VLAN itself (CORP-WIFI to 60,
+GUEST-WIFI to 70, management 99), so its port is a trunk with PortFast trunk (an AP does not run STP).
+
+{{ mod.restore(c, 'ACC3') }}
+
+## Task 5: network appliance
+
+WLC1 behaves as an L2 host and does not run STP on its uplink (F62): PortFast trunk lets the trunk forward at once, BPDU
+guard err-disables it if a switch ever answers there.
+
+{{ mod.restore(c, 'CORE1') }}
+
+## Task 6: virtualised host
+
+DCSW1 Port-channel10 is an LACP (active) 802.1Q trunk with VLAN 50 (the VMs' VLAN) and native 999, PortFast trunk and BPDU
+guard. The hypervisor's virtual switch (br50 on HV1) carries several VMs, each with its own MAC address and possibly its
+own VLAN, so the port is a trunk; the bond gives the host two links with one logical port and no STP block. The MAC
+table shows the HV1 bond MAC and one MAC per VM (vm1, vm2) on Po10.
+
+## Task 7: verification
+
+`verify.md` sections 1 to 5.

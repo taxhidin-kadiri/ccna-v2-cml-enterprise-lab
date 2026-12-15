@@ -1,0 +1,64 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Endpoints: PC1 and PC2 (desktops, VLAN 10), PHONE1 (IP phone: `eth0.20` tagged in voice VLAN 20, `eth0` untagged in
+VLAN 10 for the PC behind it), PRN1 ({{ c.ip4('PRN1') }}) and IOT1 ({{ c.ip4('IOT1') }}) in VLAN 30, AP1 (controller-based,
+local mode, management in VLAN 99, joins WLC1 {{ c.ip4('WLC1') }}), AP2 (standalone, SSID-to-VLAN trunk, {{ c.ip4('AP2') }}),
+WLC1 (Catalyst 9800-CL appliance, 802.1Q trunk), HV1 (hypervisor, LACP bond).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['ACC1', 'ACC3']) }}
+
+Also: CORE1 {{ c.label('CORE1', 8) }} to WLC1 {{ c.label('WLC1', 1) }} (network appliance) and DCSW1 Port-channel10
+(Ethernet1/0, Ethernet1/1) to HV1 (virtualised host). Port profiles: `design/LLD.md` (edge-port profiles).
+
+## Start state
+
+- ACC1 Ethernet0/2, Ethernet0/3 (PC1, PC2), Ethernet1/0 (PHONE1), Ethernet1/1 (PRN1) and Ethernet1/2 (IOT1) have only
+  their description and `no shutdown` (feature `edge_ports`): no mode, VLAN, voice VLAN, PortFast, BPDU guard, port
+  security, storm control or DHCP snooping rate limit.
+- ACC3 Ethernet0/2 (AP1, profile `pp-ap-local`) and Ethernet0/3 (AP2, profile `pp-ap-standalone`) are bare as well.
+- CORE1 {{ c.label('CORE1', 8) }} to WLC1 (profile `pp-appliance-trunk`) is bare: WLC1's management VLAN 99 is cut (wireless
+  is best effort in CML 2.11).
+- DCSW1 Port-channel10 to HV1 stays golden: task 6 reads it.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Reproduce the symptom.** Renew the leases of PC1 and of PHONE1's voice interface, ping 10.10.30.1 from PRN1, and
+   from ADMIN1 ping WLC1 and AP2. On ACC1 list the mode and VLAN of each endpoint port.
+2. **Desktops, printers and IoT appliances.** Configure the PC ports for VLAN 10 and the printer and IoT ports for VLAN 30
+   as access ports that come up at once, err-disable when a switch appears behind them and keep the protections of the
+   profile (port security, storm control, DHCP snooping rate limit, RA guard; details in M22). Explain why the printer
+   and the IoT device get a sticky MAC with violation mode shutdown while the PC ports use restrict.
+3. **VoIP phone.** Configure the PHONE1 port with data VLAN 10 and voice VLAN 20. Explain how the phone learns the voice
+   VLAN and which frames are tagged. Choose the PoE class and standard for a phone and for an AP (PoE is not
+   simulated: answer from the PoE table in `solution.md`).
+4. **Wireless APs.** Configure the AP1 port (controller-based AP in local mode: CAPWAP to WLC1, client traffic
+   tunnelled) and the AP2 port (standalone AP that bridges each SSID to its own VLAN). Explain why one is an access
+   port and the other a trunk.
+5. **Network appliance.** Configure the CORE1 port to WLC1 as a static 802.1Q trunk for the wireless and management
+   VLANs, native 999, PortFast trunk and BPDU guard. Explain why PortFast trunk is safe toward the controller.
+6. **Virtualised host.** Without changing it, read DCSW1 Port-channel10: mode, VLANs, LACP, STP settings and the MAC
+   addresses learned on it. Explain why a hypervisor port is a trunk port-channel and not an access port.
+7. **Verify.** Every endpoint has its address, the phone has both VLANs, ADMIN1 reaches WLC1 and AP2, AP1 joins WLC1
+   (best effort).
+
+## Success criteria
+
+- `show interfaces status` on ACC1: Ethernet0/2 and Ethernet0/3 in VLAN 10, Ethernet1/0 in VLAN 10 (voice 20 in
+  `show interfaces Ethernet1/0 switchport`), Ethernet1/1 and Ethernet1/2 in VLAN 30, all connected.
+- PC1 leases from 10.10.10.0/24, PHONE1 `eth0.20` from 10.10.20.0/24, PRN1 reaches 10.10.30.1.
+- `show interfaces trunk` on ACC3 lists Ethernet0/3 and on CORE1 lists {{ c.label('CORE1', 8) }}, both native 999 with
+  VLANs 60, 70, 99, 999; ADMIN1 pings {{ c.ip4('WLC1') }} and {{ c.ip4('AP2') }}.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

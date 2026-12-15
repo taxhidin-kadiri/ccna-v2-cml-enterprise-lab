@@ -14,7 +14,7 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.7.0"
+  inventory_version: "0.8.0"
   stage: S3-1
   company: "Example Corp (fictional)"
   domain: corp.example
@@ -1150,44 +1150,250 @@ modules:
            sample: "Ethernet0/1            192.0.2.10      YES DHCP   up                    up"}
   - id: M08
     dir: M08-interfaces-trunks-svis
-    status: draft
+    status: ready
     start: strip
+    # S3-2 (D-186): ACC2 uplinks and the CORE1/CORE2 downlinks to ACC2 lose their trunk settings, both cores lose
+    # SVI Vlan30 (printer/IoT gateway), BR2-SW1 loses the router-on-a-stick trunk to BR2-R1.
     strip:
       ACC2: [trunks]
       CORE1: [{feature: trunks, interfaces: [Ethernet1/1]}, {feature: svis, interfaces: [Vlan30]}]
       CORE2: [{feature: trunks, interfaces: [Ethernet1/1]}, {feature: svis, interfaces: [Vlan30]}]
       BR2-SW1: [trunks]
+    devices: [BR2-R1]
+    checks:
+      CORE1:
+        - {id: M08-CORE1-01, area: Module M08, text: "SVI Vlan30 is back with CORE1's address", cmd: "show ip interface Vlan30",
+           want: [{re: 'Vlan30 is up, line protocol is up', what: "Vlan30 up/up"}, {re: 'Internet address is 10\.10\.30\.2/24', what: "10.10.30.2/24"}],
+           sample: "Vlan30 is up, line protocol is up\n  Internet address is 10.10.30.2/24"}
+      CORE2:
+        - {id: M08-CORE2-01, area: Module M08, text: "SVI Vlan30 is back with CORE2's address", cmd: "show ip interface Vlan30",
+           want: [{re: 'Vlan30 is up, line protocol is up', what: "Vlan30 up/up"}, {re: 'Internet address is 10\.10\.30\.3/24', what: "10.10.30.3/24"}],
+           sample: "Vlan30 is up, line protocol is up\n  Internet address is 10.10.30.3/24"}
+      ACC2:
+        - id: M08-ACC2-01
+          area: Module M08
+          text: "Both uplinks are static 802.1Q trunks with native VLAN 999"
+          cmd: "show interfaces trunk"
+          want:
+            - {re: '(?m)^Et0/0\s+on\s+802\.1q\s+trunking\s+999\s*$', what: "Et0/0 on 802.1q trunking 999"}
+            - {re: '(?m)^Et0/1\s+on\s+802\.1q\s+trunking\s+999\s*$', what: "Et0/1 on 802.1q trunking 999"}
+          sample: |
+            Port        Mode             Encapsulation  Status        Native vlan
+            Et0/0       on               802.1q         trunking      999
+            Et0/1       on               802.1q         trunking      999
+      BR2-SW1:
+        - id: M08-BR2-SW1-01
+          area: Module M08
+          text: "The trunk to BR2-R1 carries VLANs 10, 30, 99 and native 999"
+          cmd: "show interfaces trunk"
+          want:
+            - {re: '(?m)^Et0/0\s+on\s+802\.1q\s+trunking\s+999\s*$', what: "Et0/0 on 802.1q trunking 999"}
+            - {re: '(?m)^Et0/0\s+10,30,99,999\s*$', what: "Et0/0 allowed 10,30,99,999"}
+          sample: |
+            Port        Mode             Encapsulation  Status        Native vlan
+            Et0/0       on               802.1q         trunking      999
+
+            Port        Vlans allowed on trunk
+            Et0/0       10,30,99,999
+      BR2-R1:
+        - {id: M08-BR2-R1-01, area: Module M08, text: "Router-on-a-stick: the VLAN 30 subinterface answers on the trunk",
+           cmd: "ping 10.22.30.10 repeat 5",
+           want: [{re: 'Success rate is [1-9]\d* percent', what: "BR2-PRN1 answers"}],
+           sample: "Sending 5, 100-byte ICMP Echos to 10.22.30.10, timeout is 2 seconds:\n.!!!!\nSuccess rate is 80 percent (4/5), round-trip min/avg/max = 1/1/2 ms"}
   - id: M09
     dir: M09-etherchannel-lacp
-    status: draft
+    status: ready
     start: strip
+    # S3-2 (D-187): also the L3 port-channel CORE1 Po2 / DCSW1 Po1 (2.1.c asks for L2 and L3); DCSW1 keeps its
+    # path through CORE2 Po2, so ANSIBLE1 still reaches every device.
     strip:
-      CORE1: [{feature: port_channels, interfaces: [Port-channel1]}]
+      CORE1: [{feature: port_channels, interfaces: [Port-channel1, Port-channel2]}]
       CORE2: [{feature: port_channels, interfaces: [Port-channel1]}]
-      DCSW1: [{feature: port_channels, interfaces: [Port-channel10]}]
+      DCSW1: [{feature: port_channels, interfaces: [Port-channel1, Port-channel10]}]
+    checks:
+      CORE1:
+        - id: M09-CORE1-01
+          area: Module M09
+          text: "Routed Port-channel2 has its address and both members"
+          cmd: "show interfaces Port-channel2"
+          want:
+            - {re: 'Internet address is 10\.255\.3\.1/30', what: "10.255.3.1/30"}
+            - {re: 'Members in this channel: Et0/2 Et0/3', what: "members Et0/2 Et0/3"}
+          sample: |
+            Port-channel2 is up, line protocol is up (connected)
+              Description: L3 LACP to DCSW1
+              Internet address is 10.255.3.1/30
+              Members in this channel: Et0/2 Et0/3
+      DCSW1:
+        - id: M09-DCSW1-01
+          area: Module M09
+          text: "Po1 (L3 to CORE1) and Po10 (L2 to HV1) bundle both members with LACP"
+          cmd: "show etherchannel summary"
+          want:
+            - {re: 'Po1\(RU\)\s+LACP\s+Et0/0\(P\)\s+Et0/1\(P\)', what: "Po1(RU) LACP Et0/0(P) Et0/1(P)"}
+            - {re: 'Po10\(SU\)\s+LACP\s+Et1/0\(P\)\s+Et1/1\(P\)', what: "Po10(SU) LACP Et1/0(P) Et1/1(P)"}
+          sample: |
+            Group  Port-channel  Protocol    Ports
+            ------+-------------+-----------+-----------------------------------------------
+            1      Po1(RU)         LACP      Et0/0(P)    Et0/1(P)
+            2      Po2(RU)         LACP      Et0/2(P)    Et0/3(P)
+            10     Po10(SU)        LACP      Et1/0(P)    Et1/1(P)
   - id: M10
     dir: M10-edge-ports
-    status: draft
+    status: ready
     start: strip
     strip:
       ACC1: [edge_ports]
       ACC3: [{feature: edge_ports, profiles: [pp-ap-local, pp-ap-standalone]}]
       CORE1: [{feature: edge_ports, profiles: [pp-appliance-trunk]}]
+    devices: [DCSW1]
+    checks:
+      ACC1:
+        - id: M10-ACC1-01
+          area: Module M10
+          text: "PHONE1 port: static access VLAN 10, voice VLAN 20"
+          cmd: "show interfaces Ethernet1/0 switchport"
+          want:
+            - {re: 'Administrative Mode: static access', what: "static access"}
+            - {re: 'Access Mode VLAN: 10 \(USERS\)', what: "access VLAN 10"}
+            - {re: 'Voice VLAN: 20 \(VOICE\)', what: "voice VLAN 20"}
+          sample: |
+            Name: Et1/0
+            Switchport: Enabled
+            Administrative Mode: static access
+            Operational Mode: static access
+            Access Mode VLAN: 10 (USERS)
+            Voice VLAN: 20 (VOICE)
+        - id: M10-ACC1-02
+          area: Module M10
+          text: "Printer port: static access VLAN 30"
+          cmd: "show interfaces Ethernet1/1 switchport"
+          want:
+            - {re: 'Administrative Mode: static access', what: "static access"}
+            - {re: 'Access Mode VLAN: 30 \(PRINT-IOT\)', what: "access VLAN 30"}
+          sample: |
+            Name: Et1/1
+            Switchport: Enabled
+            Administrative Mode: static access
+            Operational Mode: static access
+            Access Mode VLAN: 30 (PRINT-IOT)
+            Voice VLAN: none
+      ACC3:
+        - id: M10-ACC3-01
+          area: Module M10
+          text: "AP1 (controller-based) port: static access VLAN 99"
+          cmd: "show interfaces Ethernet0/2 switchport"
+          want:
+            - {re: 'Administrative Mode: static access', what: "static access"}
+            - {re: 'Access Mode VLAN: 99 \(MGMT\)', what: "access VLAN 99"}
+          sample: |
+            Name: Et0/2
+            Switchport: Enabled
+            Administrative Mode: static access
+            Operational Mode: static access
+            Access Mode VLAN: 99 (MGMT)
+        - id: M10-ACC3-02
+          area: Module M10
+          text: "AP2 (standalone) port: 802.1Q trunk, native 999, VLANs 60, 70, 99"
+          cmd: "show interfaces trunk"
+          want:
+            - {re: '(?m)^Et0/3\s+on\s+802\.1q\s+trunking\s+999\s*$', what: "Et0/3 on 802.1q trunking 999"}
+            - {re: '(?m)^Et0/3\s+60,70,99,999\s*$', what: "Et0/3 allowed 60,70,99,999"}
+          sample: |
+            Port        Mode             Encapsulation  Status        Native vlan
+            Et0/3       on               802.1q         trunking      999
+
+            Port        Vlans allowed on trunk
+            Et0/3       60,70,99,999
+      CORE1:
+        - id: M10-CORE1-01
+          area: Module M10
+          text: "WLC1 appliance port: 802.1Q trunk, native 999, VLANs 60, 70, 99"
+          cmd: "show interfaces trunk"
+          want:
+            - {re: '(?m)^Et2/0\s+on\s+802\.1q\s+trunking\s+999\s*$', what: "Et2/0 on 802.1q trunking 999"}
+            - {re: '(?m)^Et2/0\s+60,70,99,999\s*$', what: "Et2/0 allowed 60,70,99,999"}
+          sample: |
+            Port        Mode             Encapsulation  Status        Native vlan
+            Et2/0       on               802.1q         trunking      999
+
+            Port        Vlans allowed on trunk
+            Et2/0       60,70,99,999
   - id: M11
     dir: M11-cdp-lldp-documentation
-    status: draft
-    start: golden
-    devices: [CORE1, CORE2, ACC1, ACC2, ACC3, DCSW1, BR1-SW1]
+    status: ready
+    start: strip
+    # S3-2 (D-188): the documentation on the devices drifted (descriptions that name the wrong neighbour);
+    # the cabling in CML and design/cabling.csv are right. Single-value lines: the solution replays.
+    strip:
+      ACC1: [{feature: descriptions, set: {Ethernet0/0: Uplink to CORE2, Ethernet0/1: Uplink to CORE1}}]
+      CORE2: [{feature: descriptions, set: {Ethernet1/2: Downlink to ACC2}}]
+      DCSW1: [{feature: descriptions, set: {Ethernet1/2: DNS2, Ethernet1/3: DNS1}}]
+      BR1-SW1: [{feature: descriptions, set: {Ethernet0/1: Trunk to BR1-R1}}]
+    devices: [CORE1, ACC2, ACC3]
     verify: {areas: [if, trunk], probes: []}
+    checks:
+      ACC1:
+        - id: M11-ACC1-01
+          area: Module M11
+          text: "Uplink descriptions name the CDP neighbour of each port"
+          cmd: "show interfaces description"
+          want:
+            - {re: '(?m)^Et0/0\s+up\s+up\s+Uplink to CORE1\s*$', what: "Et0/0 Uplink to CORE1"}
+            - {re: '(?m)^Et0/1\s+up\s+up\s+Uplink to CORE2\s*$', what: "Et0/1 Uplink to CORE2"}
+          sample: |
+            Interface                      Status         Protocol Description
+            Et0/0                          up             up       Uplink to CORE1
+            Et0/1                          up             up       Uplink to CORE2
+      CORE2:
+        - {id: M11-CORE2-01, area: Module M11, text: "Downlink description names ACC3", cmd: "show interfaces description",
+           want: [{re: '(?m)^Et1/2\s+up\s+up\s+Downlink to ACC3\s*$', what: "Et1/2 Downlink to ACC3"}],
+           sample: "Interface                      Status         Protocol Description\nEt1/2                          up             up       Downlink to ACC3"}
+      DCSW1:
+        - id: M11-DCSW1-01
+          area: Module M11
+          text: "Server port descriptions name the LLDP neighbour"
+          cmd: "show interfaces description"
+          want:
+            - {re: '(?m)^Et1/2\s+up\s+up\s+DNS1\s*$', what: "Et1/2 DNS1"}
+            - {re: '(?m)^Et1/3\s+up\s+up\s+DNS2\s*$', what: "Et1/3 DNS2"}
+          sample: |
+            Interface                      Status         Protocol Description
+            Et1/2                          up             up       DNS1
+            Et1/3                          up             up       DNS2
+      BR1-SW1:
+        - {id: M11-BR1-SW1-01, area: Module M11, text: "Trunk description names BR1-R2", cmd: "show interfaces description",
+           want: [{re: '(?m)^Et0/1\s+up\s+up\s+Trunk to BR1-R2\s*$', what: "Et0/1 Trunk to BR1-R2"}],
+           sample: "Interface                      Status         Protocol Description\nEt0/1                          up             up       Trunk to BR1-R2"}
   - id: M12
     dir: M12-l2-l3-troubleshooting-toolkit
-    status: draft
+    status: ready
     start: golden
     devices: [EDGE1, CORE1, ACC2]
     verify: {areas: [if, ospf], probes: [reach]}
+    checks:
+      EDGE1:
+        - id: M12-EDGE1-01
+          area: Module M12
+          text: "EDGE1 routes the server subnet with OSPF"
+          cmd: "show ip route 10.10.50.80"
+          want:
+            - {re: 'Routing entry for 10\.10\.50\.0/24', what: "entry 10.10.50.0/24"}
+            - {re: 'Known via "ospf 1"', what: "learned by OSPF"}
+          sample: |
+            Routing entry for 10.10.50.0/24
+              Known via "ospf 1", distance 110, metric 21, type intra area
+      CORE1:
+        - {id: M12-CORE1-01, area: Module M12, text: "CORE1 reaches WEB1", cmd: "ping 10.10.50.80 repeat 5",
+           want: [{re: 'Success rate is [1-9]\d* percent', what: "WEB1 answers"}],
+           sample: "Sending 5, 100-byte ICMP Echos to 10.10.50.80, timeout is 2 seconds:\n!!!!!\nSuccess rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms"}
+      ACC2:
+        - {id: M12-ACC2-01, area: Module M12, text: "ACC2 reaches its default gateway in VLAN 99", cmd: "ping 10.10.99.1 repeat 5",
+           want: [{re: 'Success rate is [1-9]\d* percent', what: "10.10.99.1 answers"}],
+           sample: "Sending 5, 100-byte ICMP Echos to 10.10.99.1, timeout is 2 seconds:\n!!!!!\nSuccess rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms"}
   - id: M13
     dir: M13-rapid-pvst
-    status: draft
+    status: ready
     start: strip
     strip:
       CORE1: [stp]
@@ -1195,6 +1401,45 @@ modules:
       ACC1: [stp]
       ACC2: [stp]
       ACC3: [stp]
+    checks:
+      CORE1:
+        - id: M13-CORE1-01
+          area: Module M13
+          text: "Root guard on the downlink to ACC1"
+          cmd: "show spanning-tree interface Ethernet1/0 detail"
+          want: [{re: '(?i)root guard is enabled', what: "root guard enabled"}]
+          sample: |
+             Root guard is enabled on the port
+      CORE2:
+        - id: M13-CORE2-01
+          area: Module M13
+          text: "CORE2 is the root bridge of VLAN 20 (voice)"
+          cmd: "show spanning-tree vlan 20"
+          want: [{re: 'This bridge is the root', what: "This bridge is the root"}]
+          sample: |
+            VLAN0020
+              Spanning tree enabled protocol rstp
+              Root ID    Priority    24596
+                         This bridge is the root
+      ACC1:
+        - id: M13-ACC1-01
+          area: Module M13
+          text: "Loop guard on the uplink to CORE1"
+          cmd: "show spanning-tree interface Ethernet0/0 detail"
+          want: [{re: '(?i)loop guard is enabled', what: "loop guard enabled"}]
+          sample: |
+             Loop guard is enabled on the port
+      ACC2:
+        - id: M13-ACC2-01
+          area: Module M13
+          text: "ROGUE1 port: PortFast edge port with BPDU guard"
+          cmd: "show spanning-tree interface Ethernet1/3 detail"
+          want:
+            - {re: '(?i)the port is in the portfast( edge)? mode', what: "PortFast"}
+            - {re: '(?i)bpdu guard is enabled', what: "BPDU guard enabled"}
+          sample: |
+             The port is in the portfast edge mode
+               Bpdu guard is enabled
   - id: M14
     dir: M14-routing-table-static-routes
     status: draft
