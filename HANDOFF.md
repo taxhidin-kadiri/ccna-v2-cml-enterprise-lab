@@ -4,7 +4,7 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 
 ## S3-5 Domain 5 modules (M23-M24) — 2026-12-15
 
-**Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 65/65, yamllint and ansible-lint (production, 4 playbooks) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F129-F133, R32). With S3-5 every Stage 3 module (M01-M24) is `ready`.
+**Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 65/65, yamllint and ansible-lint (production, 4 playbooks) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F129-F133, R32). With S3-5 every practice module (M01-M24) is `ready`; only the capstone (S3-6) is still `draft`.
 
 **Done**
 - Two modules, status `ready`, each with generated `README.md`, `verify.md` and `solution.md`:
@@ -24,9 +24,9 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 - Sandbox dry run without devices: `module_verify.yml -e module=M24 --limit localhost,CORE1` runs end to end and reports FAIL (no device answers) as designed, with the three M24 checks of CORE1 listed.
 
 **Exact next steps**
-1. Owner: review and merge the S3-5 pull request (last package of Stage 3).
+1. Owner: review and merge the S3-5 pull request.
 2. Owner: Stage 2 CML test (pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules (for example M21, M23, M24).
-3. Stage 4 plan (tickets, Ansible and AI-Ops) after the Stage 3 merge and the owner's go; S4-4 reuses `collect_show.yml`.
+3. S3-6 Capstone (rebuild from the base YAML, time-boxed, scored checklist, recorded target time), the last Stage 3 package; then the Stage 4 plan (tickets, Ansible and AI-Ops) after the Stage 3 merges and the owner's go; S4-4 reuses `collect_show.yml`.
 
 **How the owner tests this in CML** (after the golden lab passes)
 1. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M24`; expect `MODULE-START PASS`; on NMS1 `snmpget -v2c -c LabOnly-RO-2027 10.0.0.3 1.3.6.1.2.1.1.5.0` times out; on CORE1 `show snmp user` (does nmsadmin survive the start state?).
