@@ -84,12 +84,37 @@ WHY = [
     (r"^ipv6 ospf network point-to-point$", "OSPFv3 point-to-point network: no DR/BDR election on a two-router link"),
     (r"^router ospf (\d+)$", "Enter OSPFv2 process {0}"),
     (r"^passive-interface (\S+)$", "Advertise the subnet of {0} but send no OSPF hellos to the hosts there"),
+    # S3-3 Domain 3 (OSPF, FHRP; static routes take their reason from the inventory, ModuleContext.why)
+    (r"^ipv6 router ospf (\d+)$", "Enter OSPFv3 process {0} (IPv6 unicast routing is already on)"),
+    (r"^router-id (\S+)$", "Router ID {0} (Loopback0): set by hand so it never changes with interface addresses (3.3.d)"),
+    (r"^default-information originate metric (\d+) metric-type 2$", "Advertise this router's static default into OSPF as an external type 2 route, metric {0} (only while a default route is in the routing table)"),
+    (r"^default-information originate$", "Advertise this router's static IPv6 default into OSPFv3 (only while it is in the routing table)"),
+    (r"^ip ospf priority 0$", "OSPFv2 priority 0: never DR or BDR on this broadcast segment (3.3.c)"),
+    (r"^ip ospf priority (\d+)$", "OSPFv2 priority {0}: the highest priority on the segment wins the DR election, the next one is BDR (3.3.c)"),
+    (r"^ipv6 ospf priority 0$", "OSPFv3 priority 0: never DR or BDR on this broadcast segment (3.3.c)"),
+    (r"^ipv6 ospf priority (\d+)$", "OSPFv3 priority {0}: the same DR/BDR order as OSPFv2 (3.3.c)"),
+    (r"^fhrp version vrrp v3$", "VRRP version 3 (IPv4 and IPv6 address families); must come before any vrrp group"),
+    (r"^vrrp (\d+) address-family ipv4$", "VRRPv3 group {0} for IPv4"),
+    (r"^vrrp (\d+) address-family ipv6$", "VRRPv3 group {0} for IPv6"),
+    (r"^address (\S+) primary$", "Virtual address {0}: the gateway the hosts use (the same on both routers)"),
+    (r"^priority (\d+)$", "VRRP priority {0} (default 100; the higher priority becomes master, preemption is on by default)"),
+    (r"^exit-vrrp$", "Leave the VRRP group"),
+    (r"^standby (\d+) ipv6 (\S+)$", "HSRP IPv6 group {0}: virtual link-local gateway {1} (hosts learn it from the router advertisements)"),
     (r"^standby version 2$", "HSRP version 2 (group numbers above 255, IPv6 groups)"),
     (r"^standby (\d+) ip (\S+)$", "HSRP group {0}: virtual gateway {1} the hosts use"),
     (r"^standby (\d+) priority (\d+)$", "HSRP priority {1} in group {0} (the higher priority becomes active)"),
     (r"^standby (\d+) preempt$", "HSRP group {0}: take the active role back after a recovery"),
     (r"^no shutdown$", "Enable the interface"),
 ]
+
+
+# Route kinds of the inventory (`static_routes[].kind`, blueprint 3.2.a-d) as reason prefixes (S3-3).
+ROUTE_KIND = {
+    "default": "Default route (3.2.a)",
+    "network": "Network route (3.2.b)",
+    "host": "Host route, /32 or /128 (3.2.c)",
+    "floating": "Floating static, AD {ad} above the dynamic route it backs up (3.2.d)",
+}
 
 
 def why(line):
@@ -162,8 +187,63 @@ class ModuleContext:
         rx = re.compile(pattern)
         return [ln for ln in lines if rx.match(ln)]
 
-    def why(self, line):
+    def why(self, line, dev=None):
+        """Reason of a configuration line; static routes of dev take their reason from the inventory (S3-3, D-192)."""
+        if dev:
+            r = self.route(dev, line)
+            if r is not None:
+                return f"{ROUTE_KIND[r['kind']].format(ad=r['ad'])}: {r['purpose']}"
         return why(line)
+
+    def routes(self, name):
+        """Static routes of a device as the golden template renders them: [{line, af, kind, ad, purpose, prefix, nh}]."""
+        out = []
+        for r in self.lab.node[name].get("static_routes", []):
+            net = ipaddress.ip_network(r["prefix"])
+            ad = r.get("distance")
+            tail = f" {ad}" if ad else ""
+            if net.version == 4:
+                line = f"ip route {net.network_address} {net.netmask} {r['next_hop']}{tail}"
+            else:
+                line = f"ipv6 route {net} {r['next_hop']}{tail}"
+            out.append({"line": line, "af": net.version, "kind": r["kind"], "ad": ad or 1, "purpose": r["purpose"],
+                        "prefix": str(net), "nh": str(r["next_hop"])})
+        return out
+
+    def lookup(self, name, dest):
+        """Forwarding decision of a device for dest from its connected and static routes only (S3-3, task tables):
+        longest prefix first, then the lowest administrative distance. {prefix, ad, via, kind, others}."""
+        addr = ipaddress.ip_address(dest)
+        cands = []
+        for i in self.lab.l3_interfaces(self.lab.node[name]):
+            ip = i.ipv4 if addr.version == 4 else i.ipv6
+            if ip is not None and addr in ip.network:
+                cands.append({"prefix": str(ip.network), "ad": 0, "via": f"directly connected, {i.name}", "kind": "connected"})
+        for r in self.routes(name):
+            net = ipaddress.ip_network(r["prefix"])
+            if net.version == addr.version and addr in net:
+                via = f"via {r['nh']}" if r["nh"][0].isdigit() or ":" in r["nh"] else f"directly connected, {r['nh']}"
+                cands.append({"prefix": r["prefix"], "ad": r["ad"], "via": via, "kind": r["kind"]})
+        if not cands:
+            raise KeyError(f"{name}: no connected or static route for {dest}")
+        cands.sort(key=lambda x: (-ipaddress.ip_network(x["prefix"]).prefixlen, x["ad"]))
+        best = dict(cands[0])
+        best["others"] = [f"{x['prefix']} [{x['ad']}]" for x in cands[1:]]
+        return best
+
+    def addr(self, name, af=4):
+        """First static non-OOB address of a node (IPv4 or IPv6), without the prefix length."""
+        for i in self.l3(name):
+            ip = i.ipv4 if af == 4 else i.ipv6
+            if ip is not None and i.kind not in ("oob",):
+                return str(ip.ip)
+        raise KeyError(f"{name}: no IPv{af} address")
+
+    def route(self, name, line):
+        for r in self.routes(name):
+            if r["line"] == line.strip():
+                return r
+        return None
 
     def delta(self, name, pattern=None):
         """Golden lines the start state lacks (S3-2, D-185): [[header, missing child lines ...], ...] in golden order,

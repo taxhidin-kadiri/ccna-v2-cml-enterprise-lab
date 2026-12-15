@@ -2258,6 +2258,22 @@ MODULE_COMMANDS = [
     (r"^ping \S+ source \S+( repeat \d+)?( size \d+)?( df-bit)?$", None),
     (r"^traceroute \S+ source \S+$", None),
     (r"^show errdisable recovery$", r"^errdisable recovery cause "),
+    # S3-3 Domain 3 modules (D-193)
+    (r"^show ip route$", None),
+    (r"^show ip route ospf$", r"^router ospf "),
+    (r"^show ipv6 route$", r"^ipv6 unicast-routing$"),
+    (r"^show ipv6 route static$", r"^ipv6 route "),
+    (r"^show ipv6 route ospf$", r"^ipv6 router ospf "),
+    (r"^show ipv6 route [0-9A-Fa-f:]+(/\d+)?$", r"^ipv6 unicast-routing$"),
+    (r"^show running-config \| include route$", r"^(ip|ipv6) route "),
+    (r"^show ip protocols$", r"^router ospf "),
+    (r"^show ip ospf$", r"^router ospf "),
+    (r"^show ip ospf interface brief$", r"^router ospf "),
+    (r"^show ip ospf database$", r"^router ospf "),
+    (r"^show ipv6 ospf$", r"^ipv6 router ospf "),
+    (r"^show ipv6 ospf interface \S+$", r"^ipv6 router ospf "),
+    (r"^show vrrp brief$", r"^ vrrp \d+ address-family "),
+    (r"^show standby (?P<itf>(Vlan|Ethernet)\S+)$", r"^ standby \d+ (ip|ipv6) "),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",

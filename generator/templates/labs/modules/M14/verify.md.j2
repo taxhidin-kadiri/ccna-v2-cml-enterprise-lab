@@ -1,0 +1,201 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% macro static4(dev) %}
+{% for r in c.routes(dev) | selectattr('af', 'equalto', 4) | rejectattr('kind', 'equalto', 'floating') | sort(attribute='prefix') %}
+{% if r.kind == 'default' %}
+S*    {{ r.prefix }} [1/0] via {{ r.nh }}
+{% elif r.nh[0].isdigit() %}
+S        {{ r.prefix }} [1/0] via {{ r.nh }}
+{% else %}
+S        {{ r.prefix }} is directly connected, {{ r.nh }}
+{% endif %}
+{% endfor %}
+{% endmacro %}
+{% macro static6(dev) %}
+{% for r in c.routes(dev) | selectattr('af', 'equalto', 6) | rejectattr('kind', 'equalto', 'floating') %}
+S   {{ r.prefix | upper }} [1/0]
+     via {{ r.nh | upper }}
+{% endfor %}
+{% endmacro %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Start state (task 1)
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show ip route
+```
+
+SAMPLE (not captured from a device), start state, key lines: OSPF routes but no default:
+
+```text
+Gateway of last resort is not set
+O        10.0.0.1/32 [110/11] via {{ c.ip4('EDGE1', 'Ethernet0/2') }}, 00:12:31, Ethernet0/0
+C        {{ c.net4('BR1-R1', 'Ethernet0/0') }}/30 is directly connected, Ethernet0/0
+L        {{ c.ip4('BR1-R1', 'Ethernet0/0') }}/32 is directly connected, Ethernet0/0
+```
+
+On **CORE1**:
+
+```console
+CORE1# show ip route 0.0.0.0
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+% Network not in table
+```
+
+On **BR2-R1** (console):
+
+```console
+BR2-R1# show ip route
+```
+
+SAMPLE (not captured from a device), start state, key lines: only the default of the DHCP client (AD 254):
+
+```text
+Gateway of last resort is 192.0.2.9 to network 0.0.0.0
+S*    0.0.0.0/0 [254/0] via 192.0.2.9
+C        {{ c.net4('BR2-R1', 'Ethernet0/0') }}/31 is directly connected, Ethernet0/0
+```
+
+## 2. Default routes and the OSPF default (task 3)
+
+On **CORE1**:
+
+```console
+CORE1# show ip route 0.0.0.0
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+Routing entry for 0.0.0.0/0, supernet
+  Known via "ospf 1", distance 110, metric 10, candidate default path
+  Tag 1, type extern 2, forward metric 1
+  Last update from {{ c.ip4('EDGE1', 'Ethernet0/1') }} on Vlan900, 00:01:12 ago
+  Routing Descriptor Blocks:
+  * {{ c.ip4('EDGE1', 'Ethernet0/1') }}, from {{ c.ip4('EDGE1', 'Loopback0') }}, 00:01:12 ago, via Vlan900
+```
+
+## 3. Static routes (tasks 3 and 4)
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip route static
+EDGE1# show ipv6 route static
+EDGE1# show ip route {{ c.ip4('BR2-R1', 'Loopback0') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show ip route static`:
+
+```text
+Gateway of last resort is {{ c.lookup('EDGE1', c.addr('PUB-WEB')).via[4:] }} to network 0.0.0.0
+{{ static4('EDGE1') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show ipv6 route static`:
+
+```text
+{{ static6('EDGE1') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show ip route {{ c.ip4('BR2-R1', 'Loopback0') }}` (the host route):
+
+```text
+Routing entry for {{ c.ip4('BR2-R1', 'Loopback0') }}/32
+  Known via "static", distance 1, metric 0
+  * {{ c.ip4('EDGE2', 'Ethernet0/1') }}
+```
+
+On **EDGE2**:
+
+```console
+EDGE2# show ip route static
+```
+
+SAMPLE (not captured from a device), key lines (the Tunnel0 routes need IPsec up, module M20):
+
+```text
+{{ static4('EDGE2') }}
+```
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip route static
+BR2-R1# show ipv6 route static
+```
+
+SAMPLE (not captured from a device), key lines of `show ip route static` (the floating default is not listed):
+
+```text
+{{ static4('BR2-R1') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show ipv6 route static`:
+
+```text
+{{ static6('BR2-R1') }}
+```
+
+## 4. Floating statics (task 5)
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show ip route 0.0.0.0
+BR1-R1# show running-config | include route
+```
+
+SAMPLE (not captured from a device), key lines: the OSPF default is used, the floating static is configured only:
+
+```text
+Routing entry for 0.0.0.0/0, supernet
+  Known via "ospf 1", distance 110, metric 10, candidate default path
+{% for r in c.routes('BR1-R1') %}
+{{ r.line }}
+{% endfor %}
+```
+
+On **BR2-R1**, with Ethernet0/1 shut:
+
+```console
+BR2-R1# show ip route static
+BR2-R1# ping {{ c.addr('PUB-WEB') }} source Ethernet0/2.10
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+S*    0.0.0.0/0 [200/0] via {{ c.ip4('EDGE2', 'Ethernet0/3') }}
+Success rate is 100 percent (5/5), round-trip min/avg/max = 2/3/5 ms
+```
+
+## 5. End to end (task 6)
+
+On **BR2-R1**:
+
+```console
+BR2-R1# ping {{ c.addr('DNS1') }} source Loopback0
+BR2-R1# ping {{ c.ip4('EDGE1', 'Loopback0') }} source Loopback0
+```
+
+On **CORE1**:
+
+```console
+CORE1# traceroute {{ c.ip4('BR2-R1', 'Ethernet0/2.10') }}
+```
+
+SAMPLE (not captured from a device), key lines of the traceroute:
+
+```text
+  1 {{ c.ip4('EDGE1', 'Ethernet0/1') }} 1 msec 1 msec 1 msec
+  2 {{ c.ip4('EDGE2', 'Ethernet0/1') }} 1 msec 1 msec 1 msec
+  3 {{ c.ip4('BR2-R1', 'Ethernet0/0') }} 2 msec *  2 msec
+```
+
+{{ mod.automated(c) }}

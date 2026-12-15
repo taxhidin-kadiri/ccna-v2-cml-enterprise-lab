@@ -1,0 +1,123 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set dflt4 = '^ip route 0\\.0\\.0\\.0 0\\.0\\.0\\.0 \\S+$' %}
+{% set dflt6 = '^ipv6 route ::/0 \\S+$' %}
+{% set net4 = '^ip route (?!0\\.0\\.0\\.0 )\\S+ \\S+ \\S+$' %}
+{% set net6 = '^ipv6 route (?!::/0 )\\S+ \\S+$' %}
+{% set flt4 = '^ip route \\S+ \\S+ \\S+ \\d+$' %}
+{% set flt6 = '^ipv6 route \\S+ \\S+ \\d+$' %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: reading the routing table
+
+A route line reads: code (`C` connected, `L` local /32 of the interface address, `S` static, `O` OSPF intra-area,
+`O E2` OSPF external type 2, `*` candidate default), prefix/mask, `[administrative distance/metric]`, `via` next hop,
+age and outgoing interface. Connected and local routes show no brackets (AD 0). The router trusts the source with the
+lowest AD for one prefix:
+
+| Source | Default AD |
+| --- | --- |
+| connected | 0 |
+| static | 1 |
+| eBGP | 20 |
+| EIGRP | 90 |
+| OSPF | 110 |
+| RIP | 120 |
+| DHCP-learned default (IOS) | 254 |
+| floating static of this lab | 200 or 250 (set by hand) |
+
+On BR1-R1 in the start state the OSPF routes of HQ are present, but `Gateway of last resort is not set`: neither EDGE
+router has a default in its own table, and `default-information originate` without `always` advertises a default only
+while one is there. CORE1 has no `O*E2` for the same reason.
+
+## Task 2: forwarding decisions (golden routes)
+
+| Device | Destination | Route used | AD | Next hop or interface | Also matched |
+| --- | --- | --- | --- | --- | --- |
+{% for dev, dest, what in [('BR2-R1', c.addr('DNS1'), 'DNS1'), ('BR2-R1', c.ip4('EDGE1', 'Loopback0'), 'EDGE1 Loopback0'),
+                           ('BR2-R1', c.addr('PUB-WEB'), 'PUB-WEB'), ('BR2-R1', '10.22.10.50', 'a Branch-2 user'),
+                           ('BR2-R1', c.addr('DNS1', 6), 'DNS1 (IPv6)'), ('EDGE1', c.ip4('BR2-R1', 'Loopback0'), 'BR2-R1 Loopback0'),
+                           ('EDGE1', '10.22.10.50', 'a Branch-2 user'), ('EDGE1', c.addr('PUB-WEB'), 'PUB-WEB')] %}
+{% set r = c.lookup(dev, dest) %}
+| {{ dev }} | {{ dest }} ({{ what }}) | {{ r.prefix }} ({{ r.kind }}) | {{ r.ad }} | {{ r.via }} | {{ r.others | join(', ') or '-' }} |
+{% endfor %}
+
+Longest prefix match decides first: a /32 host route beats a /16 network route, which beats the /0 default. Only
+between routes with the same prefix length does the AD decide (BR2-R1 0.0.0.0/0: static AD 1 beats the floating AD 200
+and the DHCP default AD 254), and the metric decides only between routes of one source. EDGE1 has no OSPF route for
+these destinations (the table above leaves OSPF out on purpose: run `show ip route <address>` for the full answer).
+
+## Task 3: default routes
+
+{{ mod.restore(c, 'EDGE1', [dflt4, dflt6]) }}
+
+{{ mod.restore(c, 'EDGE2', [dflt4]) }}
+
+{{ mod.restore(c, 'BR2-R1', [dflt4, dflt6]) }}
+
+CORE1 now learns two type 2 external defaults: EDGE1 with metric 10 and EDGE2 with metric 20. For E2 routes the metric
+set by the originator does not grow on the way, so CORE1 keeps the lower one: EDGE1 is the primary Internet exit and
+EDGE2 takes over if EDGE1 loses its own default. EDGE2 has no IPv6 default (IPv6 Internet only through EDGE1 and ISP1,
+D-110), so `ipv6 router ospf 1` on EDGE2 originates nothing.
+
+## Task 4: network and host routes
+
+{{ mod.restore(c, 'EDGE1', [net4, net6]) }}
+
+{{ mod.restore(c, 'EDGE2', [net4, net6]) }}
+
+{{ mod.restore(c, 'BR2-R1', [net4, net6]) }}
+
+The loopbacks 10.0.0.21 (BR2-R1) and 10.0.0.31 (SOHO1) are not inside 10.22.0.0/16 or 10.23.0.0/16, so without the
+/32 host routes HQ could not reach the management addresses of those routers. Tunnel0 is a point-to-point interface:
+a route to it needs no next hop (every packet sent into the tunnel reaches SOHO1), and the route stays installed as
+long as Tunnel0 is up/up.
+
+## Task 5: floating statics and the failover test
+
+{{ mod.restore(c, 'BR2-R1', [flt4]) }}
+
+{{ mod.restore(c, 'BR1-R1', [flt4, flt6]) }}
+
+{{ mod.restore(c, 'BR1-R2', [flt4, flt6]) }}
+
+A floating static enters the routing table only when every route to the same prefix with a lower AD is gone: on
+BR1-R1 the OSPF default (AD 110) wins over the static AD 250, so `show ip route 0.0.0.0` names `ospf 1` while the static
+stays in the running configuration only. The failover test on BR2-R1 (the SSH path runs over Ethernet0/0, so it
+survives):
+
+On **BR2-R1**, configuration:
+
+```ios
+configure terminal
+! Enter Ethernet0/1, the ISP2 link
+interface Ethernet0/1
+ ! Test only: take the ISP2 link down (the static default via ISP2 and the DHCP default leave the table)
+ shutdown
+end
+```
+
+```console
+BR2-R1# show ip route static
+BR2-R1# ping {{ c.addr('PUB-WEB') }} source Ethernet0/2.10
+```
+
+The default is now `S* 0.0.0.0/0 [200/0] via {{ c.ip4('EDGE2', 'Ethernet0/3') }}`, and Branch-2 reaches the Internet
+through EDGE2, which translates it with its own PAT (Branch-2 is in EDGE2's NAT-INSIDE list). Bring the link back:
+
+On **BR2-R1**, configuration:
+
+```ios
+configure terminal
+! Enter Ethernet0/1, the ISP2 link
+interface Ethernet0/1
+ ! Bring the ISP2 link back: the default via ISP2 (AD 1) replaces the floating one
+ no shutdown
+end
+```
+
+## Task 6: verification
+
+`verify.md` sections 2 to 5. Expected path from CORE1 to {{ c.ip4('BR2-R1', 'Ethernet0/2.10') }}: CORE1 uses its OSPF
+default to EDGE1 ({{ c.ip4('EDGE1', 'Ethernet0/1') }}), EDGE1 its network route to EDGE2 ({{ c.ip4('EDGE2', 'Ethernet0/1') }}),
+EDGE2 its network route to BR2-R1 ({{ c.ip4('BR2-R1', 'Ethernet0/0') }}). EDGE1 forwards the packet back out of the
+interface it came in on, so it may also send CORE1 an ICMP redirect, which a router ignores (Expected).
