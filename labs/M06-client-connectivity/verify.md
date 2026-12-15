@@ -103,8 +103,9 @@ default via 10.10.10.1 dev eth0
 PC3:~$ nslookup intranet.corp.example
 ```
 
-SAMPLE (not captured from a device), drill (b) with only 203.0.113.53 in `/etc/resolv.conf` (the public resolver
-has no intranet name):
+Drill (b) leaves only 203.0.113.53 in `/etc/resolv.conf`; the public resolver has no intranet name.
+
+SAMPLE (not captured from a device), drill (b):
 
 ```text
 ** server can't find intranet.corp.example: NXDOMAIN

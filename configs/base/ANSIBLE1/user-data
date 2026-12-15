@@ -4617,7 +4617,7 @@ write_files:
           leaf_ids:
           - '1.1'
           start: golden
-          status: draft
+          status: ready
           devices:
             EDGE2:
               path: golden/EDGE2.cfg
@@ -4645,14 +4645,41 @@ write_files:
           probe_areas:
           - Reachability
           config_diff: false
-          checks: {}
+          checks:
+            EDGE2:
+            - id: M01-EDGE2-01
+              area: Module M01
+              text: WAN interface to WAN-EMU1 is up/up
+              cmd: show interfaces Ethernet0/2
+              want:
+              - re: (?m)^Ethernet0/2 is up, line protocol is up
+                what: Ethernet0/2 up/up
+            BR1-R2:
+            - id: M01-BR1-R2-01
+              area: Module M01
+              text: WAN interface to WAN-EMU1 is up/up
+              cmd: show interfaces Ethernet0/0
+              want:
+              - re: (?m)^Ethernet0/0 is up, line protocol is up
+                what: Ethernet0/0 up/up
+            ACC1:
+            - id: M01-ACC1-01
+              area: Module M01
+              text: PC1 port is enabled again after task 4
+              cmd: show interfaces Ethernet0/2
+              want:
+              - re: (?m)^Ethernet0/2 is up, line protocol is up
+                what: Ethernet0/2 up/up
+              absent:
+              - re: administratively down
+                what: port left shut down
         M02:
           title: Hypervisors, VMs and containers
           dir: M02-hypervisors-vms-containers
           leaf_ids:
           - '1.2'
           start: golden
-          status: draft
+          status: ready
           devices:
             DCSW1:
               path: golden/DCSW1.cfg
@@ -4666,15 +4693,24 @@ write_files:
           - Interfaces
           probe_areas:
           - Services
+          - Reachability
           config_diff: false
-          checks: {}
+          checks:
+            DCSW1:
+            - id: M02-DCSW1-01
+              area: Module M02
+              text: Three MAC addresses (HV1 bridge, vm1, vm2) in VLAN 50 behind Port-channel10
+              cmd: show mac address-table interface Port-channel10
+              want:
+              - re: (?m)(?:^\s*50\s+[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\s+DYNAMIC\s+Po10\s*\n?){3}
+                what: 3 dynamic MACs in VLAN 50 on Po10
         M03:
           title: IPv4 addressing and subnetting
           dir: M03-ipv4-addressing
           leaf_ids:
           - '1.3'
           start: strip
-          status: draft
+          status: ready
           devices:
             BR1-R1:
               path: M03/BR1-R1.cfg
@@ -4697,14 +4733,37 @@ write_files:
           probe_areas:
           - Reachability
           config_diff: true
-          checks: {}
+          checks:
+            BR1-R1:
+            - id: M03-BR1-R1-01
+              area: Module M03
+              text: Voice subinterface has BR1-R1's own address, not BR1-R2's
+              cmd: show ip interface Ethernet0/1.20
+              want:
+              - re: Internet address is 10\.21\.20\.2/24
+                what: 10.21.20.2/24
+            BR2-R1:
+            - id: M03-BR2-R1-01
+              area: Module M03
+              text: Printer subinterface has the planned /24
+              cmd: show ip interface Ethernet0/2.30
+              want:
+              - re: Internet address is 10\.22\.30\.1/24
+                what: 10.22.30.1/24
+            - id: M03-BR2-R1-02
+              area: Module M03
+              text: Management subinterface has the planned /24
+              cmd: show ip interface Ethernet0/2.99
+              want:
+              - re: Internet address is 10\.22\.99\.1/24
+                what: 10.22.99.1/24
         M04:
           title: IPv6 addressing, SLAAC and EUI-64
           dir: M04-ipv6-addressing
           leaf_ids:
           - '1.4'
           start: strip
-          status: draft
+          status: ready
           devices:
             CORE1:
               path: M04/CORE1.cfg
@@ -4732,10 +4791,37 @@ write_files:
               best_effort: false
           areas:
           - Interfaces
+          - 3 HSRP/VRRP
           probe_areas:
           - Reachability
           config_diff: true
-          checks: {}
+          checks:
+            CORE1:
+            - id: M04-CORE1-01
+              area: Module M04
+              text: Vlan10 has its planned global IPv6 address
+              cmd: show ipv6 interface Vlan10
+              want:
+              - re: (?i)2001:DB8:10:10::2, subnet is 2001:DB8:10:10::/64
+                what: 2001:db8:10:10::2/64
+            CORE2:
+            - id: M04-CORE2-01
+              area: Module M04
+              text: Vlan10 has its planned global IPv6 address
+              cmd: show ipv6 interface Vlan10
+              want:
+              - re: (?i)2001:DB8:10:10::3, subnet is 2001:DB8:10:10::/64
+                what: 2001:db8:10:10::3/64
+            BR2-R1:
+            - id: M04-BR2-R1-01
+              area: Module M04
+              text: 'Users subinterface: link-local FE80::1 and a modified EUI-64 global address'
+              cmd: show ipv6 interface Ethernet0/2.10
+              want:
+              - re: (?i)link-local address is FE80::1\b
+                what: link-local fe80::1
+              - re: (?i)2001:DB8:22:10:[0-9A-F:]+, subnet is 2001:DB8:22:10::/64 \[EUI\]
+                what: EUI-64 address in 2001:db8:22:10::/64
         M05:
           title: Wireless principles
           dir: M05-wireless-principles
@@ -4745,7 +4831,7 @@ write_files:
           - 1.5.c
           - 1.5.d
           start: strip
-          status: draft
+          status: ready
           devices:
             WLC1:
               path: M05/WLC1.cfg
@@ -4759,14 +4845,25 @@ write_files:
           - Wireless (beta)
           probe_areas: []
           config_diff: true
-          checks: {}
+          checks:
+            WLC1:
+            - id: M05-WLC1-01
+              area: Module M05
+              text: Policy tag PT-HQ maps both WLANs to their policy profiles
+              cmd: show wireless tag policy detailed PT-HQ
+              best_effort: true
+              want:
+              - re: CORP-WIFI\s+PP-CORP
+                what: CORP-WIFI -> PP-CORP
+              - re: GUEST-WIFI\s+PP-GUEST
+                what: GUEST-WIFI -> PP-GUEST
         M06:
           title: Client connectivity
           dir: M06-client-connectivity
           leaf_ids:
           - '1.6'
           start: golden
-          status: draft
+          status: ready
           devices: {}
           areas: []
           probe_areas:
@@ -4780,7 +4877,7 @@ write_files:
           leaf_ids:
           - '1.7'
           start: strip
-          status: draft
+          status: ready
           devices:
             EDGE1:
               path: M07/EDGE1.cfg
@@ -4836,7 +4933,45 @@ write_files:
           - Interfaces
           probe_areas: []
           config_diff: true
-          checks: {}
+          checks:
+            CORE1:
+            - id: M07-CORE1-01
+              area: Module M07
+              text: VLAN 10 relays to EDGE1
+              cmd: show ip interface Vlan10
+              want:
+              - re: Helper address is 10\.0\.0\.1\b
+                what: helper 10.0.0.1
+            - id: M07-CORE1-02
+              area: Module M07
+              text: VLAN 40 relays to DHCP-EXT1
+              cmd: show ip interface Vlan40
+              want:
+              - re: Helper address is 10\.10\.50\.67\b
+                what: helper 10.10.50.67
+            CORE2:
+            - id: M07-CORE2-01
+              area: Module M07
+              text: VLAN 10 relays to EDGE1
+              cmd: show ip interface Vlan10
+              want:
+              - re: Helper address is 10\.0\.0\.1\b
+                what: helper 10.0.0.1
+            - id: M07-CORE2-02
+              area: Module M07
+              text: VLAN 40 relays to DHCP-EXT1
+              cmd: show ip interface Vlan40
+              want:
+              - re: Helper address is 10\.10\.50\.67\b
+                what: helper 10.10.50.67
+            BR2-R1:
+            - id: M07-BR2-R1-01
+              area: Module M07
+              text: Internet link leased its address from ISP2
+              cmd: show ip interface brief
+              want:
+              - re: (?m)^Ethernet0/1\s+192\.0\.2\.\d+\s+YES\s+DHCP\s+up\s+up
+                what: Ethernet0/1 DHCP address in 192.0.2.8/29
         M08:
           title: Physical interfaces, trunks and SVIs
           dir: M08-interfaces-trunks-svis

@@ -43,6 +43,8 @@ EDGE1# show ip dhcp pool HQ-USERS
 EDGE1# show ip dhcp binding
 ```
 
+A relayed lease shows the interface that received the relayed request (here the VLAN 900 link).
+
 SAMPLE (not captured from a device), key lines after the fix:
 
 ```text
@@ -51,7 +53,7 @@ Pool HQ-USERS :
  Leased addresses               : 2
  Current index        IP address range                    Leased addresses
  10.10.10.102         10.10.10.1       - 10.10.10.254      2
-10.10.10.100    0152.5400.1234.01        Dec 16 2026 09:15 AM    Automatic  Active     Vlan10
+10.10.10.100    0152.5400.1234.01        Dec 16 2026 09:15 AM    Automatic  Active     {{ c.label('EDGE1', 1) }}
 ```
 
 On **BR1-R1**:

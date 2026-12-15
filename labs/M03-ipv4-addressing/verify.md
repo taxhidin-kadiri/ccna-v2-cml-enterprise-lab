@@ -163,3 +163,54 @@ It runs, on BR1-R1, BR2-R1:
 - the module checks below (`inventory/lab.yml` `modules[].checks`).
 
 The report ends with `MODULE-VERIFY M03 PASS` or `FAIL` and is kept in `~/lab/reports/module_verify-M03-<run>.txt`.
+
+### M03-BR1-R1-01: Voice subinterface has BR1-R1's own address, not BR1-R2's
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show ip interface Ethernet0/1.20
+```
+
+- must match `Internet address is 10\.21\.20\.2/24` (10.21.20.2/24)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/1.20 is up, line protocol is up
+  Internet address is 10.21.20.2/24
+```
+
+### M03-BR2-R1-01: Printer subinterface has the planned /24
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface Ethernet0/2.30
+```
+
+- must match `Internet address is 10\.22\.30\.1/24` (10.22.30.1/24)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/2.30 is up, line protocol is up
+  Internet address is 10.22.30.1/24
+```
+
+### M03-BR2-R1-02: Management subinterface has the planned /24
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface Ethernet0/2.99
+```
+
+- must match `Internet address is 10\.22\.99\.1/24` (10.22.99.1/24)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/2.99 is up, line protocol is up
+  Internet address is 10.22.99.1/24
+```

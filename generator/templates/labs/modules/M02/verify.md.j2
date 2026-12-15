@@ -14,9 +14,11 @@ SYSLOG1:/# uname -r
 TACACS1:/# ps
 ```
 
-SAMPLE (not captured from a device): HV1 prints the kernel of its Ubuntu 24.04 image (a `6.8.0-...-generic`
-release); TACACS1 and SYSLOG1 print the same release as each other, the kernel of the CML server; `ps` in a
-container lists only a few processes (its service and the shell), no init system of its own.
+HV1 prints the kernel of its Ubuntu 24.04 image (a `6.8.0-...-generic` release); TACACS1 and SYSLOG1 print the
+same release as each other, the kernel of the CML server; `ps` in a container lists only a few processes (its
+service and the shell), no init system of its own.
+
+SAMPLE (not captured from a device), `uname -r` on HV1:
 
 ```text
 6.8.0-90-generic

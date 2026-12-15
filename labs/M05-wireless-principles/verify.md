@@ -77,3 +77,22 @@ It runs, on WLC1:
 - the module checks below (`inventory/lab.yml` `modules[].checks`).
 
 The report ends with `MODULE-VERIFY M05 PASS` or `FAIL` and is kept in `~/lab/reports/module_verify-M05-<run>.txt`.
+
+### M05-WLC1-01: Policy tag PT-HQ maps both WLANs to their policy profiles
+
+On **WLC1**:
+
+```console
+WLC1# show wireless tag policy detailed PT-HQ
+```
+
+- must match `CORP-WIFI\s+PP-CORP` (CORP-WIFI -> PP-CORP)
+- must match `GUEST-WIFI\s+PP-GUEST` (GUEST-WIFI -> PP-GUEST)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+WLAN Profile Name     Policy Name
+CORP-WIFI             PP-CORP
+GUEST-WIFI            PP-GUEST
+```

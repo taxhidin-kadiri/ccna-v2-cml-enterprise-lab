@@ -15,9 +15,11 @@ SYSLOG1:/# uname -r
 TACACS1:/# ps
 ```
 
-SAMPLE (not captured from a device): HV1 prints the kernel of its Ubuntu 24.04 image (a `6.8.0-...-generic`
-release); TACACS1 and SYSLOG1 print the same release as each other, the kernel of the CML server; `ps` in a
-container lists only a few processes (its service and the shell), no init system of its own.
+HV1 prints the kernel of its Ubuntu 24.04 image (a `6.8.0-...-generic` release); TACACS1 and SYSLOG1 print the
+same release as each other, the kernel of the CML server; `ps` in a container lists only a few processes (its
+service and the shell), no init system of its own.
+
+SAMPLE (not captured from a device), `uname -r` on HV1:
 
 ```text
 6.8.0-90-generic
@@ -106,7 +108,25 @@ labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_verify.yml -e module=
 
 It runs, on DCSW1:
 - the golden checks of the areas 4 Port-channels, Interfaces (`ansible/playbooks/vars/golden_expected.yml`);
-- the ANSIBLE1 probes of Services (ping, dig and service probes of `verify_golden.yml`);
+- the ANSIBLE1 probes of Services, Reachability (ping, dig and service probes of `verify_golden.yml`);
 - the module checks below (`inventory/lab.yml` `modules[].checks`).
 
 The report ends with `MODULE-VERIFY M02 PASS` or `FAIL` and is kept in `~/lab/reports/module_verify-M02-<run>.txt`.
+
+### M02-DCSW1-01: Three MAC addresses (HV1 bridge, vm1, vm2) in VLAN 50 behind Port-channel10
+
+On **DCSW1**:
+
+```console
+DCSW1# show mac address-table interface Port-channel10
+```
+
+- must match `(?m)(?:^\s*50\s+[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\s+DYNAMIC\s+Po10\s*\n?){3}` (3 dynamic MACs in VLAN 50 on Po10)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+50    5254.0012.0a01    DYNAMIC     Po10
+50    5254.0012.0b02    DYNAMIC     Po10
+50    5254.0012.0c03    DYNAMIC     Po10
+```

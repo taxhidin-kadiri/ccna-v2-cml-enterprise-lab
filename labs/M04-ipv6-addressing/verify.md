@@ -103,9 +103,65 @@ labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_verify.yml -e module=
 ```
 
 It runs, on CORE1, CORE2, BR2-R1:
-- the golden checks of the areas Interfaces (`ansible/playbooks/vars/golden_expected.yml`);
+- the golden checks of the areas Interfaces, 3 HSRP/VRRP (`ansible/playbooks/vars/golden_expected.yml`);
 - the ANSIBLE1 probes of Reachability (ping, dig and service probes of `verify_golden.yml`);
 - a comparison of the running configuration with the staged golden file (WARN only: an equivalent solution can differ line by line);
 - the module checks below (`inventory/lab.yml` `modules[].checks`).
 
 The report ends with `MODULE-VERIFY M04 PASS` or `FAIL` and is kept in `~/lab/reports/module_verify-M04-<run>.txt`.
+
+### M04-CORE1-01: Vlan10 has its planned global IPv6 address
+
+On **CORE1**:
+
+```console
+CORE1# show ipv6 interface Vlan10
+```
+
+- must match `(?i)2001:DB8:10:10::2, subnet is 2001:DB8:10:10::/64` (2001:db8:10:10::2/64)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Vlan10 is up, line protocol is up
+  Global unicast address(es):
+    2001:DB8:10:10::2, subnet is 2001:DB8:10:10::/64
+```
+
+### M04-CORE2-01: Vlan10 has its planned global IPv6 address
+
+On **CORE2**:
+
+```console
+CORE2# show ipv6 interface Vlan10
+```
+
+- must match `(?i)2001:DB8:10:10::3, subnet is 2001:DB8:10:10::/64` (2001:db8:10:10::3/64)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Vlan10 is up, line protocol is up
+  Global unicast address(es):
+    2001:DB8:10:10::3, subnet is 2001:DB8:10:10::/64
+```
+
+### M04-BR2-R1-01: Users subinterface: link-local FE80::1 and a modified EUI-64 global address
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ipv6 interface Ethernet0/2.10
+```
+
+- must match `(?i)link-local address is FE80::1\b` (link-local fe80::1)
+- must match `(?i)2001:DB8:22:10:[0-9A-F:]+, subnet is 2001:DB8:22:10::/64 \[EUI\]` (EUI-64 address in 2001:db8:22:10::/64)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/2.10 is up, line protocol is up
+  IPv6 is enabled, link-local address is FE80::1
+  Global unicast address(es):
+    2001:DB8:22:10:A8BB:CCFF:FE00:2120, subnet is 2001:DB8:22:10::/64 [EUI]
+```

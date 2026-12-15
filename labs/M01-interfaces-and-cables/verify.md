@@ -159,3 +159,52 @@ It runs, on EDGE2, ACC1, BR1-R2:
 - the module checks below (`inventory/lab.yml` `modules[].checks`).
 
 The report ends with `MODULE-VERIFY M01 PASS` or `FAIL` and is kept in `~/lab/reports/module_verify-M01-<run>.txt`.
+
+### M01-EDGE2-01: WAN interface to WAN-EMU1 is up/up
+
+On **EDGE2**:
+
+```console
+EDGE2# show interfaces Ethernet0/2
+```
+
+- must match `(?m)^Ethernet0/2 is up, line protocol is up` (Ethernet0/2 up/up)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/2 is up, line protocol is up
+```
+
+### M01-BR1-R2-01: WAN interface to WAN-EMU1 is up/up
+
+On **BR1-R2**:
+
+```console
+BR1-R2# show interfaces Ethernet0/0
+```
+
+- must match `(?m)^Ethernet0/0 is up, line protocol is up` (Ethernet0/0 up/up)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/0 is up, line protocol is up
+```
+
+### M01-ACC1-01: PC1 port is enabled again after task 4
+
+On **ACC1**:
+
+```console
+ACC1# show interfaces Ethernet0/2
+```
+
+- must match `(?m)^Ethernet0/2 is up, line protocol is up` (Ethernet0/2 up/up)
+- must not match `administratively down` (port left shut down)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/2 is up, line protocol is up (connected)
+```

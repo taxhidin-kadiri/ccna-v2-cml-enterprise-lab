@@ -67,13 +67,13 @@ equivalent solution can differ line by line). PASS/FAIL/WARN per check; the play
 
 | Module | Title | Leaf IDs | Start | Devices | Verify areas | Probes | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M01 | Interfaces and cables | 1.1 | golden | EDGE2, ACC1, BR1-R2 | Interfaces | Reachability | draft |
-| M02 | Hypervisors, VMs and containers | 1.2 | golden | DCSW1 | 4 Port-channels, Interfaces | Services | draft |
-| M03 | IPv4 addressing and subnetting | 1.3 | strip | BR1-R1, BR2-R1 | Interfaces | Reachability | draft |
-| M04 | IPv6 addressing, SLAAC and EUI-64 | 1.4 | strip | CORE1, CORE2, BR2-R1 | Interfaces | Reachability | draft |
-| M05 | Wireless principles | 1.5.a 1.5.b 1.5.c 1.5.d | strip | WLC1 | Wireless (beta) | - | draft |
-| M06 | Client connectivity | 1.6 | golden | - | - | Reachability, 7 DNS | draft |
-| M07 | DHCPv4 server, relay and client | 1.7 | strip | EDGE1, CORE1, CORE2, BR1-R1, BR1-R2, BR2-R1 | 6 DHCP through relay, Interfaces | - | draft |
+| M01 | Interfaces and cables | 1.1 | golden | EDGE2, ACC1, BR1-R2 | Interfaces | Reachability | ready |
+| M02 | Hypervisors, VMs and containers | 1.2 | golden | DCSW1 | 4 Port-channels, Interfaces | Services, Reachability | ready |
+| M03 | IPv4 addressing and subnetting | 1.3 | strip | BR1-R1, BR2-R1 | Interfaces | Reachability | ready |
+| M04 | IPv6 addressing, SLAAC and EUI-64 | 1.4 | strip | CORE1, CORE2, BR2-R1 | Interfaces, 3 HSRP/VRRP | Reachability | ready |
+| M05 | Wireless principles | 1.5.a 1.5.b 1.5.c 1.5.d | strip | WLC1 | Wireless (beta) | - | ready |
+| M06 | Client connectivity | 1.6 | golden | - | - | Reachability, 7 DNS | ready |
+| M07 | DHCPv4 server, relay and client | 1.7 | strip | EDGE1, CORE1, CORE2, BR1-R1, BR1-R2, BR2-R1 | 6 DHCP through relay, Interfaces | - | ready |
 | M08 | Physical interfaces, trunks and SVIs | 2.1.a 2.1.b 2.1.d | strip | CORE1, CORE2, ACC2, BR2-SW1 | 5 Trunks, Interfaces, 3 HSRP/VRRP | - | draft |
 | M09 | EtherChannel with LACP (L2 and L3) | 2.1.c | strip | CORE1, CORE2, DCSW1 | 4 Port-channels | - | draft |
 | M10 | Edge ports for endpoints, APs, phones, hosts and appliances | 2.2.a 2.2.b 2.2.c 2.2.d 2.2.e | strip | CORE1, ACC1, ACC3 | - | - | draft |

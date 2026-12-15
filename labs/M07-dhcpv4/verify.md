@@ -47,6 +47,8 @@ EDGE1# show ip dhcp pool HQ-USERS
 EDGE1# show ip dhcp binding
 ```
 
+A relayed lease shows the interface that received the relayed request (here the VLAN 900 link).
+
 SAMPLE (not captured from a device), key lines after the fix:
 
 ```text
@@ -55,7 +57,7 @@ Pool HQ-USERS :
  Leased addresses               : 2
  Current index        IP address range                    Leased addresses
  10.10.10.102         10.10.10.1       - 10.10.10.254      2
-10.10.10.100    0152.5400.1234.01        Dec 16 2026 09:15 AM    Automatic  Active     Vlan10
+10.10.10.100    0152.5400.1234.01        Dec 16 2026 09:15 AM    Automatic  Active     Ethernet0/1
 ```
 
 On **BR1-R1**:
@@ -133,3 +135,87 @@ It runs, on EDGE1, CORE1, CORE2, BR1-R1, BR1-R2, BR2-R1:
 - the module checks below (`inventory/lab.yml` `modules[].checks`).
 
 The report ends with `MODULE-VERIFY M07 PASS` or `FAIL` and is kept in `~/lab/reports/module_verify-M07-<run>.txt`.
+
+### M07-CORE1-01: VLAN 10 relays to EDGE1
+
+On **CORE1**:
+
+```console
+CORE1# show ip interface Vlan10
+```
+
+- must match `Helper address is 10\.0\.0\.1\b` (helper 10.0.0.1)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Vlan10 is up, line protocol is up
+  Helper address is 10.0.0.1
+```
+
+### M07-CORE1-02: VLAN 40 relays to DHCP-EXT1
+
+On **CORE1**:
+
+```console
+CORE1# show ip interface Vlan40
+```
+
+- must match `Helper address is 10\.10\.50\.67\b` (helper 10.10.50.67)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Vlan40 is up, line protocol is up
+  Helper address is 10.10.50.67
+```
+
+### M07-CORE2-01: VLAN 10 relays to EDGE1
+
+On **CORE2**:
+
+```console
+CORE2# show ip interface Vlan10
+```
+
+- must match `Helper address is 10\.0\.0\.1\b` (helper 10.0.0.1)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Vlan10 is up, line protocol is up
+  Helper address is 10.0.0.1
+```
+
+### M07-CORE2-02: VLAN 40 relays to DHCP-EXT1
+
+On **CORE2**:
+
+```console
+CORE2# show ip interface Vlan40
+```
+
+- must match `Helper address is 10\.10\.50\.67\b` (helper 10.10.50.67)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Vlan40 is up, line protocol is up
+  Helper address is 10.10.50.67
+```
+
+### M07-BR2-R1-01: Internet link leased its address from ISP2
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface brief
+```
+
+- must match `(?m)^Ethernet0/1\s+192\.0\.2\.\d+\s+YES\s+DHCP\s+up\s+up` (Ethernet0/1 DHCP address in 192.0.2.8/29)
+
+SAMPLE (not captured from a device), the lines the check reads:
+
+```text
+Ethernet0/1            192.0.2.10      YES DHCP   up                    up
+```
