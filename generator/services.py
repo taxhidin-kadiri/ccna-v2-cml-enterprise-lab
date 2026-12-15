@@ -310,7 +310,9 @@ VERIFY_SOURCES = ("ansible/playbooks/verify_golden.yml", "ansible/playbooks/filt
                   # S3-0 lab states: module start/verify playbooks and their task files
                   "ansible/playbooks/module_start.yml", "ansible/playbooks/module_verify.yml",
                   "ansible/playbooks/filter_plugins/labstate.py", "ansible/playbooks/tasks/lab_connect.yml",
-                  "ansible/playbooks/tasks/lab_state_apply.yml", "ansible/playbooks/tasks/lab_module_checks.yml")
+                  "ansible/playbooks/tasks/lab_state_apply.yml", "ansible/playbooks/tasks/lab_module_checks.yml",
+                  # S3-5 (D-207): show collection and configuration backups of module M23 (S4-4 extends it)
+                  "ansible/playbooks/collect_show.yml")
 VERIFY_VARS = "ansible/playbooks/vars/golden_expected.yml"
 STATES_VARS = "ansible/playbooks/vars/lab_states.yml"
 

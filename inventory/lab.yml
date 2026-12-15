@@ -14,7 +14,7 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.10.0"
+  inventory_version: "0.11.0"
   stage: S3-1
   company: "Example Corp (fictional)"
   domain: corp.example
@@ -1989,18 +1989,175 @@ modules:
             Et0/1      Forwarding        1.00%        1.00%        0.00%
   - id: M23
     dir: M23-management-and-ansible
-    status: draft
+    status: ready
     start: golden
     devices: [CORE1, EDGE1]
     verify: {areas: [if], probes: [svc]}
+    checks:
+      CORE1:
+        - id: M23-CORE1-01
+          area: Module M23
+          text: "Loopback0 has its golden description (check mode changed nothing, the rollback worked)"
+          cmd: "show interfaces description"
+          want: [{re: '(?m)^Lo0\s+up\s+up\s+Management and OSPF router ID\s*$', what: "Lo0 golden description"}]
+          absent: [{re: 'M23', what: "no description left from the M23 tasks"}]
+          sample: |
+            Interface                      Status         Protocol Description
+            Lo0                            up             up       Management and OSPF router ID
+        - id: M23-CORE1-02
+          area: Module M23
+          text: "SSH version 2 serves the CLI and Ansible (network_cli): time-out 60 s, 3 retries"
+          cmd: "show ip ssh"
+          want:
+            - {re: 'SSH Enabled - version 2\.0', what: "SSH version 2.0"}
+            - {re: 'Authentication timeout: 60 secs; Authentication retries: 3', what: "time-out 60 s, 3 retries"}
+          sample: |
+            SSH Enabled - version 2.0
+            Authentication timeout: 60 secs; Authentication retries: 3
+      EDGE1:
+        - id: M23-EDGE1-01
+          area: Module M23
+          text: "Loopback0 has its golden description (no change from the M23 tasks)"
+          cmd: "show interfaces description"
+          want: [{re: '(?m)^Lo0\s+up\s+up\s+Management and OSPF router ID\s*$', what: "Lo0 golden description"}]
+          absent: [{re: 'M23', what: "no description left from the M23 tasks"}]
+          sample: |
+            Interface                      Status         Protocol Description
+            Lo0                            up             up       Management and OSPF router ID
+        - id: M23-EDGE1-02
+          area: Module M23
+          text: "SSH version 2 serves the CLI and Ansible (network_cli): time-out 60 s, 3 retries"
+          cmd: "show ip ssh"
+          want:
+            - {re: 'SSH Enabled - version 2\.0', what: "SSH version 2.0"}
+            - {re: 'Authentication timeout: 60 secs; Authentication retries: 3', what: "time-out 60 s, 3 retries"}
+          sample: |
+            SSH Enabled - version 2.0
+            Authentication timeout: 60 secs; Authentication retries: 3
   - id: M24
     dir: M24-snmp-syslog
-    status: draft
+    status: ready
     start: strip
     strip:
       CORE1: [snmp, syslog]
       ACC1: [snmp, syslog]
       EDGE1: [snmp, syslog]
+    checks:
+      CORE1:
+        - id: M24-CORE1-01
+          area: Module M24
+          text: "SNMP agent: read-only community and v3 group NETOPS (priv) behind ACL 20, contact, traps to NMS1"
+          cmd: "show running-config | include ^snmp-server"
+          want:
+            - {re: '(?m)^snmp-server community \S+ RO 20$', what: "community RO, ACL 20"}
+            - {re: '(?m)^snmp-server group NETOPS v3 priv\b.*\baccess 20$', what: "group NETOPS v3 priv, ACL 20"}
+            - {re: '(?m)^snmp-server location Example Corp \(fictional\), Headquarters$', what: "sysLocation"}
+            - {re: '(?m)^snmp-server contact netops@corp\.example$', what: "sysContact"}
+            - {re: '(?m)^snmp-server enable traps snmp\b', what: "SNMP traps"}
+            - {re: '(?m)^snmp-server enable traps config\b', what: "configuration traps"}
+            - {re: '(?m)^snmp-server host 10\.10\.99\.161 version 2c \S+', what: "traps to NMS1"}
+          sample: |
+            snmp-server community LabOnly-RO-2027 RO 20
+            snmp-server group NETOPS v3 priv access 20
+            snmp-server location Example Corp (fictional), Headquarters
+            snmp-server contact netops@corp.example
+            snmp-server enable traps snmp authentication linkdown linkup coldstart warmstart
+            snmp-server enable traps config
+            snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
+        - id: M24-CORE1-02
+          area: Module M24
+          text: "SNMPv3 user nmsadmin in group NETOPS, SHA authentication and AES-128 privacy (not in the running configuration)"
+          cmd: "show snmp user"
+          want:
+            - {re: 'User name: nmsadmin', what: "user nmsadmin"}
+            - {re: 'Authentication Protocol: SHA', what: "SHA"}
+            - {re: 'Privacy Protocol: AES128', what: "AES128"}
+            - {re: 'Group-name: NETOPS', what: "group NETOPS"}
+          sample: |
+            User name: nmsadmin
+            Engine ID: 800000090300AABBCC000300
+            storage-type: nonvolatile        active
+            Authentication Protocol: SHA
+            Privacy Protocol: AES128
+            Group-name: NETOPS
+        - id: M24-CORE1-03
+          area: Module M24
+          text: "Syslog to SYSLOG1 from Loopback0 (facility local7 and trap informational are IOS defaults, often not listed)"
+          cmd: "show running-config | include ^logging"
+          want:
+            - {re: '(?m)^logging source-interface Loopback0$', what: "source Loopback0"}
+            - {re: '(?m)^logging host 10\.10\.50\.51$', what: "host SYSLOG1"}
+          absent: [{re: '(?m)^logging facility (?!local7$)', what: "no other facility than local7"}]
+          sample: |
+            logging source-interface Loopback0
+            logging host 10.10.50.51
+      ACC1:
+        - id: M24-ACC1-01
+          area: Module M24
+          text: "SNMP agent: read-only community and v3 group NETOPS (priv) behind ACL 20, contact, traps to NMS1"
+          cmd: "show running-config | include ^snmp-server"
+          want:
+            - {re: '(?m)^snmp-server community \S+ RO 20$', what: "community RO, ACL 20"}
+            - {re: '(?m)^snmp-server group NETOPS v3 priv\b.*\baccess 20$', what: "group NETOPS v3 priv, ACL 20"}
+            - {re: '(?m)^snmp-server location Example Corp \(fictional\), Headquarters$', what: "sysLocation"}
+            - {re: '(?m)^snmp-server contact netops@corp\.example$', what: "sysContact"}
+            - {re: '(?m)^snmp-server enable traps snmp\b', what: "SNMP traps"}
+            - {re: '(?m)^snmp-server enable traps config\b', what: "configuration traps"}
+            - {re: '(?m)^snmp-server host 10\.10\.99\.161 version 2c \S+', what: "traps to NMS1"}
+          sample: |
+            snmp-server community LabOnly-RO-2027 RO 20
+            snmp-server group NETOPS v3 priv access 20
+            snmp-server location Example Corp (fictional), Headquarters
+            snmp-server contact netops@corp.example
+            snmp-server enable traps snmp authentication linkdown linkup coldstart warmstart
+            snmp-server enable traps config
+            snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
+        - id: M24-ACC1-02
+          area: Module M24
+          text: "Syslog to SYSLOG1 from Vlan99 with trap level notifications (severities 0-5)"
+          cmd: "show running-config | include ^logging"
+          want:
+            - {re: '(?m)^logging trap notifications$', what: "trap notifications"}
+            - {re: '(?m)^logging source-interface Vlan99$', what: "source Vlan99"}
+            - {re: '(?m)^logging host 10\.10\.50\.51$', what: "host SYSLOG1"}
+          absent: [{re: '(?m)^logging facility (?!local7$)', what: "no other facility than local7"}]
+          sample: |
+            logging trap notifications
+            logging source-interface Vlan99
+            logging host 10.10.50.51
+      EDGE1:
+        - id: M24-EDGE1-01
+          area: Module M24
+          text: "SNMP agent: read-only community and v3 group NETOPS (priv) behind ACL 20, contact, traps to NMS1"
+          cmd: "show running-config | include ^snmp-server"
+          want:
+            - {re: '(?m)^snmp-server community \S+ RO 20$', what: "community RO, ACL 20"}
+            - {re: '(?m)^snmp-server group NETOPS v3 priv\b.*\baccess 20$', what: "group NETOPS v3 priv, ACL 20"}
+            - {re: '(?m)^snmp-server location Example Corp \(fictional\), Headquarters$', what: "sysLocation"}
+            - {re: '(?m)^snmp-server contact netops@corp\.example$', what: "sysContact"}
+            - {re: '(?m)^snmp-server enable traps snmp\b', what: "SNMP traps"}
+            - {re: '(?m)^snmp-server enable traps config\b', what: "configuration traps"}
+            - {re: '(?m)^snmp-server host 10\.10\.99\.161 version 2c \S+', what: "traps to NMS1"}
+          sample: |
+            snmp-server community LabOnly-RO-2027 RO 20
+            snmp-server group NETOPS v3 priv access 20
+            snmp-server location Example Corp (fictional), Headquarters
+            snmp-server contact netops@corp.example
+            snmp-server enable traps snmp authentication linkdown linkup coldstart warmstart
+            snmp-server enable traps config
+            snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
+        - id: M24-EDGE1-02
+          area: Module M24
+          text: "Syslog to SYSLOG1 from Loopback0 with facility local6 (trap informational is the IOS default, often not listed)"
+          cmd: "show running-config | include ^logging"
+          want:
+            - {re: '(?m)^logging facility local6$', what: "facility local6"}
+            - {re: '(?m)^logging source-interface Loopback0$', what: "source Loopback0"}
+            - {re: '(?m)^logging host 10\.10\.50\.51$', what: "host SYSLOG1"}
+          sample: |
+            logging facility local6
+            logging source-interface Loopback0
+            logging host 10.10.50.51
   - id: CAP
     dir: capstone
     status: draft

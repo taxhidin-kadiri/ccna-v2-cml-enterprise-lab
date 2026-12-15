@@ -1,0 +1,69 @@
+---
+# collect_show.yml - collect show output and back up the running configuration of Cisco devices (S3-5, module M23).
+# Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/collect_show.yml
+# Targets: CORE1 and EDGE1, or any host pattern of inventory/hosts.yml with -e collect_target=<pattern>
+# (site_hq, switches, 'site_hq:&switches', CORE1,CORE2). Other commands: -e '{"collect_commands": ["show ip route"]}'.
+# Every run writes, with one UTC run marker <run> for all devices:
+#   ~/lab/evidence/<run>/<device>.txt  each command and its output
+#   ~/lab/backup/<run>/<device>.cfg    the running configuration (cisco.ios.ios_config backup)
+# Read-only on the devices: nothing is configured and nothing is saved. Logins: the accounts of inventory/hosts.yml.
+# S4-4 (Ansible exercises) reuses and extends this playbook.
+
+- name: Collect show output and configuration backups
+  hosts: "{{ collect_target | default('CORE1,EDGE1') }}"
+  gather_facts: false
+  vars:
+    collect_commands:
+      - show clock
+      - show version
+      - show ip interface brief
+      - show interfaces description
+    collect_dir: "{{ playbook_dir | dirname }}"
+  tasks:
+    - name: Set the run marker (UTC, the same for every device)
+      ansible.builtin.set_fact:
+        collect_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+      run_once: true
+
+    - name: Create the evidence and backup directories of this run
+      ansible.builtin.file:
+        path: "{{ collect_dir }}/{{ item }}/{{ collect_run }}"
+        state: directory
+        mode: "0750"
+      loop:
+        - evidence
+        - backup
+      delegate_to: localhost
+      run_once: true
+
+    - name: Run the show commands
+      cisco.ios.ios_command:
+        commands: "{{ collect_commands }}"
+      register: collect_out
+
+    - name: Write the evidence file of the device
+      ansible.builtin.copy:
+        content: |
+          # {{ inventory_hostname }} ({{ ansible_host }}), collect_show.yml run {{ collect_run }}
+          {% for cmd in collect_commands %}
+
+          {{ inventory_hostname }}# {{ cmd }}
+          {{ collect_out.stdout[loop.index0] }}
+          {% endfor %}
+        dest: "{{ collect_dir }}/evidence/{{ collect_run }}/{{ inventory_hostname }}.txt"
+        mode: "0640"
+      delegate_to: localhost
+
+    - name: Back up the running configuration
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ collect_dir }}/backup/{{ collect_run }}"
+          filename: "{{ inventory_hostname }}.cfg"
+      register: collect_backup
+
+    - name: Show where the files are
+      ansible.builtin.debug:
+        msg:
+          - "evidence: {{ collect_dir }}/evidence/{{ collect_run }}/{{ inventory_hostname }}.txt"
+          - "backup: {{ collect_backup.backup_path }}"

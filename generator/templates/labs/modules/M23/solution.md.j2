@@ -1,0 +1,108 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set cfg = c.ansible_cfg() %}
+{% set g = c.ansible_groups() %}
+{% set core = c.ansible_host('CORE1') %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the management approaches
+
+| Approach | In this lab | Where the configuration lives | One change on 1 device / on 60 | Record of the change |
+| --- | --- | --- | --- | --- |
+| Device management (CLI over SSH, a device's own GUI) | SSH from ADMIN1 to CORE1; AP2 is configured on its own | on every device | one session / 60 sessions and 60 chances for a typo | the device log (`%SYS-5-CONFIG_I` names user and source) |
+| Controller-based | WLC1 holds the WLANs and policy tags of AP1 and pushes them over CAPWAP; AP1 has no configuration of its own | on the controller | one change on WLC1 reaches every joined AP | on the controller |
+| Cloud-based | concept only: the controller is a service in the vendor's cloud (for example Cisco Meraki) and each device connects out to it; the lab has no such controller | in the provider's cloud | one change in the web dashboard; every device needs a path to the cloud | the dashboard's change log |
+| Automation (Ansible) | ANSIBLE1 with the inventory and the playbooks | still on each device; the command or playbook describes the change | the same command for 1 or 60 hosts ({{ g['site_hq'] | length }} for `site_hq`), ten devices at a time (`forks = 10`) | the playbook output, backups, the Git history of the playbooks |
+| Infrastructure as code | this repository: `inventory/lab.yml` → generator → configurations and CML files → checks → pull request | in Git, as the source of truth; devices are built from it | change the source once, review, merge, rebuild and redeploy | the Git history and the pull request reviews |
+
+Device management needs nothing but SSH and is the fallback when everything else fails, but it does not scale and
+leaves each device to drift. A controller gives one point of policy for many devices of one kind; a cloud controller
+adds management from anywhere at the price of an Internet dependency. Automation and infrastructure as code make
+changes repeatable and reviewable; they still need a working management path (SSH, VTY ACL, AAA) to every device.
+
+## Task 2: the inventory
+
+`ansible.cfg` in `~/{{ cfg.workdir }}`:
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| `inventory` | `inventory/hosts.yml` | every command uses the lab inventory without `-i` |
+| `host_key_checking` | `false` | lab devices get new SSH host keys at every wipe (lab-only choice) |
+| `gathering` | `explicit` | no automatic fact gathering: network devices run no Python |
+| `forks` | `10` | ten devices in parallel |
+| `callback_result_format` | `yaml` | readable results (the ad-hoc output of the verification) |
+| `[persistent_connection]` `command_timeout` | `60` | slow commands such as `show running-config` on IOL |
+
+`inventory/hosts.yml` puts every Cisco device into the group `cisco`, whose variables select
+`ansible.netcommon.network_cli` with `cisco.ios.ios` over libssh: the modules run on ANSIBLE1 and talk to the CLI over
+SSH. The other groups sort the devices by kind (`routers`, `switches`, `wlc`) and by site (`site_hq`, `site_br1`, ...).
+CORE1 is reached at {{ core.addr }} ({{ core.src }}) as {{ core.user }}: a loopback stays up as long as any path to the
+device exists and OSPF advertises it, so the address does not depend on one interface. Access switches without a
+loopback are reached at their Vlan99 address. HQ devices authenticate the login with TACACS+ (AAA profile {{ core.aaa }}).
+
+Host patterns: `a,b` or `a:b` is the union, `a:&b` the intersection, `a:!b` the hosts of a without those of b. Quote
+patterns with `&` or `!`, because the shell would interpret them.
+
+## Task 3: ad-hoc commands
+
+The form is `ansible <pattern> -m <module> -a "<key=value ...>"`. `cisco.ios.ios_command` sends the `commands` and
+returns their output in `stdout` (one entry per command); it never changes the configuration, so the result is always
+`changed: false`. `cisco.ios.ios_facts` with `gather_subset=min` returns the basic facts (`ansible_net_hostname`,
+`ansible_net_version`, `ansible_net_model`, ...) that playbooks use in conditions. `ansible-doc cisco.ios.ios_config`
+lists every option with its default and examples. The options `-o` (one-line output) and `-t` (output tree) are
+deprecated in ansible-core 2.22 and removed in 2.23: the YAML result format replaces them.
+
+## Task 4: backups
+
+`backup=true` without `lines` only reads the running configuration. The files land in `backup/` under the current
+directory (`~/{{ cfg.workdir }}/backup/`), named `<device>_config.<date>@<time>`; the option `backup_options` (`dir_path`,
+`filename`) chooses another place, as the playbook of task 6 does. The result is `CHANGED` because a new file was
+written. The file is the output of `show running-config`, so it starts with `Building configuration...` and contains
+everything except what IOS never shows (for example SNMPv3 users, module M24).
+
+## Task 5: change with a safety net
+
+1. `--check`: `cisco.ios.ios_config` compares the requested lines (under the parent `interface Loopback0`) with the
+   running configuration and lists the missing ones in `commands`; in check mode it sends nothing.
+2. Without `--check` it sends `configure terminal`, the commands and `end`; CORE1 logs `%SYS-5-CONFIG_I` with the
+   user {{ core.user }} and the address of ANSIBLE1.
+3. The second run finds the line already there: nothing to send, `changed: false`. This is idempotency: the command
+   describes a state, so running it again is safe.
+4. The rollback is just another state: the golden description. The warning `To ensure idempotency and correct diff the
+   input configuration lines should be similar to how they appear ... on device` appears when lines are sent; write
+   lines exactly as `show running-config` shows them, or the module cannot match them and sends them every time.
+
+`module_start` uses a stronger tool: `configure replace` swaps the whole running configuration for a generated file,
+so it also removes lines nobody declared.
+
+## Task 6: the playbook
+
+{% raw %}
+| Part of `playbooks/collect_show.yml` | What it does |
+| --- | --- |
+| `hosts: "{{ collect_target \| default('CORE1,EDGE1') }}"` | the target pattern; `-e collect_target=site_hq` changes it |
+| `gather_facts: false` | network devices run no Python; facts come from `cisco.ios.ios_facts` when needed |
+| `vars: collect_commands` | the show commands; `-e '{"collect_commands": ["show ip route"]}'` replaces the list |
+| `ansible.builtin.set_fact` with `run_once: true` | one UTC run marker for every device of the run |
+| `ansible.builtin.file` with `delegate_to: localhost` | creates `evidence/<run>/` and `backup/<run>/` on ANSIBLE1, not on the device |
+| `cisco.ios.ios_command` with `register: collect_out` | runs the commands; the output is in `collect_out.stdout` |
+| `ansible.builtin.copy` with `content:` and `delegate_to: localhost` | writes `evidence/<run>/<device>.txt`: each command and its output |
+| `cisco.ios.ios_config` with `backup: true` and `backup_options` | writes `backup/<run>/<device>.cfg` |
+| `ansible.builtin.debug` | prints where the files are |
+{% endraw %}
+
+The play only reads the devices: rerun it as often as you like. Copy a run to SFTP1 with
+`scp -r backup/<run> labadmin@{{ c.addr('SFTP1') }}:backups/` (the lab user's `~/backups` is `{{ c.sftp_dir('backups') }}`).
+Ad-hoc commands suit one quick question; a playbook is the better tool for a task you repeat: it is a file you can
+review, version and rerun, and it can combine modules (here: show output, files on ANSIBLE1 and backups).
+
+## Task 7: infrastructure as code
+
+- The descriptions of the loopbacks come from the generator (`generator/devices.py`, one rule for every OSPF router);
+  a description for CORE1 alone would be a new field in `inventory/lab.yml`. Nobody edits `configs/golden/CORE1.cfg`
+  by hand: it is generated.
+- `make build` regenerates the configurations, the CML files, the service files and these documents; `make validate`
+  runs the quality gates, and the CI workflow `.github/workflows/validate.yml` runs build, determinism, self-test and
+  gates again on every pull request before it can merge.
+- The running lab follows the source: a new CML import, or `module_start` with the files on SFTP1, puts every device
+  back to the generated configuration with `configure replace`. The ad-hoc change of task 5 exists only on the device,
+  so the next `module_start` removes it: drift from the source of truth does not survive.

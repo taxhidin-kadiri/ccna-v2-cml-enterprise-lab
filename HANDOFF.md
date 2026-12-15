@@ -2,6 +2,38 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S3-5 Domain 5 modules (M23-M24) — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 65/65, yamllint and ansible-lint (production, 4 playbooks) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F129-F133, R32). With S3-5 every practice module (M01-M24) is `ready`; only the capstone (S3-6) is still `draft`.
+
+**Done**
+- Two modules, status `ready`, each with generated `README.md`, `verify.md` and `solution.md`:
+  - M23 Management approaches and Ansible (5.3, 5.5): golden start on CORE1 and EDGE1 (D-204); device CLI, controller (WLC1 with AP1), standalone AP2, cloud as concept, Ansible and this repository as infrastructure as code; inventory groups and patterns, ad-hoc `ios_command`, `ios_facts`, `ios_config backup=true`, check mode, idempotency and a rollback of a Loopback0 description on CORE1; the new playbook `ansible/playbooks/collect_show.yml` (evidence and backups per run, copy to SFTP1) (D-207).
+  - M24 SNMP and syslog (5.4, 5.6): SNMP and syslog removed on CORE1, ACC1, EDGE1 (D-208); message parts, severities 0-7, facilities and PRI; syslog restored facility-first, trap-level proof with `send log 6` and `send log 4` (ACC1 notifications against CORE1 informational); SNMP restored ACL-first; SNMPv2c and SNMPv3 polls from NMS1 with numeric OIDs (D-209), the poll from ANSIBLE1 denied and logged; a config trap read with `tshark` on NMS1 (D-210).
+- G45: Domain 5 module and host commands, WHY reasons for syslog and SNMP lines (D-205); every ad-hoc Ansible line checked against the inventory and the module options, deprecated `-o`/`-t` rejected (D-206). `collect_show.yml` reaches ANSIBLE1 through `services.VERIFY_SOURCES`.
+- NMS1 `snmp.conf` comment fixed: numeric OIDs instead of `system` (D-209).
+- 11 new module checks with SAMPLE (87 in total); self-test +4 G45 faults (65 cases).
+- Inventory 0.11.0; modules.csv notes M23-M24; feature support F129-F133, sources S-SNMPSEC to S-SYSLOGRFC; risk R32 (D-210). Coverage matrix rows 5.3-5.6 already pointed at M23-M24.
+
+**Decisions**: D-204 … D-210 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML yet: the SNMP and syslog show formats and messages (F129), the hidden SNMPv3 user after `configure replace` (F130), Ansible against IOL over libssh (F131), Net-SNMP polls of IOL (F132), the config trap and `tshark` on NMS1 (F133).
+- The Ansible SAMPLE output in M23 was captured against a simulated IOS command line in the sandbox, not against IOL (D-207).
+- module_start and module_verify can report differences on SNMP devices for lines IOS hides (the SNMPv3 user, default values); the comparison is WARN only (R32).
+- Sandbox dry run without devices: `module_verify.yml -e module=M24 --limit localhost,CORE1` runs end to end and reports FAIL (no device answers) as designed, with the three M24 checks of CORE1 listed.
+
+**Exact next steps**
+1. Owner: review and merge the S3-5 pull request.
+2. Owner: Stage 2 CML test (pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules (for example M21, M23, M24).
+3. S3-6 Capstone (rebuild from the base YAML, time-boxed, scored checklist, recorded target time), the last Stage 3 package; then the Stage 4 plan (tickets, Ansible and AI-Ops) after the Stage 3 merges and the owner's go; S4-4 reuses `collect_show.yml`.
+
+**How the owner tests this in CML** (after the golden lab passes)
+1. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M24`; expect `MODULE-START PASS`; on NMS1 `snmpget -v2c -c LabOnly-RO-2027 10.0.0.3 1.3.6.1.2.1.1.5.0` times out; on CORE1 `show snmp user` (does nmsadmin survive the start state?).
+2. `ansible-playbook playbooks/module_verify.yml -e module=M24`: expect FAIL; type the `solution.md` blocks; run module_verify again: expect PASS.
+3. M23: `ansible-playbook playbooks/module_start.yml -e module=M23`, then the ad-hoc commands of `verify.md` and `ansible-playbook playbooks/collect_show.yml`; expect `SUCCESS`/`CHANGED` as in the SAMPLE blocks and files under `~/lab/evidence/` and `~/lab/backup/`.
+4. Send back the `~/lab/reports/module_*` files, one evidence file of collect_show.yml, the output of `show snmp`, `show snmp user` and `show running-config | include ^logging` on CORE1, the `tshark` lines of the trap, and every output line that differs from a SAMPLE block (module and section).
+
 ## S3-4 Domain 4 modules (M17-M22) — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 61/61, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F124-F128, R31).

@@ -132,6 +132,15 @@ def f_modnat(dst): _edit(dst / "labs/M18-nat-pat/solution.md", "ip nat inside so
 def f_modacl(dst): _edit(dst / "labs/M21-ipv4-acls/solution.md", " deny ip any 10.0.0.0 0.255.255.255 log\n",
                          " deny ip any 10.0.0.0 0.0.255.255 log\n")
 def f_modl2(dst): _edit(dst / "labs/M22-layer2-security/solution.md", " ip dhcp snooping trust\n", "")
+# Domain 5 module faults (S3-5, G45): an SNMPv3 group at the wrong security level, syslog without its source
+# interface, an ad-hoc command with an option the module does not have, a host pattern that is not in the inventory.
+def f_modsnmp(dst): _edit(dst / "labs/M24-snmp-syslog/solution.md", "snmp-server group NETOPS v3 priv access 20\n",
+                          "snmp-server group NETOPS v3 auth access 20\n")
+def f_modsyslog(dst): _edit(dst / "labs/M24-snmp-syslog/solution.md", "logging source-interface Loopback0\n", "")
+def f_modadhoc(dst): _edit(dst / "labs/M23-management-and-ansible/verify.md", "commands='show ip interface brief'",
+                           "command='show ip interface brief'")
+def f_modpattern(dst): _edit(dst / "labs/M23-management-and-ansible/verify.md", "ansible routers --list-hosts",
+                             "ansible hq_routers --list-hosts")
 
 
 def _edit(path, old, new):
@@ -151,6 +160,8 @@ FILE_CASES = [
     ("modaddr", f_modaddr, "G45"), ("modmember", f_modmember, "G45"), ("modcmd", f_modcmd, "G45"), ("moddesc", f_moddesc, "G45"),
     ("modfloat", f_modfloat, "G45"), ("modrid", f_modrid, "G45"), ("modprio", f_modprio, "G45"),
     ("modaaa", f_modaaa, "G45"), ("modnat", f_modnat, "G45"), ("modacl", f_modacl, "G45"), ("modl2", f_modl2, "G45"),
+    ("modsnmp", f_modsnmp, "G45"), ("modsyslog", f_modsyslog, "G45"), ("modadhoc", f_modadhoc, "G45"),
+    ("modpattern", f_modpattern, "G45"),
 ]
 
 CASES = [

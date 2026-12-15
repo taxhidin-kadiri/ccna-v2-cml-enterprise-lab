@@ -1,0 +1,79 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set cfg = c.ansible_cfg() %}
+{% set g = c.ansible_groups() %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+| Host or controller | Role in this module | Address | Tools |
+| --- | --- | --- | --- |
+| ANSIBLE1 | Ansible control node: inventory, playbooks, backups | {{ c.addr('ANSIBLE1') }} | `ansible`, `ansible-playbook`, `ansible-inventory`, `ansible-doc` in `~/{{ cfg.workdir }}` (venv `{{ cfg.venv }}`) |
+| ADMIN1 | admin desktop in the management VLAN 99 | {{ c.addr('ADMIN1') }} | browser (WLC1 GUI), `ssh` |
+| WLC1 | wireless controller (Catalyst 9800-CL, beta); AP1 joins it | {{ c.addr('WLC1') }} | web GUI over HTTPS, CLI over SSH |
+| AP2 | standalone AP: configured on its own, no controller | - | its own web GUI or CLI |
+| SFTP1 | file server: the backup store | {{ c.addr('SFTP1') }} | `{{ c.sftp_dir('backups') }}` (`~/backups` of the lab user) |
+
+## Topology excerpt
+
+{{ mod.topology(c, ['ANSIBLE1', 'ADMIN1']) }}
+
+How Ansible reaches the module devices (`inventory/hosts.yml`, generated from `inventory/lab.yml`):
+
+| Device | Address Ansible uses | Interface | Login | Groups |
+| --- | --- | --- | --- | --- |
+{% for d in ['CORE1', 'EDGE1'] %}
+{% set h = c.ansible_host(d) %}
+| {{ d }} | {{ h.addr }} | {{ h.src }} | {{ h.user }} (AAA profile {{ h.aaa }}) | cisco{% for grp, members in g.items() %}{% if d in members %}, {{ grp }}{% endif %}{% endfor %} |
+{% endfor %}
+
+Every Cisco host of the inventory uses `ansible.netcommon.network_cli` with `cisco.ios.ios` over SSH (libssh). The VTY
+lines accept SSH only from VLAN 99 and ANSIBLE1 (ACL 10), so ADMIN1 and ANSIBLE1 are the two management stations.
+
+## Start state
+
+- Golden: no configuration is removed. `module_start` puts CORE1 and EDGE1 back to golden if another module left
+  them in its start state.
+- ANSIBLE1 holds `~/{{ cfg.workdir }}` from its user-data: `ansible.cfg`, `inventory/hosts.yml`, the playbooks (among
+  them `playbooks/collect_show.yml` of this module) and the collections of `ansible/requirements.yml`.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Compare the management approaches.** Look at the lab in five ways and fill the table of the solution (where the
+   configuration lives, how one change reaches one device and sixty, what keeps a record): device management (SSH
+   from ADMIN1 to CORE1), controller-based management (WLC1 runs AP1; open its GUI from ADMIN1 and list the APs on its
+   CLI), standalone AP2 for contrast, cloud-based management (concept: no cloud controller in this lab), automation
+   (Ansible on ANSIBLE1) and infrastructure as code (this repository).
+2. **Read the inventory.** On ANSIBLE1 read `ansible.cfg` and `inventory/hosts.yml`, show the group `site_hq` as a
+   graph and list the hosts of `site_hq`, of `routers` and of the intersection `site_hq:&switches`. Say which address
+   and which login Ansible uses for CORE1, and why the address is a loopback.
+3. **Run ad-hoc commands.** Run `show ip interface brief` on CORE1 and EDGE1 with `cisco.ios.ios_command`, gather the
+   facts of the HQ routers with `cisco.ios.ios_facts`, and look up the options of `cisco.ios.ios_config` with
+   `ansible-doc`.
+4. **Back up the configurations.** Back up the running configuration of CORE1 and EDGE1 with `cisco.ios.ios_config`
+   and `backup=true`, find the files on ANSIBLE1 and compare one with `show running-config` on the device.
+5. **Change with a safety net.** On CORE1 preview a new Loopback0 description in check mode, apply it, run the same
+   command again (idempotency), then put the golden description back with Ansible and check it on the device.
+6. **Run the playbook.** Read `playbooks/collect_show.yml`, run it for CORE1 and EDGE1 and then for every HQ switch,
+   read an evidence file, and copy the backups of the run to SFTP1.
+7. **Explain infrastructure as code.** Say which file you change to give CORE1 a new Loopback0 description for good,
+   which commands turn it into configurations, which checks run before the change merges, and why the change of
+   task 5 would be undone by the next `module_start`.
+
+## Success criteria
+
+- `ansible-inventory --graph site_hq` shows the {{ g['site_hq'] | length }} HQ devices; the ad-hoc commands of task 3
+  end with `SUCCESS` for CORE1 and EDGE1.
+- `~/{{ cfg.workdir }}/backup/` holds the task 4 backups of CORE1 and EDGE1; every playbook run adds
+  `~/{{ cfg.workdir }}/evidence/<run>/` and `~/{{ cfg.workdir }}/backup/<run>/` with one file per device, and SFTP1
+  holds a copy in `~/backups/<run>/`.
+- The check-mode run reports `CHANGED` and lists the commands while CORE1 keeps its description; the real run reports
+  `CHANGED`, the repeat `SUCCESS` with `changed: false`; after the rollback Lo0 shows `Management and OSPF router ID`.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.
