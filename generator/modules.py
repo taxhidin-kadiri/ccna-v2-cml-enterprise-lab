@@ -239,6 +239,65 @@ class ModuleContext:
                 return str(ip.ip)
         raise KeyError(f"{name}: no IPv{af} address")
 
+    def ospf_segments(self, names=None):
+        """OSPF segments that form adjacencies (golden.ospf_segments), for module tables (S3-3):
+        [{sid, net4, net6, type, roles (or None), members: [{node, ifname, ip4, prio, role}]}]."""
+        out = []
+        for sid, members in golden.ospf_segments(self.lab).items():
+            if names and not any(m.node in names for m in members):
+                continue
+            s = self.lab.subnet[sid]
+            roles = golden.dr_roles(members) if s.ospf == "broadcast" else None
+            rows = []
+            for m in members:
+                prio = int(m.ospf.get("priority", 1)) if s.ospf == "broadcast" else None
+                role = roles[m.node] if roles else ("-" if s.ospf != "broadcast" else "election (equal priorities)")
+                rows.append({"node": m.node, "ifname": m.name, "ip4": str(m.ipv4.ip) if m.ipv4 is not None else "",
+                             "prio": prio, "role": role, "v6": m.ipv6 is not None})
+            out.append({"sid": sid, "net4": str(s.net4) if s.net4 else "", "net6": str(s.net6) if s.net6 else "",
+                        "type": s.ospf, "roles": roles, "members": rows})
+        return out
+
+    def neighbors(self, name, af=4):
+        """Expected OSPF neighbour rows of a router in golden (same rules as golden.add_ospf):
+        [{rid, prio, state, addr, ifname, node}] (addr = the neighbour's interface address, IPv4 only)."""
+        out = []
+        for seg in self.ospf_segments([name]):
+            me = next(m for m in seg["members"] if m["node"] == name)
+            for nb in seg["members"]:
+                if nb is me or (af == 6 and not (nb["v6"] and me["v6"])):
+                    continue
+                if seg["type"] == "point-to-point":
+                    state = "FULL/  -"
+                elif seg["roles"]:
+                    if nb["role"] in ("DR", "BDR"):
+                        state = f"FULL/{nb['role']}"
+                    elif me["role"] in ("DR", "BDR"):
+                        state = "FULL/DROTHER"
+                    else:
+                        state = "2WAY/DROTHER"
+                else:
+                    state = "FULL/DR"
+                out.append({"rid": self.rid(nb["node"]), "prio": nb["prio"] or 0, "state": state, "addr": nb["ip4"],
+                            "ifname": me["ifname"], "node": nb["node"]})
+        return out
+
+    def ospf_ifs(self, name, af=4):
+        """Interfaces of the golden configuration with `ip ospf <pid> area` (af 6: `ipv6 ospf <pid> area`)."""
+        key = " ip ospf " if af == 4 else " ipv6 ospf "
+        out, cur = [], None
+        for line in self.golden(name).splitlines():
+            if line.startswith("interface "):
+                cur = line.split(" ", 1)[1]
+            elif not line.startswith(" "):
+                cur = None
+            elif cur and line.startswith(key) and " area " in line and cur not in out:
+                out.append(cur)
+        return out
+
+    def rid(self, name):
+        return self.lab.node[name]["ospf"]["router_id"]
+
     def route(self, name, line):
         for r in self.routes(name):
             if r["line"] == line.strip():

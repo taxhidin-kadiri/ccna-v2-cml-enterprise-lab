@@ -1,0 +1,69 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set routers = ['DCSW1', 'CORE1', 'CORE2', 'EDGE1', 'EDGE2', 'BR1-R1', 'BR1-R2'] %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: start state
+
+Without OSPF each router has only `C`, `L` and `S` routes. BR1-R1 has `S* 0.0.0.0/0 [250/0] via
+{{ c.ip4('EDGE1', 'Ethernet0/2') }}`: the floating static is the only default left, so it enters the table. A ping from
+BR1-R1 to DNS1 ({{ c.addr('DNS1') }}) leaves through EDGE1, but EDGE1 has no route to VLAN 50 (it would send the
+packet to ISP1 with its own default) and DCSW1 has no route back to Branch-1: the ping fails in both directions.
+
+## Task 2: design
+
+Router ID order (OSPFv2 and OSPFv3 alike, a 32-bit number written as an IPv4 address): the `router-id` command, else
+the highest IPv4 address of an up loopback, else the highest IPv4 address of an up interface, chosen when the process
+starts. A router without any IPv4 address needs `router-id` for OSPFv3 or the process does not start. The ID changes
+only when the process restarts (`clear ip ospf process`), so the lab sets it by hand to the Loopback0 address: stable,
+unique, and easy to read in neighbour tables.
+
+| Router | Router ID | Interfaces in area 0 | Point-to-point | VLAN 900 role |
+| --- | --- | --- | --- | --- |
+{% for r in routers %}
+{% set segs = c.ospf_segments([r]) %}
+| {{ r }} | {{ c.rid(r) }} | {{ c.ospf_ifs(r) | join(', ') }} | {% for s in segs if s.type == 'point-to-point' %}{% for m in s.members if m.node == r %}{{ m.ifname }} {% endfor %}{% else %}-{% endfor %} | {% for s in segs if s.sid == 'hq-v900' %}{% for m in s.members if m.node == r %}{{ m.role }} (priority {{ m.prio }}){% endfor %}{% else %}-{% endfor %} |
+{% endfor %}
+
+A DR is elected only on broadcast (multi-access) segments: the highest priority wins, then the highest router ID;
+priority 0 never becomes DR or BDR. On VLAN 900 CORE1 (255) is DR and CORE2 (200) BDR; EDGE1 and EDGE2 (0) are DROTHERs:
+they reach FULL with the DR and BDR and stay 2WAY with each other. On a point-to-point link there is no election, so
+the routers go straight to FULL and the neighbour table shows `FULL/  -`. Passive interfaces put the subnet into OSPF
+but send no hellos, so no host can form an adjacency there.
+
+## Task 3: OSPFv2
+
+The process first (router ID, passive interfaces, default origination), then the interface commands: an interface
+command alone would start the process with an automatic router ID. The OSPFv3 lines of the same interfaces are part of
+task 4; `restore` below shows every missing line of each block, OSPFv2 and OSPFv3 together, so tasks 3 and 4 are typed
+in one pass per router. `network <address> <wildcard> area 0` under the process is the equivalent of the interface
+command for OSPFv2 (OSPFv3 only has the interface command).
+
+{% for r in routers %}
+{{ mod.restore(c, r, ['^router ospf ', '^ipv6 router ospf ', '^interface ']) }}
+
+{% endfor %}
+
+## Task 4: OSPFv3
+
+Typed with task 3 above: `ipv6 router ospf 1` with the same router ID and passive interfaces, `ipv6 ospf 1 area 0`,
+`ipv6 ospf network point-to-point` and `ipv6 ospf priority` on the interfaces with IPv6 addresses. OSPFv3 forms its
+adjacencies over the link-local addresses, so the neighbour table shows interface IDs instead of IPv4 addresses. Only
+EDGE1 originates an IPv6 default (EDGE2 has no IPv6 Internet, D-110).
+
+## Task 5: adjacencies and DR/BDR
+
+`verify.md` sections 2 and 3 list every expected neighbour. The DR election is not preemptive: a router that joins a
+segment with a DR already elected accepts it, even with a higher priority or router ID. On the Branch-1 VLAN 99 segment
+both routers have priority 1: if they start together BR1-R2 ({{ c.rid('BR1-R2') }}, the higher router ID) wins; if
+one is up first, it is DR and stays DR until it fails or the process is restarted. Record which one you see.
+
+Common reasons an adjacency does not come up (no authentication in this blueprint): different area, hello or dead
+timers, subnet or mask; duplicate router ID; passive interface; network type mismatch (point-to-point against
+broadcast: the adjacency can reach FULL, but the routes over it are missing); MTU mismatch (stuck in EXSTART/EXCHANGE); priority 0 on
+every router of a broadcast segment (no DR, no FULL).
+
+## Task 6: router IDs and routes
+
+`show ip ospf` names `Routing Process "ospf 1" with ID <router ID>`; EDGE1 and EDGE2 also say that they are ASBRs (they
+originate the external default). BR1-R1 again uses `O*E2 0.0.0.0/0` (AD 110 beats the floating AD 250); the static
+stays in the running configuration and comes back only if both OSPF defaults disappear.

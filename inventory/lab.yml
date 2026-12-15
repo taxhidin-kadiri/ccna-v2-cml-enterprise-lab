@@ -1442,7 +1442,7 @@ modules:
                Bpdu guard is enabled
   - id: M14
     dir: M14-routing-table-static-routes
-    status: draft
+    status: ready
     start: strip
     strip:
       BR2-R1: [static_routes]
@@ -1450,9 +1450,72 @@ modules:
       EDGE2: [static_routes]
       BR1-R1: [static_routes]
       BR1-R2: [static_routes]
+    checks:
+      EDGE1:
+        - id: M14-EDGE1-01
+          area: Module M14
+          text: "Host route to BR2-R1 Loopback0 through EDGE2"
+          cmd: "show ip route 10.0.0.21"
+          want:
+            - {re: 'Routing entry for 10\.0\.0\.21/32', what: "entry 10.0.0.21/32"}
+            - {re: 'Known via "static", distance 1', what: "static, AD 1"}
+          sample: |
+            Routing entry for 10.0.0.21/32
+              Known via "static", distance 1, metric 0
+      EDGE2:
+        - id: M14-EDGE2-01
+          area: Module M14
+          text: "Static default to ISP2 and network route to Branch-2"
+          cmd: "show ip route static"
+          want:
+            - {re: 'S\*\s+0\.0\.0\.0/0 \[1/0\] via 192\.0\.2\.1\b', what: "S* 0.0.0.0/0 via 192.0.2.1"}
+            - {re: 'S\s+10\.22\.0\.0/16 \[1/0\] via 10\.255\.5\.1\b', what: "S 10.22.0.0/16 via 10.255.5.1"}
+          sample: |
+            S*    0.0.0.0/0 [1/0] via 192.0.2.1
+            S        10.22.0.0/16 [1/0] via 10.255.5.1
+      BR2-R1:
+        - id: M14-BR2-R1-01
+          area: Module M14
+          text: "Static default to ISP2 (AD 1) and network route 10.0.0.0/8 to EDGE2"
+          cmd: "show ip route static"
+          want:
+            - {re: 'S\*\s+0\.0\.0\.0/0 \[1/0\] via 192\.0\.2\.9\b', what: "S* 0.0.0.0/0 [1/0] via 192.0.2.9"}
+            - {re: 'S\s+10\.0\.0\.0/8 \[1/0\] via 10\.255\.5\.0\b', what: "S 10.0.0.0/8 via 10.255.5.0"}
+          sample: |
+            S*    0.0.0.0/0 [1/0] via 192.0.2.9
+            S        10.0.0.0/8 [1/0] via 10.255.5.0
+        - id: M14-BR2-R1-02
+          area: Module M14
+          text: "IPv6 static default to EDGE2"
+          cmd: "show ipv6 route static"
+          want: [{re: '(?i)S\s+::/0 \[1/0\]\s*\n\s+via 2001:DB8:255:5::A\b', what: "S ::/0 via 2001:db8:255:5::a"}]
+          sample: |
+            S   ::/0 [1/0]
+                 via 2001:DB8:255:5::A
+      BR1-R1:
+        - id: M14-BR1-R1-01
+          area: Module M14
+          text: "Floating IPv4 and IPv6 defaults (AD 250) configured"
+          cmd: "show running-config | include route"
+          want:
+            - {re: 'ip route 0\.0\.0\.0 0\.0\.0\.0 10\.255\.1\.1 250', what: "floating IPv4 default AD 250"}
+            - {re: '(?i)ipv6 route ::/0 2001:DB8:255:1::A 250', what: "floating IPv6 default AD 250"}
+          sample: |
+            ip route 0.0.0.0 0.0.0.0 10.255.1.1 250
+            ipv6 route ::/0 2001:DB8:255:1::A 250
+      BR1-R2:
+        - id: M14-BR1-R2-01
+          area: Module M14
+          text: "The OSPF default is used, the floating static waits"
+          cmd: "show ip route 0.0.0.0"
+          want: [{re: 'Known via "ospf 1", distance 110', what: "default known via ospf 1"}]
+          absent: [{re: 'Known via "static"', what: "floating static in use"}]
+          sample: |
+            Routing entry for 0.0.0.0/0, supernet
+              Known via "ospf 1", distance 110, metric 10, candidate default path
   - id: M15
     dir: M15-ospfv2-ospfv3
-    status: draft
+    status: ready
     start: strip
     strip:
       EDGE1: [ospf]
@@ -1462,6 +1525,65 @@ modules:
       DCSW1: [ospf]
       BR1-R1: [ospf]
       BR1-R2: [ospf]
+    checks:
+      EDGE1:
+        - id: M15-EDGE1-01
+          area: Module M15
+          text: "WAN link to BR1-R1 is an OSPF point-to-point network, router ID 10.0.0.1"
+          cmd: "show ip ospf interface Ethernet0/2"
+          want:
+            - {re: 'Process ID 1, Router ID 10\.0\.0\.1, Network Type POINT_TO_POINT', what: "router ID 10.0.0.1, POINT_TO_POINT"}
+          sample: |
+            Ethernet0/2 is up, line protocol is up
+              Internet Address 10.255.1.1/30, Interface ID 4, Area 0
+              Process ID 1, Router ID 10.0.0.1, Network Type POINT_TO_POINT, Cost: 10
+      EDGE2:
+        - id: M15-EDGE2-01
+          area: Module M15
+          text: "OSPFv2 router ID 10.0.0.2; EDGE2 is an ASBR (originates the default)"
+          cmd: "show ip ospf"
+          want:
+            - {re: 'Routing Process "ospf 1" with ID 10\.0\.0\.2\b', what: "router ID 10.0.0.2"}
+            - {re: '(?i)It is an autonomous system boundary router', what: "ASBR"}
+          sample: |
+             Routing Process "ospf 1" with ID 10.0.0.2
+             It is an autonomous system boundary router
+      CORE1:
+        - id: M15-CORE1-01
+          area: Module M15
+          text: "OSPFv2 router ID 10.0.0.3 with passive interfaces toward the user VLANs"
+          cmd: "show ip protocols"
+          want:
+            - {re: 'Router ID 10\.0\.0\.3\b', what: "router ID 10.0.0.3"}
+            - {re: '(?m)Passive Interface\(s\):\s*\n\s+Vlan10\b', what: "Vlan10 passive"}
+          sample: |
+            Routing Protocol is "ospf 1"
+              Router ID 10.0.0.3
+              Passive Interface(s):
+                Vlan10
+                Vlan20
+      DCSW1:
+        - id: M15-DCSW1-01
+          area: Module M15
+          text: "OSPFv3 on both port-channels, point-to-point, one full neighbour each"
+          cmd: "show ipv6 ospf interface brief"
+          want:
+            - {re: '(?m)^Po1\s+1\s+0\s+\d+\s+\d+\s+P2P\s+1/1', what: "Po1 P2P 1/1"}
+            - {re: '(?m)^Po2\s+1\s+0\s+\d+\s+\d+\s+P2P\s+1/1', what: "Po2 P2P 1/1"}
+          sample: |
+            Interface    PID   Area            Intf ID    Cost  State Nbrs F/C
+            Po1          1     0               13         10    P2P   1/1
+            Po2          1     0               14         10    P2P   1/1
+      BR1-R1:
+        - id: M15-BR1-R1-01
+          area: Module M15
+          text: "The OSPF default replaces the floating static"
+          cmd: "show ip route 0.0.0.0"
+          want: [{re: 'Known via "ospf 1", distance 110', what: "default known via ospf 1"}]
+          absent: [{re: 'Known via "static"', what: "floating static in use"}]
+          sample: |
+            Routing entry for 0.0.0.0/0, supernet
+              Known via "ospf 1", distance 110, metric 10, candidate default path
   - id: M16
     dir: M16-hsrp-vrrp
     status: draft

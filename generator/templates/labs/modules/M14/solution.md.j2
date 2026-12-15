@@ -35,7 +35,7 @@ while one is there. CORE1 has no `O*E2` for the same reason.
 | --- | --- | --- | --- | --- | --- |
 {% for dev, dest, what in [('BR2-R1', c.addr('DNS1'), 'DNS1'), ('BR2-R1', c.ip4('EDGE1', 'Loopback0'), 'EDGE1 Loopback0'),
                            ('BR2-R1', c.addr('PUB-WEB'), 'PUB-WEB'), ('BR2-R1', '10.22.10.50', 'a Branch-2 user'),
-                           ('BR2-R1', c.addr('DNS1', 6), 'DNS1 (IPv6)'), ('EDGE1', c.ip4('BR2-R1', 'Loopback0'), 'BR2-R1 Loopback0'),
+                           ('BR2-R1', c.addr('DNS1', 6), 'DNS1, IPv6'), ('EDGE1', c.ip4('BR2-R1', 'Loopback0'), 'BR2-R1 Loopback0'),
                            ('EDGE1', '10.22.10.50', 'a Branch-2 user'), ('EDGE1', c.addr('PUB-WEB'), 'PUB-WEB')] %}
 {% set r = c.lookup(dev, dest) %}
 | {{ dev }} | {{ dest }} ({{ what }}) | {{ r.prefix }} ({{ r.kind }}) | {{ r.ad }} | {{ r.via }} | {{ r.others | join(', ') or '-' }} |
