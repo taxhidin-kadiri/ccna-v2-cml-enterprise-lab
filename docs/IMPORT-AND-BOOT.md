@@ -731,7 +731,7 @@ Reading the result:
 | Nodes start out of order | Start by tag `wave-1` … `wave-6` by hand (section 4) and report it (D-133). |
 | `% Invalid input` on a console during boot | Copy the line and the device name into the report; IOL-L2 PortFast syntax has a documented fallback (`spanning-tree portfast edge [trunk]`, D-141). |
 | `LAB-BOOTSTRAP FAIL` on an Ubuntu server | Read `/var/lib/lab-bootstrap.status` and `/var/log/lab-bootstrap.log`; check Internet through EXT-NAT1; rerun `sudo bash /usr/local/sbin/lab-bootstrap.sh`. |
-| OSPF DR on VLAN 900 is not CORE1 | DR election is not pre-emptive: the first router up wins. Run `clear ip ospf process` on the routers of VLAN 900, CORE1 last. |
+| OSPF DR on VLAN 900 is not CORE1 | DR election is not pre-emptive: the router that was up first keeps the role. EDGE1 and EDGE2 have priority 0 and never become DR or BDR. If CORE2 is DR, run `clear ip ospf process` on CORE2 only (answer `yes`): CORE1, the BDR, takes over as DR and CORE2 comes back as BDR. |
 | HSRP/VRRP state differs | Check the peer is up and the SVI is up/up; HSRP and VRRPv3 pre-empt by priority. |
 | An Nginx container stops (CML 2.11 known issue) | Restart the node; its site is rebuilt from its configuration at every start. |
 | WLC1 lost its management address after a wipe | Re-enter the `wireless config vwlc-ssc ...` line from `configs/golden/WLC1.cfg` (D-145). |

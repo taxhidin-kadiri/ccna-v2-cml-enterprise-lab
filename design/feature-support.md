@@ -137,12 +137,24 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F98 | LLDP on the Alpine, Desktop and Tiny Core endpoints | 2.3 | Unsupported | cml-alpine lists the pre-installed tools (no lldpd); endpoints have no OOB NIC to install it (D-151) | 2.3 exercises use switch-to-switch, switch-to-router and switch-to-Ubuntu-server LLDP/CDP |
 | F99 | Banner-only SMTP listener on MAIL1 with busybox `nc -l -p 25` | 4.4 | Expected | busybox nc applet in the Alpine base (not listed on the CML Alpine page) (D-152) | MX tests by DNS only (`dig MX corp.example`, ping mail.corp.example) |
 
+## Verification (verify_golden.yml and IMPORT-AND-BOOT.md, S2-3)
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F100 | Show-command output formats the checks match (`show ip ospf neighbor`/`interface`, `show standby`, `show vrrp`, `show etherchannel summary`, `show interfaces trunk`, `show spanning-tree vlan`, `show ip dhcp pool`, `show ip dhcp snooping binding`, `show ip nat translations`, `show logging`) on IOL/IOL-L2 26.02.01 | 2.1, 2.4, 2.5, 3.4, 3.5, 4.1, 4.3, 4.6 | Expected | S-OSPF, S-VRRPV3, S-HSRP6, S-ETHERCHANNEL, S-STP, S-DHCP, S-DHCPSNOOP, S-NAT, S-SYSLOG (D-157, D-162) | A check that FAILs while the feature works is a regex fix in `generator/golden.py` (fix loop), not a lab fault: compare the report line with the device output |
+| F101 | `test aaa group <G> <user> <password> legacy` prints `User successfully authenticated` | 5.4 | Expected | S-TESTAAA (D-162) | Log in over SSH as netadmin from ADMIN1 and check `show users` |
+| F102 | `send log 5 <text>` produces `%SYS-5-USERLOG_NOTICE` sent to the logging host | 5.6 | Expected | S-SENDLOG (D-162) | WARN only; any other event (`login on-success log` after an SSH login) proves arrival in `facility-local7.log` on SYSLOG1 |
+| F103 | syslog-ng network() UDP relay from SYSLOG1 to ANSIBLE1:5514 | 5.6 | Expected | syslog-ng 4.3 (G41 syntax check) (D-160) | Read `/var/log/lab/host-<ip>.log` on the SYSLOG1 console |
+| F104 | 9800 `show ap summary`, `show ap tag summary`, `show wlan summary` on CML 9800-CL | 1.5, 2.2.b | Expected | S-9800 | best effort: WARN only (wireless beta, R01) |
+
 ## Sources
 
 Ids starting with `cml-` are listed with URL and retrieval date under `sources` in `inventory/lab.yml`. The others:
 
 | ID | Document |
 | --- | --- |
+| S-TESTAAA | Cisco TAC document 200467, Troubleshoot TACACS Authentication Issue, https://www.cisco.com/c/en/us/support/docs/security-vpn/terminal-access-controller-access-control-system-tacacs-/200467-Troubleshoot-TACACS-Authentication-Issue.html |
+| S-SENDLOG | Cisco Community, Send custom message to syslog, https://community.cisco.com/t5/network-management/send-custom-message-to-syslog/m-p/1315739 |
 | S-LINKBUNDLE | Carrier Ethernet Configuration Guide (Cisco IOS): IEEE 802.3ad link bundling, https://www.cisco.com/en/US/docs/ios/cether/configuration/guide/ce_lnkbndl.html (no IOS XE 17 page was found; the design does not depend on F90) |
 | S-NAT | IP Addressing Configuration Guide, IOS XE 17.x: Configuring NAT for IP address conservation, https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ip-addressing/b-ip-addressing/m_iadnat-addr-consv-xe.html |
 | S-OSPF | IP Routing: OSPF Configuration Guide, IOS XE 17, https://cisco.com/c/en/us/td/docs/ios-xml/ios/iproute_ospf/configuration/xe-17/iro-xe-17-book/iro-cfg.html |

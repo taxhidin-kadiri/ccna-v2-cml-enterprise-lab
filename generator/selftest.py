@@ -86,6 +86,14 @@ def f_zone(dst): _edit_svc(dst, "services/bind/DNS1/db.corp.example", "DNS1", "u
                           "mail IN A 10.10.50.25", "mail IN A 10.10.50")   # named rejects the address
 
 
+# Verification and boot-guide faults (S2-3): a generator bug in the expectations (G43) or a wrong
+# interface or unlabelled output in the boot guide (G42).
+def f_ospfre(dst): _edit(dst / "generator/golden.py", 'state, label = r"FULL/\\s*-"', 'state, label = r"FULL/DR"')
+def f_nocover(dst): _edit(dst / "generator/golden.py", "    add_nat(lab, book, ctx)\n", "    pass\n")
+def f_docif(dst): _edit(dst / "docs/IMPORT-AND-BOOT.md", "CORE1# show ip ospf interface Vlan900", "CORE1# show ip ospf interface Vlan901")
+def f_docsample(dst): _edit(dst / "docs/IMPORT-AND-BOOT.md", "\nSAMPLE:\n", "\nOutput:\n")
+
+
 def _edit(path, old, new):
     text = path.read_text(encoding="utf-8")
     if old not in text:
@@ -97,6 +105,7 @@ FILE_CASES = [
     ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
     ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
     ("tackey", f_tackey, "G41"), ("dhcprange", f_dhcprange, "G41"), ("zone", f_zone, "G41"),
+    ("ospfre", f_ospfre, "G43"), ("nocover", f_nocover, "G43"), ("docif", f_docif, "G42"), ("docsample", f_docsample, "G42"),
 ]
 
 CASES = [
