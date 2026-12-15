@@ -1,0 +1,53 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Hosts: PC3 (ACC2 Ethernet0/2, VLAN 10, DHCP), WEB1 ({{ c.ip4('WEB1') }}, server VLAN 50 behind DCSW1), PUB-WEB
+({{ c.ip4('PUB-WEB') }}, behind INET), BR1-PC1 (Branch 1, VLAN 10).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['ACC2', 'EDGE1']) }}
+
+Path PC3 to WEB1: ACC2, a trunk to CORE1 or CORE2 (HSRP gateway 10.10.10.1), CORE1 Port-channel2 or CORE2
+Port-channel2 (OSPF), DCSW1 Vlan50, WEB1. Path EDGE1 to PUB-WEB: ISP1 ({{ c.ip4('ISP1', c.label('ISP1', 0)) }}), INET,
+PUB-WEB.
+
+## Start state
+
+Golden: everything works. The module trains the toolkit on a healthy network, so that the normal output is known before
+the tickets (Stage 4) break things. Two steps change the running configuration for a moment (a shut/no shut in task 6);
+`solution.md` restores them.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Bottom-up from the host.** On PC3 record the address, mask, gateway and DNS servers, then ping the gateway and
+   WEB1. On ACC2 prove layer 1 and 2 for PC3's port: link state, VLAN, error counters, and the MAC address learned there.
+2. **At the gateway.** On CORE1 find PC3's ARP entry and which core is the active HSRP gateway of VLAN 10. Read the route
+   to WEB1 (protocol, next hop, outgoing interface) on CORE1 and on EDGE1.
+3. **Extended ping.** From EDGE1, ping WEB1 with source Loopback0, 100 packets of 1400 bytes. Then send 1500-byte and
+   1501-byte packets with the DF bit set and explain the two results. Write what the IOS ping characters `!`, `.`, `U`,
+   `M` and `Q` mean.
+4. **Traceroute.** From EDGE1 trace the path to PUB-WEB and from BR1-PC1 to WEB1. Name the router behind every hop and
+   explain which of its addresses answers.
+5. **Packet capture.** Start a CML packet capture on the PC3-ACC2 link (link of ACC2 Ethernet0/2), ping WEB1 from PC3 and
+   read one echo request: source and destination MAC and IP, VLAN tag (or none), TTL. Explain why the destination MAC is
+   not CORE1's interface MAC.
+6. **Logs.** On ACC2 shut and re-enable PC4's port (Ethernet0/3). Read the two log messages it creates and name their
+   facility, severity and mnemonic.
+
+## Success criteria
+
+- A path table PC3 to WEB1 with the evidence of each layer (interface, MAC table, ARP, HSRP, route).
+- The extended ping and traceroute results explained, including the DF-bit test.
+- The capture shows the HSRP virtual MAC as destination; the log messages are explained with their severity.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

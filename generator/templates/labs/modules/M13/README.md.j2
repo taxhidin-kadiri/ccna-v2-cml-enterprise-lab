@@ -1,0 +1,55 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Hosts: PC1 (ACC1 Ethernet0/2, DHCP) to time a DHCP lease, ROGUE1 (ACC2 Ethernet1/3, the validation host on the port that
+must never see a switch).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['ACC1', 'ACC2', 'ACC3']) }}
+
+The HQ L2 domain: CORE1 and CORE2 joined by Port-channel1, three access switches with one uplink to each core. The
+plan aligns the STP root with the FHRP active router (G21): CORE1 for VLANs 10, 30, 70, 99, 900, 998, 999, CORE2 for
+VLANs 20, 40, 60.
+
+## Start state
+
+- CORE1 and CORE2: no `spanning-tree vlan ... priority` lines (feature `stp`): every HQ switch has the default priority
+  32768, so the switch with the lowest MAC address becomes root of every VLAN.
+- On every HQ switch: no PortFast or PortFast trunk, no BPDU guard on the edge ports, no root guard on the core
+  downlinks, no loop guard on the access uplinks and on Port-channel1.
+- Rapid PVST+ itself stays on (`spanning-tree mode rapid-pvst`); nothing else changed.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Find the root.** For VLANs 10 and 20 find the root bridge, its bridge ID (priority, system ID extension, MAC) and
+   the root port and root cost of each other switch. Explain why that switch won.
+2. **Roles and states.** For VLAN 10 draw every HQ inter-switch link with the role (root, designated, alternate,
+   backup) and the state (discarding, learning, forwarding) of each end. Map the RSTP states to the 802.1D ones.
+3. **Place the root.** Make CORE1 the primary root and CORE2 the secondary root for VLANs 10, 30, 70, 99, 900, 998 and
+   999, and the reverse for VLANs 20, 40 and 60. Explain why the root must be the FHRP active router of each VLAN.
+4. **PortFast.** Time a DHCP lease on PC1 after a port flap without PortFast. Enable PortFast with BPDU guard on every
+   edge port (and PortFast trunk on the trunks to WLC1 and AP2), then time it again.
+5. **Guards.** Protect the root with root guard on the core downlinks to the access switches, and protect against a
+   unidirectional failure with loop guard on the access uplinks and on Port-channel1. Explain what each guard does
+   when it acts and the state it puts the port in.
+6. **Converge.** Shut ACC1's uplink to CORE1, watch the alternate port take over in VLAN 10, then bring the uplink back.
+7. **BPDU guard event.** Explain what happens on ACC2 Ethernet1/3 if a switch is plugged in behind ROGUE1, how the port
+   recovers in this lab, and how to recover it by hand.
+
+## Success criteria
+
+- `show spanning-tree vlan 10` on CORE1 and `show spanning-tree vlan 20` on CORE2 print `This bridge is the root`.
+- Every edge port is `P2p Edge` and has BPDU guard; core downlinks have root guard, access uplinks and Po1 loop guard.
+- PC1's lease after a port flap takes about 1 s instead of about 30 s.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

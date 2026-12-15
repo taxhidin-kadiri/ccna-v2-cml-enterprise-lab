@@ -41,6 +41,54 @@ WHY = [
     (r"^ip helper-address (\S+)$", "Relay DHCP broadcasts as unicast to the external server DHCP-EXT1 ({0})"),
     (r"^ip dhcp relay information trusted$", "Accept requests that carry the option 82 the access switches insert (DHCP snooping) instead of dropping them"),
     (r"^ip address dhcp$", "Lease the provider address from ISP2 (DHCP client); the lease also installs a default route with AD 254"),
+    # S3-2 Domain 2 (interfaces, trunks, SVIs, port-channels, edge ports, STP)
+    (r"^interface (Port-channel\d+)$", "Enter {0} (created by this command or by the first channel-group of its members)"),
+    (r"^interface (Vlan\d+)$", "Create or enter the SVI {0}: the routed interface of the VLAN on this switch"),
+    (r"^interface (\S+)$", "Enter {0}"),
+    (r"^description (.+)$", "Description '{0}': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)"),
+    (r"^switchport trunk encapsulation dot1q$", "802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)"),
+    (r"^switchport mode trunk$", "Static trunk: carry several VLANs tagged on this link"),
+    (r"^switchport trunk native vlan (\d+)$", "Native (untagged) VLAN {0}, an unused VLAN, the same on both ends (a mismatch leaks frames between VLANs)"),
+    (r"^switchport trunk allowed vlan (\S+)$", "Carry only VLANs {0}: prune what the far side does not need"),
+    (r"^switchport nonegotiate$", "No DTP frames: the trunk is static on both ends"),
+    (r"^switchport mode access$", "Access port: one untagged data VLAN, never a trunk"),
+    (r"^switchport access vlan (\d+)$", "Data VLAN {0} for the endpoint"),
+    (r"^switchport voice vlan (\d+)$", "Voice VLAN {0}: the phone tags its own traffic (learned through CDP/LLDP-MED), the PC behind it stays untagged in the access VLAN"),
+    (r"^switchport port-security maximum (\d+)$", "Allow at most {0} MAC address(es) on the port (M22)"),
+    (r"^switchport port-security violation (\S+)$", "Port-security violation mode {0} (M22)"),
+    (r"^switchport port-security mac-address sticky$", "Learn the endpoint MAC into the running configuration (sticky, M22)"),
+    (r"^switchport port-security$", "Enable port security on the port (M22)"),
+    (r"^storm-control broadcast level (\S+)$", "Broadcast storm control at {0} % of the link (M22)"),
+    (r"^storm-control action trap$", "Send an SNMP trap when storm control acts (M22)"),
+    (r"^spanning-tree portfast$", "PortFast: an edge port goes straight to forwarding (no 30 s wait for the DHCP client)"),
+    (r"^spanning-tree portfast trunk$", "PortFast on a trunk to a host that does not run STP (appliance, AP or hypervisor)"),
+    (r"^spanning-tree bpduguard enable$", "BPDU guard: err-disable the edge port if a switch appears behind it"),
+    (r"^spanning-tree guard root$", "Root guard: an access switch behind this downlink may never become root (port goes root-inconsistent)"),
+    (r"^spanning-tree guard loop$", "Loop guard: a non-designated port that stops receiving BPDUs goes loop-inconsistent instead of forwarding"),
+    (r"^spanning-tree vlan (\S+) priority (24576)$", "Bridge priority {1} in VLANs {0}: this switch is the root bridge there (the same VLANs as its FHRP active role)"),
+    (r"^spanning-tree vlan (\S+) priority (28672)$", "Bridge priority {1} in VLANs {0}: secondary root, takes over if the primary fails"),
+    (r"^ip dhcp snooping trust$", "DHCP snooping: trust the uplink toward the DHCP relay (M22)"),
+    (r"^ip dhcp snooping limit rate (\d+)$", "DHCP snooping: at most {0} DHCP packets per second from the endpoint (M22)"),
+    (r"^ip arp inspection trust$", "Dynamic ARP inspection: trust the uplink (M22)"),
+    (r"^ipv6 nd raguard attach-policy (\S+)$", "RA guard policy {0} (M22)"),
+    (r"^channel-group (\d+) mode active$", "Bundle into Port-channel{0} with LACP active (sends LACPDUs; active-active or active-passive bundles)"),
+    (r"^channel-group (\d+) mode passive$", "Bundle into Port-channel{0} with LACP passive (answers LACPDUs only; the partner must be active)"),
+    (r"^no switchport$", "Routed (L3) port: no VLAN membership, the interface takes an IP address"),
+    (r"^no ip address$", "The member carries no address: the address lives on the port-channel"),
+    (r"^ip address (\S+) (255\.255\.255\.25[24])$", "Point-to-point address {0} mask {1} (design/ip-plan.csv)"),
+    (r"^ip address (\S+) (\S+)$", "Interface address {0} mask {1} (design/ip-plan.csv)"),
+    (r"^ipv6 address (\S+)$", "IPv6 address {0} (design/ip-plan.csv)"),
+    (r"^ip ospf (\d+) area (\d+)$", "Run OSPFv2 process {0} on this interface, area {1}"),
+    (r"^ipv6 ospf (\d+) area (\d+)$", "Run OSPFv3 process {0} on this interface, area {1}"),
+    (r"^ip ospf network point-to-point$", "OSPFv2 point-to-point network: no DR/BDR election on a two-router link"),
+    (r"^ipv6 ospf network point-to-point$", "OSPFv3 point-to-point network: no DR/BDR election on a two-router link"),
+    (r"^router ospf (\d+)$", "Enter OSPFv2 process {0}"),
+    (r"^passive-interface (\S+)$", "Advertise the subnet of {0} but send no OSPF hellos to the hosts there"),
+    (r"^standby version 2$", "HSRP version 2 (group numbers above 255, IPv6 groups)"),
+    (r"^standby (\d+) ip (\S+)$", "HSRP group {0}: virtual gateway {1} the hosts use"),
+    (r"^standby (\d+) priority (\d+)$", "HSRP priority {1} in group {0} (the higher priority becomes active)"),
+    (r"^standby (\d+) preempt$", "HSRP group {0}: take the active role back after a recovery"),
+    (r"^no shutdown$", "Enable the interface"),
 ]
 
 
@@ -116,6 +164,50 @@ class ModuleContext:
 
     def why(self, line):
         return why(line)
+
+    def delta(self, name, pattern=None):
+        """Golden lines the start state lacks (S3-2, D-185): [[header, missing child lines ...], ...] in golden order,
+        one list per top-level line or block of the replace-safe golden file; a block the start state lacks comes
+        whole, a block it has comes with its header and the missing children (a child block with its missing
+        grandchildren). pattern (anchored regex) keeps only the top-level lines it matches. The lines keep their
+        golden indent, so they can be typed in configuration mode as they are."""
+        gold = self._files.get(f"labs/golden/{name}.cfg")
+        if gold is None:
+            raise KeyError(f"{name}: no replace-safe golden file (not a managed device)")
+        start = self._files.get(f"labs/{self.m['dir']}/start-state/{name}.cfg") or gold
+        rx = re.compile(pattern) if pattern else None
+
+        def flat(line, children, depth):
+            out = [" " * depth + line]
+            for ln, ch in children:
+                out += flat(ln, ch, depth + 1)
+            return out
+
+        out = []
+        have = dict(startstates.tree(start))
+        for line, children in startstates.tree(gold):
+            if rx and not rx.match(line):
+                continue
+            if line not in have:
+                out.append(flat(line, children, 0))
+                continue
+            sub = dict(have[line])
+            miss = []
+            for ln, ch in children:
+                if ln not in sub:
+                    miss += flat(ln, ch, 1)
+                    continue
+                inner = [x for x in ch if x[0] not in dict(sub[ln])]
+                if inner:
+                    miss.append(" " + ln)
+                    for gl, gch in inner:
+                        miss += flat(gl, gch, 2)
+            if miss:
+                out.append([line] + miss)
+        return out
+
+    def delta_lines(self, name, pattern=None):
+        return [ln for blk in self.delta(name, pattern) for ln in blk]
 
     def lines(self, name, pattern, state="golden"):
         """Configuration lines of a device that match a regular expression (anchored at the line start)."""

@@ -2221,7 +2221,10 @@ def g_verify(lab):
 # =========================================================================== practice modules (S3-1)
 # Commands the module documents may show, with the golden-config line each one needs (None: no feature needed;
 # interfaces named in a command must exist on the device). Extends COMMAND_FEATURES.
-MODULE_COMMANDS = COMMAND_FEATURES + [
+MODULE_COMMANDS = [
+    # S3-2: any Rapid PVST+ switch (COMMAND_FEATURES asks for a priority line: verify_golden reads root bridges only)
+    (r"^show spanning-tree vlan \d+$", r"^spanning-tree mode rapid-pvst$"),
+] + COMMAND_FEATURES + [
     (r"^show interfaces \S+$", None),
     (r"^show interfaces status$", r"^ switchport mode "),
     (r"^clear counters \S+$", None),
@@ -2240,10 +2243,25 @@ MODULE_COMMANDS = COMMAND_FEATURES + [
     (r"^show ip dhcp binding$", r"^ip dhcp pool "),
     (r"^show mac address-table interface \S+$", r"^ switchport "),
     (r"^show wireless tag policy detailed (?P<tag>\S+)$", r"^wireless tag policy {tag}$"),
+    # S3-2 Domain 2 modules (D-189)
+    (r"^show interfaces \S+ switchport$", r"^ switchport mode "),
+    (r"^show interfaces description$", None),
+    (r"^show interfaces \S+ etherchannel$", r"^ channel-group \d+ mode "),
+    (r"^show lacp neighbor$", r"^ channel-group \d+ mode "),
+    (r"^show spanning-tree interface \S+ detail$", r"^spanning-tree mode rapid-pvst$"),
+    (r"^show spanning-tree summary$", r"^spanning-tree mode rapid-pvst$"),
+    (r"^show cdp neighbors( \S+)? detail$", None),
+    (r"^show lldp neighbors( detail)?$", r"^lldp run$"),
+    (r"^show vlan brief$", r"^vlan \d+$"),
+    (r"^show ip arp$", None),
+    (r"^show mac address-table dynamic vlan \d+$", r"^ switchport "),
+    (r"^ping \S+ source \S+( repeat \d+)?( size \d+)?( df-bit)?$", None),
+    (r"^traceroute \S+ source \S+$", None),
+    (r"^show errdisable recovery$", r"^errdisable recovery cause "),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",
-                  "wpa_cli", "ansible-playbook", "ssh"}
+                  "wpa_cli", "ansible-playbook", "ssh", "lldpcli"}
 FENCES = {"text", "console", "ios"}
 README_SECTIONS = ("## Blueprint", "## Devices", "## Topology excerpt", "## Start state", "## Tasks", "## Success criteria")
 IOS_FRAME = {"configure terminal", "end"}

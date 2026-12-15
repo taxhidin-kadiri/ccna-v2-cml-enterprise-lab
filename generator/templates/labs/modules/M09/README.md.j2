@@ -1,0 +1,59 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+HV1 (Ubuntu, `bond0` in 802.3ad mode over ens2 and ens3, VLAN 50 for the namespace VMs vm1 and vm2) is the LACP partner
+of DCSW1 Port-channel10; its configuration stays as it is.
+
+## Topology excerpt
+
+{{ mod.topology(c, ['CORE1', 'DCSW1']) }}
+
+Port-channels of the plan (`design/LLD.md`): CORE1 Po1 / CORE2 Po1 (L2 802.1Q trunk, LACP active on both ends),
+CORE1 Po2 / DCSW1 Po1 (L3 {{ c.pfx4('CORE1', 'Port-channel2') }} and {{ c.pfx4('DCSW1', 'Port-channel1') }}, CORE1 active,
+DCSW1 passive), CORE2 Po2 / DCSW1 Po2 (L3, stays golden), DCSW1 Po10 / HV1 bond0 (L2 trunk VLAN 50, native 999,
+LACP active).
+
+## Start state
+
+- CORE1 and CORE2: no Port-channel1 and no `channel-group 1` on Ethernet0/0 and Ethernet0/1. The two links stay
+  802.1Q trunks, now separate: Rapid PVST+ blocks one of them.
+- CORE1 Port-channel2 and DCSW1 Port-channel1 are removed with their `channel-group`: the members stay routed
+  (`no switchport`, no address). The CORE1-DCSW1 OSPF adjacency is down; DCSW1 still reaches HQ through CORE2 Po2.
+- DCSW1 Port-channel10 is removed with its `channel-group`: Ethernet1/0 and Ethernet1/1 stay separate trunks toward
+  HV1, whose bond keeps asking for LACP.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Observe the start state.** On CORE2 find which of the two links to CORE1 is the root port and which one blocks in
+   VLAN 10. On DCSW1 list the OSPF neighbours and their interfaces. On HV1 read the 802.3ad state of `bond0` (partner
+   MAC, aggregator) and explain what a bond without an LACP partner does.
+2. **Choose the modes.** Write the table of LACP modes (active, passive, and the static `on`) and which pairs form a
+   bundle. State which attributes must match on every member (speed, duplex, switchport mode, native and allowed VLANs,
+   or `no switchport`) and what happens to a member that does not match.
+3. **Build the L2 bundle.** Bundle CORE1 and CORE2 Ethernet0/0 and Ethernet0/1 into Port-channel1 with LACP active on
+   both ends, keep the 802.1Q settings of the members on the port-channel, and add loop guard on it.
+4. **Build the L3 bundle.** Create the routed Port-channel2 on CORE1 and Port-channel1 on DCSW1 with the addresses of the
+   plan, OSPFv2 and OSPFv3 as point-to-point networks, then add the members: CORE1 active, DCSW1 passive.
+5. **Bundle the hypervisor.** Rebuild DCSW1 Port-channel10 toward HV1 as an LACP (active) trunk for VLAN 50 with native
+   VLAN 999, PortFast trunk and BPDU guard (an edge port for a virtualised host, 2.2.d).
+6. **Verify.** Read the bundle flags on CORE1, CORE2 and DCSW1, the LACP partners, the OSPF adjacencies over the routed
+   port-channels, STP on Po1, the HV1 bond partner and a ping to vm1.
+
+## Success criteria
+
+- `show etherchannel summary`: CORE1 Po1(SU) and Po2(RU), CORE2 Po1(SU), DCSW1 Po1(RU), Po2(RU) and Po10(SU), every
+  member (P).
+- DCSW1 has OSPF neighbours CORE1 on Port-channel1 and CORE2 on Port-channel2 (FULL, no DR on point-to-point).
+- `show spanning-tree vlan 10` on CORE2 lists Po1 instead of Ethernet0/0 and Ethernet0/1.
+- HV1 `bond0` shows DCSW1 as its LACP partner; ANSIBLE1 pings vm1 ({{ c.ip4('HV1', 'vm1') }}).
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

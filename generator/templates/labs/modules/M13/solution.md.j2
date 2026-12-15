@@ -1,0 +1,78 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the root in the start state
+
+The bridge ID is the priority (32768 by default) plus the VLAN number (system ID extension), then the MAC address.
+With equal priorities the lowest MAC wins, whichever switch that is; in IOL the MAC follows the node's position in the
+lab, so the root is often an access switch. The root port of every other switch is its port with the lowest root cost
+(100 per IOL Ethernet hop with the short method), then the lowest sender bridge ID, then the lowest sender port ID.
+
+## Task 2: roles and states
+
+| RSTP role | RSTP state | 802.1D state |
+| --- | --- | --- |
+| root port (toward the root) | forwarding | forwarding |
+| designated port (best port on the segment) | forwarding | forwarding |
+| alternate port (backup path to the root) | discarding | blocking |
+| backup port (second port on a shared segment) | discarding | blocking |
+| any port during a transition | learning | listening, then learning |
+
+Disabled ports are discarding in RSTP (disabled in 802.1D). On each access switch one uplink is the root port and the
+other one alternate (discarding), unless the access switch is itself the root.
+
+## Task 3: root primary and secondary
+
+The FHRP active router forwards the VLAN's traffic to the rest of the network; if another switch is root, frames reach
+the gateway over an extra hop or through Port-channel1. `spanning-tree vlan <list> root primary` is a macro that writes
+priority 24576 (or 4096 less than the current root); `root secondary` writes 28672. The lab writes the priorities
+directly, which is what the macro leaves in the running configuration.
+
+{{ mod.restore(c, 'CORE1', ['^spanning-tree vlan ']) }}
+
+{{ mod.restore(c, 'CORE2', ['^spanning-tree vlan ']) }}
+
+## Tasks 4 and 5: PortFast, BPDU guard, root guard, loop guard
+
+Without PortFast a port to a host goes discarding, learning (15 s each, forward delay) and only then forwarding, so
+the DHCP client waits about 30 s. PortFast makes it an edge port that forwards at once; a BPDU received on it would
+cancel the edge status, so BPDU guard err-disables the port instead. Root guard puts a downlink in root-inconsistent
+state (discarding) while it receives a superior BPDU, and lets it recover when those BPDUs stop. Loop guard puts a
+non-designated port that stops receiving BPDUs in loop-inconsistent state (discarding) instead of letting it become
+designated and forward into a loop.
+
+{{ mod.restore(c, 'CORE1', ['^interface ']) }}
+
+{{ mod.restore(c, 'CORE2', ['^interface ']) }}
+
+{{ mod.restore(c, 'ACC1') }}
+
+{{ mod.restore(c, 'ACC2') }}
+
+{{ mod.restore(c, 'ACC3') }}
+
+## Task 6: converge
+
+On **ACC1**, configuration:
+
+```ios
+configure terminal
+! Enter the uplink to CORE1 (root port of VLAN 10)
+interface Ethernet0/0
+ ! Fail the root port
+ shutdown
+ ! Restore it after reading the new root port (golden state)
+ no shutdown
+end
+```
+
+Run `show spanning-tree vlan 10` between the two commands: Ethernet0/1 (alternate) became the root port and is
+forwarding at once (RSTP), without waiting for timers. After `no shutdown` Ethernet0/0 returns as root port through a
+proposal and agreement handshake.
+
+## Task 7: BPDU guard event
+
+A BPDU on ACC2 Ethernet1/3 err-disables the port at once (`%SPANTREE-2-BLOCK_BPDUGUARD`, `%PM-4-ERR_DISABLE`). This lab
+configures `errdisable recovery cause bpduguard` with an interval of 300 s, so the port tries again after 5 minutes
+(and fails again while the switch is still there). By hand: remove the cause, then `shutdown` and `no shutdown` on the
+port. ROGUE1 itself runs no STP, so in this lab the event is SAMPLE output (`verify.md` section 5).

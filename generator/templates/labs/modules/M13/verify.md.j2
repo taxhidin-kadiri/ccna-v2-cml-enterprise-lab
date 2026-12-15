@@ -1,0 +1,163 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'verification') }}
+
+## 1. The root in the start state (task 1)
+
+On **ACC1**:
+
+```console
+ACC1# show spanning-tree vlan 10
+ACC1# show spanning-tree summary
+```
+
+In this example ACC1 has the lowest MAC and became root; your lab can elect another switch, so record yours.
+
+SAMPLE (not captured from a device), start state, key lines:
+
+```text
+VLAN0010
+  Spanning tree enabled protocol rstp
+  Root ID    Priority    32778
+             Address     aabb.cc00.0100
+             This bridge is the root
+  Bridge ID  Priority    32778  (priority 32768 sys-id-ext 10)
+Switch is in rapid-pvst mode
+Root bridge for: VLAN0010, VLAN0020, VLAN0030, VLAN0099, VLAN0999
+Portfast Default                        is disabled
+Loopguard Default                       is disabled
+```
+
+## 2. Root placed (task 3)
+
+On **CORE1**:
+
+```console
+CORE1# show spanning-tree vlan 10
+```
+
+SAMPLE (not captured from a device), key lines after the fix:
+
+```text
+VLAN0010
+  Spanning tree enabled protocol rstp
+  Root ID    Priority    24586
+             This bridge is the root
+  Bridge ID  Priority    24586  (priority 24576 sys-id-ext 10)
+```
+
+On **ACC1**:
+
+```console
+ACC1# show spanning-tree vlan 10
+```
+
+SAMPLE (not captured from a device), after the fix: root port toward CORE1, alternate toward CORE2, edge ports:
+
+```text
+  Root ID    Priority    24586
+             Cost        100
+             Port        1 (Ethernet0/0)
+Interface           Role Sts Cost      Prio.Nbr Type
+------------------- ---- --- --------- -------- --------------------------------
+Et0/0               Root FWD 100       128.1    P2p
+Et0/1               Altn BLK 100       128.2    P2p
+Et0/2               Desg FWD 100       128.3    P2p Edge
+Et0/3               Desg FWD 100       128.4    P2p Edge
+```
+
+## 3. PortFast and the guards (tasks 4 and 5)
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+```
+
+Time the command right after a flap of ACC1 Ethernet0/2: about 30 s in the start state (the port is discarding, then
+learning), about 1 s with PortFast.
+
+On **ACC2**:
+
+```console
+ACC2# show spanning-tree interface Ethernet1/3 detail
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+   The port is in the portfast edge mode
+   Bpdu guard is enabled
+```
+
+On **CORE1**:
+
+```console
+CORE1# show spanning-tree interface Ethernet1/0 detail
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+   Root guard is enabled on the port
+```
+
+On **ACC1**:
+
+```console
+ACC1# show spanning-tree interface Ethernet0/1 detail
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+   Loop guard is enabled on the port
+```
+
+## 4. Converge (task 6)
+
+On **ACC1** (Ethernet0/0 shut):
+
+```console
+ACC1# show spanning-tree vlan 10
+ACC1# show logging | include SPANTREE
+```
+
+SAMPLE (not captured from a device), key lines while Ethernet0/0 is down:
+
+```text
+Et0/1               Root FWD 100       128.2    P2p
+```
+
+## 5. Guard events (task 7, SAMPLE)
+
+On **ACC2**:
+
+```console
+ACC2# show errdisable recovery
+```
+
+SAMPLE (not captured from a device): what a BPDU on the ROGUE1 port logs, and the recovery timer:
+
+```text
+%SPANTREE-2-BLOCK_BPDUGUARD: Received BPDU on port Ethernet1/3 with BPDU Guard enabled. Disabling port.
+%PM-4-ERR_DISABLE: bpduguard error detected on Et1/3, putting Et1/3 in err-disable state
+ErrDisable Reason            Timer Status
+bpduguard                    Enabled
+Timer interval: 300 seconds
+```
+
+On **CORE1**, the root guard message if ACC1 ever sent a superior BPDU on its uplink:
+
+SAMPLE (not captured from a device):
+
+```text
+%SPANTREE-2-ROOTGUARD_BLOCK: Root guard blocking port Ethernet1/0 on VLAN0010.
+```
+
+On **ACC1**, the loop guard message if the uplink to CORE2 stopped receiving BPDUs:
+
+SAMPLE (not captured from a device):
+
+```text
+%SPANTREE-2-LOOPGUARD_BLOCK: Loop guard blocking port Ethernet0/1 on VLAN0010.
+```
+
+{{ mod.automated(c) }}

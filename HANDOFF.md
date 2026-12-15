@@ -2,6 +2,40 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S3-2 Domain 2 modules (M08-M13) — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 54/54, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F115-F119, R29).
+
+**Done**
+- Six modules, status `ready`, each with generated `README.md`, `verify.md` and `solution.md`:
+  - M08 Physical interfaces, trunks and SVIs (2.1.a, 2.1.b, 2.1.d): ACC2 uplinks and core ends without trunk settings (DTP leaves them access in VLAN 1), SVI Vlan30 removed on both cores, BR2-SW1 router-on-a-stick trunk removed; interface-type classification; rebuild with reasons (D-186).
+  - M09 EtherChannel with LACP (2.1.c): L2 Po1 between the cores, L3 CORE1 Po2 / DCSW1 Po1 (new in the strip, D-187) and DCSW1 Po10 to the HV1 802.3ad bond; LACP mode table; member/port-channel order per bundle type.
+  - M10 Edge ports (2.2.a-e): ACC1 desktop, phone (voice VLAN 20), printer and IoT ports; ACC3 AP1 (access 99) and AP2 (trunk) ports; CORE1 trunk to the WLC1 appliance; DCSW1 Po10 read-only for the virtualised host; PoE as a concept table (F53, D-190).
+  - M11 CDP and LLDP against the documentation (2.3): six drifted descriptions on ACC1, CORE2, DCSW1 and BR1-SW1 found with CDP, LLDP and `lldpcli` on DNS1 and corrected (start state changed to `descriptions`, D-188).
+  - M12 L2/L3 troubleshooting toolkit (2.4): golden start; bottom-up PC3 to WEB1, ARP/HSRP/route, extended ping with source and DF bit, traceroute to PUB-WEB, CML packet capture (HSRP v2 virtual MAC), link/line-protocol logs.
+  - M13 Rapid PVST+ (2.5.a-d): default root by lowest MAC, roles and states, CORE1/CORE2 priorities aligned with FHRP, PortFast with BPDU guard, root guard, loop guard, convergence after an uplink shut, guard events (SAMPLE).
+- `ModuleContext.delta` + `restore` macro: solutions generated from the golden-minus-start difference, 47 new WHY reasons (D-185); module command list for Domain 2 (D-189).
+- 23 new module checks with SAMPLE (39 in total); self-test +3 G45 faults (54 cases).
+- Coverage matrix rows 2.1.a-2.5.d point at M08-M13; modules.csv M08, M09, M11, M13; feature support F115-F119, source S-HSRP; risk R29; inventory 0.8.0 (D-191).
+
+**Decisions**: D-185 … D-191 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML yet: the IOL-L2 default switchport mode (F115), the HV1 bond without a partner (F116), all Domain 2 show/log formats (F117), CML packet capture (F118), configure replace removing port-channels (F119).
+- M08 cuts the management path of ACC2 and BR2-SW1, M09 the CORE1-DCSW1 bundle, M10 WLC1 (R29): the README says to work on the console; module_verify runs after the fix.
+- M13's default root depends on the IOL MAC order: the module asks the student to record it.
+
+**Exact next steps**
+1. Owner: review and merge the S3-2 pull request.
+2. S3-3: modules M14-M16 (Domain 3).
+3. Owner: Stage 2 CML test (pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules.
+
+**How the owner tests this in CML** (after the golden lab passes)
+1. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M09`; expect `MODULE-START PASS`; on CORE1 `show etherchannel summary` lists no Po1/Po2; on HV1 `cat /proc/net/bonding/bond0`.
+2. `ansible-playbook playbooks/module_verify.yml -e module=M09`: expect FAIL in area 4 Port-channels; type the `solution.md` blocks; run module_verify again: expect PASS.
+3. Same for M13 (no SSH risk) and M08 (ACC2 and BR2-SW1 at the console); then `module_start.yml -e module=golden` and `verify_golden.yml`.
+4. Send back the `~/lab/reports/module_*` files, the default switchport mode IOL-L2 shows in M08 task 1, the root elected in M13 task 1, and every output line that differs from a SAMPLE block (module and section).
+
 ## S3-1 Domain 1 modules (M01-M07) — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 51/51, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F111-F114, R28).

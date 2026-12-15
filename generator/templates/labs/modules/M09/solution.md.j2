@@ -1,0 +1,51 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: start state
+
+Two parallel trunks between the cores form a loop: Rapid PVST+ keeps the lower port ID toward the root as root port and
+puts the other one in the alternate role (discarding), so half of the capacity is idle and a failover takes an STP
+change. Without CORE1 Po2, DCSW1 has a single OSPF neighbour (CORE2 over Po2). An 802.3ad bond without an LACP partner
+gets no partner information (partner MAC all zeros); Linux puts each member in its own aggregator and uses only one
+of them, so HV1 keeps working over one link (Expected, F116).
+
+## Task 2: LACP modes
+
+| CORE side | Far side | Bundle? |
+| --- | --- | --- |
+| active | active | yes (both send LACPDUs) |
+| active | passive | yes (the active end starts the negotiation) |
+| passive | passive | no (nobody sends LACPDUs) |
+| on | on | yes, static: no LACP, no check of the far side |
+| on | active or passive | no (LACP on one end only) |
+
+Every member must have the same speed and duplex and the same L2 settings (access VLAN, or trunk mode with the same
+native and allowed VLANs), or all be routed (`no switchport`). A member that differs is suspended (flag `s`) or stays
+stand-alone (flag `I`) and the bundle runs on the others. PAgP (`desirable`/`auto`) is the Cisco-only alternative.
+
+## Task 3: L2 Port-channel1
+
+Add the members first: the first `channel-group` creates Port-channel1 with the members' 802.1Q settings; then complete
+the port-channel.
+
+{{ mod.restore(c, 'CORE1', ['^interface Ethernet0/[01]$', '^interface Port-channel1$']) }}
+
+{{ mod.restore(c, 'CORE2', ['^interface Ethernet0/[01]$', '^interface Port-channel1$']) }}
+
+## Task 4: L3 Port-channel2 / Port-channel1
+
+For a routed bundle create the routed port-channel with its address first, then add the routed members (they already
+have `no switchport` and no address).
+
+{{ mod.restore(c, 'CORE1', ['^interface Port-channel2$', '^interface Ethernet0/[23]$']) }}
+
+{{ mod.restore(c, 'DCSW1', ['^interface Port-channel1$', '^interface Ethernet0/[01]$']) }}
+
+## Task 5: Port-channel10 to HV1
+
+{{ mod.restore(c, 'DCSW1', ['^interface Ethernet1/[01]$', '^interface Port-channel10$']) }}
+
+## Task 6: verification
+
+`verify.md` sections 2 to 4: the bundles in use (S for L2, R for L3, U in use, P bundled), the LACP partners, two OSPF
+neighbours on DCSW1, Po1 as one STP port, and the HV1 bond with a partner MAC of DCSW1.

@@ -1,0 +1,57 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set ros = c.label('BR2-R1', 2) %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: symptom
+
+Without `switchport mode` the uplinks keep the default administrative mode of the switch. On Catalyst access switches
+that is `dynamic auto` (DTP answers but never asks to trunk); IOL-L2 is Expected to behave the same (record what the
+console shows). Two `dynamic auto` ends never negotiate a trunk, so the link comes up as an access port in VLAN 1:
+the frames of VLANs 10, 20, 40 and 99 have no path to the cores. PC3's DHCPDISCOVER never reaches the relay on the
+cores; ACC2's own management SVI (VLAN 99) loses its gateway. PRN1 is on a working trunk (ACC1) but its gateway, the
+SVI Vlan30 with HSRP address 10.10.30.1, does not exist any more. At Branch 2 the same DTP outcome puts BR2-SW1's
+uplink into VLAN 1, while BR2-R1 only accepts frames tagged 10, 30 and 99 on {{ ros }}.
+
+## Task 2: interface types
+
+| Interface | Type | Layer | What makes it so |
+| --- | --- | --- | --- |
+| CORE1 Ethernet0/2 | routed port-channel member (Port-channel2) | L3 | `no switchport`, `channel-group 2 mode active` |
+| CORE1 Ethernet1/3 | L2 access port, VLAN 900 to EDGE1 | L2 | `switchport mode access`, `switchport access vlan 900` |
+| CORE1 Vlan900 | SVI, the routed interface of VLAN 900 | L3 | `interface Vlan900` with an address |
+| BR2-R1 Ethernet0/0 | routed physical interface (/31 to EDGE2) | L3 | a router port is routed by default |
+| BR2-R1 {{ ros }}.30 | 802.1Q subinterface of a routed port | L3 | `encapsulation dot1Q 30` |
+
+## Task 3: HQ trunks
+
+The allowed list is the set of VLANs ACC2 has ports in (10, 20, 40), its management VLAN 99 and the native VLAN 999.
+`nonegotiate` stops DTP: both ends are static, so nothing can turn the link into an access port again.
+
+{{ mod.restore(c, 'ACC2') }}
+
+{{ mod.restore(c, 'CORE1', ['^interface Ethernet1/1$']) }}
+
+{{ mod.restore(c, 'CORE2', ['^interface Ethernet1/1$']) }}
+
+## Task 4: router-on-a-stick
+
+BR2-R1 routes between VLANs 10, 30 and 99 through one subinterface per VLAN. VLAN 999 is the native VLAN: untagged
+frames, which no user port sends. Untagged frames reach the main interface {{ ros }}, which has no address, so BR2-R1
+needs no subinterface for VLAN 999. A frame tagged for a VLAN without a subinterface is dropped.
+
+{{ mod.restore(c, 'BR2-SW1') }}
+
+## Task 5: SVIs
+
+An SVI is up/up when the VLAN exists in the VLAN database, at least one port in the VLAN is up and forwarding (an
+access port or a trunk that carries it) and the SVI is not shut down (autostate).
+
+{{ mod.restore(c, 'CORE1', ['^interface Vlan30$', '^router ospf ']) }}
+
+{{ mod.restore(c, 'CORE2', ['^interface Vlan30$', '^router ospf ']) }}
+
+## Task 6: end to end
+
+The renewed clients get leases (PC3 from EDGE1 through the core relays, BR2-PC1 from BR2-R1), PRN1 reaches 10.10.30.1
+through CORE1 (HSRP active, priority 110) and the trunk tables match on both ends of every rebuilt link
+(`verify.md` sections 3 to 6).

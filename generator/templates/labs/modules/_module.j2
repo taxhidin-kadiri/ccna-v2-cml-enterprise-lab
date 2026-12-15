@@ -104,3 +104,19 @@ SAMPLE (not captured from a device), the lines the check reads:
 {{ ln }}
 {% endfor %}
 {% endmacro %}
+
+{# S3-2 (D-185): the golden lines the start state lacks, block by block (ModuleContext.delta), each with its reason.
+   patterns: top-level line regexes, typed in this order (None = every changed block in golden order). #}
+{% macro restore(c, dev, patterns=None) %}
+On **{{ dev }}**, configuration:
+
+```ios
+configure terminal
+{% for p in (patterns or [None]) %}
+{% for blk in c.delta(dev, p) %}
+{{ explained(c, blk) }}
+{% endfor %}
+{% endfor %}
+end
+```
+{% endmacro %}

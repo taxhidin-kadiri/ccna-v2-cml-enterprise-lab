@@ -113,6 +113,11 @@ def f_modsample(dst): _edit(dst / "labs/M01-interfaces-and-cables/verify.md", "S
                             "Golden emulator settings:")
 def f_modif(dst): _edit(dst / "labs/M04-ipv6-addressing/verify.md", "CORE1# show ipv6 interface Vlan10", "CORE1# show ipv6 interface Vlan11")
 def f_modaddr(dst): _edit(dst / "labs/M06-client-connectivity/solution.md", "10.10.40.200", "10.10.41.200")
+# Domain 2 module faults (S3-2, G45): a solution that forgets one port-channel member, a show command that is not
+# in the module command list, a drifted description left in the solution.
+def f_modmember(dst): _edit(dst / "labs/M09-etherchannel-lacp/solution.md", " channel-group 10 mode active\n", "")
+def f_modcmd(dst): _edit(dst / "labs/M11-cdp-lldp-documentation/verify.md", "DCSW1# show lldp neighbors\n", "DCSW1# show lldp entry DNS1\n")
+def f_moddesc(dst): _edit(dst / "labs/M11-cdp-lldp-documentation/solution.md", " description Uplink to CORE1\n", " description Uplink to CORE2\n")
 
 
 def _edit(path, old, new):
@@ -129,7 +134,7 @@ FILE_CASES = [
     ("stpaste", f_stpaste, "G44"), ("stgolden", f_stgolden, "G44"),
     ("ospfre", f_ospfre, "G43"), ("nocover", f_nocover, "G43"), ("docif", f_docif, "G42"), ("docsample", f_docsample, "G42"),
     ("modsol", f_modsol, "G45"), ("modwhy", f_modwhy, "G45"), ("modsample", f_modsample, "G45"), ("modif", f_modif, "G45"),
-    ("modaddr", f_modaddr, "G45"),
+    ("modaddr", f_modaddr, "G45"), ("modmember", f_modmember, "G45"), ("modcmd", f_modcmd, "G45"), ("moddesc", f_moddesc, "G45"),
 ]
 
 CASES = [

@@ -1,0 +1,51 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'solution') }}
+
+## Tasks 1 to 3: evidence and mismatches
+
+| Device | Interface | Description found | Real neighbour (CDP/LLDP) | design/cabling.csv | Correct description |
+| --- | --- | --- | --- | --- | --- |
+{% for dev, feats in c.m.strip.items() %}
+{% for f, p in feats %}
+{% for ifname, wrong in p.set.items() %}
+{% for r in c.links_of([dev]) if r.a == dev and r.a_if == ifname %}
+| {{ dev }} | {{ ifname }} | {{ wrong }} | {{ r.b }} {{ r.b_if }} | {{ r.id }} | {{ c.sub(dev, 'interface ' ~ ifname, '^description ') | replace('description ', '') }} |
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+
+How each row is proven:
+
+- ACC1: CDP on ACC1 shows CORE1 on local `Eth 0/0` and CORE2 on `Eth 0/1`; the two uplink descriptions were swapped.
+- CORE2: CDP on CORE2 shows ACC3 (not ACC2) on local `Eth 1/2`; ACC2 is on `Eth 1/1`.
+- DCSW1: LLDP on DCSW1 shows DNS1 (port ID `ens2`) on local `Et1/2` and DNS2 on `Et1/3`; DNS1's `lldpcli` confirms
+  DCSW1 port `Et1/2` from the other side. The two server descriptions were swapped.
+- BR1-SW1: CDP on BR1-SW1 shows BR1-R2 on local `Eth 0/1` (BR1-R1 is on `Eth 0/0`).
+
+## Task 4: corrections
+
+The cabling is right, so the documentation follows the evidence: one `description` per port (it replaces the old text).
+
+{% for dev in c.m.strip %}
+{{ mod.restore(c, dev) }}
+
+{% endfor %}
+
+## Task 5: CDP or LLDP
+
+| | CDP | LLDP |
+| --- | --- | --- |
+| Standard | Cisco proprietary | IEEE 802.1AB, multivendor |
+| Default on IOS XE | on (`cdp run`) | off until `lldp run` |
+| Timers | every 60 s, holdtime 180 s | every 30 s, holdtime 120 s |
+| Advertises | device ID, addresses, port, platform, capabilities, native VLAN, duplex, VTP domain, voice VLAN to Cisco phones | chassis ID, port ID, system name and capabilities, management address; LLDP-MED adds voice VLAN and PoE for phones |
+| Use it for | Cisco-only links, Cisco phones | mixed vendors, Linux servers, non-Cisco phones and APs |
+
+Both reveal platform, software and addresses to anyone on the port: disable them on ports toward untrusted users or the
+Internet (`no cdp enable`, `no lldp transmit` and `no lldp receive` per interface, or `no cdp run` / `no lldp run`
+globally). In this lab they stay on everywhere so that every link can be checked.
+
+## Task 6: verification
+
+`verify.md` section 3 and the module checks.
