@@ -14,7 +14,7 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.9.0"
+  inventory_version: "0.10.0"
   stage: S3-1
   company: "Example Corp (fictional)"
   domain: corp.example
@@ -1648,45 +1648,251 @@ modules:
               Virtual MAC address is 0000.5e00.0114
   - id: M17
     dir: M17-aaa-scp-sftp
-    status: draft
+    status: ready
     start: strip
     strip:
       EDGE1: [aaa, scp]
       CORE1: [aaa, scp]
       BR1-R1: [aaa, scp]
+    checks:
+      EDGE1:
+        - id: M17-EDGE1-01
+          area: Module M17
+          text: "Logins, exec authorization and level-15 command accounting use TACGRP, with the local users as fallback"
+          cmd: "show running-config | include ^aaa"
+          want:
+            - {re: '(?m)^aaa authentication login default group TACGRP local$', what: "login: TACGRP, then local"}
+            - {re: '(?m)^aaa authorization exec default group TACGRP local if-authenticated$', what: "exec authorization TACGRP"}
+            - {re: '(?m)^aaa accounting commands 15 default start-stop group TACGRP$', what: "command accounting TACGRP"}
+          sample: |
+            aaa new-model
+            aaa group server tacacs+ TACGRP
+            aaa authentication login default group TACGRP local
+            aaa authentication login CONSOLE local
+            aaa authorization exec default group TACGRP local if-authenticated
+            aaa accounting exec default start-stop group TACGRP
+            aaa accounting commands 15 default start-stop group TACGRP
+        - id: M17-EDGE1-02
+          area: Module M17
+          text: "The SCP server is enabled (file transfer over SSH)"
+          cmd: "show running-config | include scp"
+          want: [{re: '(?m)^ip scp server enable$', what: "ip scp server enable"}]
+          sample: |
+            ip scp server enable
+      CORE1:
+        - id: M17-CORE1-01
+          area: Module M17
+          text: "The console uses the method list CONSOLE (local users), the VTY lines the default list"
+          cmd: "show running-config | include login authentication"
+          want: [{re: '(?m)^ login authentication CONSOLE$', what: "console list CONSOLE"}]
+          absent: [{re: '(?m)^ login local$', what: "line login local left over"}]
+          sample: |
+             login authentication CONSOLE
+      BR1-R1:
+        - id: M17-BR1-R1-01
+          area: Module M17
+          text: "Branch-1 logins use RADGRP (RADIUS1) with the local users as fallback, no TACACS+"
+          cmd: "show running-config | include ^aaa"
+          want:
+            - {re: '(?m)^aaa authentication login default group RADGRP local$', what: "login: RADGRP, then local"}
+            - {re: '(?m)^aaa accounting exec default start-stop group RADGRP$', what: "exec accounting RADGRP"}
+          absent: [{re: 'TACGRP', what: "TACACS+ group on a Branch-1 router"}]
+          sample: |
+            aaa new-model
+            aaa group server radius RADGRP
+            aaa authentication login default group RADGRP local
+            aaa authentication login CONSOLE local
+            aaa authorization exec default group RADGRP local if-authenticated
+            aaa accounting exec default start-stop group RADGRP
   - id: M18
     dir: M18-nat-pat
-    status: draft
+    status: ready
     start: strip
     strip:
       EDGE1: [nat]
       EDGE2: [nat]
       BR2-R1: [nat]
       SOHO1: [nat]
+    checks:
+      EDGE1:
+        - id: M18-EDGE1-01
+          area: Module M18
+          text: "Outside Ethernet0/0, inside Ethernet0/1; PAT of NAT-INSIDE overloads Ethernet0/0"
+          cmd: "show ip nat statistics"
+          want:
+            - {re: 'Outside interfaces:\s*\n\s+Ethernet0/0\b', what: "outside Ethernet0/0"}
+            - {re: 'Inside interfaces:\s*\n\s+Ethernet0/1\b', what: "inside Ethernet0/1 first"}
+            - {re: 'access-list NAT-INSIDE interface Ethernet0/0 refcount \d+', what: "PAT NAT-INSIDE on Ethernet0/0"}
+          sample: |
+            Total active translations: 1 (1 static, 0 dynamic; 0 extended)
+            Outside interfaces:
+              Ethernet0/0
+            Inside interfaces:
+              Ethernet0/1, Ethernet0/2, Ethernet0/3
+            Dynamic mappings:
+            -- Inside Source
+            [Id: 1] access-list NAT-INSIDE interface Ethernet0/0 refcount 0
+      EDGE2:
+        - id: M18-EDGE2-01
+          area: Module M18
+          text: "EDGE2 PAT of NAT-INSIDE overloads Ethernet0/0 (backup Internet path)"
+          cmd: "show ip nat statistics"
+          want:
+            - {re: 'Outside interfaces:\s*\n\s+Ethernet0/0\b', what: "outside Ethernet0/0"}
+            - {re: 'access-list NAT-INSIDE interface Ethernet0/0 refcount \d+', what: "PAT NAT-INSIDE on Ethernet0/0"}
+          sample: |
+            Outside interfaces:
+              Ethernet0/0
+            Inside interfaces:
+              Ethernet0/1, Ethernet0/2, Ethernet0/3
+            [Id: 1] access-list NAT-INSIDE interface Ethernet0/0 refcount 0
+      BR2-R1:
+        - id: M18-BR2-R1-01
+          area: Module M18
+          text: "Branch-2 PAT overloads the DHCP address of Ethernet0/1 (ISP2)"
+          cmd: "show ip nat statistics"
+          want:
+            - {re: 'Outside interfaces:\s*\n\s+Ethernet0/1\b', what: "outside Ethernet0/1"}
+            - {re: 'access-list NAT-INSIDE interface Ethernet0/1 refcount \d+', what: "PAT NAT-INSIDE on Ethernet0/1"}
+          sample: |
+            Outside interfaces:
+              Ethernet0/1
+            Inside interfaces:
+              Ethernet0/2.10, Ethernet0/2.30, Ethernet0/2.99
+            [Id: 1] access-list NAT-INSIDE interface Ethernet0/1 refcount 0
+      SOHO1:
+        - id: M18-SOHO1-01
+          area: Module M18
+          text: "SOHO1 PAT overloads Ethernet0/0 for the SOHO LAN"
+          cmd: "show ip nat statistics"
+          want:
+            - {re: 'Inside interfaces:\s*\n\s+Ethernet0/1\b', what: "inside Ethernet0/1"}
+            - {re: 'access-list NAT-INSIDE interface Ethernet0/0 refcount \d+', what: "PAT NAT-INSIDE on Ethernet0/0"}
+          sample: |
+            Outside interfaces:
+              Ethernet0/0
+            Inside interfaces:
+              Ethernet0/1
+            [Id: 1] access-list NAT-INSIDE interface Ethernet0/0 refcount 0
   - id: M19
     dir: M19-dns-records
-    status: draft
+    status: ready
     start: golden
     devices: []
     verify: {areas: [], probes: [dns]}
   - id: M20
     dir: M20-ipsec-vpn
-    status: draft
+    status: ready
     start: strip
     strip:
       SOHO1: [ipsec]
       EDGE2: [ipsec]
+    checks:
+      SOHO1:
+        - id: M20-SOHO1-01
+          area: Module M20
+          text: "Tunnel0 is up as an IPsec static VTI protected by IPSEC-PROF"
+          cmd: "show interfaces Tunnel0"
+          want:
+            - {re: 'Tunnel0 is up, line protocol is up', what: "Tunnel0 up/up"}
+            - {re: 'Tunnel protocol/transport IPSEC/IP', what: "IPsec VTI transport"}
+          sample: |
+            Tunnel0 is up, line protocol is up
+              Internet address is 10.255.6.2/30
+              Tunnel source 203.0.113.98 (Ethernet0/0), destination 192.0.2.2
+              Tunnel protocol/transport IPSEC/IP
+              Tunnel protection via IPSec (profile "IPSEC-PROF")
+        - id: M20-SOHO1-02
+          area: Module M20
+          text: "The IPsec SAs encrypt and decrypt traffic in tunnel mode"
+          cmd: "show crypto ipsec sa"
+          want:
+            - {re: '#pkts encaps: [1-9]', what: "packets encapsulated"}
+            - {re: '#pkts decaps: [1-9]', what: "packets decapsulated"}
+            - {re: 'in use settings =\{Tunnel', what: "tunnel mode"}
+          sample: |
+            interface: Tunnel0
+               current_peer 192.0.2.2 port 500
+                #pkts encaps: 42, #pkts encrypt: 42, #pkts digest: 42
+                #pkts decaps: 41, #pkts decrypt: 41, #pkts verify: 41
+                    in use settings ={Tunnel, }
+      EDGE2:
+        - id: M20-EDGE2-01
+          area: Module M20
+          text: "The IKEv2 SA with SOHO1 (203.0.113.98) is READY"
+          cmd: "show crypto ikev2 sa"
+          want: [{re: '(?m)^\d+\s+192\.0\.2\.2/500\s+203\.0\.113\.98/500\s+\S+\s+READY', what: "IKEv2 SA to 203.0.113.98 READY"}]
+          sample: |
+            Tunnel-id Local                 Remote                fvrf/ivrf            Status
+            1         192.0.2.2/500         203.0.113.98/500      none/none            READY
   - id: M21
     dir: M21-ipv4-acls
-    status: draft
+    status: ready
     start: strip
     strip:
       EDGE1: [acls]
       CORE1: [acls]
       CORE2: [acls]
+    checks:
+      EDGE1:
+        - id: M21-EDGE1-01
+          area: Module M21
+          text: "Numbered extended ACL 120 filters what enters from ISP1 on Ethernet0/0"
+          cmd: "show ip interface Ethernet0/0"
+          want: [{re: 'Inbound\s+access list is 120\b', what: "inbound ACL 120"}]
+          sample: |
+            Ethernet0/0 is up, line protocol is up
+              Outgoing Common access list is not set
+              Outgoing access list is not set
+              Inbound Common access list is not set
+              Inbound  access list is 120
+        - id: M21-EDGE1-02
+          area: Module M21
+          text: "Standard ACL 10 (VTY) permits the management VLAN and ANSIBLE1, logs the rest"
+          cmd: "show access-lists 10"
+          want:
+            - {re: 'permit 10\.10\.99\.0, wildcard bits 0\.0\.0\.255', what: "permit 10.10.99.0/24"}
+            - {re: 'permit 10\.10\.50\.30\b', what: "permit ANSIBLE1"}
+            - {re: 'deny\s+any log', what: "deny any log"}
+          sample: |
+            Standard IP access list 10
+                10 permit 10.10.99.0, wildcard bits 0.0.0.255 (12 matches)
+                20 permit 10.10.50.30 (85 matches)
+                30 deny   any log
+      CORE1:
+        - id: M21-CORE1-01
+          area: Module M21
+          text: "Named extended ACL GUEST-IN keeps guests out of 10.0.0.0/8"
+          cmd: "show ip access-lists GUEST-IN"
+          want:
+            - {re: 'Extended IP access list GUEST-IN', what: "GUEST-IN exists"}
+            - {re: 'deny ip any 10\.0\.0\.0 0\.255\.255\.255 log', what: "deny 10.0.0.0/8 log"}
+          sample: |
+            Extended IP access list GUEST-IN
+                10 permit udp any eq bootpc any eq bootps
+                20 permit icmp any 10.10.40.0 0.0.0.255 echo
+                30 permit icmp any 10.10.70.0 0.0.0.255 echo
+                40 deny ip any 10.0.0.0 0.255.255.255 log (3 matches)
+                50 permit ip any any
+        - id: M21-CORE1-02
+          area: Module M21
+          text: "The VTY lines accept SSH only from ACL 10"
+          cmd: "show running-config | include access-class"
+          want: [{re: '(?m)^ access-class 10 in$', what: "access-class 10 in"}]
+          sample: |
+             access-class 10 in
+      CORE2:
+        - id: M21-CORE2-01
+          area: Module M21
+          text: "GUEST-IN filters what enters Vlan70 (guest Wi-Fi) on CORE2"
+          cmd: "show ip interface Vlan70"
+          want: [{re: 'Inbound\s+access list is GUEST-IN\b', what: "inbound GUEST-IN"}]
+          sample: |
+            Vlan70 is up, line protocol is up
+              Inbound  access list is GUEST-IN
   - id: M22
     dir: M22-layer2-security
-    status: draft
+    status: ready
     start: strip
     strip:
       ACC1: [l2_security]
@@ -1694,6 +1900,93 @@ modules:
       ACC3: [l2_security]
       BR1-SW1: [l2_security]
       BR2-SW1: [l2_security]
+    checks:
+      ACC1:
+        - id: M22-ACC1-01
+          area: Module M22
+          text: "DHCP snooping on VLANs 10, 20, 30; uplink Ethernet0/0 trusted"
+          cmd: "show ip dhcp snooping"
+          want:
+            - {re: 'Switch DHCP snooping is enabled', what: "snooping enabled"}
+            - {re: 'configured on following VLANs:\s*\n\s*10,20,30\b', what: "VLANs 10,20,30"}
+            - {re: '(?m)^Ethernet0/0\s+yes\s', what: "Ethernet0/0 trusted"}
+          sample: |
+            Switch DHCP snooping is enabled
+            DHCP snooping is configured on following VLANs:
+            10,20,30
+            DHCP snooping is operational on following VLANs:
+            10,20,30
+            Insertion of option 82 is enabled
+            Interface                  Trusted    Allow option    Rate limit (pps)
+            -----------------------    -------    ------------    ----------------
+            Ethernet0/0                yes        yes             unlimited
+            Ethernet0/1                yes        yes             unlimited
+            Ethernet0/2                no         no              15
+        - id: M22-ACC1-02
+          area: Module M22
+          text: "PRN1 port: one sticky MAC address, violation mode shutdown"
+          cmd: "show port-security interface Ethernet1/1"
+          want:
+            - {re: 'Port Security\s+: Enabled', what: "port security enabled"}
+            - {re: 'Violation Mode\s+: Shutdown', what: "violation shutdown"}
+            - {re: 'Maximum MAC Addresses\s+: 1\b', what: "maximum 1"}
+          sample: |
+            Port Security              : Enabled
+            Port Status                : Secure-up
+            Violation Mode             : Shutdown
+            Maximum MAC Addresses      : 1
+            Total MAC Addresses        : 1
+            Sticky MAC Addresses       : 1
+            Security Violation Count   : 0
+      ACC2:
+        - id: M22-ACC2-01
+          area: Module M22
+          text: "Dynamic ARP inspection is active in VLAN 10"
+          cmd: "show ip arp inspection vlan 10"
+          want: [{re: '(?m)^\s*10\s+Enabled\s+Active\b', what: "VLAN 10 Enabled Active"}]
+          sample: |
+             Vlan     Configuration    Operation   ACL Match          Static ACL
+             ----     -------------    ---------   ---------          ----------
+               10     Enabled          Active
+      ACC3:
+        - id: M22-ACC3-01
+          area: Module M22
+          text: "RA guard policy HOST-PORTS (device-role host) on the ADMIN1 port"
+          cmd: "show ipv6 nd raguard policy HOST-PORTS"
+          want:
+            - {re: 'device-role host', what: "device-role host"}
+            - {re: '(?m)^Et1/0\s+PORT\s+HOST-PORTS\b', what: "applied on Et1/0"}
+          sample: |
+            RA guard policy HOST-PORTS configuration:
+              device-role host
+            Policy HOST-PORTS is applied on the following targets:
+            Target               Type  Policy               Feature        Target range
+            Et0/2                PORT  HOST-PORTS           RA guard       vlan all
+            Et1/0                PORT  HOST-PORTS           RA guard       vlan all
+      BR1-SW1:
+        - id: M22-BR1-SW1-01
+          area: Module M22
+          text: "Branch-1 DHCP snooping without option 82 (the branch relay does not trust it)"
+          cmd: "show ip dhcp snooping"
+          want:
+            - {re: 'Switch DHCP snooping is enabled', what: "snooping enabled"}
+            - {re: 'Insertion of option 82 is disabled', what: "option 82 insertion disabled"}
+          sample: |
+            Switch DHCP snooping is enabled
+            DHCP snooping is configured on following VLANs:
+            10,20
+            Insertion of option 82 is disabled
+      BR2-SW1:
+        - id: M22-BR2-SW1-01
+          area: Module M22
+          text: "Broadcast storm control at 1 % on the BR2-PC1 port (IOL-L2 support Expected: WARN only)"
+          cmd: "show storm-control Ethernet0/1"
+          best_effort: true
+          want: [{re: '(?m)^Et0/1\s+\S+\s+1\.00%', what: "Et0/1 level 1.00%"}]
+          sample: |
+            Interface  Filter State   Upper        Lower        Current
+            ---------  -------------  -----------  -----------  ----------
+            Et0/1      Forwarding        1.00%        1.00%        0.00%
   - id: M23
     dir: M23-management-and-ansible
     status: draft

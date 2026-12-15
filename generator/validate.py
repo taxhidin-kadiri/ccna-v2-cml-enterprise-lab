@@ -2274,10 +2274,30 @@ MODULE_COMMANDS = [
     (r"^show ipv6 ospf interface \S+$", r"^ipv6 router ospf "),
     (r"^show vrrp brief$", r"^ vrrp \d+ address-family "),
     (r"^show standby (?P<itf>(Vlan|Ethernet)\S+)$", r"^ standby \d+ (ip|ipv6) "),
+    # S3-4 Domain 4 modules (D-200)
+    (r"^show running-config \| include \S+( \S+)?$", None),
+    (r"^show aaa servers$", r"^aaa new-model$"),
+    (r"^show tacacs$", r"^tacacs server "),
+    (r"^show users$", None),
+    (r"^show ip ssh$", r"^ip ssh version 2$"),
+    (r"^dir (unix|flash|bootflash):$", None),
+    (r"^copy (running-config|startup-config|scp:|sftp:|unix:\S+) (scp:|sftp:|unix:\S+)$", None),
+    (r"^show ip nat statistics$", r"^ip nat inside source "),
+    (r"^clear ip nat translation \*$", r"^ip nat inside source "),
+    (r"^show crypto ikev2 sa( detailed)?$", r"^crypto ikev2 profile "),
+    (r"^show crypto ipsec sa$", r"^crypto ipsec profile "),
+    (r"^show (ip )?access-lists( \S+)?$", r"^(access-list |ip access-list )"),
+    (r"^show ip dhcp snooping$", r"^ip dhcp snooping$"),
+    (r"^show ip arp inspection (vlan \d+|statistics)$", r"^ip arp inspection vlan "),
+    (r"^show port-security( interface \S+| address)?$", r"^ switchport port-security$"),
+    (r"^show storm-control( \S+)?$", r"^ storm-control broadcast "),
+    (r"^show ipv6 nd raguard policy (?P<pol>\S+)$", r"^ipv6 nd raguard policy {pol}$"),
+    (r"^show interfaces status err-disabled$", r"^ switchport mode "),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",
-                  "wpa_cli", "ansible-playbook", "ssh", "lldpcli"}
+                  "wpa_cli", "ansible-playbook", "ssh", "lldpcli",
+                  "scp", "sftp", "ls", "arping", "named-checkzone", "rndc"}   # S3-4 (D-200)
 FENCES = {"text", "console", "ios"}
 README_SECTIONS = ("## Blueprint", "## Devices", "## Topology excerpt", "## Start state", "## Tasks", "## Success criteria")
 IOS_FRAME = {"configure terminal", "end"}
