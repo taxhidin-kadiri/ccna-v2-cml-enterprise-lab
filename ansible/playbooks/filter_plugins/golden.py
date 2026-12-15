@@ -69,10 +69,12 @@ def golden_eval(checks, outputs, run="", host=""):
     return results
 
 
-def golden_unreached(devices, collected):
-    """FAIL results for every check of a device that returned no results."""
+def golden_unreached(devices, collected, hosts=None):
+    """FAIL results for every check of a device (of hosts, default all) that returned no results."""
     out = []
     for name, d in (devices or {}).items():
+        if hosts is not None and name not in hosts:
+            continue
         if isinstance(collected.get(name), list):
             continue
         for r in golden_eval(d.get("checks", []), None, host=name):

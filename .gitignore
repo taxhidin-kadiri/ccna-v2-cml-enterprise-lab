@@ -34,3 +34,7 @@ node_definitions.json
 # Cisco exam PDF and v1.1 course material are linked, never stored
 200-301*.pdf
 v1.1-material/
+
+# verify_golden run reports (lab output, send back instead of committing)
+ansible/reports/
+verify_golden-*.txt

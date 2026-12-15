@@ -325,30 +325,30 @@ write_files:
       IGdvbGRlbl9zeXNsb2dfY2FwdHVyZS5zdGRvdXQgfCBkZWZhdWx0KCcnKX0sIGdvbGRlbl9ydW4s
       ICdBTlNJQkxFMScpKQogICAgICAgICAgICAgKyAoZ29sZGVuX2NvbGxlY3RlZC52YWx1ZXMoKSB8
       IHJlamVjdCgnc3RyaW5nJykgfCBmbGF0dGVuKQogICAgICAgICAgICAgKyAoZ29sZGVuX2Rldmlj
-      ZXMgfCBnb2xkZW5fdW5yZWFjaGVkKGdvbGRlbl9jb2xsZWN0ZWQpKSB9fQogICAgICB2YXJzOgog
-      ICAgICAgIGdvbGRlbl9jaXNjbzogInt7IGdyb3Vwc1snY2lzY28nXSB8IGRlZmF1bHQoW10pIHwg
-      aW50ZXJzZWN0KHF1ZXJ5KCdhbnNpYmxlLmJ1aWx0aW4uaW52ZW50b3J5X2hvc3RuYW1lcycsIGFu
-      c2libGVfbGltaXQgfCBkZWZhdWx0KCdhbGwnKSkpIH19IgogICAgICAgIGdvbGRlbl9jb2xsZWN0
-      ZWQ6ID4tCiAgICAgICAgICB7eyBkaWN0KGdvbGRlbl9jaXNjbyB8IHppcChnb2xkZW5fY2lzY28g
-      fCBtYXAoJ2V4dHJhY3QnLCBob3N0dmFycykgfCBtYXAoYXR0cmlidXRlPSdnb2xkZW5fcmVzdWx0
-      cycsIGRlZmF1bHQ9J25vbmUnKSkpIH19CgogICAgLSBuYW1lOiBCdWlsZCB0aGUgcmVwb3J0CiAg
-      ICAgIGFuc2libGUuYnVpbHRpbi5zZXRfZmFjdDoKICAgICAgICBnb2xkZW5fbGluZXM6ICJ7eyBn
-      b2xkZW5fYWxsIHwgZ29sZGVuX3JlcG9ydCB9fSIKCiAgICAtIG5hbWU6IENyZWF0ZSB0aGUgcmVw
-      b3J0IGRpcmVjdG9yeQogICAgICBhbnNpYmxlLmJ1aWx0aW4uZmlsZToKICAgICAgICBwYXRoOiAi
-      e3sgZ29sZGVuX3JlcG9ydF9kaXIgfX0iCiAgICAgICAgc3RhdGU6IGRpcmVjdG9yeQogICAgICAg
-      IG1vZGU6ICIwNzU1IgoKICAgIC0gbmFtZTogV3JpdGUgdGhlIHJlcG9ydCBmaWxlCiAgICAgIGFu
-      c2libGUuYnVpbHRpbi5jb3B5OgogICAgICAgIGNvbnRlbnQ6ICJ7eyAoWyd2ZXJpZnlfZ29sZGVu
-      IHJ1biAnICsgZ29sZGVuX3J1bl0gKyBnb2xkZW5fbGluZXMpIHwgam9pbignXG4nKSB9fVxuIgog
-      ICAgICAgIGRlc3Q6ICJ7eyBnb2xkZW5fcmVwb3J0X2RpciB9fS92ZXJpZnlfZ29sZGVuLXt7IGdv
-      bGRlbl9ydW4gfX0udHh0IgogICAgICAgIG1vZGU6ICIwNjQ0IgoKICAgIC0gbmFtZTogUHJpbnQg
-      dGhlIHJlcG9ydCAob25lIGxpbmUgcGVyIGNoZWNrKQogICAgICBhbnNpYmxlLmJ1aWx0aW4uZGVi
-      dWc6CiAgICAgICAgbXNnOiAie3sgZ29sZGVuX2xpbmVzIH19IgoKICAgIC0gbmFtZTogVmVyZGlj
-      dAogICAgICBhbnNpYmxlLmJ1aWx0aW4uYXNzZXJ0OgogICAgICAgIHRoYXQ6IGdvbGRlbl9saW5l
-      c1stMV0gaXMgc2VhcmNoKCdWRVJJRlktR09MREVOIFBBU1MnKQogICAgICAgIHN1Y2Nlc3NfbXNn
-      OiAie3sgZ29sZGVuX2xpbmVzWy0xXSB9fSIKICAgICAgICBmYWlsX21zZzogInt7IGdvbGRlbl9s
-      aW5lc1stMV0gfX0gLSBzZWUgdGhlIEZBSUwgbGluZXMgYWJvdmUgYW5kIGRvY3MvSU1QT1JULUFO
-      RC1CT09ULm1kIHNlY3Rpb24gNyIKICAgICAgd2hlbjogZ29sZGVuX2ZhaWxfb25fZXJyb3IgfCBi
-      b29sCg==
+      ZXMgfCBnb2xkZW5fdW5yZWFjaGVkKGdvbGRlbl9jb2xsZWN0ZWQsIGdvbGRlbl9jaXNjbykpIH19
+      CiAgICAgIHZhcnM6CiAgICAgICAgZ29sZGVuX2Npc2NvOiAie3sgZ3JvdXBzWydjaXNjbyddIHwg
+      ZGVmYXVsdChbXSkgfCBpbnRlcnNlY3QocXVlcnkoJ2Fuc2libGUuYnVpbHRpbi5pbnZlbnRvcnlf
+      aG9zdG5hbWVzJywgYW5zaWJsZV9saW1pdCB8IGRlZmF1bHQoJ2FsbCcpKSkgfX0iCiAgICAgICAg
+      Z29sZGVuX2NvbGxlY3RlZDogPi0KICAgICAgICAgIHt7IGRpY3QoZ29sZGVuX2Npc2NvIHwgemlw
+      KGdvbGRlbl9jaXNjbyB8IG1hcCgnZXh0cmFjdCcsIGhvc3R2YXJzKSB8IG1hcChhdHRyaWJ1dGU9
+      J2dvbGRlbl9yZXN1bHRzJywgZGVmYXVsdD0nbm9uZScpKSkgfX0KCiAgICAtIG5hbWU6IEJ1aWxk
+      IHRoZSByZXBvcnQKICAgICAgYW5zaWJsZS5idWlsdGluLnNldF9mYWN0OgogICAgICAgIGdvbGRl
+      bl9saW5lczogInt7IGdvbGRlbl9hbGwgfCBnb2xkZW5fcmVwb3J0IH19IgoKICAgIC0gbmFtZTog
+      Q3JlYXRlIHRoZSByZXBvcnQgZGlyZWN0b3J5CiAgICAgIGFuc2libGUuYnVpbHRpbi5maWxlOgog
+      ICAgICAgIHBhdGg6ICJ7eyBnb2xkZW5fcmVwb3J0X2RpciB9fSIKICAgICAgICBzdGF0ZTogZGly
+      ZWN0b3J5CiAgICAgICAgbW9kZTogIjA3NTUiCgogICAgLSBuYW1lOiBXcml0ZSB0aGUgcmVwb3J0
+      IGZpbGUKICAgICAgYW5zaWJsZS5idWlsdGluLmNvcHk6CiAgICAgICAgY29udGVudDogInt7IChb
+      J3ZlcmlmeV9nb2xkZW4gcnVuICcgKyBnb2xkZW5fcnVuXSArIGdvbGRlbl9saW5lcykgfCBqb2lu
+      KCdcbicpIH19XG4iCiAgICAgICAgZGVzdDogInt7IGdvbGRlbl9yZXBvcnRfZGlyIH19L3Zlcmlm
+      eV9nb2xkZW4te3sgZ29sZGVuX3J1biB9fS50eHQiCiAgICAgICAgbW9kZTogIjA2NDQiCgogICAg
+      LSBuYW1lOiBQcmludCB0aGUgcmVwb3J0IChvbmUgbGluZSBwZXIgY2hlY2spCiAgICAgIGFuc2li
+      bGUuYnVpbHRpbi5kZWJ1ZzoKICAgICAgICBtc2c6ICJ7eyBnb2xkZW5fbGluZXMgfX0iCgogICAg
+      LSBuYW1lOiBWZXJkaWN0CiAgICAgIGFuc2libGUuYnVpbHRpbi5hc3NlcnQ6CiAgICAgICAgdGhh
+      dDogZ29sZGVuX2xpbmVzWy0xXSBpcyBzZWFyY2goJ1ZFUklGWS1HT0xERU4gUEFTUycpCiAgICAg
+      ICAgc3VjY2Vzc19tc2c6ICJ7eyBnb2xkZW5fbGluZXNbLTFdIH19IgogICAgICAgIGZhaWxfbXNn
+      OiAie3sgZ29sZGVuX2xpbmVzWy0xXSB9fSAtIHNlZSB0aGUgRkFJTCBsaW5lcyBhYm92ZSBhbmQg
+      ZG9jcy9JTVBPUlQtQU5ELUJPT1QubWQgc2VjdGlvbiA3IgogICAgICB3aGVuOiBnb2xkZW5fZmFp
+      bF9vbl9lcnJvciB8IGJvb2wK
   - path: /opt/lab/ansible/golden.py
     permissions: "0644"
     encoding: b64
@@ -406,34 +406,36 @@ write_files:
       TEUxIiksICJpZCI6IGNbImlkIl0sICJhcmVhIjogY1siYXJlYSJdLCAidGV4dCI6IGNbInRleHQi
       XSwKICAgICAgICAgICAgICAgICAgICAgICAgInJlc3VsdCI6IHJlcywgImRldGFpbCI6ICI7ICIu
       am9pbihkaWN0LmZyb21rZXlzKG1pc3NpbmcpKX0pCiAgICByZXR1cm4gcmVzdWx0cwoKCmRlZiBn
-      b2xkZW5fdW5yZWFjaGVkKGRldmljZXMsIGNvbGxlY3RlZCk6CiAgICAiIiJGQUlMIHJlc3VsdHMg
-      Zm9yIGV2ZXJ5IGNoZWNrIG9mIGEgZGV2aWNlIHRoYXQgcmV0dXJuZWQgbm8gcmVzdWx0cy4iIiIK
-      ICAgIG91dCA9IFtdCiAgICBmb3IgbmFtZSwgZCBpbiAoZGV2aWNlcyBvciB7fSkuaXRlbXMoKToK
-      ICAgICAgICBpZiBpc2luc3RhbmNlKGNvbGxlY3RlZC5nZXQobmFtZSksIGxpc3QpOgogICAgICAg
-      ICAgICBjb250aW51ZQogICAgICAgIGZvciByIGluIGdvbGRlbl9ldmFsKGQuZ2V0KCJjaGVja3Mi
-      LCBbXSksIE5vbmUsIGhvc3Q9bmFtZSk6CiAgICAgICAgICAgIG91dC5hcHBlbmQocikKICAgIHJl
-      dHVybiBvdXQKCgpkZWYgZ29sZGVuX3JlcG9ydChyZXN1bHRzKToKICAgICIiIlRleHQgbGluZXM6
-      IG9uZSBwZXIgY2hlY2ssIHRoZW4gdG90YWxzIHBlciBhcmVhIGFuZCBvdmVyYWxsLiIiIgogICAg
-      bGluZXMgPSBbXQogICAgYXJlYXMgPSB7fQogICAgZm9yIHIgaW4gcmVzdWx0czoKICAgICAgICBs
-      aW5lcy5hcHBlbmQoZiJ7clsncmVzdWx0J106PDR9IHtyWydob3N0J106PDl9IHtyWydhcmVhJ106
-      PDIyfSB7clsnaWQnXTo8Mjh9IHtyWyd0ZXh0J119IgogICAgICAgICAgICAgICAgICAgICArIChm
-      IiAgW3tyWydkZXRhaWwnXX1dIiBpZiByWyJkZXRhaWwiXSBlbHNlICIiKSkKICAgICAgICBhID0g
-      YXJlYXMuc2V0ZGVmYXVsdChyWyJhcmVhIl0sIHsiUEFTUyI6IDAsICJGQUlMIjogMCwgIldBUk4i
-      OiAwfSkKICAgICAgICBhW3JbInJlc3VsdCJdXSArPSAxCiAgICBsaW5lcy5hcHBlbmQoIiIpCiAg
-      ICBmb3IgYXJlYSBpbiBzb3J0ZWQoYXJlYXMsIGtleT1sYW1iZGEgeDogKG5vdCB4WzBdLmlzZGln
-      aXQoKSwgaW50KHguc3BsaXQoKVswXSkgaWYgeFswXS5pc2RpZ2l0KCkgZWxzZSAwLCB4KSk6CiAg
-      ICAgICAgYSA9IGFyZWFzW2FyZWFdCiAgICAgICAgbGluZXMuYXBwZW5kKGYiQVJFQSB7YXJlYTo8
-      MjJ9IFBBU1Mge2FbJ1BBU1MnXTo+M30gIEZBSUwge2FbJ0ZBSUwnXTo+M30gIFdBUk4ge2FbJ1dB
-      Uk4nXTo+M30iKQogICAgdG90YWwgPSB7azogc3VtKGFba10gZm9yIGEgaW4gYXJlYXMudmFsdWVz
-      KCkpIGZvciBrIGluICgiUEFTUyIsICJGQUlMIiwgIldBUk4iKX0KICAgIHZlcmRpY3QgPSAiUEFT
-      UyIgaWYgdG90YWxbIkZBSUwiXSA9PSAwIGVsc2UgIkZBSUwiCiAgICBsaW5lcy5hcHBlbmQoZiJW
-      RVJJRlktR09MREVOIHt2ZXJkaWN0fToge3RvdGFsWydQQVNTJ119IFBBU1MgLyB7dG90YWxbJ0ZB
-      SUwnXX0gRkFJTCAvIHt0b3RhbFsnV0FSTiddfSBXQVJOIChiZXN0IGVmZm9ydCkiKQogICAgcmV0
-      dXJuIGxpbmVzCgoKY2xhc3MgRmlsdGVyTW9kdWxlOgogICAgZGVmIGZpbHRlcnMoc2VsZik6CiAg
-      ICAgICAgcmV0dXJuIHsKICAgICAgICAgICAgImdvbGRlbl9vdXRwdXRzIjogZ29sZGVuX291dHB1
-      dHMsCiAgICAgICAgICAgICJnb2xkZW5fZXZhbCI6IGdvbGRlbl9ldmFsLAogICAgICAgICAgICAi
-      Z29sZGVuX3VucmVhY2hlZCI6IGdvbGRlbl91bnJlYWNoZWQsCiAgICAgICAgICAgICJnb2xkZW5f
-      cmVwb3J0IjogZ29sZGVuX3JlcG9ydCwKICAgICAgICB9Cg==
+      b2xkZW5fdW5yZWFjaGVkKGRldmljZXMsIGNvbGxlY3RlZCwgaG9zdHM9Tm9uZSk6CiAgICAiIiJG
+      QUlMIHJlc3VsdHMgZm9yIGV2ZXJ5IGNoZWNrIG9mIGEgZGV2aWNlIChvZiBob3N0cywgZGVmYXVs
+      dCBhbGwpIHRoYXQgcmV0dXJuZWQgbm8gcmVzdWx0cy4iIiIKICAgIG91dCA9IFtdCiAgICBmb3Ig
+      bmFtZSwgZCBpbiAoZGV2aWNlcyBvciB7fSkuaXRlbXMoKToKICAgICAgICBpZiBob3N0cyBpcyBu
+      b3QgTm9uZSBhbmQgbmFtZSBub3QgaW4gaG9zdHM6CiAgICAgICAgICAgIGNvbnRpbnVlCiAgICAg
+      ICAgaWYgaXNpbnN0YW5jZShjb2xsZWN0ZWQuZ2V0KG5hbWUpLCBsaXN0KToKICAgICAgICAgICAg
+      Y29udGludWUKICAgICAgICBmb3IgciBpbiBnb2xkZW5fZXZhbChkLmdldCgiY2hlY2tzIiwgW10p
+      LCBOb25lLCBob3N0PW5hbWUpOgogICAgICAgICAgICBvdXQuYXBwZW5kKHIpCiAgICByZXR1cm4g
+      b3V0CgoKZGVmIGdvbGRlbl9yZXBvcnQocmVzdWx0cyk6CiAgICAiIiJUZXh0IGxpbmVzOiBvbmUg
+      cGVyIGNoZWNrLCB0aGVuIHRvdGFscyBwZXIgYXJlYSBhbmQgb3ZlcmFsbC4iIiIKICAgIGxpbmVz
+      ID0gW10KICAgIGFyZWFzID0ge30KICAgIGZvciByIGluIHJlc3VsdHM6CiAgICAgICAgbGluZXMu
+      YXBwZW5kKGYie3JbJ3Jlc3VsdCddOjw0fSB7clsnaG9zdCddOjw5fSB7clsnYXJlYSddOjwyMn0g
+      e3JbJ2lkJ106PDI4fSB7clsndGV4dCddfSIKICAgICAgICAgICAgICAgICAgICAgKyAoZiIgIFt7
+      clsnZGV0YWlsJ119XSIgaWYgclsiZGV0YWlsIl0gZWxzZSAiIikpCiAgICAgICAgYSA9IGFyZWFz
+      LnNldGRlZmF1bHQoclsiYXJlYSJdLCB7IlBBU1MiOiAwLCAiRkFJTCI6IDAsICJXQVJOIjogMH0p
+      CiAgICAgICAgYVtyWyJyZXN1bHQiXV0gKz0gMQogICAgbGluZXMuYXBwZW5kKCIiKQogICAgZm9y
+      IGFyZWEgaW4gc29ydGVkKGFyZWFzLCBrZXk9bGFtYmRhIHg6IChub3QgeFswXS5pc2RpZ2l0KCks
+      IGludCh4LnNwbGl0KClbMF0pIGlmIHhbMF0uaXNkaWdpdCgpIGVsc2UgMCwgeCkpOgogICAgICAg
+      IGEgPSBhcmVhc1thcmVhXQogICAgICAgIGxpbmVzLmFwcGVuZChmIkFSRUEge2FyZWE6PDIyfSBQ
+      QVNTIHthWydQQVNTJ106PjN9ICBGQUlMIHthWydGQUlMJ106PjN9ICBXQVJOIHthWydXQVJOJ106
+      PjN9IikKICAgIHRvdGFsID0ge2s6IHN1bShhW2tdIGZvciBhIGluIGFyZWFzLnZhbHVlcygpKSBm
+      b3IgayBpbiAoIlBBU1MiLCAiRkFJTCIsICJXQVJOIil9CiAgICB2ZXJkaWN0ID0gIlBBU1MiIGlm
+      IHRvdGFsWyJGQUlMIl0gPT0gMCBlbHNlICJGQUlMIgogICAgbGluZXMuYXBwZW5kKGYiVkVSSUZZ
+      LUdPTERFTiB7dmVyZGljdH06IHt0b3RhbFsnUEFTUyddfSBQQVNTIC8ge3RvdGFsWydGQUlMJ119
+      IEZBSUwgLyB7dG90YWxbJ1dBUk4nXX0gV0FSTiAoYmVzdCBlZmZvcnQpIikKICAgIHJldHVybiBs
+      aW5lcwoKCmNsYXNzIEZpbHRlck1vZHVsZToKICAgIGRlZiBmaWx0ZXJzKHNlbGYpOgogICAgICAg
+      IHJldHVybiB7CiAgICAgICAgICAgICJnb2xkZW5fb3V0cHV0cyI6IGdvbGRlbl9vdXRwdXRzLAog
+      ICAgICAgICAgICAiZ29sZGVuX2V2YWwiOiBnb2xkZW5fZXZhbCwKICAgICAgICAgICAgImdvbGRl
+      bl91bnJlYWNoZWQiOiBnb2xkZW5fdW5yZWFjaGVkLAogICAgICAgICAgICAiZ29sZGVuX3JlcG9y
+      dCI6IGdvbGRlbl9yZXBvcnQsCiAgICAgICAgfQo=
   - path: /opt/lab/ansible/golden_expected.yml
     permissions: "0644"
     content: |
@@ -621,7 +623,7 @@ write_files:
         want:
         - re: (?m)^ns1\.corp\.example\.?$
           what: ns1.corp.example.
-      - id: DNS1-NS-corp.example
+      - id: DNS1-NS-corp.example-ns2
         area: 7 DNS
         text: 'DNS1: corp.example NS ns2.corp.example.'
         argv:
@@ -1463,7 +1465,7 @@ write_files:
         want:
         - re: (?m)^ns1\.corp\.example\.?$
           what: ns1.corp.example.
-      - id: DNS2-NS-corp.example
+      - id: DNS2-NS-corp.example-ns2
         area: 7 DNS
         text: 'DNS2: corp.example NS ns2.corp.example.'
         argv:
@@ -1989,60 +1991,70 @@ write_files:
       golden_syslog_checks:
       - id: SOHO1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from SOHO1 (10.0.0.31) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.31 \S+ .*(VERIFY-GOLDEN @RUN@ SOHO1|LOGIN_SUCCESS)
           what: '10.0.0.31: marker or LOGIN_SUCCESS'
       - id: EDGE1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from EDGE1 (10.0.0.1) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.1 \S+ .*(VERIFY-GOLDEN @RUN@ EDGE1|LOGIN_SUCCESS)
           what: '10.0.0.1: marker or LOGIN_SUCCESS'
       - id: EDGE2-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from EDGE2 (10.0.0.2) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.2 \S+ .*(VERIFY-GOLDEN @RUN@ EDGE2|LOGIN_SUCCESS)
           what: '10.0.0.2: marker or LOGIN_SUCCESS'
       - id: CORE1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from CORE1 (10.0.0.3) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.3 \S+ .*(VERIFY-GOLDEN @RUN@ CORE1|LOGIN_SUCCESS)
           what: '10.0.0.3: marker or LOGIN_SUCCESS'
       - id: CORE2-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from CORE2 (10.0.0.4) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.4 \S+ .*(VERIFY-GOLDEN @RUN@ CORE2|LOGIN_SUCCESS)
           what: '10.0.0.4: marker or LOGIN_SUCCESS'
       - id: ACC1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from ACC1 (10.10.99.11) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.10\.99\.11 \S+ .*(VERIFY-GOLDEN @RUN@ ACC1|LOGIN_SUCCESS)
           what: '10.10.99.11: marker or LOGIN_SUCCESS'
       - id: ACC2-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from ACC2 (10.10.99.12) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.10\.99\.12 \S+ .*(VERIFY-GOLDEN @RUN@ ACC2|LOGIN_SUCCESS)
           what: '10.10.99.12: marker or LOGIN_SUCCESS'
       - id: ACC3-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from ACC3 (10.10.99.13) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.10\.99\.13 \S+ .*(VERIFY-GOLDEN @RUN@ ACC3|LOGIN_SUCCESS)
           what: '10.10.99.13: marker or LOGIN_SUCCESS'
       - id: DCSW1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from DCSW1 (10.0.0.5) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.5 \S+ .*(VERIFY-GOLDEN @RUN@ DCSW1|LOGIN_SUCCESS)
           what: '10.0.0.5: marker or LOGIN_SUCCESS'
       - id: WLC1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from WLC1 (10.10.99.5) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.10\.99\.5 \S+ .*(VERIFY-GOLDEN @RUN@ WLC1|LOGIN_SUCCESS)
@@ -2050,30 +2062,35 @@ write_files:
         best_effort: true
       - id: BR1-R1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from BR1-R1 (10.0.0.11) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.11 \S+ .*(VERIFY-GOLDEN @RUN@ BR1\-R1|LOGIN_SUCCESS)
           what: '10.0.0.11: marker or LOGIN_SUCCESS'
       - id: BR1-R2-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from BR1-R2 (10.0.0.12) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.12 \S+ .*(VERIFY-GOLDEN @RUN@ BR1\-R2|LOGIN_SUCCESS)
           what: '10.0.0.12: marker or LOGIN_SUCCESS'
       - id: BR1-SW1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from BR1-SW1 (10.21.99.11) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.21\.99\.11 \S+ .*(VERIFY-GOLDEN @RUN@ BR1\-SW1|LOGIN_SUCCESS)
           what: '10.21.99.11: marker or LOGIN_SUCCESS'
       - id: BR2-R1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from BR2-R1 (10.0.0.21) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.0\.0\.21 \S+ .*(VERIFY-GOLDEN @RUN@ BR2\-R1|LOGIN_SUCCESS)
           what: '10.0.0.21: marker or LOGIN_SUCCESS'
       - id: BR2-SW1-syslog-arrival
         area: 10 Syslog
+        cmd: syslog-relay
         text: A message from BR2-SW1 (10.22.99.11) reached SYSLOG1 during this run (relayed to ANSIBLE1 udp/5514)
         want:
         - re: (?m)^\S+ 10\.22\.99\.11 \S+ .*(VERIFY-GOLDEN @RUN@ BR2\-SW1|LOGIN_SUCCESS)
@@ -2141,7 +2158,7 @@ write_files:
           checks:
           - id: SOHO1-dhcp-01
             area: 6 DHCP through relay
-            text: 'Pool SOHO-LAN (10.23.10.0/24) has leases (clients: REMOTE1; via SOHO1)'
+            text: Pool SOHO-LAN (10.23.10.0/24) has leases (clients REMOTE1 behind SOHO1)
             cmd: show ip dhcp pool SOHO-LAN
             want:
             - re: Leased addresses\s+:\s+[1-9]
@@ -2233,18 +2250,18 @@ write_files:
               what: 10.0.0.4 FULL/BDR
           - id: EDGE1-ospf-07
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour BR1-R1 (10.0.0.11) on Ethernet0/2 is FULL/-
+            text: OSPFv2 neighbour BR1-R1 (10.0.0.11) on Ethernet0/2 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.11\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.1\.2\s
-              what: 10.0.0.11 FULL/- via 10.255.1.2
+              what: 10.0.0.11 FULL/  - via 10.255.1.2
           - id: EDGE1-ospf-08
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour BR1-R1 (10.0.0.11) on Ethernet0/2 is FULL/-
+            text: OSPFv3 neighbour BR1-R1 (10.0.0.11) on Ethernet0/2 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.11\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.11 FULL/-
+              what: 10.0.0.11 FULL/  -
           - id: EDGE1-dr-01
             area: 2 OSPF DR/BDR
             text: 'Ethernet0/1 (hq-v900): EDGE1 is DROTHER, DR CORE1 (10.0.0.3), BDR CORE2 (10.0.0.4)'
@@ -2258,14 +2275,14 @@ write_files:
               what: BDR 10.0.0.4
           - id: EDGE1-dhcp-01
             area: 6 DHCP through relay
-            text: 'Pool HQ-USERS (10.10.10.0/24) has leases (clients: PC1, PC2, PHONE1, PC3, PC4, PHONE2, V6HOST1, ROGUE1; via ACC1, ACC2)'
+            text: Pool HQ-USERS (10.10.10.0/24) has leases (clients PC1, PC2, PHONE1, PC3, PC4, PHONE2, V6HOST1, ROGUE1 behind ACC1, ACC2)
             cmd: show ip dhcp pool HQ-USERS
             want:
             - re: Leased addresses\s+:\s+[1-9]
               what: Leased addresses >= 1
           - id: EDGE1-dhcp-02
             area: 6 DHCP through relay
-            text: 'Pool HQ-AP-MGMT (10.10.99.0/24) has leases (clients: AP1; via ACC3)'
+            text: Pool HQ-AP-MGMT (10.10.99.0/24) has leases (clients AP1 behind ACC3)
             cmd: show ip dhcp pool HQ-AP-MGMT
             want:
             - re: Leased addresses\s+:\s+[1-9]
@@ -2381,18 +2398,18 @@ write_files:
               what: 10.0.0.4 FULL/BDR
           - id: EDGE2-ospf-07
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour BR1-R2 (10.0.0.12) on Ethernet0/2 is FULL/-
+            text: OSPFv2 neighbour BR1-R2 (10.0.0.12) on Ethernet0/2 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.12\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.2\.2\s
-              what: 10.0.0.12 FULL/- via 10.255.2.2
+              what: 10.0.0.12 FULL/  - via 10.255.2.2
           - id: EDGE2-ospf-08
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour BR1-R2 (10.0.0.12) on Ethernet0/2 is FULL/-
+            text: OSPFv3 neighbour BR1-R2 (10.0.0.12) on Ethernet0/2 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.12\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.12 FULL/-
+              what: 10.0.0.12 FULL/  -
           - id: EDGE2-dr-01
             area: 2 OSPF DR/BDR
             text: 'Ethernet0/1 (hq-v900): EDGE2 is DROTHER, DR CORE1 (10.0.0.3), BDR CORE2 (10.0.0.4)'
@@ -2511,18 +2528,18 @@ write_files:
               what: 10.0.0.4 FULL/BDR
           - id: CORE1-ospf-07
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/-
+            text: OSPFv2 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.5\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.3\.2\s
-              what: 10.0.0.5 FULL/- via 10.255.3.2
+              what: 10.0.0.5 FULL/  - via 10.255.3.2
           - id: CORE1-ospf-08
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/-
+            text: OSPFv3 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.5\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.5 FULL/-
+              what: 10.0.0.5 FULL/  -
           - id: CORE1-dr-01
             area: 2 OSPF DR/BDR
             text: 'Vlan900 (hq-v900): CORE1 is DR, DR CORE1 (10.0.0.3), BDR CORE2 (10.0.0.4)'
@@ -2805,18 +2822,18 @@ write_files:
               what: 10.0.0.3 FULL/DR
           - id: CORE2-ospf-07
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/-
+            text: OSPFv2 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.5\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.4\.2\s
-              what: 10.0.0.5 FULL/- via 10.255.4.2
+              what: 10.0.0.5 FULL/  - via 10.255.4.2
           - id: CORE2-ospf-08
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/-
+            text: OSPFv3 neighbour DCSW1 (10.0.0.5) on Port-channel2 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.5\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.5 FULL/-
+              what: 10.0.0.5 FULL/  -
           - id: CORE2-dr-01
             area: 2 OSPF DR/BDR
             text: 'Vlan900 (hq-v900): CORE2 is BDR, DR CORE1 (10.0.0.3), BDR CORE2 (10.0.0.4)'
@@ -3293,32 +3310,32 @@ write_files:
           checks:
           - id: DCSW1-ospf-01
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour CORE1 (10.0.0.3) on Port-channel1 is FULL/-
+            text: OSPFv2 neighbour CORE1 (10.0.0.3) on Port-channel1 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.3\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.3\.1\s
-              what: 10.0.0.3 FULL/- via 10.255.3.1
+              what: 10.0.0.3 FULL/  - via 10.255.3.1
           - id: DCSW1-ospf-02
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour CORE1 (10.0.0.3) on Port-channel1 is FULL/-
+            text: OSPFv3 neighbour CORE1 (10.0.0.3) on Port-channel1 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.3\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.3 FULL/-
+              what: 10.0.0.3 FULL/  -
           - id: DCSW1-ospf-03
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour CORE2 (10.0.0.4) on Port-channel2 is FULL/-
+            text: OSPFv2 neighbour CORE2 (10.0.0.4) on Port-channel2 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.4\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.4\.1\s
-              what: 10.0.0.4 FULL/- via 10.255.4.1
+              what: 10.0.0.4 FULL/  - via 10.255.4.1
           - id: DCSW1-ospf-04
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour CORE2 (10.0.0.4) on Port-channel2 is FULL/-
+            text: OSPFv3 neighbour CORE2 (10.0.0.4) on Port-channel2 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.4\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.4 FULL/-
+              what: 10.0.0.4 FULL/  -
           - id: DCSW1-lacp-01
             area: 4 Port-channels
             text: Port-channel1 (L3, LACP) is in use (RU) with members Et0/0, Et0/1 bundled (P)
@@ -3493,18 +3510,18 @@ write_files:
               what: 10.0.0.12 FULL/DR or FULL/BDR
           - id: BR1-R1-ospf-03
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour EDGE1 (10.0.0.1) on Ethernet0/0 is FULL/-
+            text: OSPFv2 neighbour EDGE1 (10.0.0.1) on Ethernet0/0 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.1\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.1\.1\s
-              what: 10.0.0.1 FULL/- via 10.255.1.1
+              what: 10.0.0.1 FULL/  - via 10.255.1.1
           - id: BR1-R1-ospf-04
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour EDGE1 (10.0.0.1) on Ethernet0/0 is FULL/-
+            text: OSPFv3 neighbour EDGE1 (10.0.0.1) on Ethernet0/0 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.1\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.1 FULL/-
+              what: 10.0.0.1 FULL/  -
           - id: BR1-R1-fhrp-01
             area: 3 HSRP/VRRP
             text: VRRPv3 Ethernet0/1.10 group 10 IPv4 (VIP 10.21.10.1) is MASTER
@@ -3535,7 +3552,7 @@ write_files:
               what: Ethernet0/1.99 group 99 IPv4 MASTER
           - id: BR1-R1-dhcp-01
             area: 6 DHCP through relay
-            text: 'Pool BR1-USERS-A (10.21.10.0/24) has leases (clients: BR1-PC1, BR1-PC2, BR1-PHONE1; via BR1-SW1)'
+            text: Pool BR1-USERS-A (10.21.10.0/24) has leases (clients BR1-PC1, BR1-PC2, BR1-PHONE1 behind BR1-SW1)
             cmd: show ip dhcp pool BR1-USERS-A
             want:
             - re: Leased addresses\s+:\s+[1-9]
@@ -3609,18 +3626,18 @@ write_files:
               what: 10.0.0.11 FULL/DR or FULL/BDR
           - id: BR1-R2-ospf-03
             area: 1 OSPF neighbours
-            text: OSPFv2 neighbour EDGE2 (10.0.0.2) on Ethernet0/0 is FULL/-
+            text: OSPFv2 neighbour EDGE2 (10.0.0.2) on Ethernet0/0 is FULL/  -
             cmd: show ip ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.2\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.2\.1\s
-              what: 10.0.0.2 FULL/- via 10.255.2.1
+              what: 10.0.0.2 FULL/  - via 10.255.2.1
           - id: BR1-R2-ospf-04
             area: 1 OSPF neighbours
-            text: OSPFv3 neighbour EDGE2 (10.0.0.2) on Ethernet0/0 is FULL/-
+            text: OSPFv3 neighbour EDGE2 (10.0.0.2) on Ethernet0/0 is FULL/  -
             cmd: show ipv6 ospf neighbor
             want:
             - re: (?m)^10\.0\.0\.2\s+\d+\s+FULL/\s*-\s
-              what: 10.0.0.2 FULL/-
+              what: 10.0.0.2 FULL/  -
           - id: BR1-R2-fhrp-01
             area: 3 HSRP/VRRP
             text: VRRPv3 Ethernet0/1.10 group 10 IPv4 (VIP 10.21.10.1) is BACKUP
@@ -3651,7 +3668,7 @@ write_files:
               what: Ethernet0/1.99 group 99 IPv4 BACKUP
           - id: BR1-R2-dhcp-01
             area: 6 DHCP through relay
-            text: 'Pool BR1-USERS-B (10.21.10.0/24) has leases (clients: BR1-PC1, BR1-PC2, BR1-PHONE1; via BR1-SW1)'
+            text: Pool BR1-USERS-B (10.21.10.0/24) has leases (clients BR1-PC1, BR1-PC2, BR1-PHONE1 behind BR1-SW1)
             cmd: show ip dhcp pool BR1-USERS-B
             want:
             - re: Leased addresses\s+:\s+[1-9]
@@ -3830,7 +3847,7 @@ write_files:
           checks:
           - id: BR2-R1-dhcp-01
             area: 6 DHCP through relay
-            text: 'Pool BR2-USERS (10.22.10.0/24) has leases (clients: BR2-PC1, BR2-PC2; via BR2-SW1)'
+            text: Pool BR2-USERS (10.22.10.0/24) has leases (clients BR2-PC1, BR2-PC2 behind BR2-SW1)
             cmd: show ip dhcp pool BR2-USERS
             want:
             - re: Leased addresses\s+:\s+[1-9]

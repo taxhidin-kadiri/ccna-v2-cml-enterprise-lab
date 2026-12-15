@@ -153,7 +153,7 @@
           {{ golden_probe_results
              + (golden_syslog_checks | golden_eval({'syslog-relay': golden_syslog_capture.stdout | default('')}, golden_run, 'ANSIBLE1'))
              + (golden_collected.values() | reject('string') | flatten)
-             + (golden_devices | golden_unreached(golden_collected)) }}
+             + (golden_devices | golden_unreached(golden_collected, golden_cisco)) }}
       vars:
         golden_cisco: "{{ groups['cisco'] | default([]) | intersect(query('ansible.builtin.inventory_hostnames', ansible_limit | default('all'))) }}"
         golden_collected: >-
