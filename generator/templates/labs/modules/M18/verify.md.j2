@@ -1,0 +1,124 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set pc1 = c.net('10.10.10.0/24')[100] %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Start state (task 1)
+
+```console
+PC1:~$ ping -c 3 {{ c.addr('PUB-WEB') }}
+PC1:~$ wget -q -O - http://{{ c.addr('PUB-WEB') }}/
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+3 packets transmitted, 0 packets received, 100% packet loss
+```
+
+On **EDGE1**:
+
+```console
+EDGE1# ping {{ c.addr('PUB-WEB') }} source Ethernet0/0
+EDGE1# show ip nat translations
+```
+
+The ping from Ethernet0/0 succeeds (`!!!!!`), the translation table is empty.
+
+## 2. PAT on EDGE1 (tasks 3 and 6)
+
+While PC1 pings PUB-WEB without a stop:
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip nat translations
+```
+
+SAMPLE (not captured from a device), PC1 with the first lease of its pool ({{ pc1 }}) and the static entry:
+
+```text
+Pro  Inside global         Inside local          Outside local         Outside global
+icmp {{ c.ip4('EDGE1', 'Ethernet0/0') }}:5        {{ pc1 }}:5        {{ c.addr('PUB-WEB') }}:5        {{ c.addr('PUB-WEB') }}:5
+---  198.51.100.80         {{ c.addr('WEB-DMZ') }}          ---                   ---
+```
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip nat statistics
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Total active translations: 2 (1 static, 1 dynamic; 1 extended)
+Outside interfaces:
+  Ethernet0/0
+Inside interfaces:
+  Ethernet0/1, Ethernet0/2, Ethernet0/3
+Hits: 214  Misses: 3
+Dynamic mappings:
+-- Inside Source
+[Id: 1] access-list NAT-INSIDE interface Ethernet0/0 refcount 1
+```
+
+`Misses` counts the packets that created a new entry, `Hits` the packets that found one.
+
+## 3. Static NAT for WEB-DMZ (task 4)
+
+```console
+REMOTE1:~$ wget -q -O - http://198.51.100.80/
+```
+
+The page of WEB-DMZ is printed. On **EDGE1**:
+
+```console
+EDGE1# show ip nat translations
+```
+
+SAMPLE (not captured from a device), the request of REMOTE1 arrives from SOHO1's PAT address:
+
+```text
+Pro  Inside global         Inside local          Outside local         Outside global
+---  198.51.100.80         {{ c.addr('WEB-DMZ') }}          ---                   ---
+tcp  198.51.100.80:80      {{ c.addr('WEB-DMZ') }}:80       {{ c.ip4('SOHO1', 'Ethernet0/0') }}:1024     {{ c.ip4('SOHO1', 'Ethernet0/0') }}:1024
+```
+
+On **SOHO1**:
+
+```console
+SOHO1# show ip nat translations
+```
+
+SAMPLE (not captured from a device), REMOTE1 with the first lease of the SOHO pool:
+
+```text
+Pro  Inside global         Inside local          Outside local         Outside global
+tcp  {{ c.ip4('SOHO1', 'Ethernet0/0') }}:1024     {{ c.net('10.23.10.0/24')[100] }}:41532    198.51.100.80:80      198.51.100.80:80
+```
+
+## 4. EDGE2 and BR2-R1 (task 5)
+
+```console
+BR2-PC1:~$ ping -c 3 {{ c.addr('PUB-WEB') }}
+```
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip nat statistics
+BR2-R1# show ip interface brief
+```
+
+The inside global address of BR2-R1 is the address Ethernet0/1 leased from ISP2 (in 192.0.2.8/29), shown by
+`show ip interface brief`.
+
+On **EDGE2**:
+
+```console
+EDGE2# show ip nat statistics
+```
+
+EDGE2 shows the rule and the interfaces with zero translations while EDGE1 carries the HQ traffic.
+
+{{ mod.automated(c) }}

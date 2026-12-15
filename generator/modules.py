@@ -45,6 +45,7 @@ WHY = [
     (r"^interface (Port-channel\d+)$", "Enter {0} (created by this command or by the first channel-group of its members)"),
     (r"^interface (Vlan\d+)$", "Create or enter the SVI {0}: the routed interface of the VLAN on this switch"),
     (r"^interface (\S+)$", "Enter {0}"),
+    (r"^description (IPsec .+)$", "Description '{0}': documents the far end of the tunnel"),
     (r"^description (.+)$", "Description '{0}': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)"),
     (r"^switchport trunk encapsulation dot1q$", "802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)"),
     (r"^switchport mode trunk$", "Static trunk: carry several VLANs tagged on this link"),
@@ -105,6 +106,83 @@ WHY = [
     (r"^standby (\d+) priority (\d+)$", "HSRP priority {1} in group {0} (the higher priority becomes active)"),
     (r"^standby (\d+) preempt$", "HSRP group {0}: take the active role back after a recovery"),
     (r"^no shutdown$", "Enable the interface"),
+    # S3-4 Domain 4 (D-200): AAA, SCP, NAT, IPsec, ACLs, Layer 2 security
+    (r"^aaa new-model$", "Enable AAA: logins follow method lists from now on (IOS removes `login local` from the lines)"),
+    (r"^tacacs server (\S+)$", "Define the TACACS+ server {0} (TCP 49, the whole payload encrypted)"),
+    (r"^radius server (\S+)$", "Define the RADIUS server {0} (UDP, only the password encrypted)"),
+    (r"^address ipv4 (\S+) auth-port (\d+) acct-port (\d+)$", "Its address {0}; authentication on UDP {1}, accounting on UDP {2}"),
+    (r"^address ipv4 (\S+)$", "Its address {0}"),
+    (r"^key (\S+)$", "Shared secret (lab-only) that the device and the server both hold"),
+    (r"^aaa group server (?:tacacs\+|radius) (\S+)$", "Server group {0}: the method lists name the group, not the server"),
+    (r"^server name (\S+)$", "Member {0}"),
+    (r"^ip (tacacs|radius) source-interface (\S+)$", "Send {0} requests from {1}: the server knows this device by its Loopback0 address"),
+    (r"^aaa authentication login default group (\S+) local$", "Logins on the VTY lines ask group {0} first; the local users only when no server answers"),
+    (r"^aaa authentication login CONSOLE local$", "Method list CONSOLE: local users only, so the console works with every server down"),
+    (r"^aaa authorization exec default group (\S+) local if-authenticated$", "Exec authorization from {0} (privilege level); without a server any authenticated user gets the shell"),
+    (r"^aaa accounting exec default start-stop group (\S+)$", "Accounting: send a start and a stop record of every session to {0}"),
+    (r"^aaa accounting commands 15 default start-stop group (\S+)$", "Accounting: record every privilege-15 command on {0} (TACACS+ only)"),
+    (r"^ip scp server enable$", "SCP server: copy files to and from this device over SSH (needs AAA exec authorization)"),
+    (r"^line (con 0|vty 0 4)$", "Enter line {0}"),
+    (r"^login authentication (\S+)$", "Console logins use the method list {0}"),
+    (r"^access-class (\d+) in$", "Accept SSH sessions only from the sources standard ACL {0} permits"),
+    (r"^ip nat inside$", "NAT inside: the sources of packets that enter here are translated"),
+    (r"^ip nat outside$", "NAT outside: translated packets leave here and their replies come back here"),
+    (r"^ip access-list standard (NAT-INSIDE)$", "Named standard ACL {0}: the inside local sources NAT may translate"),
+    (r"^ip nat inside source list (\S+) interface (\S+) overload$", "PAT: every source {0} permits shares the address of {1}, told apart by port (overload)"),
+    (r"^ip nat inside source static (\S+) (\S+)$", "Static NAT: inside local {0} is always inside global {1} (published server, reachable from outside)"),
+    (r"^remark (.+)$", "Remark (documentation inside the ACL): {0}"),
+    (r"^permit (\d+\.\d+\.\d+\.\d+) (\d+\.\d+\.\d+\.\d+)$", "Match the sources {0} wildcard {1}"),
+    (r"^access-list (\d+) remark (.+)$", "ACL {0} remark: {1}"),
+    (r"^access-list (\d+) permit (\d+\.\d+\.\d+\.\d+) (\d+\.\d+\.\d+\.\d+)$", "Standard ACL {0}: permit the sources {1} wildcard {2}"),
+    (r"^access-list (\d+) permit host (\S+)$", "Standard ACL {0}: permit the single source {1}"),
+    (r"^access-list (\d+) deny any log$", "Standard ACL {0}: deny and log every other source (the implicit deny logs nothing)"),
+    (r"^access-list (\d+) permit tcp any any established$", "Extended ACL {0}: TCP replies (ACK or RST set) to sessions opened from inside"),
+    (r"^access-list (\d+) permit udp any eq domain any$", "Extended ACL {0}: DNS replies (source port 53)"),
+    (r"^access-list (\d+) permit icmp any any (echo-reply|time-exceeded|unreachable)$", "Extended ACL {0}: ICMP {1} back to inside hosts (ping, traceroute, path MTU)"),
+    (r"^access-list (\d+) permit tcp any host (\S+) eq (\S+)$", "Extended ACL {0}: new sessions to the published server {1}, port {2}"),
+    (r"^access-list (\d+) permit icmp any host (\S+) echo$", "Extended ACL {0}: ping to {1}"),
+    (r"^access-list (\d+) deny ip any any log$", "Extended ACL {0}: deny and log the rest (the implicit deny logs nothing)"),
+    (r"^ip access-group (\S+) in$", "Filter the packets that enter this interface with ACL {0} (inbound; no outbound ACL on IOL links, spec §5)"),
+    (r"^ip access-list extended (\S+)$", "Named extended ACL {0}: protocol, source, destination and port"),
+    (r"^permit udp any eq bootpc any eq bootps$", "DHCP requests (UDP 68 to 67) to the relay"),
+    (r"^permit icmp any (\S+) (\S+) echo$", "Ping to the gateway addresses in {0} wildcard {1}"),
+    (r"^deny ip any 10\.0\.0\.0 0\.255\.255\.255 log$", "No access to any internal 10.0.0.0/8 network; each hit is logged"),
+    (r"^permit ip any any$", "Everything else is allowed (the Internet through PAT)"),
+    (r"^permit tcp host (\S+) eq (\S+) any established$", "Replies from the web server {0} port {1} only: the DMZ cannot open a session"),
+    (r"^permit icmp host (\S+) any echo-reply$", "Ping replies from {0}"),
+    (r"^deny ip any any log$", "Deny and log the rest (the implicit deny logs nothing)"),
+    (r"^crypto ikev2 proposal (\S+)$", "IKEv2 proposal {0}: the algorithms offered for the IKE SA"),
+    (r"^encryption aes-cbc-256$", "Encrypt the IKE SA with AES-CBC 256"),
+    (r"^integrity sha256$", "Integrity and PRF SHA-256"),
+    (r"^group (\d+)$", "Diffie-Hellman group {0} (2048-bit MODP) for the key exchange"),
+    (r"^crypto ikev2 policy (\S+)$", "IKEv2 policy {0}: the proposals this router accepts"),
+    (r"^proposal (\S+)$", "Use proposal {0}"),
+    (r"^crypto ikev2 keyring (\S+)$", "Keyring {0}: the pre-shared key of each peer"),
+    (r"^peer (\S+)$", "Entry for the peer {0}"),
+    (r"^address (\d+\.\d+\.\d+\.\d+)$", "The peer's public address {0}"),
+    (r"^pre-shared-key (\S+)$", "Pre-shared key (lab-only), the same on both peers"),
+    (r"^crypto ikev2 profile (\S+)$", "IKEv2 profile {0}: which peer, how both sides authenticate"),
+    (r"^match identity remote address (\S+) (\S+)$", "Use this profile for the peer {0}"),
+    (r"^authentication (remote|local) pre-share$", "Authenticate the {0} side with the pre-shared key"),
+    (r"^keyring local (\S+)$", "Take the keys from keyring {0}"),
+    (r"^crypto ipsec transform-set (\S+) (\S+) (\d+) (\S+)$", "Transform set {0}: ESP with {1} {2}-bit encryption and {3} integrity for the user data (IPsec SAs)"),
+    (r"^mode tunnel$", "Tunnel mode: ESP protects the whole original IP packet behind a new outer IP header"),
+    (r"^crypto ipsec profile (\S+)$", "IPsec profile {0}: binds the transform set and the IKEv2 profile to a tunnel interface"),
+    (r"^set transform-set (\S+)$", "Use transform set {0}"),
+    (r"^set ikev2-profile (\S+)$", "Negotiate with IKEv2 profile {0}"),
+    (r"^tunnel source (\S+)$", "Outer source: the public address of {0}"),
+    (r"^tunnel mode ipsec ipv4$", "Static VTI: IPv4 inside IPsec, no GRE header"),
+    (r"^tunnel destination (\S+)$", "Outer destination: the peer's public address {0}"),
+    (r"^tunnel protection ipsec profile (\S+)$", "Protect the tunnel with IPsec profile {0}: the tunnel is up only while the SAs are up"),
+    (r"^ip dhcp snooping vlan (\S+)$", "DHCP snooping in VLANs {0}: DHCP server messages are accepted on trusted ports only"),
+    (r"^ip dhcp snooping$", "Turn DHCP snooping on; it also builds the binding table that DAI reads"),
+    (r"^no ip dhcp snooping information option$", "Insert no option 82: the Branch router (DHCP relay or server) does not trust it and would drop the requests"),
+    (r"^ip arp inspection vlan (\S+)$", "Dynamic ARP inspection in VLANs {0}: ARP on untrusted ports must match a DHCP snooping binding"),
+    (r"^errdisable recovery cause (\S+)$", "Bring ports err-disabled by {0} back automatically"),
+    (r"^errdisable recovery interval (\d+)$", "Retry an err-disabled port after {0} s"),
+    (r"^ipv6 nd raguard policy (\S+)$", "RA guard policy {0}"),
+    (r"^device-role host$", "Role host: router advertisements arriving on these ports are dropped"),
+    (r"^device-role router$", "Role router: router advertisements are allowed (uplinks toward the gateways)"),
 ]
 
 
@@ -329,6 +407,28 @@ class ModuleContext:
         out.sort(key=lambda r: (r["node"], [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", r["ifname"])], r["af"]))
         return out
 
+    def dns(self):
+        """Internal DNS facts for the DNS module (S3-4, M19): {zone, serial, zones, rec(owner, type) -> [data],
+        ptr(ip) -> name, public: [records of the public view]}."""
+        import services
+        zones = services.zone_data(self.lab)
+        fwd = zones[0]
+
+        def rec(owner, rtype):
+            return [d for o, t, d in fwd["records"] if o == owner and t == rtype]
+
+        def ptr(ip):
+            want = ipaddress.ip_address(ip).reverse_pointer + "."
+            for z in zones[1:]:
+                for o, t, d in z["records"]:
+                    if o == want and t == "PTR":
+                        return d
+            raise KeyError(f"no PTR record for {ip}")
+
+        return {"zone": fwd["name"], "serial": self.lab.meta["dns_serial"], "zones": [z["name"] for z in zones],
+                "axfr": len(fwd["records"]) + 2,     # AXFR: the SOA, every record, the SOA again
+                "rec": rec, "ptr": ptr, "public": self.lab.data["dns"]["public"]["records"]}
+
     def rid(self, name):
         return self.lab.node[name]["ospf"]["router_id"]
 
@@ -381,6 +481,19 @@ class ModuleContext:
 
     def delta_lines(self, name, pattern=None):
         return [ln for blk in self.delta(name, pattern) for ln in blk]
+
+    def ifs_with(self, name, pattern, state="golden"):
+        """Interfaces of a device configuration with a child line that matches pattern (anchored, stripped) (S3-4)."""
+        text = self.golden(name) if state == "golden" else self.start(name)
+        rx, out, cur = re.compile(pattern), [], None
+        for line in text.splitlines():
+            if line.startswith("interface "):
+                cur = line.split(" ", 1)[1]
+            elif not line.startswith(" "):
+                cur = None
+            elif cur and rx.match(line.strip()) and cur not in out:
+                out.append(cur)
+        return out
 
     def lines(self, name, pattern, state="golden"):
         """Configuration lines of a device that match a regular expression (anchored at the line start)."""

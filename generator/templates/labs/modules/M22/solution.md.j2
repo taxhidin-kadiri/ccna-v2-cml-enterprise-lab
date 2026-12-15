@@ -1,0 +1,86 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set order = ['^ipv6 nd raguard policy ', '^interface ', '^errdisable ', '^(no )?ip dhcp snooping', '^ip arp inspection '] %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the open edge
+
+`show ip dhcp snooping` reports "Switch DHCP snooping is disabled" and `show port-security` lists no port. ROGUE1's
+gratuitous ARP (sender 10.10.10.1 with ROGUE1's MAC) reaches every host of VLAN 10, and hosts that already have an
+entry for 10.10.10.1 overwrite it: their traffic to the gateway now goes to ROGUE1 (man in the middle). A rogue DHCP
+server on ROGUE1 could hand out itself as gateway or DNS server; a rogue router advertisement could make the IPv6 hosts
+use ROGUE1 as default router. Nothing in the start state stops any of it.
+
+## Task 2: the five features
+
+| Feature | Stops | Inspects | Trusted ports |
+| --- | --- | --- | --- |
+| DHCP snooping (4.7.a) | rogue DHCP servers, DHCP starvation | DHCP server messages (OFFER, ACK) arriving on untrusted ports are dropped; client messages are rate-limited; builds the binding table (MAC, IP, VLAN, port, lease) | uplinks toward the relay or server |
+| DAI (4.7.b) | ARP spoofing and poisoning | ARP on untrusted ports in the DAI VLANs: the sender IP and MAC must match a snooping binding | the same uplinks (the gateway's ARP comes from there) |
+| Storm control (4.7.c) | broadcast storms (loops, faulty NICs) | broadcast traffic rate per port against a level in percent of the bandwidth | none: per port |
+| RA guard (4.7.d) | rogue IPv6 routers | router advertisements: dropped on ports with the role `host`, allowed with the role `router` | uplinks (role router) |
+| Port security (4.7.e) | MAC flooding, unknown devices on a port | source MAC addresses learned on the port against the maximum (and the sticky or static list) | none: per port |
+
+DAI depends on DHCP snooping: without bindings every ARP of a DHCP client is invalid. Port-security violation modes:
+`protect` drops the frames of the extra MAC silently, `restrict` drops them, logs and counts, `shutdown` (the default)
+err-disables the port. The access switches insert option 82 (circuit ID: switch and port) into the client requests;
+the cores trust it (`ip dhcp relay information trusted`), the branch routers do not, so the branch switches insert none.
+
+## Task 3: ACC1
+
+The order matters on a live switch: the RA guard policies exist before a port names them, the uplinks are trusted
+before DHCP snooping and DAI start, otherwise the DHCP replies and the gateway's ARP from the uplinks are dropped in
+between.
+
+{{ mod.restore(c, 'ACC1', order) }}
+
+## Task 4: ACC2, ACC3, BR1-SW1 and BR2-SW1
+
+{{ mod.restore(c, 'ACC2', order) }}
+
+{{ mod.restore(c, 'ACC3', order) }}
+
+{{ mod.restore(c, 'BR1-SW1', order) }}
+
+{{ mod.restore(c, 'BR2-SW1', order) }}
+
+ACC3's AP2 trunk port (Ethernet0/3) carries several WLAN VLANs and gets no port security (a standalone AP bridges many
+client MAC addresses). Unused ports stay shut down in the parking VLAN 998 and need nothing else.
+
+## Task 5: proving the protection
+
+The commands and the expected lines are in `verify.md` sections 2 to 5. ROGUE1's spoofed ARP is dropped at ACC2
+Ethernet1/3 (the sender pair 10.10.10.1 / ROGUE1's MAC matches no binding: ROGUE1's own binding has its leased address),
+and the drop is logged. A rogue DHCP server on ROGUE1, if the image has BusyBox `udhcpd` (F85), would have its OFFERs
+dropped on the untrusted port. A rogue RA is dropped by the policy HOST-PORTS (SAMPLE: ROGUE1 has no RA tool).
+
+## Task 6: a port-security violation
+
+Note the MAC address first, so you can put it back:
+
+```console
+PRN1:~# ip link show eth0
+PRN1:~# ip link set eth0 down
+PRN1:~# ip link set eth0 address 02:00:00:00:00:10
+PRN1:~# ip link set eth0 up
+PRN1:~# ping -c 3 10.10.30.1
+```
+
+The new source MAC is a second address on a port with `maximum 1` and a sticky address: violation mode `shutdown`
+err-disables Ethernet1/1 (`%PM-4-ERR_DISABLE: psecure-violation error detected on Et1/1`). Put the noted MAC back on
+PRN1 with `ip link set eth0 address <noted MAC>` (down, address, up), then recover the port:
+
+On **ACC1**, configuration:
+
+```ios
+configure terminal
+! Enter the err-disabled PRN1 port
+interface Ethernet1/1
+ ! Recovery by hand, step 1: administratively down clears the err-disabled state
+ shutdown
+ ! Step 2: back up; the sticky address matches PRN1's MAC again
+ no shutdown
+end
+```
+
+`errdisable recovery cause psecure-violation` with `errdisable recovery interval 300` would have brought the port back
+after 300 s by itself; with the wrong MAC still on PRN1 it would err-disable again at the first frame.

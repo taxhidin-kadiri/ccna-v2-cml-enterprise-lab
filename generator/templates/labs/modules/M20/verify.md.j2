@@ -1,0 +1,126 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set s_pub = c.ip4('SOHO1', 'Ethernet0/0') %}
+{% set e_pub = c.ip4('EDGE2', 'Ethernet0/0') %}
+{{ mod.header(c, 'verification') }}
+
+IPsec on IOL is Expected until the CML test (`design/feature-support.md` F15). If the tunnel does not come up in your
+lab, read the SAMPLE output below as the exercise and report the lines you saw (fix loop).
+
+## 1. Start state (task 1)
+
+```console
+REMOTE1:~$ ping -c 3 {{ c.addr('WEB1') }}
+REMOTE1:~$ ping -c 3 {{ c.addr('PUB-WEB') }}
+```
+
+The first ping fails (100% packet loss), the second one works.
+
+On **SOHO1** (console):
+
+```console
+SOHO1# show ip route {{ c.addr('WEB1') }}
+SOHO1# show interfaces Tunnel0
+```
+
+`show interfaces Tunnel0` is rejected because the interface does not exist.
+
+SAMPLE (not captured from a device), key lines of the route:
+
+```text
+Routing entry for 0.0.0.0 0.0.0.0, supernet
+  Known via "static", distance 1, metric 0, candidate default path
+  * {{ c.routes('SOHO1')[0].nh }}
+```
+
+## 2. The tunnel (task 5)
+
+On **SOHO1**:
+
+```console
+SOHO1# show crypto ikev2 sa
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+ IPv4 Crypto IKEv2  SA
+Tunnel-id Local                 Remote                fvrf/ivrf            Status
+1         {{ s_pub }}/500      {{ e_pub }}/500         none/none            READY
+      Encr: AES-CBC, keysize: 256, PRF: SHA256, Hash: SHA256, DH Grp:14, Auth sign: PSK, Auth verify: PSK
+```
+
+On **SOHO1**:
+
+```console
+SOHO1# show crypto ipsec sa
+```
+
+SAMPLE (not captured from a device), key lines after REMOTE1 pinged WEB1:
+
+```text
+interface: Tunnel0
+    Crypto map tag: Tunnel0-head-0, local addr {{ s_pub }}
+   protected vrf: (none)
+   local  ident (addr/mask/prot/port): (0.0.0.0/0.0.0.0/0/0)
+   remote ident (addr/mask/prot/port): (0.0.0.0/0.0.0.0/0/0)
+   current_peer {{ e_pub }} port 500
+    #pkts encaps: 42, #pkts encrypt: 42, #pkts digest: 42
+    #pkts decaps: 41, #pkts decrypt: 41, #pkts verify: 41
+     inbound esp sas:
+        transform: esp-256-aes esp-sha256-hmac ,
+        in use settings ={Tunnel, }
+```
+
+The proxy identities 0.0.0.0/0 on both sides are typical of a VTI: everything routed into Tunnel0 is protected.
+
+On **SOHO1**:
+
+```console
+SOHO1# show interfaces Tunnel0
+SOHO1# ping {{ c.ip4('EDGE2', 'Tunnel0') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show interfaces Tunnel0`:
+
+```text
+Tunnel0 is up, line protocol is up
+  Internet address is {{ c.pfx4('SOHO1', 'Tunnel0') }}
+  Tunnel source {{ s_pub }} (Ethernet0/0), destination {{ e_pub }}
+  Tunnel protocol/transport IPSEC/IP
+  Tunnel protection via IPSec (profile "IPSEC-PROF")
+```
+
+On **EDGE2**:
+
+```console
+EDGE2# show crypto ikev2 sa
+EDGE2# show ip route static
+```
+
+SAMPLE (not captured from a device), key line of the IKEv2 SA on EDGE2 (local and remote swapped):
+
+```text
+1         {{ e_pub }}/500         {{ s_pub }}/500      none/none            READY
+```
+
+```console
+REMOTE1:~$ ping -c 3 {{ c.addr('WEB1') }}
+labadmin@ANSIBLE1:~/lab$ ssh labadmin@{{ c.ip4('SOHO1', 'Loopback0') }}
+```
+
+## 3. On the wire (task 6)
+
+In CML, open the link between SOHO1 Ethernet0/0 and INET, start a packet capture, ping WEB1 from REMOTE1 and stop the
+capture after a few packets.
+
+SAMPLE (not captured from a device), the capture summary:
+
+```text
+No.  Source           Destination      Protocol  Info
+1    {{ s_pub }}     {{ e_pub }}        ESP       ESP (SPI=0x8a3c51f2)
+2    {{ e_pub }}        {{ s_pub }}     ESP       ESP (SPI=0x1b77c0d4)
+```
+
+No packet shows {{ c.addr('WEB1') }} or a SOHO LAN address: they are inside the encrypted ESP payload.
+
+{{ mod.automated(c) }}

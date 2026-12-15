@@ -230,8 +230,13 @@ def f_scp(ctx, p, lab):
 
 
 def f_ipsec(ctx, p, lab):
+    """S3-4 (D-198): the static routes out of the removed tunnel go too: a route whose exit interface does not exist
+    cannot be added by configure replace, and IOS drops such routes with the interface (Expected, F124)."""
     ctx["ipsec"] = None
+    gone = {i["name"] for i in ctx["interfaces"] if i["kind"] == "tunnel"}
     ctx["interfaces"] = [i for i in ctx["interfaces"] if i["kind"] != "tunnel"]
+    for key in ("static4", "static6"):
+        ctx[key] = [r for r in ctx[key] if r["nh"] not in gone]
 
 
 def f_trunks(ctx, p, lab):
@@ -505,6 +510,17 @@ def _single_key(line):
     return None
 
 
+def _aaa_new_model(root):
+    """`aaa new-model` removes `login local` from the lines: login then follows the AAA method lists
+    (Cisco TAC document 200173, "Verify AAA behaviour when login local")."""
+    for ln, ch in root:
+        if ln.startswith("line "):
+            ch[:] = [n for n in ch if n[0] != "login local"]
+
+
+IMPLIED = {"aaa new-model": _aaa_new_model}
+
+
 def simulate(golden_cfg, lines, replace=False):
     """Apply configlet lines to the golden tree with the semantics configlet() assumes:
     `no X` removes the line X or every line that starts with 'X ' at that level (with its children);
@@ -530,6 +546,8 @@ def simulate(golden_cfg, lines, replace=False):
             level[:] = [n for n in level if n[0] != "no " + line]
             ctx_stack.append((depth, []))
             continue
+        if depth == 0 and line in IMPLIED:           # side effects IOS applies to other lines (S3-4, D-199)
+            IMPLIED[line](level)
         hit = next((n for n in level if n[0] == line), None)
         if hit is None and replace and _single_key(line):
             key = _single_key(line)

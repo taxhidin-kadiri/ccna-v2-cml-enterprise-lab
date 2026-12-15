@@ -1,0 +1,70 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Servers and clients (golden, not changed): TACACS1 ({{ c.addr('TACACS1') }}, TACACS+ for HQ), RADIUS1
+({{ c.addr('RADIUS1') }}, RADIUS for Branch-1), SFTP1 ({{ c.addr('SFTP1') }}, OpenSSH with SCP and SFTP, files under
+`/srv/lab`), ADMIN1 ({{ c.addr('ADMIN1') }}) and ANSIBLE1 ({{ c.addr('ANSIBLE1') }}) as SSH clients.
+
+## Topology excerpt
+
+{{ mod.topology(c, ['TACACS1', 'RADIUS1', 'SFTP1']) }}
+
+Each device sends its AAA requests from Loopback0 (EDGE1 {{ c.ip4('EDGE1', 'Loopback0') }}, CORE1
+{{ c.ip4('CORE1', 'Loopback0') }}, BR1-R1 {{ c.ip4('BR1-R1', 'Loopback0') }}), so the servers know one address per
+device whichever path the packet takes. The lab users and keys are in the credentials notice (`inventory/lab.yml`
+`credentials`): `netadmin` (privilege 15) and `netoper` (privilege 1) exist on TACACS1 and RADIUS1, `labadmin`
+(privilege 15) is the local user on every device.
+
+| Device | AAA protocol | Server group | Server | Login (VTY) | Console | Exec authorization | Accounting |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| EDGE1 | TACACS+ | TACGRP | TACACS1 | TACGRP, then local | CONSOLE: local | TACGRP, then local | exec and level-15 commands |
+| CORE1 | TACACS+ | TACGRP | TACACS1 | TACGRP, then local | CONSOLE: local | TACGRP, then local | exec and level-15 commands |
+| BR1-R1 | RADIUS | RADGRP | RADIUS1 | RADGRP, then local | CONSOLE: local | RADGRP, then local | exec |
+
+## Start state
+
+- EDGE1, CORE1 and BR1-R1 have no `aaa new-model`, no server, no server group and no method list (feature `aaa`); the
+  console and VTY lines use `login local`, so only the local user `labadmin` can log in.
+- `ip scp server enable` is removed (feature `scp`): the devices cannot receive a file over SCP. They can still copy
+  files from SFTP1 themselves (SCP client), which is how module_start stages the files.
+- SSH stays up (`ip ssh version 2`, RSA key, VTY `transport input ssh`, `access-class 10`); module_start and
+  module_verify log in with the local user until AAA is back.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Observe the start state.** From ADMIN1 open an SSH session to EDGE1 as `netadmin` and as `labadmin`; explain
+   which one works and why. On EDGE1 list the logged-in users and read what the configuration says about AAA.
+2. **Compare the protocols.** Fill in a table TACACS+ against RADIUS: transport and port, what is encrypted, whether
+   authentication, authorization and accounting are separate, typical use (device administration or network access),
+   and which device of this lab uses which protocol.
+3. **Rebuild TACACS+ at HQ.** On EDGE1 and CORE1 enable AAA, define TACACS1 with its key, the server group TACGRP with
+   Loopback0 as source, and the method lists of the table: VTY logins through TACGRP with the local users as fallback,
+   console logins local only, exec authorization, session and level-15 command accounting.
+4. **Rebuild RADIUS at Branch-1.** On BR1-R1 do the same with RADIUS1 (authentication 1812, accounting 1813) and the
+   group RADGRP; no command accounting (RADIUS cannot do it).
+5. **Prove the method lists.** Test a TACACS+ and a RADIUS login from the devices, log in over SSH as `netadmin` and
+   `netoper` and compare the privilege levels, find your session in the accounting log on TACACS1, then explain what
+   happens to logins when TACACS1 is down and why the console never depends on a server.
+6. **Re-enable SCP and transfer files.** Enable the SCP server on EDGE1, CORE1 and BR1-R1. Back up the running
+   configuration of CORE1 to SFTP1 once with SCP and once with SFTP, copy a file from ANSIBLE1 to the CORE1 file system
+   with SCP, and list both ends. Explain why SCP and SFTP replace TFTP and FTP for configuration and software files.
+
+## Success criteria
+
+- `netadmin` logs in to EDGE1 and CORE1 through TACACS1 and to BR1-R1 through RADIUS1 with privilege 15; `netoper`
+  gets privilege 1; `labadmin` still works on the console.
+- `test aaa group` reports "User successfully authenticated" for TACGRP and RADGRP.
+- TACACS1 records the session start, stop and the level-15 commands of EDGE1 and CORE1.
+- `backups/` on SFTP1 holds the CORE1 configuration from SCP and from SFTP; the file copied from ANSIBLE1 is in the
+  CORE1 file system.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

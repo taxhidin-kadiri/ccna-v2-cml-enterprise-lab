@@ -2,6 +2,41 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S3-4 Domain 4 modules (M17-M22) — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 61/61, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F124-F128, R31).
+
+**Done**
+- Six modules, status `ready`, each with generated `README.md`, `verify.md` and `solution.md`:
+  - M17 Device access: local users, AAA, SCP and SFTP (4.1, 4.2): AAA and the SCP server removed on EDGE1, CORE1, BR1-R1 (local login only); TACACS+ against RADIUS table; TACGRP and RADGRP with local fallback, console list CONSOLE, exec authorization, session and command accounting; `test aaa group`, privilege levels of `netadmin` and `netoper`, the TACACS1 accounting log; backups to SFTP1 with `copy running-config scp:` and `sftp:`, `scp -O` from ANSIBLE1 into CORE1 (D-199, D-200).
+  - M18 NAT and PAT (4.3): NAT removed on EDGE1, EDGE2, BR2-R1, SOHO1; inside/outside local/global table; PAT on all four edges (BR2-R1 on its DHCP address), static NAT of WEB-DMZ to 198.51.100.80 tested from REMOTE1; translations, statistics, timeouts.
+  - M19 DNS records (4.4): golden start (D-202); resolution path, A/AAAA/CNAME/MX/NS/SOA/PTR, NXDOMAIN against NODATA, forwarding, split DNS (DNS1 against PUB-DNS), serial, NOTIFY, AXFR allowed to DNS2 and refused to ANSIBLE1, `named-checkzone`.
+  - M20 IPsec VPN concepts (4.5): IKEv2/IPsec objects, Tunnel0 and the routes through it removed on SOHO1 and EDGE2 (D-198); site-to-site against remote access, IKE/ESP/AH, tunnel against transport mode, crypto map/VTI/GRE; rebuild and verify the SAs; what a capture on the Internet link shows.
+  - M21 IPv4 ACLs (4.6): ACL 10, 120, DMZ-IN, GUEST-IN and their `access-group`/`access-class` removed on EDGE1, CORE1, CORE2; standard/extended, numbered/named, wildcard and placement tables; rebuild in object-first order; hit counters, log messages, sequence-number editing.
+  - M22 Layer 2 security (4.7.a-e): L2 security removed on ACC1-ACC3, BR1-SW1, BR2-SW1; feature table; rebuild RA guard policies, ports, err-disable recovery, DHCP snooping, DAI (D-201); ROGUE1 ARP spoof against DAI; PRN1 port-security violation and recovery.
+- 77 WHY reasons, 18 module commands, 6 host commands, `ModuleContext.dns()` and `ifs_with()` (D-200); `IMPLIED` side effect in the replay (D-199); `f_ipsec` removes the tunnel routes (D-198).
+- 22 new module checks with SAMPLE (76 in total, the storm-control check best effort); self-test +4 G45 faults (61 cases).
+- Inventory 0.10.0; modules.csv notes M17-M22; feature support F124-F128, source S-AAALOCAL; risk R31 (D-203). Coverage matrix rows 4.1-4.7.e already pointed at M17-M22.
+
+**Decisions**: D-198 … D-203 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML yet: IPsec on IOL (F15, F124), the removal of `login local` by `aaa new-model` on IOL and the AAA start state by configure replace (F125), all Domain 4 show formats and log messages (F126), `scp -O` and the IOS SFTP client (F127), the ROGUE1 tests (F128), storm control counters (F44).
+- M20 cuts SOHO1 from ANSIBLE1 (its management path is the tunnel): console work; module_verify runs after the fix (R31).
+- M19 has no zone faults by design (D-202); DNS faults come with the S4 tickets.
+- Sandbox dry run without devices: `module_verify.yml -e module=M22 --limit localhost,BR2-SW1` runs end to end, reports FAIL (no device answers) as designed, and the best-effort storm-control check reports WARN, not FAIL.
+
+**Exact next steps**
+1. Owner: review and merge the S3-4 pull request.
+2. S3-5: modules M23-M24 (Domain 5).
+3. Owner: Stage 2 CML test (pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules.
+
+**How the owner tests this in CML** (after the golden lab passes)
+1. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M21`; expect `MODULE-START PASS`; from SFTP1 `ssh labadmin@10.0.0.1` reaches the password prompt.
+2. `ansible-playbook playbooks/module_verify.yml -e module=M21`: expect FAIL on the M21 checks; type the `solution.md` blocks; run module_verify again: expect PASS.
+3. Same for M18 (no SSH risk) and M17 (local login until the fix); M20 needs the SOHO1 console; then `module_start.yml -e module=golden` and `verify_golden.yml`.
+4. Send back the `~/lab/reports/module_*` files, whether `login local` left the lines after `aaa new-model` (M17 task 3), whether Tunnel0 came up on IOL (M20), what `show storm-control` prints on BR2-SW1 (M22), and every output line that differs from a SAMPLE block (module and section).
+
 ## S3-3 Domain 3 modules (M14-M16) — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 57/57, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F120-F123, R30).

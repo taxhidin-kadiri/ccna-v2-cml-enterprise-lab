@@ -15,12 +15,12 @@ M13,"Rapid PVST+ roots, roles, PortFast and guards",S3-2,2.5.a 2.5.b 2.5.c 2.5.d
 M14,Routing table and static routing,S3-3,3.1 3.2.a 3.2.b 3.2.c 3.2.d,BR2-R1 EDGE1 EDGE2 ISP1 ISP2 INET BR1-R1 BR1-R2,CML hands-on,golden minus static routes,BR2-R1 SSH path cut in the start state: console work; floating-static test with shutdown (D-194)
 M15,Single-area OSPFv2 and OSPFv3,S3-3,3.3.a 3.3.b 3.3.c 3.3.d,EDGE1 EDGE2 CORE1 CORE2 DCSW1 BR1-R1 BR1-R2,CML hands-on,golden minus OSPF,only DCSW1 keeps its SSH path: console work on the six others (D-195)
 M16,HSRP and VRRP status,S3-3,3.4,CORE1 CORE2 BR1-R1 BR1-R2,CML hands-on,golden minus FHRP,failover with shutdown of CORE1 Vlan10 and BR1-R1 Ethernet0/1.10 (D-196)
-M17,"Device access: local users, AAA, SCP and SFTP",S3-4,4.1 4.2,TACACS1 RADIUS1 SFTP1 EDGE1 CORE1 BR1-R1 ADMIN1,CML hands-on,golden minus AAA and SCP,
-M18,NAT and PAT,S3-4,4.3,EDGE1 EDGE2 BR2-R1 SOHO1 WEB-DMZ REMOTE1,CML hands-on,golden minus NAT,
-M19,DNS records,S3-4,4.4,DNS1 DNS2 PUB-DNS PC1 ADMIN1,CML hands-on,golden with incomplete zones,
-M20,IPsec VPN concepts,S3-4,4.5,SOHO1 EDGE2 REMOTE1,CML + SAMPLE output,golden minus Tunnel0,IOL crypto Expected; SAMPLE fallback
-M21,IPv4 ACLs,S3-4,4.6,EDGE1 CORE1 CORE2 NMS1 ANSIBLE1,CML hands-on,golden minus ACLs,
-M22,Layer 2 security,S3-4,4.7.a 4.7.b 4.7.c 4.7.d 4.7.e,ACC1 ACC2 ACC3 BR1-SW1 BR2-SW1 ROGUE1,CML hands-on,golden minus L2 security,storm control may need SAMPLE counters
+M17,"Device access: local users, AAA, SCP and SFTP",S3-4,4.1 4.2,TACACS1 RADIUS1 SFTP1 EDGE1 CORE1 BR1-R1 ADMIN1,CML hands-on,golden minus AAA and SCP,local login only in the start state; aaa new-model removes line login local (D-199); SCP/SFTP backups to SFTP1 (D-200)
+M18,NAT and PAT,S3-4,4.3,EDGE1 EDGE2 BR2-R1 SOHO1 WEB-DMZ REMOTE1,CML hands-on,golden minus NAT,ACL first then inside/outside then the NAT rules (D-201)
+M19,DNS records,S3-4,4.4,DNS1 DNS2 PUB-DNS PC1 ADMIN1,CML hands-on,golden,diagnosis on the golden zones (NXDOMAIN; NODATA; split DNS; refused transfer); no Linux start state yet (D-202)
+M20,IPsec VPN concepts,S3-4,4.5,SOHO1 EDGE2 REMOTE1,CML + SAMPLE output,golden minus Tunnel0,IOL crypto Expected; SAMPLE fallback; strip also removes the routes via Tunnel0 (D-198); SOHO1 console work
+M21,IPv4 ACLs,S3-4,4.6,EDGE1 CORE1 CORE2 NMS1 ANSIBLE1,CML hands-on,golden minus ACLs,create each ACL before applying it; inbound only (D-201)
+M22,Layer 2 security,S3-4,4.7.a 4.7.b 4.7.c 4.7.d 4.7.e,ACC1 ACC2 ACC3 BR1-SW1 BR2-SW1 ROGUE1,CML hands-on,golden minus L2 security,storm control check best effort; order: RA guard policies; ports; then snooping and DAI (D-201)
 M23,Management approaches and Ansible,S3-5,5.3 5.5,ANSIBLE1 WLC1 CORE1 EDGE1 ADMIN1,CML hands-on,golden,
 M24,SNMP and syslog,S3-5,5.4 5.6,NMS1 SYSLOG1 CORE1 ACC1 EDGE1,CML hands-on,golden minus SNMP and syslog,traps read by packet capture on NMS1
 AIOPS,AI-Ops: agentic AI and prompt drills,S4-5,5.1 5.2,ANSIBLE1 SYSLOG1 CORE1,concept,golden,ai-ops/ with sanitize.py
