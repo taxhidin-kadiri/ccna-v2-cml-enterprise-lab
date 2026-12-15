@@ -1,0 +1,113 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set guest = c.net('10.10.40.0/24')[100] %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Start state (task 1)
+
+```console
+GUEST1:~$ wget -q -O - http://{{ c.addr('WEB1') }}/
+labadmin@SFTP1:~$ ssh labadmin@{{ c.ip4('EDGE1', 'Loopback0') }}
+```
+
+Both work in the start state: the intranet page is printed and EDGE1 asks for the password.
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip interface Ethernet0/0
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+  Outgoing access list is not set
+  Inbound  access list is not set
+```
+
+## 2. VTY access (task 3)
+
+```console
+labadmin@SFTP1:~$ ssh labadmin@{{ c.ip4('EDGE1', 'Loopback0') }}
+ADMIN1:~$ ssh labadmin@{{ c.ip4('EDGE1', 'Loopback0') }}
+```
+
+From SFTP1 the connection is closed before the login prompt; ADMIN1 gets in.
+
+On **EDGE1**:
+
+```console
+EDGE1# show access-lists 10
+```
+
+SAMPLE (not captured from a device), after the two attempts:
+
+```text
+Standard IP access list 10
+    10 permit 10.10.99.0, wildcard bits 0.0.0.255 (2 matches)
+    20 permit {{ c.addr('ANSIBLE1') }} (85 matches)
+    30 deny   any log (1 match)
+```
+
+IOS shows the entries with sequence numbers 10, 20, 30 and the match counters, and writes `host 10.10.50.30` as the
+bare address.
+
+## 3. Guest isolation (task 4)
+
+```console
+GUEST1:~$ ping -c 3 10.10.40.1
+GUEST1:~$ wget -q -O - http://{{ c.addr('PUB-WEB') }}/
+GUEST1:~$ wget -q -O - http://{{ c.addr('WEB1') }}/
+```
+
+The ping and PUB-WEB work, WEB1 times out.
+
+On **CORE1**:
+
+```console
+CORE1# show ip access-lists GUEST-IN
+CORE1# show logging | include SEC-6
+```
+
+SAMPLE (not captured from a device), GUEST1 with the first lease of its pool ({{ guest }}):
+
+```text
+Extended IP access list GUEST-IN
+    10 permit udp any eq bootpc any eq bootps (4 matches)
+    20 permit icmp any 10.10.40.0 0.0.0.255 echo (3 matches)
+    30 permit icmp any 10.10.70.0 0.0.0.255 echo
+    40 deny ip any 10.0.0.0 0.255.255.255 log (3 matches)
+    50 permit ip any any (12 matches)
+%SEC-6-IPACCESSLOGP: list GUEST-IN denied tcp {{ guest }}(41532) -> {{ c.addr('WEB1') }}(80), 1 packet
+```
+
+The counters appear on the core that is the gateway of VLAN 40 (HSRP active or VRRP master, module M16); the other
+core shows the entries without matches.
+
+## 4. Edge ACLs (task 5)
+
+```console
+PC1:~$ wget -q -O - http://{{ c.addr('PUB-WEB') }}/
+REMOTE1:~$ wget -q -O - http://198.51.100.80/
+```
+
+On **EDGE1**:
+
+```console
+EDGE1# show access-lists 120
+EDGE1# show ip access-lists DMZ-IN
+EDGE1# show ip interface Ethernet0/3
+```
+
+SAMPLE (not captured from a device), key lines of ACL 120 after the two downloads:
+
+```text
+Extended IP access list 120
+    10 permit tcp any any established (14 matches)
+    20 permit udp any eq domain any
+    60 permit tcp any host 198.51.100.80 eq www (1 match)
+   100 deny ip any any log
+```
+
+The remarks do not count as entries, so the sequence numbers run 10, 20, ... over the permit and deny lines only.
+
+{{ mod.automated(c) }}

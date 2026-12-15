@@ -1,0 +1,63 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Hosts: GUEST1 (guest VLAN 40 on ACC2, DHCP), ADMIN1 ({{ c.addr('ADMIN1') }}) and NMS1 ({{ c.addr('NMS1') }}) in the
+management VLAN 99, ANSIBLE1 ({{ c.addr('ANSIBLE1') }}) and SFTP1 ({{ c.addr('SFTP1') }}) in the server VLAN 50, WEB1
+({{ c.addr('WEB1') }}), WEB-DMZ ({{ c.addr('WEB-DMZ') }}) and, outside, REMOTE1 and PUB-WEB ({{ c.addr('PUB-WEB') }}).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['EDGE1']) }}
+
+| ACL | Type | Device | Applied | Protects |
+| --- | --- | --- | --- | --- |
+| 10 | standard, numbered | EDGE1, CORE1, CORE2 (and every other managed device) | `access-class 10 in` on `line vty 0 4` | SSH to the device: only VLAN 99 and ANSIBLE1 |
+| 120 | extended, numbered | EDGE1 | inbound on Ethernet0/0 (from ISP1) | the HQ edge: replies, the published web server, provider pings |
+| DMZ-IN | extended, named | EDGE1 | inbound on Ethernet0/3 (from the DMZ) | the inside from the DMZ: web replies only |
+| GUEST-IN | extended, named | CORE1, CORE2 | inbound on Vlan40 and Vlan70 | the company from guests: DHCP, gateway ping, Internet only |
+| 20 | standard, numbered | every managed device | SNMP community and group (not stripped) | SNMP: NMS1 only (module M24) |
+
+Every ACL of the lab is inbound: the CML 2.11 IOL images do not filter outbound on IOL-to-IOL links (spec §5), and
+inbound filtering drops a packet before the router spends work on it.
+
+## Start state
+
+- EDGE1, CORE1 and CORE2 have no ACL 10, 120, DMZ-IN or GUEST-IN, no `ip access-group` and no `access-class`
+  (feature `acls`). ACL 20 (SNMP) stays.
+- Guests reach every internal network, any internal host can open SSH to the three devices, and EDGE1 accepts every
+  packet from the Internet and from the DMZ.
+- The SSH paths from ANSIBLE1 stay up (nothing is filtered).
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Observe the open network.** From GUEST1 open the intranet page on WEB1; from SFTP1 open SSH to EDGE1 and CORE1.
+   Explain which rule of the plan each success breaks.
+2. **Plan the ACLs.** For each ACL of the table say why it is standard or extended, numbered or named, where it is
+   placed and in which direction; write the wildcard masks for the management VLAN, one host and 10.0.0.0/8; explain
+   the order of the entries, the first match and the implicit deny at the end.
+3. **Protect the VTY lines.** On EDGE1, CORE1 and CORE2 create standard ACL 10 (VLAN 99 and ANSIBLE1, log the rest) and
+   apply it to the VTY lines.
+4. **Isolate the guests.** On CORE1 and CORE2 create the named extended ACL GUEST-IN (DHCP, ping to the own gateway, no
+   10.0.0.0/8, Internet allowed) and apply it inbound on the guest SVIs Vlan40 and Vlan70.
+5. **Filter the edge.** On EDGE1 create the numbered extended ACL 120 for Ethernet0/0 and the named extended ACL DMZ-IN
+   for Ethernet0/3 and apply both inbound.
+6. **Verify and maintain.** Repeat the tests of task 1, read the hit counters and the log messages, then explain how to
+   insert a new entry between two existing ones of GUEST-IN and why that is harder with numbered ACL 120.
+
+## Success criteria
+
+- GUEST1 gets a DHCP lease, pings its gateway and reaches PUB-WEB, but not WEB1 ({{ c.addr('WEB1') }}).
+- SSH to EDGE1, CORE1 and CORE2 works from ADMIN1 and ANSIBLE1 and is refused from SFTP1; the denied attempts are
+  counted on `deny any log`.
+- PC1 still reaches PUB-WEB (ACL 120 lets the replies in); REMOTE1 still opens `http://198.51.100.80/`.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

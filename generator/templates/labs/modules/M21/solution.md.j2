@@ -1,0 +1,89 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set vty = ['^access-list 10 ', '^line vty '] %}
+{% set guest = ['^ip access-list extended GUEST-IN$', '^interface Vlan'] %}
+{% set edge = ['^access-list 120 ', '^ip access-list extended DMZ-IN$', '^interface '] %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the open network
+
+GUEST1 reaches WEB1 because nothing filters what enters Vlan40: the plan allows guests only DHCP, a ping to their
+gateway and the Internet. SFTP1 reaches the SSH server of EDGE1 and CORE1 because the VTY lines accept any source: the
+plan allows only the management VLAN 99 (ADMIN1, NMS1) and ANSIBLE1. Both are "default permit" situations that an ACL
+turns into "permit what is needed, deny the rest".
+
+## Task 2: the plan
+
+| ACL | Standard or extended | Numbered or named | Placement and direction |
+| --- | --- | --- | --- |
+| 10 | standard: only the source address matters for a login | numbered (1-99, 1300-1999) | `access-class 10 in` on the VTY lines: filters who may connect, on every interface at once |
+| GUEST-IN | extended: protocol, destination and port | named: readable, entries editable by sequence number | inbound on the guest SVIs, as close to the source as possible |
+| 120 | extended | numbered (100-199, 2000-2699) | inbound on the Internet link of EDGE1 |
+| DMZ-IN | extended | named | inbound on the DMZ interface of EDGE1 |
+
+Standard ACLs go close to the destination (they cannot tell destinations apart, so near the source they would block
+too much); extended ACLs go close to the source, so unwanted traffic never crosses the network.
+
+| Match | Address | Wildcard | Same as |
+| --- | --- | --- | --- |
+| management VLAN 99 | 10.10.99.0 | 0.0.0.255 | 10.10.99.0/24 |
+| ANSIBLE1 | 10.10.50.30 | 0.0.0.0 | `host 10.10.50.30` |
+| every internal network | 10.0.0.0 | 0.255.255.255 | 10.0.0.0/8 |
+| everything | 0.0.0.0 | 255.255.255.255 | `any` |
+
+A wildcard bit 0 must match, 1 is ignored (the inverse of the subnet mask). IOS reads the entries top down and stops
+at the first match; a packet that matches nothing hits the invisible `deny any` at the end. The lab writes that
+deny explicitly with `log`, so the denied packets are counted and logged.
+
+## Task 3: ACL 10 on the VTY lines
+
+Create the ACL before you apply it, and keep a console open: an `access-class` that denies your own address ends
+your next SSH login.
+
+{{ mod.restore(c, 'EDGE1', vty) }}
+
+{{ mod.restore(c, 'CORE1', vty) }}
+
+{{ mod.restore(c, 'CORE2', vty) }}
+
+## Task 4: GUEST-IN on the cores
+
+{{ mod.restore(c, 'CORE1', guest) }}
+
+{{ mod.restore(c, 'CORE2', guest) }}
+
+Both cores carry the guest SVIs (FHRP pair), so both need the ACL: traffic follows whichever core is the gateway. The
+order matters: the DHCP and ping permits come before `deny ip any 10.0.0.0 0.255.255.255 log`, which in turn comes
+before `permit ip any any`.
+
+## Task 5: ACL 120 and DMZ-IN on EDGE1
+
+{{ mod.restore(c, 'EDGE1', edge) }}
+
+An inbound ACL on the outside interface is checked before NAT translates the destination (outside to inside), so ACL
+120 names the inside global address 198.51.100.80, not the DMZ address.
+`established` matches TCP segments with ACK or RST set: replies to sessions opened from inside, never a new session
+from the Internet. DMZ-IN lets WEB-DMZ answer web requests but never open a session toward the inside: a compromised
+DMZ server cannot reach the company.
+
+## Task 6: verification and maintenance
+
+On **EDGE1**:
+
+```console
+EDGE1# show access-lists 10
+EDGE1# show access-lists 120
+EDGE1# show ip interface Ethernet0/0
+EDGE1# show logging | include SEC-6
+```
+
+On **CORE1**:
+
+```console
+CORE1# show ip access-lists GUEST-IN
+```
+
+To insert an entry into GUEST-IN between 20 and 30, enter `ip access-list extended GUEST-IN` and type the entry with a
+free sequence number, for example `25 permit ...`; `no 25` removes it again. With a numbered ACL in the classic
+`access-list 120 ...` form a new line is always appended at the end, after the explicit `deny ip any any log`, where no
+packet would ever reach it, so you would have to remove and retype the ACL; `ip access-list extended 120` gives a numbered ACL the
+same sequence-number editing. `ip access-list resequence GUEST-IN 10 10` renumbers the entries.

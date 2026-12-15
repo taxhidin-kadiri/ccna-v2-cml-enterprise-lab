@@ -176,7 +176,7 @@ WHY = [
     (r"^tunnel protection ipsec profile (\S+)$", "Protect the tunnel with IPsec profile {0}: the tunnel is up only while the SAs are up"),
     (r"^ip dhcp snooping vlan (\S+)$", "DHCP snooping in VLANs {0}: DHCP server messages are accepted on trusted ports only"),
     (r"^ip dhcp snooping$", "Turn DHCP snooping on; it also builds the binding table that DAI reads"),
-    (r"^no ip dhcp snooping information option$", "Insert no option 82: the Branch router relays without `ip dhcp relay information trusted` and would drop the requests"),
+    (r"^no ip dhcp snooping information option$", "Insert no option 82: the Branch router (DHCP relay or server) does not trust it and would drop the requests"),
     (r"^ip arp inspection vlan (\S+)$", "Dynamic ARP inspection in VLANs {0}: ARP on untrusted ports must match a DHCP snooping binding"),
     (r"^errdisable recovery cause (\S+)$", "Bring ports err-disabled by {0} back automatically"),
     (r"^errdisable recovery interval (\d+)$", "Retry an err-disabled port after {0} s"),
@@ -481,6 +481,19 @@ class ModuleContext:
 
     def delta_lines(self, name, pattern=None):
         return [ln for blk in self.delta(name, pattern) for ln in blk]
+
+    def ifs_with(self, name, pattern, state="golden"):
+        """Interfaces of a device configuration with a child line that matches pattern (anchored, stripped) (S3-4)."""
+        text = self.golden(name) if state == "golden" else self.start(name)
+        rx, out, cur = re.compile(pattern), [], None
+        for line in text.splitlines():
+            if line.startswith("interface "):
+                cur = line.split(" ", 1)[1]
+            elif not line.startswith(" "):
+                cur = None
+            elif cur and rx.match(line.strip()) and cur not in out:
+                out.append(cur)
+        return out
 
     def lines(self, name, pattern, state="golden"):
         """Configuration lines of a device that match a regular expression (anchored at the line start)."""

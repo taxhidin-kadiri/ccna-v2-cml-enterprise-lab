@@ -1,0 +1,139 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set lease = c.net('10.10.10.0/24')[100] %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Start state (task 1)
+
+On **ACC1**:
+
+```console
+ACC1# show ip dhcp snooping
+ACC1# show port-security
+```
+
+SAMPLE (not captured from a device), start state, key line:
+
+```text
+Switch DHCP snooping is disabled
+```
+
+```console
+ROGUE1:~# udhcpc -i eth0
+ROGUE1:~# arping -U -s 10.10.10.1 -I eth0 -c 3 10.10.10.1
+PC3:~$ ip neigh
+```
+
+In the start state PC3's entry for 10.10.10.1 can show ROGUE1's MAC after the gratuitous ARP (if PC3 had an entry for
+the gateway before). BusyBox `arping` on the CML Alpine image is Expected (F85).
+
+## 2. DHCP snooping (tasks 3 to 5)
+
+On **ACC1**:
+
+```console
+ACC1# show ip dhcp snooping
+ACC1# show ip dhcp snooping binding
+```
+
+SAMPLE (not captured from a device), key lines of the binding table (PC1 with the first lease of its pool):
+
+```text
+MacAddress          IpAddress        Lease(sec)  Type           VLAN  Interface
+------------------  ---------------  ----------  -------------  ----  --------------------
+52:54:00:00:00:01   {{ lease }}     86321       dhcp-snooping   10    Ethernet0/2
+Total number of bindings: 1
+```
+
+On **BR1-SW1**:
+
+```console
+BR1-SW1# show ip dhcp snooping
+```
+
+The branch switches report "Insertion of option 82 is disabled".
+
+## 3. Dynamic ARP inspection (task 5)
+
+```console
+ROGUE1:~# arping -U -s 10.10.10.1 -I eth0 -c 3 10.10.10.1
+```
+
+On **ACC2**:
+
+```console
+ACC2# show ip arp inspection vlan 10
+ACC2# show ip arp inspection statistics
+ACC2# show logging | include DAI
+```
+
+SAMPLE (not captured from a device), the log message of a dropped ARP (MAC addresses shortened):
+
+```text
+%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on Et1/3, vlan 10.([5254.0000.0007/10.10.10.1/ffff.ffff.ffff/10.10.10.1/10:21:07 UTC Dec 15 2026])
+```
+
+```console
+PC3:~$ ip neigh
+```
+
+PC3 keeps the gateway's real MAC (the HSRP virtual MAC 0000.0c9f.f00a, module M16).
+
+## 4. RA guard and storm control (task 5)
+
+On **ACC3**:
+
+```console
+ACC3# show ipv6 nd raguard policy HOST-PORTS
+```
+
+On **BR2-SW1**:
+
+```console
+BR2-SW1# show storm-control Ethernet0/1
+```
+
+SAMPLE (not captured from a device), the RA guard policy is shown in the module check M22-ACC3-01 below; storm control:
+
+```text
+Interface  Filter State   Upper        Lower        Current
+---------  -------------  -----------  -----------  ----------
+Et0/1      Forwarding        1.00%        1.00%        0.00%
+```
+
+IOL-L2 may accept storm control without measuring traffic (F44, Expected): the configuration exercise counts, the
+counters are SAMPLE.
+
+## 5. Port security (task 6)
+
+On **ACC1**:
+
+```console
+ACC1# show port-security
+ACC1# show port-security interface Ethernet1/1
+ACC1# show interfaces status err-disabled
+ACC1# show errdisable recovery
+```
+
+SAMPLE (not captured from a device), key lines of `show port-security interface Ethernet1/1` after the MAC change:
+
+```text
+Port Security              : Enabled
+Port Status                : Secure-shutdown
+Violation Mode             : Shutdown
+Maximum MAC Addresses      : 1
+Sticky MAC Addresses       : 1
+Last Source Address:Vlan   : 0200.0000.0010:30
+Security Violation Count   : 1
+```
+
+SAMPLE (not captured from a device), `show interfaces status err-disabled`:
+
+```text
+Port      Name               Status       Reason               Err-disabled Vlans
+Et1/1     PRN1 printer       err-disabled psecure-violation
+```
+
+After `shutdown` / `no shutdown` with PRN1's original MAC, `Port Status` is `Secure-up` again and PRN1 pings
+10.10.30.1.
+
+{{ mod.automated(c) }}

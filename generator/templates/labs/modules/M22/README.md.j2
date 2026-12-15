@@ -1,0 +1,66 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Hosts: ROGUE1 (validation host on ACC2 Ethernet1/3, VLAN 10, DHCP client; Alpine with BusyBox, D-131), PC1 (ACC1,
+VLAN 10, DHCP), PRN1 (ACC1 Ethernet1/1, VLAN 30, static {{ c.addr('PRN1') }}), BR1-PC1 and BR2-PC1 (branch users).
+CORE1 and CORE2 relay DHCP with `ip dhcp relay information trusted` (module M07) and stay golden.
+
+## Topology excerpt
+
+{{ mod.topology(c, ['ACC1', 'ACC2']) }}
+
+| Switch | DHCP snooping VLANs | Option 82 | DAI VLANs | Trusted uplinks | RA guard | Port security |
+| --- | --- | --- | --- | --- | --- | --- |
+{% for sw in ['ACC1', 'ACC2', 'ACC3', 'BR1-SW1', 'BR2-SW1'] %}
+{% set snoop = c.lines(sw, '^ip dhcp snooping vlan ')[0].split()[-1] %}
+{% set dai = c.lines(sw, '^ip arp inspection vlan ')[0].split()[-1] %}
+| {{ sw }} | {{ snoop }} | {{ 'not inserted' if c.has(sw, '^no ip dhcp snooping information option$') else 'inserted' }} | {{ dai }} | {{ c.ifs_with(sw, '^ip dhcp snooping trust$') | join(', ') }} | HOST-PORTS on hosts, ROUTER-UPLINKS on uplinks | {{ (c.ifs_with(sw, '^switchport port-security$') | length) ~ ' host ports' if c.ifs_with(sw, '^switchport port-security$') else 'none' }} |
+{% endfor %}
+
+DAI leaves out the VLANs whose hosts have static addresses (printers and IoT in VLAN 30, management in VLAN 99): DAI
+checks ARP against the DHCP snooping bindings, and a static host has none.
+
+## Start state
+
+- ACC1, ACC2, ACC3, BR1-SW1 and BR2-SW1 have no DHCP snooping, no DAI, no RA guard policy, no storm control, no port
+  security and no err-disable recovery (feature `l2_security`). VLANs, trunks, PortFast and BPDU guard stay.
+- Any host may answer DHCP, claim any IP address in ARP, send router advertisements, flood broadcasts and change its
+  MAC address.
+- The SSH paths from ANSIBLE1 stay up.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Observe the open edge.** On ACC1 read the DHCP snooping and port-security status; on ROGUE1 renew the lease and
+   send a gratuitous ARP that claims the gateway address 10.10.10.1, then look at PC3's neighbour table. Explain what
+   an attacker on ROGUE1 could do with a rogue DHCP server, ARP spoofing and a rogue router advertisement.
+2. **Explain the features.** For DHCP snooping, DAI, storm control, RA guard and port security write down the attack
+   each stops, what it inspects, which ports are trusted and why, what DAI needs from DHCP snooping, and the three
+   port-security violation modes.
+3. **Secure ACC1.** Configure the two RA guard policies, the uplink trust and the host-port settings (port security,
+   storm control, DHCP rate limit, RA guard), err-disable recovery, then turn on DHCP snooping and DAI for the planned
+   VLANs.
+4. **Secure the other switches.** Do the same on ACC2, ACC3, BR1-SW1 and BR2-SW1, with the differences of the table
+   (no option 82 at the branches, DAI only where the hosts use DHCP).
+5. **Prove the protection.** Read the snooping bindings and the DAI status, repeat the ROGUE1 tests of task 1 and find
+   the drops and log messages; read the RA guard policy and the storm-control settings.
+6. **Handle a violation.** Note PRN1's MAC address, then change it on PRN1: the ACC1 port must err-disable. Put the
+   original MAC back and recover the port by hand, and explain when the automatic recovery would have done it.
+
+## Success criteria
+
+- `show ip dhcp snooping` lists the planned VLANs and trusted uplinks on all five switches; the binding table holds
+  the DHCP clients (PC1, PC3, ROGUE1, ...).
+- ROGUE1's ARP claim for 10.10.10.1 is dropped by DAI (log and counter on ACC2); PC3 keeps the gateway's real MAC.
+- PRN1's port goes err-disabled on the MAC change and is back up after the recovery; PRN1 reaches its gateway again.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS` (the storm-control check is best
+  effort: WARN on IOL-L2 if the feature has no counters).
