@@ -1,0 +1,104 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set aaa = ['^aaa new-model$', '^(tacacs|radius) server ', '^aaa (?!new-model)', '^line '] %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the start state
+
+Only `labadmin` gets in: without `aaa new-model` the lines use `login local`, which checks the local user database and
+nothing else, so `netadmin` (a TACACS+ and RADIUS user) is rejected. `show users` lists your own session;
+`show running-config | include aaa` prints nothing. Nobody records who logged in or which commands ran.
+
+## Task 2: TACACS+ against RADIUS
+
+| | TACACS+ | RADIUS |
+| --- | --- | --- |
+| Transport | TCP 49 | UDP 1812 authentication, 1813 accounting (old servers 1645/1646) |
+| Encryption | the whole payload | only the password attribute |
+| AAA functions | separate: authorization per command is possible | authentication and authorization in one reply |
+| Command accounting | yes (`aaa accounting commands`) | no |
+| Typical use | device administration | network access (802.1X, VPN, Wi-Fi) and device logins |
+| In this lab | the HQ routers and switches (EDGE1, EDGE2, CORE1, CORE2, ACC1-ACC3, DCSW1) to TACACS1 | the branch devices (BR1-R1, BR1-R2, BR1-SW1, BR2-R1, BR2-SW1) and WLC1 to RADIUS1 |
+
+## Task 3: TACACS+ on EDGE1 and CORE1
+
+Keep the console session open while you type: `aaa new-model` switches the login of every new session to the method
+lists at once. IOS removes `login local` from the lines by itself (Cisco TAC document 200173), and the VTY lines then
+use the list `default`, which needs no line command.
+
+{{ mod.restore(c, 'EDGE1', aaa) }}
+
+{{ mod.restore(c, 'CORE1', aaa) }}
+
+## Task 4: RADIUS on BR1-R1
+
+{{ mod.restore(c, 'BR1-R1', aaa) }}
+
+RADIUS has no command accounting: the reply to an `Access-Request` carries the privilege level
+(`Cisco-AVPair = "shell:priv-lvl=15"` for `netadmin` on RADIUS1), and the exec start and stop records are all the
+accounting there is.
+
+## Task 5: proving the method lists
+
+On **EDGE1**:
+
+```console
+EDGE1# test aaa group TACGRP netoper LabOnly-NetOper-2027 legacy
+EDGE1# show users
+EDGE1# show tacacs
+```
+
+On **BR1-R1**:
+
+```console
+BR1-R1# test aaa group RADGRP netoper LabOnly-NetOper-2027 legacy
+BR1-R1# show aaa servers
+```
+
+From ADMIN1, `ssh netadmin@{{ c.ip4('EDGE1', 'Loopback0') }}` lands in privileged EXEC (`EDGE1#`, privilege 15 from the
+TACACS+ group `priv15`); `ssh netoper@{{ c.ip4('EDGE1', 'Loopback0') }}` lands in user EXEC (`EDGE1>`). The accounting
+file on TACACS1 (`/var/log/tacplus-acct.log`) shows a `start` and a `stop` line per session and one line per
+privilege-15 command (`verify.md` section 3).
+
+When TACACS1 does not answer, `group TACGRP local` moves on to the next method after the timeout, so `labadmin` still
+logs in over SSH. When TACACS1 answers and rejects the user, IOS does not try `local`: the next method is used only
+for an error, never for a failed authentication. The console uses the list CONSOLE, which never asks a server, so a
+dead server or a wrong key can never lock you out of the console.
+
+## Task 6: SCP and SFTP
+
+{{ mod.restore(c, 'EDGE1', ['^ip scp server ']) }}
+
+{{ mod.restore(c, 'CORE1', ['^ip scp server ']) }}
+
+{{ mod.restore(c, 'BR1-R1', ['^ip scp server ']) }}
+
+Back up CORE1 to SFTP1 (the device is the client; answer the prompts with the address {{ c.addr('SFTP1') }}, the user
+`labadmin` and the file names `backups/CORE1-scp.cfg` and `backups/CORE1-sftp.cfg`):
+
+On **CORE1**:
+
+```console
+CORE1# copy running-config scp:
+CORE1# copy running-config sftp:
+```
+
+Copy a file into CORE1 (ANSIBLE1 is the client, CORE1 the SCP server; `-O` makes OpenSSH 9 use the classic SCP
+protocol, because the IOS SCP server does not offer the SFTP subsystem that `scp` uses by default):
+
+```console
+labadmin@ANSIBLE1:~/lab$ scp -O ansible.cfg netadmin@{{ c.ip4('CORE1', 'Loopback0') }}:unix:ansible.cfg
+```
+
+On **CORE1**:
+
+```console
+CORE1# dir unix:
+```
+
+```console
+labadmin@SFTP1:~$ ls -l /srv/lab/backups
+```
+
+SCP and SFTP run inside SSH: the login is authenticated (here through AAA) and the configuration, with its keys and
+hashes, never crosses the network in clear text. TFTP has no login and no encryption at all; FTP sends the password
+and the file in clear text.

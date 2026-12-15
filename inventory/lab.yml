@@ -1684,8 +1684,8 @@ modules:
           area: Module M17
           text: "The console uses the method list CONSOLE (local users), the VTY lines the default list"
           cmd: "show running-config | include login authentication"
-          want: [{re: '(?m)^ login authentication CONSOLE$', what: "console list CONSOLE"}]
-          absent: [{re: '(?m)^ login local$', what: "line login local left over"}]
+          want: [{re: '(?m)^\s*login authentication CONSOLE$', what: "console list CONSOLE"}]
+          absent: [{re: '(?m)^\s*login local$', what: "line login local left over"}]
           sample: |
              login authentication CONSOLE
       BR1-R1:
@@ -1878,7 +1878,7 @@ modules:
           area: Module M21
           text: "The VTY lines accept SSH only from ACL 10"
           cmd: "show running-config | include access-class"
-          want: [{re: '(?m)^ access-class 10 in$', what: "access-class 10 in"}]
+          want: [{re: '(?m)^\s*access-class 10 in$', what: "access-class 10 in"}]
           sample: |
              access-class 10 in
       CORE2:
