@@ -51,3 +51,7 @@ echo "nameserver {{ d }}" >> /etc/resolv.conf
 {% endfor %}
 {% endif %}
 {% endfor %}
+{% if c.smtp %}
+# MX target: banner-only SMTP listener on TCP {{ c.smtp.port }} (busybox nc), enough for `nc mail.{{ c.domain }} {{ c.smtp.port }}`
+( while true; do printf '{{ c.smtp.banner }}\r\n' | nc -l -p {{ c.smtp.port }} >/dev/null 2>&1 || sleep 5; done ) &
+{% endif %}

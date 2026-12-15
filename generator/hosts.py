@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import ipaddress
 
+import services
+
 TEMPLATE = {
     "alpine": "hosts/alpine-node.cfg.j2",
     "desktop": "hosts/alpine-node.cfg.j2",
@@ -57,7 +59,8 @@ def context(lab, node):
     for b in node.get("bonds", []):
         bonds.append({"name": b["name"], "mode": b["mode"],
                       "members": [lab.label(node, s) for s in b["members"]],
-                      "vlans": [{"vlan": v["vlan"], "ipv4": str(ipaddress.ip_interface(v["ipv4"])), "gw4": v.get("gw4")}
+                      "vlans": [{"vlan": v["vlan"], "ipv4": str(ipaddress.ip_interface(v["ipv4"])), "gw4": v.get("gw4"),
+                                 "bridge": f"br{v['vlan']}" if any(vm["vlan"] == v["vlan"] for vm in node.get("vms", [])) else None}
                                 for v in b.get("vlans", [])]})
     return {
         "name": node["name"],
@@ -74,7 +77,51 @@ def context(lab, node):
         "bonds": bonds,
         "lab_routes": list(lab.data["oob"]["lab_routes_via_lab_nic"]),
         "preferred_platform": node.get("preferred_platform"),
+        "services": node.get("services", []),
+        "smtp": lab.data["services"]["smtp"] if "smtp" in node.get("services", []) else None,
+        "heredocs": [],
     }
+
+
+def ubuntu_services(lab, env, node, ctx):
+    """Context for the S2-2 part of user-data: staged service files, bootstrap script, packages."""
+    names = node.get("services", [])
+    if not names:
+        return None
+    cfg = lab.data["services"]["ubuntu"]
+    pk = cfg["packages"]
+    packages = []
+    for p in pk["common"] + [p for s in names for p in pk.get(s, [])]:
+        if p not in packages:
+            packages.append(p)
+    staged = []
+    for f in services.node_files(lab, env, node):
+        rel = f"{f['dir']}/{f['name']}"
+        staged.append({"staged": rel, "path": f"{cfg['stage_dir']}/{rel}", "target": f["target"], "mode": f["mode"],
+                       "owner": f["owner"] if not f["target"].startswith("~/") else f"{ctx['user']['username']}:{ctx['user']['username']}",
+                       "content": f["content"].rstrip("\n")})
+    oob = [n["dev"] for n in ctx["nics"] if n["oob"]]
+    bctx = {"v": lab.meta["inventory_version"], "node": node["name"], "services": names, "stage": cfg["stage_dir"],
+            "status": cfg["status"], "log": cfg["log"], "user": ctx["user"]["username"], "oob_dev": oob[0],
+            "packages": packages, "apt_attempts": cfg["apt_attempts"], "apt_retry": cfg["apt_retry_seconds"],
+            "files": staged, "sftp": lab.data["services"]["sftp"], "ansible": lab.data["services"]["ansible_control"],
+            "collections": [f"{c['name']} {c['version']}" for c in services.lab_collections()]}
+    script = env.get_template("services/ubuntu/lab-bootstrap.sh.j2").render(c=bctx)
+    write = [{"path": s["path"], "mode": "0644", "content": s["content"]} for s in staged]
+    write.append({"path": cfg["bootstrap"], "mode": "0755", "content": script.rstrip("\n")})
+    return {"services": names, "stage": cfg["stage_dir"], "bootstrap": cfg["bootstrap"], "status": cfg["status"],
+            "write": write, "script": script}
+
+
+def container_services(lab, env, node, ctx):
+    """CML files (mounted by the node definition) and boot.sh heredocs of a container's services."""
+    mounted, heredocs = {}, []
+    for f in services.node_files(lab, env, node):
+        if f["cml_file"]:
+            mounted[f["cml_file"]] = f["content"]
+        else:
+            heredocs.append({"target": f["target"], "mode": f["mode"], "content": f["content"].rstrip("\n")})
+    return mounted, heredocs
 
 
 def files(lab, env, node):
@@ -90,9 +137,15 @@ def files(lab, env, node):
         return []
     ctx = context(lab, node)
     if node["platform"] == "ubuntu":
+        ctx["svc"] = ubuntu_services(lab, env, node, ctx)
         return [("user-data", env.get_template("hosts/ubuntu-user-data.j2").render(c=ctx)),
                 ("network-config", env.get_template("hosts/ubuntu-network-config.j2").render(c=ctx))]
     if kind == "container":
-        return [("boot.sh", env.get_template(TEMPLATE["container"]).render(c=ctx))]
+        mounted, ctx["heredocs"] = container_services(lab, env, node, ctx)
+        mounted["boot.sh"] = env.get_template(TEMPLATE["container"]).render(c=ctx)
+        unknown = sorted(set(mounted) - set(names))
+        if unknown:
+            raise SystemExit(f"{node['name']}: files {unknown} are not configuration files of {node['platform']}")
+        return [(name, mounted[name]) for name in names if name in mounted]
     tpl = TEMPLATE.get(node["platform"])
     return [(names[0], env.get_template(tpl).render(c=ctx))]

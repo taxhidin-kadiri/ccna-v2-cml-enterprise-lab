@@ -8,7 +8,7 @@ Usage:
 
 `design`: design/node-budget.csv, ip-plan.csv, cabling.csv, topology.svg, LLD.md
 and PENDING-REF-EXPORT.md (REF-EXPORT lock status).
-`lab`: configs/golden/ and configs/base/ (one <NODE>.cfg per Cisco device, one
+`lab`: configs/golden/, configs/base/, services/ (S2-2), ansible/ansible.cfg, ansible/inventory/ (one <NODE>.cfg per Cisco device, one
 <NODE>/<file> per configuration file of the other nodes) and the two CML topology
 files cml/ccna-v2-ent60-golden.yaml and cml/ccna-v2-ent60-base.yaml, whose
 embedded configurations are byte-identical to the files under configs/.
@@ -30,6 +30,7 @@ import cml  # noqa: E402
 import devices  # noqa: E402
 import hosts  # noqa: E402
 import model  # noqa: E402
+import services  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 DESIGN_FILES = [
@@ -759,7 +760,7 @@ def refexport_digest():
 
 # --------------------------------------------------------------------- configs and CML files (S2-1)
 STATES = ("golden", "base")
-LAB_DIRS = ("configs/golden", "configs/base", "cml")
+LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory")
 CML_FILES = {state: f"cml/{'ccna-v2-ent60'}-{state}.yaml" for state in STATES}
 
 
@@ -814,6 +815,11 @@ def render_lab_files(lab):
                 for fname, content in entries:
                     files[f"configs/{state}/{n['name']}/{fname}"] = content
         files[CML_FILES[state]] = cml.dump(cml.topology(lab, digest, state, cfgs))
+    files.update({rel: tidy(text) for rel, text in services.tree(lab, env).items()})
+    for n in lab.nodes:
+        if n["platform"] == "ubuntu" and n.get("services"):
+            ctx = hosts.context(lab, n)
+            files[f"services/cloud-init/{n['name']}/lab-bootstrap.sh"] = tidy(hosts.ubuntu_services(lab, env, n, ctx)["script"])
     return dict(sorted(files.items()))
 
 
@@ -870,7 +876,8 @@ def main(argv=None):
         out = args.out if args.target == "lab" and args.out else str(model.ROOT)
         written = write_lab_files(lab, out)
         n_cfg = sum(1 for w in written if w.startswith("configs/"))
-        print(f"rendered {n_cfg} configuration files and {len(written) - n_cfg} CML topology files under {out}")
+        n_cml = sum(1 for w in written if w.startswith("cml/"))
+        print(f"rendered {n_cfg} configuration files, {n_cml} CML topology files and {len(written) - n_cfg - n_cml} service and Ansible files under {out}")
     return 0
 
 
