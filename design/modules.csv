@@ -1,7 +1,7 @@
 module_id,title,stage_wp,leaf_ids,devices,practice_mode,start_state,notes
 M01,Interfaces and cables,S3-1,1.1,EDGE2 WAN-EMU1 BR1-R2 ACC1,CML + SAMPLE output,golden; WAN-EMU1 impairment profile,physical-layer errors are SAMPLE output (IOL has no PHY)
 M02,"Hypervisors, VMs and containers",S3-1,1.2,HV1 DCSW1 TACACS1 SYSLOG1,CML hands-on,golden,HV1 VMs are network namespaces
-M03,IPv4 addressing and subnetting,S3-1,1.3,PRN1 IOT1 BR1-R1 BR2-R1 PC1,CML hands-on,golden minus static host addressing,
+M03,IPv4 addressing and subnetting,S3-1,1.3,BR1-R1 BR1-R2 BR2-R1 BR2-SW1 BR2-PRN1 PRN1 PC1,CML hands-on,golden with three interface addressing faults on BR1-R1 and BR2-R1,configure replace changes Cisco devices only (D-178); host addressing is read on PRN1 and PC1
 M04,"IPv6 addressing, SLAAC and EUI-64",S3-1,1.4,V6HOST1 CORE1 CORE2 BR2-R1 BR2-V6HOST1,CML hands-on,golden minus IPv6 on HQ VLAN 10 and BR2 VLAN 10,
 M05,Wireless principles,S3-1,1.5.a 1.5.b 1.5.c 1.5.d,WLC1 AP1 AP2 WCL1 WCL2,CML + SAMPLE output,golden minus WLANs,wireless beta: fallback Packet Tracer or SAMPLE
 M06,Client connectivity,S3-1,1.6,PC1 PC3 GUEST1 WCL1 REMOTE1 ADMIN1,CML hands-on,golden,Linux CLI; Windows/macOS equivalents described

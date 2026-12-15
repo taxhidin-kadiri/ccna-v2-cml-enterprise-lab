@@ -1,0 +1,94 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Hosts without a router advertisement (task 2)
+
+```console
+V6HOST1:~$ ip -6 address show eth0
+V6HOST1:~$ ip -6 route show default
+```
+
+SAMPLE (not captured from a device), start state: only a link-local address, no default route:
+
+```text
+    inet6 fe80::5054:ff:fe12:3456/64 scope link
+```
+
+SAMPLE (not captured from a device), after the fix (modified EUI-64 from the MAC 52:54:00:12:34:56):
+
+```text
+    inet6 2001:db8:10:10:5054:ff:fe12:3456/64 scope global dynamic mngtmpaddr
+    inet6 fe80::5054:ff:fe12:3456/64 scope link
+default via fe80::1 dev eth0 proto ra metric 1024 expires 1789sec hoplimit 64 pref medium
+```
+
+## 2. HQ VLAN 10 gateways (task 3)
+
+On **CORE1**:
+
+```console
+CORE1# show ipv6 interface Vlan10
+CORE1# show standby brief
+CORE1# show ipv6 ospf interface brief
+```
+
+SAMPLE (not captured from a device), key lines after the fix:
+
+```text
+Vlan10 is up, line protocol is up
+  IPv6 is enabled, link-local address is FE80::A8BB:CCFF:FE80:3100
+  Global unicast address(es):
+    {{ c.ip6('CORE1', 'Vlan10') | upper | replace('/64', '') }}, subnet is 2001:DB8:10:10::/64
+  Joined group address(es):
+    FF02::1
+    FF02::2
+    FF02::66
+    FF02::1:FF00:2
+Vl10        1010 110 P Active  local           FE80::A8BB:CCFF:FE80:3200 FE80::1
+```
+
+On **CORE2**:
+
+```console
+CORE2# show ipv6 interface Vlan10
+CORE2# show standby brief
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+    {{ c.ip6('CORE2', 'Vlan10') | upper | replace('/64', '') }}, subnet is 2001:DB8:10:10::/64
+Vl10        1010 100 P Standby FE80::A8BB:CCFF:FE80:3100 local     FE80::1
+```
+
+## 3. Branch-2 VLAN 10 (task 4)
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ipv6 interface Ethernet0/2.10
+BR2-R1# show interfaces Ethernet0/2
+```
+
+SAMPLE (not captured from a device), key lines after the fix (MAC aabb.cc00.2120):
+
+```text
+Ethernet0/2.10 is up, line protocol is up
+  IPv6 is enabled, link-local address is FE80::1
+  Global unicast address(es):
+    2001:DB8:22:10:A8BB:CCFF:FE00:2120, subnet is 2001:DB8:22:10::/64 [EUI]
+  Hardware is AmdP2, address is aabb.cc00.2120 (bia aabb.cc00.2120)
+```
+
+```console
+BR2-V6HOST1:~$ ping -c 3 fe80::1%eth0
+BR2-V6HOST1:~$ ping -c 3 {{ c.ip6('CORE1', 'Vlan10') | replace('/64', '') }}
+```
+
+SAMPLE (not captured from a device):
+
+```text
+3 packets transmitted, 3 received, 0% packet loss
+```
+
+{{ mod.automated(c) }}

@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.6.0"
-  stage: S3-0
+  inventory_version: "0.7.0"
+  stage: S3-1
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -64,6 +64,10 @@ sources:
     url: https://github.com/CiscoLearning/cml-docker-containers
     retrieved: "2026-12-15"
     note: "node-definition templates (mounted files) and Dockerfiles, main branch at commit bbc330a5fea6560798d76b264696824c4e37cb49"
+  cml-wan-emulator:
+    url: https://developer.cisco.com/docs/modeling-labs/wan-emulator
+    retrieved: "2026-12-15"
+    note: "static variables USERNAME, PASSWORD, LATENCY, JITTER, LOSS, BANDWIDTH; text UI on the console for run-time changes (no commands named)"
   cml-nat: {url: "https://developer.cisco.com/docs/modeling-labs/nat-mode-default/", retrieved: "2026-12-15", note: "External Connector NAT: DHCP pool and gateway documented, DNS not mentioned"}
   cml-alpine:
     url: https://developer.cisco.com/docs/modeling-labs/alpine
@@ -996,50 +1000,127 @@ lab_states:
 # is a name or {feature, interfaces, ...} (catalogue: generator/startstates.py FEATURES).
 # verify: areas of the golden device checks (generator/golden.py AREAS keys) and probe areas that
 # module_verify.yml runs; derived from the features when omitted. checks: extra module checks per
-# device, same schema as the golden checks (added by the module work packages).
+# device, same schema as the golden checks plus `sample` (added by the module work packages).
 # status: draft until the module work package delivers README.md, verify.md and solution.md.
 modules:
+  # S3-1 (D-180): Domain 1 modules are ready. checks: one list per device; `sample` is the SAMPLE output the
+  # regexes are tested against (gate G45) and is printed in verify.md; module_verify does not receive it.
   - id: M01
     dir: M01-interfaces-and-cables
-    status: draft
+    status: ready
     start: golden
     devices: [EDGE2, BR1-R2, ACC1]
     verify: {areas: [if], probes: [reach]}
+    checks:
+      EDGE2:
+        - {id: M01-EDGE2-01, area: Module M01, text: "WAN interface to WAN-EMU1 is up/up", cmd: "show interfaces Ethernet0/2",
+           want: [{re: '(?m)^Ethernet0/2 is up, line protocol is up', what: "Ethernet0/2 up/up"}],
+           sample: "Ethernet0/2 is up, line protocol is up"}
+      BR1-R2:
+        - {id: M01-BR1-R2-01, area: Module M01, text: "WAN interface to WAN-EMU1 is up/up", cmd: "show interfaces Ethernet0/0",
+           want: [{re: '(?m)^Ethernet0/0 is up, line protocol is up', what: "Ethernet0/0 up/up"}],
+           sample: "Ethernet0/0 is up, line protocol is up"}
+      ACC1:
+        - {id: M01-ACC1-01, area: Module M01, text: "PC1 port is enabled again after task 4", cmd: "show interfaces Ethernet0/2",
+           want: [{re: '(?m)^Ethernet0/2 is up, line protocol is up', what: "Ethernet0/2 up/up"}],
+           absent: [{re: 'administratively down', what: "port left shut down"}],
+           sample: "Ethernet0/2 is up, line protocol is up (connected)"}
   - id: M02
     dir: M02-hypervisors-vms-containers
-    status: draft
+    status: ready
     start: golden
     devices: [DCSW1]
-    verify: {areas: [lacp, if], probes: [svc]}
+    verify: {areas: [lacp, if], probes: [svc, reach]}
+    checks:
+      DCSW1:
+        - id: M02-DCSW1-01
+          area: Module M02
+          text: "Three MAC addresses (HV1 bridge, vm1, vm2) in VLAN 50 behind Port-channel10"
+          cmd: "show mac address-table interface Port-channel10"
+          want: [{re: '(?m)(?:^\s*50\s+[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\s+DYNAMIC\s+Po10\s*\n?){3}', what: "3 dynamic MACs in VLAN 50 on Po10"}]
+          sample: |
+              50    5254.0012.0a01    DYNAMIC     Po10
+              50    5254.0012.0b02    DYNAMIC     Po10
+              50    5254.0012.0c03    DYNAMIC     Po10
   - id: M03
     dir: M03-ipv4-addressing
-    status: draft
-    start: golden
-    devices: [BR1-R1, BR2-R1]
-    verify: {areas: [if, dhcp], probes: [reach]}
+    status: ready
+    start: strip
+    # S3-1 (D-179): three addressing faults on Cisco interfaces instead of Linux-side host changes
+    # (configure replace cannot change the hosts, D-178): a wrong mask that hides the printer subnet,
+    # a /30 that cuts off the switch management address, a duplicate address on the branch voice VLAN.
+    strip:
+      BR1-R1: [{feature: ipv4_addresses, set: {Ethernet0/1.20: 10.21.20.3/24}}]
+      BR2-R1: [{feature: ipv4_addresses, set: {Ethernet0/2.30: 10.22.30.1/29, Ethernet0/2.99: 10.22.99.1/30}}]
+    checks:
+      BR1-R1:
+        - {id: M03-BR1-R1-01, area: Module M03, text: "Voice subinterface has BR1-R1's own address, not BR1-R2's",
+           cmd: "show ip interface Ethernet0/1.20",
+           want: [{re: 'Internet address is 10\.21\.20\.2/24', what: "10.21.20.2/24"}],
+           sample: "Ethernet0/1.20 is up, line protocol is up\n  Internet address is 10.21.20.2/24"}
+      BR2-R1:
+        - {id: M03-BR2-R1-01, area: Module M03, text: "Printer subinterface has the planned /24",
+           cmd: "show ip interface Ethernet0/2.30",
+           want: [{re: 'Internet address is 10\.22\.30\.1/24', what: "10.22.30.1/24"}],
+           sample: "Ethernet0/2.30 is up, line protocol is up\n  Internet address is 10.22.30.1/24"}
+        - {id: M03-BR2-R1-02, area: Module M03, text: "Management subinterface has the planned /24",
+           cmd: "show ip interface Ethernet0/2.99",
+           want: [{re: 'Internet address is 10\.22\.99\.1/24', what: "10.22.99.1/24"}],
+           sample: "Ethernet0/2.99 is up, line protocol is up\n  Internet address is 10.22.99.1/24"}
   - id: M04
     dir: M04-ipv6-addressing
-    status: draft
+    status: ready
     start: strip
     strip:
       CORE1: [{feature: ipv6, interfaces: [Vlan10]}]
       CORE2: [{feature: ipv6, interfaces: [Vlan10]}]
       BR2-R1: [{feature: ipv6, interfaces: [Ethernet0/2.10]}]
+    verify: {areas: [if, fhrp], probes: [reach]}
+    checks:
+      CORE1:
+        - {id: M04-CORE1-01, area: Module M04, text: "Vlan10 has its planned global IPv6 address",
+           cmd: "show ipv6 interface Vlan10",
+           want: [{re: '(?i)2001:DB8:10:10::2, subnet is 2001:DB8:10:10::/64', what: "2001:db8:10:10::2/64"}],
+           sample: "Vlan10 is up, line protocol is up\n  Global unicast address(es):\n    2001:DB8:10:10::2, subnet is 2001:DB8:10:10::/64"}
+      CORE2:
+        - {id: M04-CORE2-01, area: Module M04, text: "Vlan10 has its planned global IPv6 address",
+           cmd: "show ipv6 interface Vlan10",
+           want: [{re: '(?i)2001:DB8:10:10::3, subnet is 2001:DB8:10:10::/64', what: "2001:db8:10:10::3/64"}],
+           sample: "Vlan10 is up, line protocol is up\n  Global unicast address(es):\n    2001:DB8:10:10::3, subnet is 2001:DB8:10:10::/64"}
+      BR2-R1:
+        - id: M04-BR2-R1-01
+          area: Module M04
+          text: "Users subinterface: link-local FE80::1 and a modified EUI-64 global address"
+          cmd: "show ipv6 interface Ethernet0/2.10"
+          want:
+            - {re: '(?i)link-local address is FE80::1\b', what: "link-local fe80::1"}
+            - {re: '(?i)2001:DB8:22:10:[0-9A-F:]+, subnet is 2001:DB8:22:10::/64 \[EUI\]', what: "EUI-64 address in 2001:db8:22:10::/64"}
+          sample: |
+            Ethernet0/2.10 is up, line protocol is up
+              IPv6 is enabled, link-local address is FE80::1
+              Global unicast address(es):
+                2001:DB8:22:10:A8BB:CCFF:FE00:2120, subnet is 2001:DB8:22:10::/64 [EUI]
   - id: M05
     dir: M05-wireless-principles
-    status: draft
+    status: ready
     start: strip
     strip:
       WLC1: [wlans]
+    checks:
+      WLC1:
+        - {id: M05-WLC1-01, area: Module M05, text: "Policy tag PT-HQ maps both WLANs to their policy profiles",
+           cmd: "show wireless tag policy detailed PT-HQ", best_effort: true,
+           want: [{re: 'CORP-WIFI\s+PP-CORP', what: "CORP-WIFI -> PP-CORP"}, {re: 'GUEST-WIFI\s+PP-GUEST', what: "GUEST-WIFI -> PP-GUEST"}],
+           sample: "WLAN Profile Name     Policy Name\nCORP-WIFI             PP-CORP\nGUEST-WIFI            PP-GUEST"}
   - id: M06
     dir: M06-client-connectivity
-    status: draft
+    status: ready
     start: golden
     devices: []
     verify: {areas: [], probes: [reach, dns]}
   - id: M07
     dir: M07-dhcpv4
-    status: draft
+    status: ready
     start: strip
     strip:
       EDGE1: [dhcp_server]
@@ -1048,6 +1129,25 @@ modules:
       BR1-R1: [dhcp_server]
       BR1-R2: [dhcp_server]
       BR2-R1: [dhcp_server, dhcp_client]
+    checks:
+      CORE1:
+        - {id: M07-CORE1-01, area: Module M07, text: "VLAN 10 relays to EDGE1", cmd: "show ip interface Vlan10",
+           want: [{re: 'Helper address is 10\.0\.0\.1\b', what: "helper 10.0.0.1"}],
+           sample: "Vlan10 is up, line protocol is up\n  Helper address is 10.0.0.1"}
+        - {id: M07-CORE1-02, area: Module M07, text: "VLAN 40 relays to DHCP-EXT1", cmd: "show ip interface Vlan40",
+           want: [{re: 'Helper address is 10\.10\.50\.67\b', what: "helper 10.10.50.67"}],
+           sample: "Vlan40 is up, line protocol is up\n  Helper address is 10.10.50.67"}
+      CORE2:
+        - {id: M07-CORE2-01, area: Module M07, text: "VLAN 10 relays to EDGE1", cmd: "show ip interface Vlan10",
+           want: [{re: 'Helper address is 10\.0\.0\.1\b', what: "helper 10.0.0.1"}],
+           sample: "Vlan10 is up, line protocol is up\n  Helper address is 10.0.0.1"}
+        - {id: M07-CORE2-02, area: Module M07, text: "VLAN 40 relays to DHCP-EXT1", cmd: "show ip interface Vlan40",
+           want: [{re: 'Helper address is 10\.10\.50\.67\b', what: "helper 10.10.50.67"}],
+           sample: "Vlan40 is up, line protocol is up\n  Helper address is 10.10.50.67"}
+      BR2-R1:
+        - {id: M07-BR2-R1-01, area: Module M07, text: "Internet link leased its address from ISP2", cmd: "show ip interface brief",
+           want: [{re: '(?m)^Ethernet0/1\s+192\.0\.2\.\d+\s+YES\s+DHCP\s+up\s+up', what: "Ethernet0/1 DHCP address in 192.0.2.8/29"}],
+           sample: "Ethernet0/1            192.0.2.10      YES DHCP   up                    up"}
   - id: M08
     dir: M08-interfaces-trunks-svis
     status: draft

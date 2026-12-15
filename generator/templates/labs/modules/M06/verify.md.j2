@@ -1,0 +1,126 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'verification') }}
+
+## 1. IP configuration (task 1)
+
+```console
+PC1:~$ ip -4 address show eth0
+PC1:~$ ip -6 address show eth0
+PC1:~$ ip route
+PC1:~$ cat /etc/resolv.conf
+```
+
+SAMPLE (not captured from a device), PC1:
+
+```text
+    inet 10.10.10.100/24 scope global eth0
+    inet6 2001:db8:10:10:5054:ff:fe00:1001/64 scope global dynamic
+default via 10.10.10.1 dev eth0
+search corp.example
+nameserver 10.10.50.53
+nameserver 10.10.50.54
+```
+
+SAMPLE (not captured from a device), GUEST1 (lease from DHCP-EXT1, public resolver):
+
+```text
+    inet 10.10.40.100/24 scope global eth0
+default via 10.10.40.1 dev eth0
+nameserver {{ c.ip4('PUB-DNS') }}
+```
+
+SAMPLE (not captured from a device), REMOTE1 (lease from SOHO1):
+
+```text
+    inet 10.23.10.100/24 scope global eth0
+default via {{ c.ip4('SOHO1', 'Ethernet0/1') }} dev eth0
+nameserver 10.10.50.53
+nameserver {{ c.ip4('PUB-DNS') }}
+```
+
+## 2. Reachability ladder from PC1 (task 2)
+
+```console
+PC1:~$ ping -c 2 127.0.0.1
+PC1:~$ ping -c 2 10.10.10.100
+PC1:~$ ping -c 2 10.10.10.1
+PC1:~$ ping -c 2 {{ c.ip4('WEB1') }}
+PC1:~$ wget -qO- http://intranet.corp.example/health
+PC1:~$ wget -qO- http://web.example.net/health
+```
+
+SAMPLE (not captured from a device), the two web steps:
+
+```text
+OK WEB1 intranet.corp.example
+OK PUB-WEB web.example.net
+```
+
+## 3. Guest and teleworker (task 3)
+
+```console
+GUEST1:~$ ping -c 2 {{ c.ip4('WEB1') }}
+GUEST1:~$ wget -qO- http://web.example.net/health
+GUEST1:~$ nslookup www.corp.example
+REMOTE1:~$ wget -qO- http://intranet.corp.example/health
+REMOTE1:~$ nslookup www.corp.example
+PC1:~$ nslookup www.corp.example
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+GUEST1:  2 packets transmitted, 0 packets received, 100% packet loss
+GUEST1:  OK PUB-WEB web.example.net
+GUEST1:  Address: 198.51.100.80
+REMOTE1: OK WEB1 intranet.corp.example
+REMOTE1: Address: 10.10.100.80
+PC1:     Address: 10.10.100.80
+```
+
+## 4. Fault drills on PC3 (task 4)
+
+```console
+PC3:~$ sudo ip route del default
+PC3:~$ ping -c 2 {{ c.ip4('WEB1') }}
+PC3:~$ sudo udhcpc -i eth0 -n -q
+PC3:~$ ip route
+```
+
+SAMPLE (not captured from a device), drill (a) and the restore:
+
+```text
+ping: sendto: Network unreachable
+default via 10.10.10.1 dev eth0
+```
+
+```console
+PC3:~$ nslookup intranet.corp.example
+```
+
+Drill (b) leaves only {{ c.ip4('PUB-DNS') }} in `/etc/resolv.conf`; the public resolver has no intranet name.
+
+SAMPLE (not captured from a device), drill (b):
+
+```text
+** server can't find intranet.corp.example: NXDOMAIN
+```
+
+## 5. Wireless client (task 5)
+
+```console
+WCL1:~$ wpa_cli status
+```
+
+SAMPLE (not captured from a device; the wireless client node is beta, F66 Expected):
+
+```text
+ssid=CORP-WIFI
+pairwise_cipher=CCMP
+group_cipher=CCMP
+key_mgmt=WPA2/IEEE 802.1X/EAP
+wpa_state=COMPLETED
+ip_address=10.10.60.100
+```
+
+{{ mod.automated(c) }}

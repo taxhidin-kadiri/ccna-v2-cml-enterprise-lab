@@ -160,6 +160,15 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F109 | Console paste files: negated lines (`no ...`) and value-less forms (`no switchport trunk allowed vlan`, `no channel-group`, `no snmp-server user U G v3`, `no access-list N`) accepted by IOL/IOL-L2 | lab states | Expected | generator/startstates.py NEG table; G44 replays every paste file on the golden text | configure replace from the device copy (`copy scp:`), or `reload` without saving |
 | F110 | network_cli login switch inside one play (set_fact `ansible_user`/`ansible_password` + `meta: reset_connection`) between the AAA account and the local admin | 4.1, 5.5 | Expected | ansible-core 2.22 connection variables | `-e ansible_user=labadmin -e ansible_password=...` on the command line for the module's devices |
 
+## Practice modules (labs/Mxx, S3-1 onwards)
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F111 | Show commands the Domain 1 module documents and module checks read: `show interfaces <if>` and `show interfaces status` (IOL-L2), `show ip interface <if>` (`Internet address is`, `Helper address is`), `show ipv6 interface <if>` (`[EUI]`, link-local), `show mac address-table interface Port-channel10`, `show ip dhcp binding`, `show ip route static`, `show logging \| include DUPADDR`, `show standby brief`, `show wireless tag policy detailed PT-HQ` | 1.1, 1.3, 1.4, 1.5.c, 1.7 | Expected | IOS XE 17.x command references (output formats documented, not captured); 16 module checks PASS on their SAMPLE output (G45) | a check that misreads real output is a regex fix in the fix loop (like R23) |
+| F112 | Start-state feature `ipv4_addresses` (M03): configure replace from a file whose subinterface address or mask differs from the running one (the paste file uses `no ip address` + `ip address`), and the duplicate 10.21.20.3 on BR1-R1 accepted by IOS (`%IP-4-DUPADDR` logged) | 1.3 | Expected | S-CFGREPLACE; G44 replays the paste file, G45 replays the solution | console paste `labs/M03-ipv4-addressing/start-state/<NODE>.paste.txt` |
+| F113 | WAN-EMU1 loss changed at run time (console text UI) or by `LOSS` in Edit Config plus a node restart (M01 task 3) | 1.1 | Expected | cml-wan-emulator page (static variables LATENCY, JITTER, LOSS, BANDWIDTH; text UI on the console, retrieved 2026-12-15) | edit the config and restart the node; or SAMPLE output of section 3 of M01 verify.md |
+| F114 | Host-side commands of the modules: busybox `udhcpc -n -q`, `wget -qO-`, `nslookup` on Alpine; `ip netns`, `bridge link`, `/proc/net/bonding/bond0` on HV1; `uname -r` and `ps` in the TACACS1/SYSLOG1 containers; `wpa_cli status` on WCL1; `sudo` for the lab user on Alpine | 1.2, 1.6, 1.7 | Expected | Alpine/busybox and Ubuntu 24.04 documentation; CML node definitions | read-only alternatives in the module text; the wireless client part is SAMPLE (F66) |
+
 ## Sources
 
 Ids starting with `cml-` are listed with URL and retrieval date under `sources` in `inventory/lab.yml`. The others:

@@ -1,0 +1,122 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set isp = c.label('BR2-R1', 1) %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Symptom (task 1)
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+BR1-PC1:~$ sudo udhcpc -i eth0 -n -q
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+udhcpc: started, v1.36.1
+udhcpc: broadcasting discover
+udhcpc: broadcasting discover
+udhcpc: broadcasting discover
+udhcpc: no lease, failing
+```
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface brief
+BR2-R1# show ip route static
+```
+
+SAMPLE (not captured from a device), start state: {{ isp }} has no address, the floating default through EDGE2 is installed:
+
+```text
+{{ isp }}            unassigned      YES TFTP   up                    up
+S*    0.0.0.0/0 [200/0] via {{ c.ip4('EDGE2', c.label('EDGE2', 3)) }}
+S     10.0.0.0/8 [1/0] via {{ c.ip4('EDGE2', c.label('EDGE2', 3)) }}
+```
+
+## 2. Server bindings (tasks 3, 5 and 6)
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip dhcp pool HQ-USERS
+EDGE1# show ip dhcp binding
+```
+
+A relayed lease shows the interface that received the relayed request (here the VLAN 900 link).
+
+SAMPLE (not captured from a device), key lines after the fix:
+
+```text
+Pool HQ-USERS :
+ Total addresses                : 254
+ Leased addresses               : 2
+ Current index        IP address range                    Leased addresses
+ 10.10.10.102         10.10.10.1       - 10.10.10.254      2
+10.10.10.100    0152.5400.1234.01        Dec 16 2026 09:15 AM    Automatic  Active     {{ c.label('EDGE1', 1) }}
+```
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show ip dhcp pool BR1-USERS-A
+BR1-R1# show ip dhcp binding
+```
+
+SAMPLE (not captured from a device): the BR1-R1 scope leases from 10.21.10.100, the BR1-R2 scope from 10.21.10.200:
+
+```text
+ Leased addresses               : 1
+10.21.10.100    0152.5400.2101.01        Dec 16 2026 09:16 AM    Automatic  Active     Ethernet0/1.10
+```
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface brief
+BR2-R1# show ip route static
+BR2-R1# show ip dhcp binding
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+{{ isp }}            192.0.2.10      YES DHCP   up                    up
+S*    0.0.0.0/0 [1/0] via 192.0.2.9
+S     10.0.0.0/8 [1/0] via {{ c.ip4('EDGE2', c.label('EDGE2', 3)) }}
+10.22.10.100    0152.5400.2201.01        Dec 16 2026 09:16 AM    Automatic  Active     Ethernet0/2.10
+```
+
+## 3. Relays (task 4)
+
+On **CORE1** (CORE2 the same):
+
+```console
+CORE1# show ip interface Vlan10
+CORE1# show ip interface Vlan40
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Vlan10 is up, line protocol is up
+  Helper address is 10.0.0.1
+Vlan40 is up, line protocol is up
+  Helper address is {{ c.ip4('DHCP-EXT1') }}
+```
+
+## 4. Clients (task 6)
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+GUEST1:~$ sudo udhcpc -i eth0 -n -q
+```
+
+SAMPLE (not captured from a device):
+
+```text
+udhcpc: lease of 10.10.10.100 obtained from 10.0.0.1, lease time 86400
+udhcpc: lease of 10.10.40.100 obtained from {{ c.ip4('DHCP-EXT1') }}, lease time 14400
+```
+
+{{ mod.automated(c) }}

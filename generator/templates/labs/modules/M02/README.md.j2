@@ -1,0 +1,64 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set hv = c.node('HV1') %}{% set vm1 = hv.vms[0] %}{% set vm2 = hv.vms[1] %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Hosts read in this module: HV1 (Ubuntu VM that plays a hypervisor), its two "VMs" {{ vm1.name }} and {{ vm2.name }}
+(Linux network namespaces, the lightest stand-in for guest VMs: `design/feature-support.md` F82), and the
+containers TACACS1 and SYSLOG1. Nothing is changed.
+
+## Topology excerpt
+
+{{ mod.topology(c, ['HV1']) }}
+
+Inside HV1 (from `configs/golden/HV1/network-config` and `services/hypervisor/HV1/lab-vms.sh`):
+
+| Layer | HV1 object | Role in a real hypervisor |
+| --- | --- | --- |
+| physical NICs | {{ c.label('HV1', 0) }}, {{ c.label('HV1', 1) }} | server uplinks |
+| LACP bond | bond0 (802.3ad) toward DCSW1 Port-channel10 | NIC teaming |
+| VLAN | bond0.50 (802.1Q tag 50) | port group / VLAN of the virtual switch |
+| virtual switch | br50, address {{ c.pfx4('HV1', 'bond0.50') }} | vSwitch with the host management address |
+| virtual NIC | veth pairs {{ vm1.name }}-br / {{ vm1.name }}-eth0, {{ vm2.name }}-br / {{ vm2.name }}-eth0 | vNIC of each VM |
+| guests | namespaces {{ vm1.name }} ({{ vm1.ipv4 }}) and {{ vm2.name }} ({{ vm2.ipv4 }}) | virtual machines |
+
+## Start state
+
+Golden. module_start records DCSW1 as golden (nothing to change).
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Classify the nodes.** Using `design/node-budget.csv`, fill a table for HV1, DNS1, PC1, TACACS1 and SYSLOG1:
+   node type in CML (virtual machine or container), image family, RAM and vCPU. Explain in two sentences why a
+   container needs less RAM than a VM for the same service.
+2. **Prove that a container shares the host kernel.** Read the kernel release on HV1 and on TACACS1 and SYSLOG1,
+   and the process list of one container. State which nodes run their own kernel and why.
+3. **Trace a VM to the physical network.** On HV1, find the LACP bond, its member NICs and LACP state, the VLAN
+   interface, the bridge and the ports attached to it, and the namespaces with their addresses. Draw the path of
+   a packet from {{ vm1.name }} to its gateway {{ c.l3('HV1', 'bond0.50').gw4 }}.
+4. **Test the VMs.** From {{ vm1.name }}, ping {{ vm2.name }} ({{ vm2.ipv4 | replace('/24', '') }}) and the
+   gateway; from ANSIBLE1, ping both VM addresses. Explain which of these packets leave HV1.
+5. **See the VMs from the switch.** On DCSW1, find the port-channel to HV1, its LACP members and the VLANs it
+   carries, and count the MAC addresses DCSW1 learns in VLAN 50 on that port-channel. Match them to HV1's bridge
+   and the two VMs.
+6. **Explain.** In short answers: the difference between a type 1 and a type 2 hypervisor (which one CML
+   itself is), what the virtual switch does that a physical switch also does, and why the edge port toward a
+   virtualised host is a trunk (blueprint 2.2.d is practised in M10).
+
+## Success criteria
+
+- Task 1 table matches `design/node-budget.csv`; task 2 shows the same kernel release on TACACS1 and SYSLOG1 (the
+  CML server's kernel) and a different one, Ubuntu's, on HV1.
+- Task 3 drawing names bond0, bond0.50, br50, the veth pair and the namespace in that order.
+- Task 4: both VMs answer from ANSIBLE1; {{ vm1.name }} reaches {{ vm2.name }} and the gateway.
+- Task 5: DCSW1 shows Port-channel10 in use with two LACP members and at least three MAC addresses in VLAN 50.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.

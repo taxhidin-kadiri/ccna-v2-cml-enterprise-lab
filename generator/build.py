@@ -33,6 +33,7 @@ import hosts  # noqa: E402
 import model  # noqa: E402
 import services  # noqa: E402
 import startstates  # noqa: E402
+import modules  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 DESIGN_FILES = [
@@ -832,6 +833,7 @@ def render_lab_files(lab):
     files.update(st_files)
     files[startstates.VARS] = startstates.vars_text(lab, st_meta)
     files[startstates.DOC] = tidy(env.get_template("labs/LAB-STATES.md.j2").render(c=startstates.doc_context(lab, st_meta)))
+    files.update(modules.module_docs(lab, env, model.ROOT, files, st_meta))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)

@@ -77,6 +77,8 @@ FEATURES = {
                        "what": "WLANs, policy profiles and their policy-tag entries (wireless beta)"},
     "descriptions":   {"areas": [], "probes": [], "risk": False,
                        "what": "interface descriptions replaced by the given (drifted) text"},
+    "ipv4_addresses": {"areas": ["if"], "probes": ["reach"], "risk": False, "needs_set": True,
+                       "what": "IPv4 address or mask of the named interfaces replaced by the given (faulty) value"},
 }
 PROBE_AREAS = {"reach": golden.AREAS["reach"], "dns": golden.AREAS["dns"], "svc": golden.AREAS["svc"]}
 STARTS = ("golden", "strip", "import-base")
@@ -137,6 +139,8 @@ def registry(lab, root):
                     raise StateError(f"{mid} {node}: unknown feature {name!r} (known: {', '.join(FEATURES)})")
                 if FEATURES[name].get("needs_interfaces") and not params.get("interfaces"):
                     raise StateError(f"{mid} {node}: feature {name} needs interfaces")
+                if FEATURES[name].get("needs_set") and not params.get("set"):
+                    raise StateError(f"{mid} {node}: feature {name} needs set: {{interface: value}}")
         if m["start"] == "strip" and not strip:
             raise StateError(f"{mid}: start strip without a strip section")
         if m["start"] != "strip" and strip:
@@ -310,6 +314,23 @@ def f_descriptions(ctx, p, lab):
             i["desc"] = sets[i["name"]]
 
 
+def f_ipv4_addresses(ctx, p, lab):
+    """set: {interface: 'A.B.C.D/len'}; only interfaces that carry a static IPv4 address in golden (S3-1, M03)."""
+    sets = p["set"]
+    _sel(ctx, {"interfaces": list(sets)})
+    for i in ctx["interfaces"]:
+        if i["name"] in sets:
+            if not i.get("ipv4"):
+                raise StateError(f"{ctx['name']}: {i['name']} has no static IPv4 address to change")
+            try:
+                ipi = ipaddress.ip_interface(str(sets[i["name"]]))
+            except ValueError as exc:
+                raise StateError(f"{ctx['name']}: {i['name']}: {exc}") from exc
+            if ipi.version != 4:
+                raise StateError(f"{ctx['name']}: {i['name']}: {sets[i['name']]} is not IPv4")
+            i["ipv4"] = f"{ipi.ip} {ipi.netmask}"
+
+
 APPLY = {name: globals()[f"f_{name}"] for name in FEATURES}
 
 
@@ -460,11 +481,39 @@ def configlet(golden_cfg, start_cfg):
     return changes + removals
 
 
-def simulate(golden_cfg, lines):
+# Single-value commands: entering one replaces the line with the same key at that level, as IOS does.
+# Used by simulate(replace=True) to replay a module solution typed the way a person types it (S3-1).
+SINGLE_VALUE = [
+    re.compile(r"^(ip address) (?!dhcp)\S+ \S+$"),
+    re.compile(r"^(description) "),
+    re.compile(r"^(hostname) "),
+    re.compile(r"^(switchport access vlan) "),
+    re.compile(r"^(switchport mode) "),
+    re.compile(r"^(network) "),
+    re.compile(r"^(default-router) "),
+    re.compile(r"^(dns-server) "),
+    re.compile(r"^(domain-name) "),
+    re.compile(r"^(lease) "),
+]
+
+
+def _single_key(line):
+    for rx in SINGLE_VALUE:
+        m = rx.match(line)
+        if m:
+            return m.group(1) + " "
+    return None
+
+
+def simulate(golden_cfg, lines, replace=False):
     """Apply configlet lines to the golden tree with the semantics configlet() assumes:
     `no X` removes the line X or every line that starts with 'X ' at that level (with its children);
-    any other line is added (or entered, when it exists). Returns the resulting tree."""
+    any other line is added (or entered, when it exists). Returns the resulting tree.
+    replace=True also applies SINGLE_VALUE: a single-value command replaces the line with its key
+    (a solution typed by hand never negates the old address before entering the new one).
+    Lines that start with '!' are comments and are skipped."""
     root = tree(golden_cfg)
+    lines = [ln for ln in lines if not ln.lstrip().startswith("!") and ln.strip()]
     ctx_stack = [(-1, root)]
     for raw in lines:
         depth = len(raw) - len(raw.lstrip(" "))
@@ -482,6 +531,9 @@ def simulate(golden_cfg, lines):
             ctx_stack.append((depth, []))
             continue
         hit = next((n for n in level if n[0] == line), None)
+        if hit is None and replace and _single_key(line):
+            key = _single_key(line)
+            level[:] = [n for n in level if not (n[0].startswith(key) and not n[0].endswith(" secondary"))]
         if hit is None:
             hit = (line, [])
             level.append(hit)
@@ -616,7 +668,8 @@ def vars_data(lab, meta):
             "areas": [golden.AREAS[a] for a in reg["verify"]["areas"]],
             "probe_areas": [PROBE_AREAS[p] for p in reg["verify"]["probes"]],
             "config_diff": reg["start"] == "strip",
-            "checks": reg["checks"],
+            "checks": {d: [{k: v for k, v in c.items() if k != "sample"} for c in cs]
+                       for d, cs in reg["checks"].items()},
         }
     return {
         "lab_states_sftp": sftp_access(lab),

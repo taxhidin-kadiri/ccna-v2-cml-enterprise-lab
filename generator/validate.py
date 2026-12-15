@@ -2218,6 +2218,292 @@ def g_verify(lab):
         "; ".join(f"{a}: {d + p}" for a, (d, p) in counts.items())])
 
 
+# =========================================================================== practice modules (S3-1)
+# Commands the module documents may show, with the golden-config line each one needs (None: no feature needed;
+# interfaces named in a command must exist on the device). Extends COMMAND_FEATURES.
+MODULE_COMMANDS = COMMAND_FEATURES + [
+    (r"^show interfaces \S+$", None),
+    (r"^show interfaces status$", r"^ switchport mode "),
+    (r"^clear counters \S+$", None),
+    (r"^show cdp neighbors$", None),
+    (r"^ping \S+( repeat \d+)?( size \d+)?$", None),
+    (r"^traceroute \S+$", None),
+    (r"^show ip interface \S+$", None),
+    (r"^show ipv6 interface \S+$", r"^ipv6 unicast-routing$"),
+    (r"^show ip route \d+\.\d+\.\d+\.\d+$", None),
+    (r"^show ip route static$", r"^ip route "),
+    (r"^show running-config \| include default-gateway$", r"^ip default-gateway "),
+    (r"^show logging \| include \S+$", r"^logging buffered "),
+    (r"^clear logging$", None),
+    (r"^show standby brief$", r"^ standby \d+ (ip|ipv6) "),
+    (r"^show ipv6 ospf interface brief$", r"^ipv6 router ospf "),
+    (r"^show ip dhcp binding$", r"^ip dhcp pool "),
+    (r"^show mac address-table interface \S+$", r"^ switchport "),
+    (r"^show wireless tag policy detailed (?P<tag>\S+)$", r"^wireless tag policy {tag}$"),
+]
+LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
+LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",
+                  "wpa_cli", "ansible-playbook", "ssh"}
+FENCES = {"text", "console", "ios"}
+README_SECTIONS = ("## Blueprint", "## Devices", "## Topology excerpt", "## Start state", "## Tasks", "## Success criteria")
+IOS_FRAME = {"configure terminal", "end"}
+
+
+def module_command_problem(dev, cmd, cfg):
+    for rx, need in MODULE_COMMANDS:
+        m = re.match(rx, cmd)
+        if not m:
+            continue
+        if need is None:
+            return None
+        need = need.format(**{k: re.escape(v) for k, v in m.groupdict().items()})
+        if not re.search(need, cfg, re.M):
+            return f"{dev}: `{cmd}` but the golden config has no line matching {need}"
+        return None
+    return f"{dev}: `{cmd}` is not a known module command (MODULE_COMMANDS)"
+
+
+def module_address_problems(rel, text, known, prefixes, subnets):
+    """Like address_problems, but an address or prefix inside a plan subnet (inventory `subnets`, not the wider
+    site blocks) is accepted: subnetting answers, DHCP leases, wrong masks shown on purpose. 127.0.0.0/8 is the
+    loopback of the hosts."""
+    probs, nref = [], 0
+    nets = subnets
+    for m in IPV4_RE.finditer(text):
+        ip = m.group(1)
+        if ip.startswith(("0.", "255.")):
+            continue
+        nref += 1
+        try:
+            addr = ipaddress.ip_address(ip)
+        except ValueError:
+            probs.append(f"{rel}: {ip} is not a valid IPv4 address")
+            continue
+        if ip in known or addr in ipaddress.ip_network("127.0.0.0/8"):
+            continue
+        if m.group(2):
+            try:
+                net = ipaddress.ip_network(f"{ip}/{m.group(2)}", strict=False)
+            except ValueError:
+                probs.append(f"{rel}: {ip}/{m.group(2)} is not a valid prefix")
+                continue
+            if net in prefixes or any(net.subnet_of(p) for p in nets):
+                continue
+            probs.append(f"{rel}: prefix {ip}/{m.group(2)} is outside every plan subnet")
+        elif not any(addr in p for p in nets):
+            probs.append(f"{rel}: address {ip} is outside every plan subnet")
+    return probs, nref
+
+
+def md_blocks(text):
+    """[(fence language, lines, text before the block since the previous block)] of a Markdown document."""
+    out, before, lang, body = [], [], None, []
+    for line in text.splitlines():
+        if lang is None:
+            m = re.match(r"^```(\S*)\s*$", line)
+            if m:
+                lang, body = m.group(1), []
+            else:
+                before.append(line)
+        elif line.startswith("```"):
+            out.append((lang, body, "\n".join(before)))
+            lang, before = None, []
+        else:
+            body.append(line)
+    if lang is not None:
+        out.append((lang, body, "\n".join(before) + "\n(unclosed fence)"))
+    return out
+
+
+@gate("G45", "Docs", "Practice modules: README/verify/solution complete; devices, interfaces, addresses and commands exist; "
+                     "output SAMPLE; module checks PASS on their SAMPLE; every solution turns the start state into golden")
+def g_modules(lab):
+    try:
+        reg = startstates.registry(lab, ROOT)
+    except startstates.StateError as exc:
+        return result([f"inventory modules: {exc}"])
+    ready = [m for m in reg if m["status"] == "ready"]
+    if not ready:
+        return result([], na=True, info=["no module is ready yet"])
+    import modules as mdocs
+    probs = []
+    known, prefixes = plan_refs(lab)
+    subnets4 = [s.net4 for s in lab.subnets if s.net4 is not None]
+    rx_node = node_regex(lab)
+    plugin = load_plugin()
+    playbooks = {p.name for p in (ROOT / "ansible" / "playbooks").glob("*.yml")}
+    all_ifs = set()
+    for n in lab.nodes:
+        if lab.is_cisco(n):
+            all_ifs |= cfg_ifnames(golden_cfg(n["name"]))
+    n_cmd = n_lin = n_sample = n_replay = n_checks = n_addr = 0
+    for m in ready:
+        base = f"labs/{m['dir']}"
+        tdir = ROOT / "generator" / "templates" / mdocs.TEMPLATE_DIR / m["id"]
+        if not (tdir / "README.md.j2").is_file():
+            probs.append(f"{m['id']} is ready but has no templates in generator/templates/{mdocs.TEMPLATE_DIR}/{m['id']}/")
+        docs = {}
+        for d in mdocs.DOCS:
+            p = ROOT / base / d
+            docs[d] = p.read_text(encoding="utf-8") if p.is_file() else ""
+            if not docs[d]:
+                probs.append(f"{base}/{d} missing: run make build")
+        if not all(docs.values()):
+            continue
+        readme = docs["README.md"]
+        pos = [readme.find(h + "\n") for h in README_SECTIONS]
+        if -1 in pos or pos != sorted(pos):
+            probs.append(f"{base}/README.md: sections must be, in order: {', '.join(README_SECTIONS)}")
+        bp = readme.split("## Blueprint", 1)[-1].split("\n## ", 1)[0]
+        for leaf in m["leaf_ids"]:
+            if not re.search(rf"^\| {re.escape(leaf)} \|", bp, re.M):
+                probs.append(f"{base}/README.md: leaf {leaf} missing from the Blueprint section")
+        tasks = readme.split("## Tasks", 1)[-1].split("\n## ", 1)[0]
+        if not re.search(r"(?m)^1\. \*\*", tasks):
+            probs.append(f"{base}/README.md: Tasks must be a numbered list of work orders (`1. **Goal.** ...`)")
+        if "## Automated check (module_verify)" not in docs["verify.md"]:
+            probs.append(f"{base}/verify.md: no 'Automated check (module_verify)' section")
+        # --- module checks: device, command, regexes against their SAMPLE output
+        stripped = {d for d, feats in m["strip"].items() if feats}
+        for dev, checks in m["checks"].items():
+            if dev not in m["devices"]:
+                probs.append(f"{m['id']}: checks for {dev}, which is not a module device")
+                continue
+            ids = set()
+            for k in checks:
+                n_checks += 1
+                for key in ("id", "area", "text", "cmd", "want", "sample"):
+                    if key not in k:
+                        probs.append(f"{m['id']} {dev}: check without {key}")
+                if not str(k.get("id", "")).startswith(m["id"] + "-") or k.get("id") in ids:
+                    probs.append(f"{m['id']} {dev}: check id {k.get('id')} must be unique and start with {m['id']}-")
+                ids.add(k.get("id"))
+                prob = module_command_problem(dev, str(k.get("cmd", "")), golden_cfg(dev))
+                if prob:
+                    probs.append(f"{m['id']} check {k.get('id')}: {prob}")
+                for im in IFNAME_RE.finditer(str(k.get("cmd", ""))):
+                    if im.group(1) not in cfg_ifnames(golden_cfg(dev)):
+                        probs.append(f"{m['id']} check {k.get('id')}: {dev} has no interface {im.group(1)}")
+                try:
+                    res = plugin.golden_eval([{x: v for x, v in k.items() if x != "sample"}],
+                                             {k["cmd"]: k.get("sample", "")}, "SAMPLE", dev)[0]
+                    if res["result"] != "PASS":
+                        probs.append(f"{m['id']} check {k['id']}: does not PASS on its SAMPLE output ({res['detail']})")
+                    res0 = plugin.golden_eval([{x: v for x, v in k.items() if x != "sample"}], {k["cmd"]: ""}, "SAMPLE", dev)[0]
+                    if res0["result"] == "PASS":
+                        probs.append(f"{m['id']} check {k['id']}: PASSes on empty output")
+                except (KeyError, re.error) as exc:
+                    probs.append(f"{m['id']} check {k.get('id')}: {exc}")
+                if k.get("id") and k["id"] not in docs["verify.md"]:
+                    probs.append(f"{base}/verify.md: module check {k['id']} not shown")
+        # --- every document
+        replay = {}
+        for d, text in docs.items():
+            rel = f"{base}/{d}"
+            p2, na = module_address_problems(rel, text, known, prefixes, subnets4)
+            probs += p2
+            n_addr += na
+            for mm in rx_node.finditer(text):
+                if mm.group(1) not in lab.node:
+                    probs.append(f"{rel}: unknown device {mm.group(1)}")
+            for im in IFNAME_RE.finditer(re.sub(r"(?ms)^```.*?^```", "", text)):
+                if im.group(1) not in all_ifs:
+                    probs.append(f"{rel}: interface {im.group(1)} is in no generated config")
+            current = None
+            for lang, body, before in md_blocks(text):
+                on = re.findall(r"On \*\*([A-Z0-9-]+)\*\*", before)
+                if on:
+                    current = on[-1]
+                lines = [x for x in body if x.strip()]
+                if lang not in FENCES:
+                    probs.append(f"{rel}: code fence `{lang or '(none)'}`: use text (SAMPLE output), console (commands) or ios (configuration)")
+                    continue
+                if not lines:
+                    probs.append(f"{rel}: empty {lang} block")
+                    continue
+                if lang == "text":
+                    n_sample += 1
+                    lead = [x for x in before.splitlines() if x.strip()]
+                    if not lead or "SAMPLE" not in lead[-1]:
+                        probs.append(f"{rel}: output block without a SAMPLE label: {lines[0][:60]}")
+                    if current and current in lab.node and lab.is_cisco(lab.node[current]):
+                        ifs = cfg_ifnames(golden_cfg(current))
+                        for rx in (IFNAME_RE, SHORT_RE):
+                            for im in rx.finditer("\n".join(lines)):
+                                if expand_if(im.group(1)) not in ifs:
+                                    probs.append(f"{rel}: SAMPLE output of {current} names {im.group(1)}, not an interface of {current}")
+                elif lang == "console":
+                    for line in lines:
+                        pm, lm = PROMPT_RE.match(line), LINUX_PROMPT.match(line)
+                        if pm and pm["dev"] in lab.node and lab.is_cisco(lab.node[pm["dev"]]):
+                            n_cmd += 1
+                            dev, cmd = pm["dev"], pm["cmd"]
+                            cfg = golden_cfg(dev)
+                            prob = module_command_problem(dev, cmd, cfg)
+                            if prob:
+                                probs.append(f"{rel}: {prob}")
+                            for im in IFNAME_RE.finditer(cmd):
+                                if im.group(1) not in cfg_ifnames(cfg):
+                                    probs.append(f"{rel}: {dev} has no interface {im.group(1)}")
+                        elif lm and lm["host"] in lab.node and not lab.is_cisco(lab.node[lm["host"]]):
+                            n_lin += 1
+                            words = lm["cmd"].split()
+                            word = words[1] if words[0] == "sudo" and len(words) > 1 else words[0]
+                            if word not in LINUX_COMMANDS:
+                                probs.append(f"{rel}: `{lm['cmd']}` on {lm['host']}: {word} is not a known host command (LINUX_COMMANDS)")
+                            if word == "ansible-playbook":
+                                pb = next((w for w in words if w.startswith("playbooks/")), "")
+                                if pb.split("/", 1)[-1] not in playbooks:
+                                    probs.append(f"{rel}: playbook {pb or '(none)'} does not exist")
+                                mod = re.search(r"-e module=(\S+)", lm["cmd"])
+                                if mod and mod.group(1) not in {x["id"] for x in reg} | {"golden"}:
+                                    probs.append(f"{rel}: unknown module {mod.group(1)}")
+                        else:
+                            probs.append(f"{rel}: console line without a known device prompt: {line[:70]}")
+                else:   # ios
+                    if not current or current not in lab.node or not lab.is_cisco(lab.node[current]):
+                        probs.append(f"{rel}: ios block without a preceding `On **<Cisco device>**`")
+                        continue
+                    if lines[0].strip() != "configure terminal" or lines[-1].strip() != "end":
+                        probs.append(f"{rel}: ios block for {current} must start with `configure terminal` and end with `end`")
+                    prev = ""
+                    for line in lines:
+                        s = line.strip()
+                        if not s.startswith("!") and s not in IOS_FRAME and not prev.startswith("!"):
+                            probs.append(f"{rel}: {current}: `{s}` has no one-line reason (`! ...`) before it")
+                        prev = s
+                    body2 = [x for x in lines if x.strip() not in IOS_FRAME]
+                    for x in body2:
+                        for im in IFNAME_RE.finditer(x):
+                            if im.group(1) not in cfg_ifnames(golden_cfg(current)):
+                                probs.append(f"{rel}: {current} has no interface {im.group(1)}")
+                    if d == "solution.md":
+                        replay.setdefault(current, []).extend(body2)
+        # --- the solution turns the start state into golden (replace-safe files, single-value semantics)
+        for dev in sorted(stripped - set(replay)):
+            probs.append(f"{base}/solution.md: no ios block for {dev}, which the start state changes")
+        for dev, body in replay.items():
+            n_replay += 1
+            gold = ROOT / "labs" / "golden" / f"{dev}.cfg"
+            start = ROOT / base / "start-state" / f"{dev}.cfg"
+            if not gold.is_file():
+                probs.append(f"{base}/solution.md: {dev} is not a device module_start manages")
+                continue
+            gtext = gold.read_text(encoding="utf-8")
+            stext = start.read_text(encoding="utf-8") if dev in stripped and start.is_file() else gtext
+            got = startstates.canon(startstates.simulate(stext, body, replace=True))
+            if got != startstates.canon(startstates.tree(gtext)):
+                want = startstates.canon(startstates.tree(gtext))
+                missing = [ln for ln, _ in want if ln not in {x for x, _ in got}][:3]
+                extra = [ln for ln, _ in got if ln not in {x for x, _ in want}][:3]
+                probs.append(f"{base}/solution.md: the {dev} commands do not turn the start state into golden "
+                             f"(missing {missing or 'child lines'}, extra {extra})")
+    return result(sorted(set(probs)), info=[
+        f"{len(ready)} ready modules ({', '.join(m['id'] for m in ready)}); {n_checks} module checks PASS on their SAMPLE "
+        f"and FAIL on empty output; {n_cmd} device and {n_lin} host commands, {n_addr} address references, "
+        f"{n_sample} output blocks labelled SAMPLE; {n_replay} solution replays turn the start state into golden"])
+
+
 # =========================================================================== report
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
@@ -2230,7 +2516,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 

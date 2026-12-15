@@ -1,0 +1,150 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set wan0 = c.label('BR2-R1', 0) %}{% set isp = c.label('BR2-R1', 1) %}
+{% set edge = c.label('EDGE2', 3) %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Ticket 1: the printer subnet (task 2)
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface Ethernet0/2.30
+BR2-R1# show ip route {{ c.ip4('BR2-PRN1') }}
+BR2-R1# traceroute {{ c.ip4('BR2-PRN1') }}
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+Ethernet0/2.30 is up, line protocol is up
+  Internet address is 10.22.30.1/29
+Routing entry for 10.0.0.0/8
+  Known via "static", distance 1, metric 0
+  * {{ c.ip4('EDGE2', edge) }}
+  1 {{ c.ip4('EDGE2', edge) }} 1 msec 1 msec 1 msec
+  2 {{ c.ip4('BR2-R1', wan0) }} 1 msec 1 msec 1 msec
+  3 {{ c.ip4('EDGE2', edge) }} 2 msec 1 msec 2 msec
+```
+
+The /29 makes {{ c.ip4('BR2-PRN1') }} a remote address for BR2-R1, so the static 10.0.0.0/8 route sends it to EDGE2, and
+EDGE2's route for 10.22.0.0/16 sends it back: a loop until the TTL expires.
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+Ethernet0/2.30 is up, line protocol is up
+  Internet address is {{ c.pfx4('BR2-R1', 'Ethernet0/2.30') }}
+Routing entry for {{ c.net4('BR2-R1', 'Ethernet0/2.30') }}
+  Known via "connected", distance 0, metric 0 (connected, via interface)
+```
+
+## 2. Ticket 2: the management subnet (task 3)
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface Ethernet0/2.99
+BR2-R1# ping {{ c.ip4('BR2-SW1') }}
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+Ethernet0/2.99 is up, line protocol is up
+  Internet address is 10.22.99.1/30
+Success rate is 0 percent (0/5)
+```
+
+On **BR2-SW1** (console; the switch is correct):
+
+```console
+BR2-SW1# show ip interface brief
+BR2-SW1# show running-config | include default-gateway
+```
+
+SAMPLE (not captured from a device):
+
+```text
+Vlan99                 {{ c.ip4('BR2-SW1') }}     YES NVRAM  up                    up
+ip default-gateway {{ c.l3('BR2-R1', 'Ethernet0/2.99').ipv4.ip }}
+```
+
+## 3. Ticket 3: duplicate address (task 4)
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show logging | include DUPADDR
+BR1-R1# show ip interface brief
+BR1-R1# show vrrp
+```
+
+SAMPLE (not captured from a device), start state:
+
+```text
+%IP-4-DUPADDR: Duplicate address {{ c.ip4('BR1-R2', 'Ethernet0/1.20') }} on Ethernet0/1.20, sourced by aabb.cc00.0c10
+Ethernet0/1.20         {{ c.ip4('BR1-R2', 'Ethernet0/1.20') }}       YES TFTP   up                    up
+```
+
+On **BR1-R2**:
+
+```console
+BR1-R2# show ip interface brief
+BR1-R2# show vrrp
+```
+
+SAMPLE (not captured from a device), key lines after the fix:
+
+```text
+Ethernet0/1.20         {{ c.ip4('BR1-R2', 'Ethernet0/1.20') }}       YES NVRAM  up                    up
+Ethernet0/1.20 - Group 20 - Address-Family IPv4
+  State is MASTER
+```
+
+The `Method` column shows how the address was last set (`TFTP` after configure replace, `manual` after a CLI change,
+`NVRAM` at boot); it is not a fault.
+
+## 4. Host addressing (task 5)
+
+```console
+PRN1:~$ ip -4 address show eth0
+PRN1:~$ ip route
+PC1:~$ ip -4 address show eth0
+PC1:~$ ip route
+PC1:~$ cat /etc/resolv.conf
+```
+
+SAMPLE (not captured from a device), PRN1:
+
+```text
+    inet {{ c.pfx4('PRN1', 'eth0') }} scope global eth0
+default via {{ c.l3('PRN1', 'eth0').gw4 }} dev eth0
+```
+
+SAMPLE (not captured from a device), PC1 (lease from EDGE1 through the core relay):
+
+```text
+    inet 10.10.10.100/24 scope global eth0
+default via 10.10.10.1 dev eth0
+nameserver 10.10.50.53
+nameserver 10.10.50.54
+```
+
+## 5. Public and private (task 6)
+
+On **BR2-R1**:
+
+```console
+BR2-R1# show ip interface brief
+BR2-R1# show ip nat translations
+```
+
+SAMPLE (not captured from a device), after BR2-PC1 pinged PUB-WEB:
+
+```text
+{{ isp }}            192.0.2.10      YES DHCP   up                    up
+Pro Inside global      Inside local       Outside local      Outside global
+icmp 192.0.2.10:1      10.22.10.101:1     {{ c.ip4('PUB-WEB') }}:1     {{ c.ip4('PUB-WEB') }}:1
+```
+
+{{ mod.automated(c) }}

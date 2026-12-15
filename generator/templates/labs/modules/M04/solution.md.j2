@@ -1,0 +1,83 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: the IPv6 plan
+
+| Segment | Prefix | Why this size |
+| --- | --- | --- |
+| HQ VLAN 10 | {{ c.l3('CORE1', 'Vlan10').ipv6.network }} | /64: SLAAC and modified EUI-64 need a 64-bit interface ID |
+| Branch-2 VLAN 10 | {{ c.l3('BR2-R1', 'Ethernet0/2.10').ipv6_prefix }} | /64 LAN, SLAAC |
+| CORE1 Loopback0 | {{ c.ip6('CORE1', 'Loopback0') }} | /128: one address, a host route |
+| DCSW1 - CORE1 (Port-channel1) | {{ c.l3('DCSW1', 'Port-channel1').ipv6.network }} | /127: two addresses on a point-to-point link (RFC 6164) |
+
+A /48 holds 2^(64-48) = 65,536 subnets of /64.
+
+## Task 2: diagnosis
+
+The hosts generate a link-local address (fe80::/64) on their own, but a global SLAAC address and the default route
+both come from Router Advertisements. In the start state no router on VLAN 10 has IPv6 enabled on Vlan10, so no
+RA is sent (`ip -6 route show default` is empty). The fix is on the gateways, not on the hosts.
+
+## Task 3: HQ VLAN 10
+
+{% for dev in ['CORE1', 'CORE2'] %}
+On **{{ dev }}**, configuration:
+
+```ios
+configure terminal
+! Enter the users' VLAN gateway
+interface Vlan10
+ ! Planned global address; enabling IPv6 on the SVI also starts router advertisements for SLAAC
+ {{ c.sub(dev, 'interface Vlan10', 'ipv6 address ') }}
+ ! Advertise the VLAN 10 prefix in OSPFv3 area 0
+ {{ c.sub(dev, 'interface Vlan10', 'ipv6 ospf 1 area ') }}
+ ! IPv6 HSRP group: the virtual link-local fe80::1 is the gateway the hosts learn from the RA
+ {{ c.sub(dev, 'interface Vlan10', 'standby 1010 ipv6 ') }}
+ ! {% if dev == 'CORE1' %}CORE1 is the planned active router (same as IPv4 group 10 and the STP root of VLAN 10){% else %}CORE2 is the planned standby router{% endif %}
+
+ {{ c.sub(dev, 'interface Vlan10', 'standby 1010 priority ') }}
+ ! Take the planned role back after a reload
+ {{ c.sub(dev, 'interface Vlan10', 'standby 1010 preempt') }}
+! Enter the OSPFv3 process
+ipv6 router ospf 1
+ ! Users' VLAN: advertise the prefix but form no OSPFv3 adjacency there
+ passive-interface Vlan10
+end
+```
+
+{% endfor %}
+## Task 4: Branch-2 VLAN 10
+
+On **BR2-R1**, configuration:
+
+```ios
+configure terminal
+! Enter the users' subinterface (VLAN 10)
+interface Ethernet0/2.10
+ ! Static link-local address: BR2-V6HOST1 and the RAs use fe80::1 as the gateway
+ {{ c.sub('BR2-R1', 'interface Ethernet0/2.10', 'ipv6 address \\S+ link-local') }}
+ ! Global address from the planned /64; the interface ID is the modified EUI-64 of the MAC
+ {{ c.sub('BR2-R1', 'interface Ethernet0/2.10', 'ipv6 address \\S+ eui-64') }}
+end
+```
+
+## Task 5: modified EUI-64
+
+Example with BR2-R1 MAC aabb.cc00.2120 (use the MAC your device shows):
+
+1. Split the 48-bit MAC in half: aabb.cc | 00.2120.
+2. Insert fffe in the middle: aabb:ccff:fe00:2120.
+3. Invert the 7th bit (universal/local) of the first byte: aa = 1010 1010 becomes 1010 1000 = a8.
+4. Interface ID a8bb:ccff:fe00:2120; address 2001:db8:22:10:a8bb:ccff:fe00:2120/64.
+
+V6HOST1 uses the same rule (`addr_gen_mode=0`, no temporary addresses), so its SLAAC address is
+2001:db8:10:10:<modified EUI-64 of its MAC>. A host without these settings may use a random (privacy or stable)
+interface ID instead, which is why PC1's address does not contain `ff:fe`.
+
+## Task 6: address types on CORE1 Vlan10
+
+- Link-local: FE80::/10, generated from the MAC (EUI-64), used for neighbour discovery and as next hop.
+- Global unicast: {{ c.ip6('CORE1', 'Vlan10') }} (2000::/3; this lab uses the documentation prefix 2001:db8::/32).
+- Multicast joined: FF02::1 all nodes, FF02::2 all routers, FF02::66 HSRP for IPv6, FF02::1:FF00:2 solicited-node of
+  the address ending in ::2 (FF02::1:FF00:0/104 plus the last 24 bits).
+- Unique local addresses would use FC00::/7 (in practice FD00::/8); this lab does not use them.

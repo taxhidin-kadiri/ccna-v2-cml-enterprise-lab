@@ -70,6 +70,9 @@ def _mod(d, mid): return next(m for m in d["modules"] if m["id"] == mid)
 def m_stprovider(d): _mod(d, "M14")["strip"]["ISP1"] = ["static_routes"]   # ISP1 cannot reach SFTP1
 def m_stfeature(d): _mod(d, "M15")["strip"]["EDGE1"] = ["ospf", "eigrp"]
 def m_stnoop(d): _mod(d, "M16")["strip"]["SOHO1"] = ["fhrp"]   # SOHO1 has no FHRP group: nothing to remove
+def m_stset(d): _mod(d, "M03")["strip"]["BR2-R1"] = [{"feature": "ipv4_addresses", "set": {"Ethernet0/1": "192.0.2.10/29"}}]   # DHCP link
+# Module faults (S3-1): a module check whose regex no longer matches its SAMPLE output.
+def m_modcheck(d): _mod(d, "M03")["checks"]["BR2-R1"][0]["want"][0]["re"] = r"Internet address is 10\.22\.30\.1/25"
 
 
 # Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
@@ -102,6 +105,14 @@ def f_docif(dst): _edit(dst / "docs/IMPORT-AND-BOOT.md", "CORE1# show ip ospf in
 def f_stpaste(dst): _edit(dst / "labs/M15-ospfv2-ospfv3/start-state/CORE1.paste.txt", "no router ospf 1\n", "")
 def f_stgolden(dst): _edit(dst / "labs/golden/EDGE1.cfg", "hostname EDGE1", "hostname EDGE1\nip domain lookup")
 def f_docsample(dst): _edit(dst / "docs/IMPORT-AND-BOOT.md", "\nSAMPLE:\n", "\nOutput:\n")
+# Module-document faults (S3-1, G45): a solution that no longer restores golden, a command without its reason,
+# an unlabelled output block, a command on an interface the device does not have, an address outside the plan.
+def f_modsol(dst): _edit(dst / "labs/M03-ipv4-addressing/solution.md", "10.22.30.1 255.255.255.0", "10.22.30.1 255.255.255.128")
+def f_modwhy(dst): _edit(dst / "labs/M04-ipv6-addressing/solution.md", " ! Take the planned role back after a reload\n", "")
+def f_modsample(dst): _edit(dst / "labs/M01-interfaces-and-cables/verify.md", "SAMPLE (not captured from a device), golden emulator settings:",
+                            "Golden emulator settings:")
+def f_modif(dst): _edit(dst / "labs/M04-ipv6-addressing/verify.md", "CORE1# show ipv6 interface Vlan10", "CORE1# show ipv6 interface Vlan11")
+def f_modaddr(dst): _edit(dst / "labs/M06-client-connectivity/solution.md", "10.10.40.200", "10.10.41.200")
 
 
 def _edit(path, old, new):
@@ -117,6 +128,8 @@ FILE_CASES = [
     ("tackey", f_tackey, "G41"), ("dhcprange", f_dhcprange, "G41"), ("zone", f_zone, "G41"),
     ("stpaste", f_stpaste, "G44"), ("stgolden", f_stgolden, "G44"),
     ("ospfre", f_ospfre, "G43"), ("nocover", f_nocover, "G43"), ("docif", f_docif, "G42"), ("docsample", f_docsample, "G42"),
+    ("modsol", f_modsol, "G45"), ("modwhy", f_modwhy, "G45"), ("modsample", f_modsample, "G45"), ("modif", f_modif, "G45"),
+    ("modaddr", f_modaddr, "G45"),
 ]
 
 CASES = [
@@ -129,6 +142,7 @@ CASES = [
     ("schema", m_schema, "G01"), ("nodedef", m_nodedef, "G02"), ("label", m_label, "G09"),
     ("ext", m_ext, "G09"), ("kali", m_kali, "G02"),
     ("stprov", m_stprovider, "G44"), ("stfeat", m_stfeature, "G44"), ("stnoop", m_stnoop, "G44"),
+    ("stset", m_stset, "G44"), ("modcheck", m_modcheck, "G45"),
 ]
 
 

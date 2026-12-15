@@ -1,0 +1,54 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+Hosts used: PRN1 and IOT1 (HQ, static), BR2-PRN1 (Branch-2 printer, static {{ c.pfx4('BR2-PRN1', 'eth0') }}),
+BR2-SW1 (management {{ c.pfx4('BR2-SW1', 'Vlan99') }}), PC1 and BR2-PC1 (DHCP), ANSIBLE1 (tests).
+
+## Topology excerpt
+
+{{ mod.topology(c, ['BR2-R1', 'BR1-R1']) }}
+
+## Start state
+
+module_start changes interface addresses on BR1-R1 and BR2-R1 (feature `ipv4_addresses`: three addressing faults
+of the kind a typing or subnetting mistake creates). The management path to both routers is kept.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Subnet the Branch-2 plan.** From `design/ip-plan.csv`, compute for each Branch-2 IPv4 subnet (users, printers,
+   management, the private WAN {{ c.net4('BR2-R1', c.label('BR2-R1', 0)) }} and the provider subnet of
+   {{ c.label('BR2-R1', 1) }}) the network address, first and last usable host, broadcast address, number of usable
+   hosts, and whether the range is private (RFC 1918) or stands for public space in this lab (documentation ranges).
+   Explain why the private WAN link uses a /31.
+2. **Ticket 1: the Branch-2 printer is unreachable.** ANSIBLE1 cannot ping BR2-PRN1 ({{ c.ip4('BR2-PRN1') }}) and HQ
+   users cannot print to it. The printer's own configuration is correct. Find the cause with show commands, ping
+   and traceroute, explain why traffic to the printer loops, and fix it.
+3. **Ticket 2: BR2-SW1 cannot be managed.** SSH from ANSIBLE1 to BR2-SW1 ({{ c.ip4('BR2-SW1') }}) times out, while
+   BR2-R1 answers. Find which device is wrong and why the switch's address is outside its gateway's subnet, then fix it.
+4. **Ticket 3: duplicate address in Branch-1.** BR1-R1 and BR1-R2 log duplicate-address messages on the voice VLAN.
+   Find the address, decide from the IP plan which router owns it, and correct the other one. Check the VRRP state of
+   group 20 before and after the fix.
+5. **Read host addressing.** On PRN1 (static) and PC1 (DHCP), read the address, prefix length, default gateway and
+   DNS servers; check each value against the plan. State how a host decides whether a destination is on its own
+   subnet or must be sent to the gateway.
+6. **Public and private addresses.** On BR2-R1, find the address {{ c.label('BR2-R1', 1) }} learned from ISP2 and the
+   NAT translation that lets BR2-PC1 reach PUB-WEB ({{ c.ip4('PUB-WEB') }}); explain why the private source address
+   cannot appear on the provider side.
+
+## Success criteria
+
+- `show ip interface` on BR2-R1 shows {{ c.pfx4('BR2-R1', 'Ethernet0/2.30') }} and {{ c.pfx4('BR2-R1', 'Ethernet0/2.99') }};
+  BR1-R1 shows {{ c.pfx4('BR1-R1', 'Ethernet0/1.20') }}.
+- ANSIBLE1 pings BR2-PRN1 and BR2-SW1 and logs in to BR2-SW1 with SSH; no new duplicate-address message is logged.
+- The subnet table of task 1 matches `solution.md`.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.
