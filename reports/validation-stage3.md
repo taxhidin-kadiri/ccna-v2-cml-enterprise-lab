@@ -44,9 +44,9 @@ Totals: 60 nodes, 20 counted (limit 60), 59264 MiB RAM (budget 76800 MiB), 61 vC
 | G34 | Determinism | Two builds from inventory/lab.yml are byte-identical | PASS | 6 design files and 317 generated files (configs/, cml/, services/, ansible/, labs/) compared |
 | G35 | Determinism | A fresh build leaves no diff on generated paths | PASS | design/ and the generated lab files (317 files: configs/, cml/, services/, ansible/, labs/) match a fresh build |
 | G36 | Hygiene | No real secrets: only the documented LabOnly- credential set | PASS | 15 credential values, all LabOnly-; 418 files scanned for keys and tokens |
-| G37 | Hygiene | No public addresses outside the documentation ranges (whole repository) | PASS | 9617 IPv4 literals in tracked files (version strings such as 'LibreOffice 24.2.7.2' skipped) |
+| G37 | Hygiene | No public addresses outside the documentation ranges (whole repository) | PASS | 9620 IPv4 literals in tracked files (version strings such as 'LibreOffice 24.2.7.2' skipped) |
 | G38 | Hygiene | No third-party or Cisco files in the repository | PASS | no images, captures, Packet Tracer files, exam PDF or owner exports |
-| G39 | Docs | Every device and address shown in the design docs exists in the inventory | PASS | 1835 device and address references in 6 documents; commands, interfaces and the boot guide: G42 |
+| G39 | Docs | Every device and address shown in the design docs exists in the inventory | PASS | 1852 device and address references in 6 documents; commands, interfaces and the boot guide: G42 |
 | G40 | YAML | Generated CML files: schema, keys, node definitions, labels and links follow REF-EXPORT and the inventory | PASS | 2 CML files: schema 0.3.1, REF-EXPORT keys, 60 nodes, 72 links, labels per REF-EXPORT and pattern |
 | G41 | Configs | Service files: carried unchanged by the CML files, consistent with the device configs, accepted by the real tools | PASS | 94 service files carried unchanged in both states; AAA: 14 device server blocks use the server keys; users and RADIUS clients present; syslog: 15 devices log to SYSLOG1 10.10.50.51, UDP/TCP 514; ... (13 lines, see below) |
 | G42 | Docs | IMPORT-AND-BOOT.md: every device, interface, address and command shown exists in the generated configs; output is SAMPLE | PASS | 222 device and 106 address references, 26 device commands (each matches a feature in the device's golden config), 102 interface references, 29 output blocks all labelled SAMPLE |
@@ -61,7 +61,7 @@ Totals: 60 nodes, 20 counted (limit 60), 59264 MiB RAM (budget 76800 MiB), 61 vC
 | Resources: RAM within RAM_BUDGET; total vCPU recorded | G10 G11 G12 |
 | Addressing: no overlaps; gateways, SVIs, VIPs; DHCP pools and exclusions; DNS forward and reverse | G13 G14 G15 G16 G17 G18 |
 | L2/L3: VLANs on trunks; native VLAN; STP root = FHRP active; OSPF; ACL/NAT/AAA references; no outbound ACL IOL-IOL | G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 |
-| Configs: no template leftovers; `end`; Ansible syntax-check, ansible-lint, yamllint | G29 G30 G41 G43 |
+| Configs: no template leftovers; `end`; Ansible syntax-check, ansible-lint, yamllint | G29 G30 G41 G43 G44 |
 | Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective | G31 G32 G33 |
 | Determinism: two builds byte-identical; no diff after a fresh build | G34 G35 |
 | Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files | G36 G37 G38 |

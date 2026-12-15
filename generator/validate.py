@@ -2226,7 +2226,7 @@ SPEC9 = [
     ("Addressing: no overlaps; gateways, SVIs, VIPs; DHCP pools and exclusions; DNS forward and reverse", "G13 G14 G15 G16 G17 G18"),
     ("L2/L3: VLANs on trunks; native VLAN; STP root = FHRP active; OSPF; ACL/NAT/AAA references; no outbound ACL IOL-IOL",
      "G19 G20 G21 G22 G23 G24 G25 G26 G27 G28"),
-    ("Configs: no template leftovers; `end`; Ansible syntax-check, ansible-lint, yamllint", "G29 G30 G41 G43"),
+    ("Configs: no template leftovers; `end`; Ansible syntax-check, ansible-lint, yamllint", "G29 G30 G41 G43 G44"),
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),

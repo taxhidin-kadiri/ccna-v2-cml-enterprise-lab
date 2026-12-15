@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 3, S3-0)
+- Lab-state tooling (spec §7): module registry in the inventory (`lab_states:`, `modules:` for M01-M24 and the capstone, D-167), `generator/startstates.py` (start state = golden minus catalogue features, replace-safe files, console-paste files, D-168, D-169, D-174), generated `labs/golden/`, `labs/<module>/start-state/`, `labs/LAB-STATES.md` and `ansible/playbooks/vars/lab_states.yml`.
+- `ansible/playbooks/module_start.yml` (`-e module=Mxx|golden`) and `module_verify.yml` (`-e module=Mxx`) with `tasks/lab_connect.yml`, `tasks/lab_state_apply.yml`, `tasks/lab_module_checks.yml` and `filter_plugins/labstate.py` (D-172, D-173); delivered to ANSIBLE1; start-state bundle delivered to SFTP1 (D-170).
+- Gate G44 and five self-test faults (44 cases) (D-177).
+
+### Changed (Stage 3, S3-0)
+- Inventory 0.6.0; SFTP1 sshd appends legacy KEX/host-key algorithms for IOS XE SCP clients (D-175); template refactor without golden change (D-176); feature support F23 updated, F105-F110 new; risks R25-R27; CI diff covers labs/; `golden_report` takes a title.
+
 ### Added (Stage 2, S2-3)
 - `ansible/playbooks/verify_golden.yml` + filter plugin `filter_plugins/golden.py`: 327 checks (205 show-command checks on 18 Cisco devices, 107 probes from ANSIBLE1, 15 syslog arrivals) in the ten brief areas plus interfaces, STP roots, services, reachability and wireless; PASS/FAIL/WARN per check, report file, assert (D-157, D-159).
 - `generator/golden.py` generates `ansible/playbooks/vars/golden_expected.yml` and `docs/IMPORT-AND-BOOT.md` (sizing, import, boot waves, first boot, AP1 policy tag, the ten manual checks with SAMPLE output, running verify_golden, troubleshooting, what to send back) (D-163).
