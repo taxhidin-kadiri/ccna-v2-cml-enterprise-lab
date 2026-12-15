@@ -102,12 +102,12 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 
 | ID | Feature | Leaf IDs | Status | Source | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| F68 | tac_plus with two users and privilege levels | 4.1 | Expected | cml-containers (Tacacs+ template) | Ubuntu + tacacs+ package |
-| F69 | FreeRADIUS for device login and 802.1X | 4.1, 1.5.c | Expected | cml-containers (FreeRADIUS template) | Ubuntu + freeradius |
-| F70 | Syslog NG, one file per facility | 5.6 | Expected | cml-containers (Syslog NG template) | Ubuntu + syslog-ng |
-| F71 | Dnsmasq as DHCP server behind a relay and as public DNS | 1.7, 4.4 | Expected | cml-containers (Dnsmasq template) | Ubuntu + dnsmasq |
-| F72 | Nginx web sites | 4.3, 4.4 | Expected | cml-containers (Nginx template) | Ubuntu + nginx (known issue: Nginx container may stop) |
-| F73 | Net-Tools SNMP polling (snmpget, snmpwalk) | 5.4 | Expected | cml-containers (Net-Tools Dockerfile) | Ubuntu + snmp |
+| F68 | tac_plus with two users and privilege levels | 4.1 | Expected | cml-containers (Tacacs+ template); S2-2: `tac_plus.conf` in the sample S4E4 format, groups priv15/priv1, users netadmin/netoper (services/tacacs/) | Ubuntu + tacacs+ package |
+| F69 | FreeRADIUS for device login and 802.1X | 4.1, 1.5.c | Expected | cml-containers (FreeRADIUS template); S2-2: radiusd.conf (client 10.0.0.0/8) and users (Cisco-AVPair shell:priv-lvl) pass `freeradius -XC` 3.2.5 in the sandbox; 802.1X uses the image's default EAP certificates | Ubuntu + freeradius |
+| F70 | Syslog NG, one file per facility | 5.6 | Expected | cml-containers (Syslog NG template); S2-2: UDP/TCP 514, files per facility and per sender plus warnings.log, `@version: 4.3`, passes `syslog-ng --syntax-only` 4.3.1 | Ubuntu + syslog-ng |
+| F71 | Dnsmasq as DHCP server behind a relay and as public DNS | 1.7, 4.4 | Expected | cml-containers (Dnsmasq template); S2-2: DHCP-EXT1 `dhcp-range` with netmask per relayed subnet, DNS off; PUB-DNS `host-record`/`cname`, no upstream; both pass `dnsmasq --test` 2.91 | Ubuntu + dnsmasq |
+| F72 | Nginx web sites | 4.3, 4.4 | Expected | cml-containers (Nginx template); S2-2: boot.sh writes conf.d/default.conf and index.html and reloads nginx (sample S3E2 method); `/health` returns `OK <NODE> <name>`; `nginx -t` 1.24 passes | Ubuntu + nginx (known issue: Nginx container may stop) |
+| F73 | Net-Tools SNMP polling (snmpget, snmpwalk) | 5.4 | Expected | cml-containers (Net-Tools Dockerfile); S2-2: /root/.snmp/snmp.conf with SNMPv3 authPriv defaults, /root/lab-devices.txt | Ubuntu + snmp |
 | F74 | SNMP trap receiver | 5.4 | Unsupported | Net-Tools ships no snmptrapd | traps read from a CML link packet capture |
 | F75 | Configuration survives a full Docker storage | - | Unsupported | cml-rn-211 known issue (fixed in 2.11.1) | every container config is rendered from services/ into its node config |
 | F76 | Container licence not counted | - | Expected | undocumented for paid editions (D-104) | no constraint since COUNTED_LIMIT 60 (D-129): worst case 29 counted. Ubuntu + package at 1536 MiB stays the spec §5 fallback for a missing or unstable container image (all nine: 69248 MiB total, inside RAM_BUDGET) |
@@ -116,13 +116,13 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 
 | ID | Feature | Leaf IDs | Status | Source | Fallback |
 | --- | --- | --- | --- | --- | --- |
-| F77 | Ubuntu cloud-init package installs over the OOB NIC | 4.4, 4.2, 5.5 | Expected | spec §5, cml-free (External Connector NAT) | pre-built packages on SFTP1 |
-| F78 | BIND9 primary/secondary with zone transfer (DNS1, DNS2) | 4.4 | Expected | BIND9 documentation | Dnsmasq with static records (no transfer) |
-| F79 | OpenSSH SFTP/SCP server (SFTP1) | 4.2 | Expected | Ubuntu OpenSSH | - |
-| F80 | Ansible control node with pinned ansible-core and cisco.ios (ANSIBLE1) | 5.5 | Expected | requirements.txt pins | run playbooks from the owner's PC |
-| F81 | Ubuntu OpenSSH client to IOS XE SSH (host key and KEX algorithms) | 4.1, 5.5 | Expected | S-SSHALG | per-host `HostKeyAlgorithms`/`KexAlgorithms` overrides on ANSIBLE1 |
-| F82 | Linux bonding 802.3ad + 802.1Q + network namespaces (HV1) | 1.2, 2.2.d | Expected | Ubuntu netplan | single NIC access port (loses 2.1.c on HV1) |
-| F83 | lldpd on Linux servers | 2.3 | Expected | lldpd documentation | CDP/LLDP on switches only |
+| F77 | Ubuntu cloud-init package installs over the OOB NIC | 4.4, 4.2, 5.5 | Expected | spec §5, cml-free (External Connector NAT); S2-2: `lab-bootstrap.sh` (runcmd) installs with 5 attempts and writes PASS/FAIL per step to /var/lib/lab-bootstrap.status; user-data passes `cloud-init schema` 26.2 | log in and re-run `sudo bash /usr/local/sbin/lab-bootstrap.sh` once the OOB path works; SFTP1 needs no package except lldpd |
+| F78 | BIND9 primary/secondary with zone transfer (DNS1, DNS2) | 4.4 | Expected | BIND 9.18 ARM; S2-2: 5 zones (corp.example + 4 reverse), `type primary/secondary`, allow-transfer and also-notify to DNS2; `named-checkconf -z` and `named-compilezone` 9.18.39 pass with all 111 inventory records | Dnsmasq with static records (no transfer) |
+| F79 | OpenSSH SFTP/SCP server (SFTP1) | 4.2 | Expected | Ubuntu OpenSSH; S2-2: drop-in 60-lab-sftp.conf passes `sshd -t` (OpenSSH 9.6); /srv/lab/{backups,start-states,software} linked from the lab user's home | - |
+| F80 | Ansible control node with pinned ansible-core and cisco.ios (ANSIBLE1) | 5.5 | Expected | requirements.txt pins; S2-2: venv /opt/ansible-venv on CPython 3.13 (F96), ansible-core 2.22.1 + ansible-pylibssh 1.4.0, collections from ansible/requirements.yml (Galaxy) or `ansible==15.1.0`; inventory passes `ansible-inventory`, ansible.cfg passes `ansible-config validate` | run playbooks from the owner's PC |
+| F81 | Ubuntu OpenSSH client to IOS XE SSH (host key and KEX algorithms) | 4.1, 5.5 | Expected | S-SSHALG; S2-2: ~/.ssh/config on ANSIBLE1 adds `diffie-hellman-group14-sha1` and `ssh-rsa` after the defaults for lab addresses (`ssh -G` checked) | network_cli over paramiko (`ansible_network_cli_ssh_type: paramiko`) |
+| F82 | Linux bonding 802.3ad + 802.1Q + network namespaces (HV1) | 1.2, 2.2.d | Expected | Ubuntu netplan; S2-2: bond0 (802.3ad, lacp-rate fast) + bond0.50 in bridge br50 holding 10.10.50.100; vm1/vm2 namespaces on veth ports (lab-vms.service); `netplan generate` 1.1.2 passes | single NIC access port (loses 2.1.c on HV1) |
+| F83 | lldpd on Linux servers | 2.3 | Expected | lldpd documentation; S2-2: DNS1, DNS2, SFTP1, ANSIBLE1, HV1 (lab NICs only, port ID = ifname) | CDP/LLDP on switches only |
 | F84 | Alpine DHCP client, SLAAC, VLAN subinterface for phones | 1.6, 1.7, 2.2.c | Expected | Alpine busybox/iproute2 | phones as untagged hosts in VLAN 20 |
 | F85 | Rogue DHCP, ARP and RA tests from ROGUE1 (Alpine fallback, D-131) | 4.7.a, 4.7.b, 4.7.d | Expected | spec §6 fallback; busybox applets udhcpd and arping, if the CML Alpine image ships them (checked at the first boot in Stage 2) | rogue DHCP or ARP as SAMPLE output when an applet is missing; the rogue RA test is SAMPLE output |
 | F86 | Kali node (ROGUE1) | 4.7.a, 4.7.b, 4.7.d | Unsupported | not in the owner's REF-EXPORT.yaml (2026-12-14) | Alpine (F85); switch back when a Kali node appears in a new export (D-131) |
@@ -130,6 +130,12 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F88 | WAN Emulator delay, jitter and loss as a transparent bridge (WAN-EMU1) | 1.1, 2.4 | Expected | cml-vm-images (WAN Emulator) | direct link EDGE2-BR1-R2, impairment as SAMPLE |
 | F89 | Tiny Core Server node with a static address (IOT1) | 2.2.a, 1.3 | Expected | cml-faq (Server) | Alpine |
 | F91 | Node staging: CML starts nodes by `priority`, highest first (boot waves, D-133) | - | Expected | REF-EXPORT.yaml keys; cml-community S4E4 sample | start the waves by hand (D-123) |
+| F94 | BIND9 `forward only` to PUB-DNS with `dnssec-validation no` (DNS1, DNS2) | 4.4 | Expected | BIND 9.18 ARM; the servers' default route is the OOB NIC, so recursion from the root would leak to the real Internet; the lab Internet is unsigned (D-148) | - |
+| F95 | OOB resolver window: the OOB DHCP lease's DNS server (or the OOB gateway) is added to the OOB NIC with `resolvectl` only while apt and pip run | 4.4, 5.5 | Expected | cml-nat (DHCP documented, DNS not documented); systemd-resolved per-link DNS (D-147) | `sudo resolvectl dns ens3 <resolver>` by hand, then re-run the bootstrap |
+| F96 | CPython 3.13 on ANSIBLE1 through uv 0.13.15 (python-build-standalone download over the OOB NIC) | 5.5 | Expected | PyPI: ansible-core 2.22.1 requires Python >= 3.13, Ubuntu 24.04 ships 3.12 (D-150) | deadsnakes PPA python3.13, or run Ansible from the owner's PC |
+| F97 | Container service files as CML configuration files mounted by the node definitions (tac_plus.conf, radiusd.conf, users, syslog-ng.conf, dnsmasq.conf); Nginx and Net-Tools files written by boot.sh | 4.1, 5.6, 1.7, 4.4 | Expected | cml-containers node definitions (mount lists); samples S4E4, S3E1, S3E2 (partial file lists import) (D-149) | Ubuntu + package (spec §5) |
+| F98 | LLDP on the Alpine, Desktop and Tiny Core endpoints | 2.3 | Unsupported | cml-alpine lists the pre-installed tools (no lldpd); endpoints have no OOB NIC to install it (D-151) | 2.3 exercises use switch-to-switch, switch-to-router and switch-to-Ubuntu-server LLDP/CDP |
+| F99 | Banner-only SMTP listener on MAIL1 with busybox `nc -l -p 25` | 4.4 | Expected | busybox nc applet in the Alpine base (not listed on the CML Alpine page) (D-152) | MX tests by DNS only (`dig MX corp.example`, ping mail.corp.example) |
 
 ## Sources
 

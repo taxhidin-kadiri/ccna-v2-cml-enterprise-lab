@@ -44,9 +44,9 @@ Totals: 60 nodes, 20 counted (limit 60), 59264 MiB RAM (budget 76800 MiB), 61 vC
 | G34 | Determinism | Two builds from inventory/lab.yml are byte-identical | PASS | 6 design files and 176 configs/ and cml/ files compared |
 | G35 | Determinism | A fresh build leaves no diff on generated paths | PASS | design/, configs/ and cml/ (176 files) match a fresh build |
 | G36 | Hygiene | No real secrets: only the documented LabOnly- credential set | PASS | 15 credential values, all LabOnly-; 264 files scanned for keys and tokens |
-| G37 | Hygiene | No public addresses outside the documentation ranges (whole repository) | PASS | 3694 IPv4 literals in tracked files (version strings such as 'LibreOffice 24.2.7.2' skipped) |
+| G37 | Hygiene | No public addresses outside the documentation ranges (whole repository) | PASS | 3696 IPv4 literals in tracked files (version strings such as 'LibreOffice 24.2.7.2' skipped) |
 | G38 | Hygiene | No third-party or Cisco files in the repository | PASS | no images, captures, Packet Tracer files, exam PDF or owner exports |
-| G39 | Docs | Every device and address shown in the design docs exists in the inventory | PASS | 1732 device and address references in 6 documents; command checks against configs start in Stage 2 |
+| G39 | Docs | Every device and address shown in the design docs exists in the inventory | PASS | 1757 device and address references in 6 documents; command checks against configs start in Stage 2 |
 | G40 | YAML | Generated CML files: schema, keys, node definitions, labels and links follow REF-EXPORT and the inventory | PASS | 2 CML files: schema 0.3.1, REF-EXPORT keys, 60 nodes, 72 links, labels per REF-EXPORT and pattern |
 | G41 | Configs | Service files: carried unchanged by the CML files, consistent with the device configs, accepted by the real tools | PASS | 74 service files carried unchanged in both states; AAA: 14 device server blocks use the server keys; users and RADIUS clients present; syslog: 15 devices log to SYSLOG1 10.10.50.51, UDP/TCP 514; ... (13 lines, see below) |
 

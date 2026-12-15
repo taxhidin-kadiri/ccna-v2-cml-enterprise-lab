@@ -344,6 +344,15 @@ def lld_context(lab):
     ctx = {"lab": lab, "meta": lab.meta, "limits": lab.limits, "totals": lab.totals(), "waves": lab.wave_totals(),
            "env": lab.data["environment"]}
     ctx["nodes"] = lab.nodes
+    env = jinja_env()
+    svc_rows = []
+    for n in lab.nodes:
+        if n.get("services"):
+            files = [f["target"] or f"CML file {f['cml_file']}" for f in services.node_files(lab, env, n)]
+            svc_rows.append({"node": n["name"], "platform": n["platform"], "services": ", ".join(n["services"]),
+                             "files": "; ".join(f"`{x}`" for x in files) or "node.cfg lines"})
+    ctx["service_rows"] = svc_rows
+    ctx["svc_cfg"] = lab.data["services"]
     ctx["sites"] = list(lab.sites.values())
     ctx["subnets"] = lab.subnets
     # VLAN usage per switch

@@ -60,7 +60,15 @@ sources:
   cml-9800: {url: "https://developer.cisco.com/docs/modeling-labs/catalyst-9800-cl/", retrieved: "2026-12-13"}
   cml-vm-images: {url: "https://developer.cisco.com/docs/modeling-labs/vm-images-for-cml-labs/", retrieved: "2026-12-13"}
   cml-free: {url: "https://developer.cisco.com/docs/modeling-labs/cml-free/", retrieved: "2026-12-13"}
-  cml-containers: {url: "https://github.com/CiscoLearning/cml-docker-containers", retrieved: "2026-12-13", note: "node-definition templates and Dockerfiles, main branch"}
+  cml-containers:
+    url: https://github.com/CiscoLearning/cml-docker-containers
+    retrieved: "2026-12-15"
+    note: "node-definition templates (mounted files) and Dockerfiles, main branch at commit bbc330a5fea6560798d76b264696824c4e37cb49"
+  cml-nat: {url: "https://developer.cisco.com/docs/modeling-labs/nat-mode-default/", retrieved: "2026-12-15", note: "External Connector NAT: DHCP pool and gateway documented, DNS not mentioned"}
+  cml-alpine:
+    url: https://developer.cisco.com/docs/modeling-labs/alpine
+    retrieved: "2026-12-15"
+    note: "WebFetch stored copy of 2026-12-14: pre-installed iperf, routem, tcpdump, traceroute, ping, telnet, ssh, sshd; no lldpd"
   ref-export:
     file: REF-EXPORT.yaml
     retrieved: "2026-12-14"

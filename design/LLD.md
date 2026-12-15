@@ -1375,3 +1375,25 @@ LAB-ONLY credentials for an isolated CML lab. Never reuse them on real equipment
 | WLAN PSKs | GUEST LabOnly-GuestWiFi-2027, AP2 corporate LabOnly-CorpWiFi-2027 |
 | 802.1X user | wifi-user1 / LabOnly-WiFiUser-2027 |
 | Linux user | labadmin / LabOnly-Admin-2027 |
+
+## 19. Services of the auxiliary nodes
+
+Rendered by `generator/services.py` into `services/<service>/<NODE>/` and embedded unchanged in each node's CML configuration (gate G41). Ubuntu servers stage their files under `/opt/lab` and `/usr/local/sbin/lab-bootstrap.sh` installs the packages over the OOB NIC, places the files and starts the services; the result of every step is in `/var/lib/lab-bootstrap.status`. Containers receive their files as the CML configuration files that their node definition mounts, or from `boot.sh`.
+
+| Node | Platform | Services | Files on the node |
+| --- | --- | --- | --- |
+| PUB-DNS | ctr-dnsmasq | public-dns | `CML file dnsmasq.conf` |
+| PUB-WEB | ctr-nginx | web | `/etc/nginx/conf.d/default.conf`; `/usr/share/nginx/html/index.html` |
+| WEB-DMZ | ctr-nginx | web | `/etc/nginx/conf.d/default.conf`; `/usr/share/nginx/html/index.html` |
+| DNS1 | ubuntu | bind-primary, lldpd | `/etc/bind/named.conf.options`; `/etc/bind/named.conf.local`; `/var/lib/bind/db.corp.example`; `/var/lib/bind/db.10.in-addr.arpa`; `/var/lib/bind/db.0.1.0.0.8.b.d.0.1.0.0.2.ip6.arpa`; `/var/lib/bind/db.2.2.0.0.8.b.d.0.1.0.0.2.ip6.arpa`; `/var/lib/bind/db.1.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa`; `/etc/lldpd.d/lab.conf` |
+| DNS2 | ubuntu | bind-secondary, lldpd | `/etc/bind/named.conf.options`; `/etc/bind/named.conf.local`; `/etc/lldpd.d/lab.conf` |
+| TACACS1 | ctr-tacplus | tacacs | `CML file tac_plus.conf` |
+| RADIUS1 | ctr-radius | radius | `CML file radiusd.conf`; `CML file users` |
+| SYSLOG1 | ctr-syslog | syslog | `CML file syslog-ng.conf` |
+| DHCP-EXT1 | ctr-dnsmasq | dhcp-ext | `CML file dnsmasq.conf` |
+| WEB1 | ctr-nginx | web | `/etc/nginx/conf.d/default.conf`; `/usr/share/nginx/html/index.html` |
+| SFTP1 | ubuntu | sftp, lldpd | `/etc/ssh/sshd_config.d/60-lab-sftp.conf`; `/etc/lldpd.d/lab.conf` |
+| ANSIBLE1 | ubuntu | ansible-control, lldpd | `~/lab/ansible.cfg`; `~/lab/inventory/hosts.yml`; `~/lab/requirements.yml`; `~/lab/requirements-control-node.txt`; `~/.ssh/config`; `/etc/profile.d/lab-ansible.sh`; `/etc/lldpd.d/lab.conf` |
+| MAIL1 | alpine | smtp | node.cfg lines |
+| HV1 | ubuntu | hypervisor, lldpd | `/usr/local/sbin/lab-vms.sh`; `/etc/systemd/system/lab-vms.service`; `/etc/lldpd.d/lab.conf` |
+| NMS1 | ctr-nettools | snmp-manager | `/root/.snmp/snmp.conf`; `/root/lab-devices.txt` |
