@@ -2,6 +2,37 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S3-3 Domain 3 modules (M14-M16) — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 57/57, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F120-F123, R30).
+
+**Done**
+- Three modules, status `ready`, each with generated `README.md`, `verify.md` and `solution.md`:
+  - M14 Routing table and static routing (3.1, 3.2.a-d): every static route removed on EDGE1, EDGE2, BR2-R1, BR1-R1, BR1-R2; symptoms (no OSPF default without a static default, no route to Branch-2, BR2-R1 on its DHCP default only); route-reading task; forwarding-decision table computed from the golden routes (longest prefix, AD); defaults, network, host and floating routes rebuilt with reasons taken from the inventory; floating-default failover by `shutdown` of BR2-R1 Ethernet0/1 (D-192, D-194).
+  - M15 Single-area OSPFv2 and OSPFv3 (3.3.a-d): OSPF removed on seven routers; segment, router-ID and passive tables; process-first solutions in the order DCSW1, cores, edges, Branch-1; DR CORE1 / BDR CORE2 / DROTHER edges on VLAN 900, point-to-point links, BR1 VLAN 99 election "record yours"; adjacency troubleshooting list (D-195).
+  - M16 HSRP and VRRP status (3.4): HSRP, VRRP and `fhrp version vrrp v3` removed on CORE1, CORE2, BR1-R1, BR1-R2; group table with golden roles and virtual MACs; HSRP v2 against VRRP v3; state reading; failover and preemption tests on CORE1 Vlan10 and BR1-R1 Ethernet0/1.10 (D-196).
+- `ModuleContext`: route reasons from the inventory, `routes`, `lookup`, `ospf_segments`, `neighbors`, `ospf_ifs`, `rid`, `fhrp`; 16 WHY rules (D-192); Domain 3 module commands (D-193).
+- 15 new module checks with SAMPLE (54 in total); self-test +3 G45 faults (57 cases).
+- Inventory 0.9.0; modules.csv notes M14-M16; feature support F120-F123, sources S-OSPFDEF, S-DHCPAD, S-VRRP; risk R30 (D-197). Coverage matrix rows 3.1-3.4 already pointed at M14-M16.
+
+**Decisions**: D-192 … D-197 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML yet: the OSPF default withdrawal and the DHCP default AD 254 (F120), the floating failover by shutdown (F121), all Domain 3 show formats (F122), configure replace removing OSPF processes and VRRP (F123).
+- M15 leaves only DCSW1 reachable from ANSIBLE1 and M14 cuts BR2-R1 (R30): README says to work on the consoles; module_verify runs after the fix.
+- The BR1 VLAN 99 DR depends on boot order: M15 asks the student to record it.
+
+**Exact next steps**
+1. Owner: review and merge the S3-3 pull request.
+2. S3-4: modules M17-M22 (Domain 4).
+3. Owner: Stage 2 CML test (pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules.
+
+**How the owner tests this in CML** (after the golden lab passes)
+1. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M16`; expect `MODULE-START PASS`; on CORE1 `show standby brief` is empty; PC1 cannot ping 10.10.10.1.
+2. `ansible-playbook playbooks/module_verify.yml -e module=M16`: expect FAIL in area 3 HSRP/VRRP; type the `solution.md` blocks; run module_verify again: expect PASS.
+3. Same for M14 (BR2-R1 at the console) and M15 (six routers at the console, DCSW1 first); then `module_start.yml -e module=golden` and `verify_golden.yml`.
+4. Send back the `~/lab/reports/module_*` files, the BR1 VLAN 99 DR seen in M15 task 5, whether BR2-R1 shows the DHCP default with AD 254 in M14 task 1, and every output line that differs from a SAMPLE block (module and section).
+
 ## S3-2 Domain 2 modules (M08-M13) — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 54/54, yamllint and ansible-lint (production) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F115-F119, R29).

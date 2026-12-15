@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 3, S3-3)
+- Practice modules M14-M16 (Domain 3) under `labs/`: routing table and static routing (default, network, host, floating; forwarding-decision table; failover test), single-area OSPFv2 and OSPFv3 (router IDs, point-to-point, DR/BDR on VLAN 900), HSRP and VRRP status (states, virtual MACs, preemption, failover) (D-194 … D-196).
+- Route reasons from the inventory and OSPF/FHRP helpers in `ModuleContext` (D-192); Domain 3 module command list (D-193); 15 module checks; three self-test faults (57 cases).
+
+### Changed (Stage 3, S3-3)
+- Inventory 0.9.0 (M14-M16 `ready`); modules.csv notes; feature support F120-F123, sources S-OSPFDEF, S-DHCPAD, S-VRRP; risk R30 (D-197).
+
 ### Added (Stage 3, S3-2)
 - Practice modules M08-M13 (Domain 2) under `labs/`: interfaces, trunks and SVIs; EtherChannel with LACP (L2 and L3); edge ports; CDP/LLDP against the documentation; L2/L3 troubleshooting toolkit; Rapid PVST+ (D-186 … D-190).
 - `ModuleContext.delta` and the `restore` macro: solutions generated from the golden-minus-start difference with 47 new reasons (D-185); Domain 2 module command list (D-189); 23 module checks; three self-test faults (54 cases).

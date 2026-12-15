@@ -118,6 +118,12 @@ def f_modaddr(dst): _edit(dst / "labs/M06-client-connectivity/solution.md", "10.
 def f_modmember(dst): _edit(dst / "labs/M09-etherchannel-lacp/solution.md", " channel-group 10 mode active\n", "")
 def f_modcmd(dst): _edit(dst / "labs/M11-cdp-lldp-documentation/verify.md", "DCSW1# show lldp neighbors\n", "DCSW1# show lldp entry DNS1\n")
 def f_moddesc(dst): _edit(dst / "labs/M11-cdp-lldp-documentation/solution.md", " description Uplink to CORE1\n", " description Uplink to CORE2\n")
+# Domain 3 module faults (S3-3, G45): a floating static typed without its AD, a wrong OSPF router ID, an HSRP
+# priority that would hand the active role to the wrong core.
+def f_modfloat(dst): _edit(dst / "labs/M14-routing-table-static-routes/solution.md", "ip route 0.0.0.0 0.0.0.0 10.255.1.1 250\n",
+                           "ip route 0.0.0.0 0.0.0.0 10.255.1.1\n")
+def f_modrid(dst): _edit(dst / "labs/M15-ospfv2-ospfv3/solution.md", " router-id 10.0.0.5\n", " router-id 10.0.0.15\n")
+def f_modprio(dst): _edit(dst / "labs/M16-hsrp-vrrp/solution.md", " standby 10 priority 110\n", " standby 10 priority 100\n")
 
 
 def _edit(path, old, new):
@@ -135,6 +141,7 @@ FILE_CASES = [
     ("ospfre", f_ospfre, "G43"), ("nocover", f_nocover, "G43"), ("docif", f_docif, "G42"), ("docsample", f_docsample, "G42"),
     ("modsol", f_modsol, "G45"), ("modwhy", f_modwhy, "G45"), ("modsample", f_modsample, "G45"), ("modif", f_modif, "G45"),
     ("modaddr", f_modaddr, "G45"), ("modmember", f_modmember, "G45"), ("modcmd", f_modcmd, "G45"), ("moddesc", f_moddesc, "G45"),
+    ("modfloat", f_modfloat, "G45"), ("modrid", f_modrid, "G45"), ("modprio", f_modprio, "G45"),
 ]
 
 CASES = [
