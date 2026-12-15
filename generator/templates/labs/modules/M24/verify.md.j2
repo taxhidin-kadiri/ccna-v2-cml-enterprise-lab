@@ -1,0 +1,225 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set sn = c.snmp('CORE1') %}
+{% set core1 = c.syslog('CORE1') %}
+{% set acc1 = c.syslog('ACC1') %}
+{% set edge1 = c.syslog('EDGE1') %}
+{% set nms_link = c.links_of(['NMS1'])[0] %}
+{{ mod.header(c, 'verification') }}
+
+NMS1 runs the Debian build of Net-SNMP, which loads no MIB files (`mibs :` in `/etc/snmp/snmp.conf`): use numeric
+OIDs. The SNMP client lines below were captured in the build sandbox with the NMS1 `snmp.conf` and Net-SNMP 5.9.4
+against a Linux agent, not against a lab device: they are labelled SAMPLE, and the values are those of the lab.
+
+## 1. Start state (task 1)
+
+On **SYSLOG1**:
+
+```console
+SYSLOG1:/# tail -n 3 /var/log/lab/host-{{ core1.source_ip }}.log
+```
+
+The newest line is older than the module start: CORE1 stopped sending.
+
+On **CORE1**:
+
+```console
+CORE1# send log 5 M24 before restore
+CORE1# show logging | include M24
+CORE1# show snmp
+CORE1# show snmp user
+```
+
+SAMPLE (not captured from a device), the buffer and `show snmp`:
+
+```text
+%SYS-5-USERLOG_NOTICE: Message from tty2(user id: netadmin): M24 before restore
+%SNMP agent not enabled
+```
+
+If the hidden SNMPv3 user survived the start state (see README), `show snmp` prints its counters instead and
+`show snmp user` lists {{ sn.user }}.
+
+On **NMS1**:
+
+```console
+NMS1:/# snmpget -v2c -c {{ sn.community }} {{ c.ip4('CORE1', 'Loopback0') }} 1.3.6.1.2.1.1.5.0
+NMS1:/# snmpget -v2c -c {{ sn.community }} {{ c.ip4('CORE2', 'Loopback0') }} 1.3.6.1.2.1.1.5.0
+```
+
+SAMPLE (Net-SNMP client format), CORE1 and then CORE2:
+
+```text
+Timeout: No Response from {{ c.ip4('CORE1', 'Loopback0') }}.
+iso.3.6.1.2.1.1.5.0 = STRING: "CORE2.corp.example"
+```
+
+IOS reports sysName as the host name with the domain of `ip domain name`.
+
+## 2. Message format (task 2)
+
+On **SYSLOG1**:
+
+```console
+SYSLOG1:/# tail -n 3 /var/log/lab/facility-local7.log
+```
+
+SAMPLE (not captured from a device), lines of the golden CORE2:
+
+```text
+2026-12-15T10:02:11+00:00 {{ c.ip4('CORE2', 'Loopback0') }} local7.err %LINK-3-UPDOWN: Interface Ethernet1/0, changed state to down
+2026-12-15T10:02:12+00:00 {{ c.ip4('CORE2', 'Loopback0') }} local7.notice %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet1/0, changed state to down
+2026-12-15T10:05:40+00:00 {{ c.ip4('CORE2', 'Loopback0') }} local7.notice %SYS-5-CONFIG_I: Configured from console by netadmin on vty0 ({{ c.addr('ANSIBLE1') }})
+```
+
+## 3. Syslog restored (tasks 3 and 4)
+
+On **CORE1**:
+
+```console
+CORE1# send log 6 M24 info CORE1
+CORE1# send log 4 M24 warning CORE1
+CORE1# show logging
+```
+
+SAMPLE (not captured from a device), key lines of `show logging`:
+
+```text
+    Trap logging: level {{ core1.trap }}, 87 message lines logged
+        Logging to {{ core1.host }}  (udp port 514, audit disabled,
+```
+
+On **ACC1**:
+
+```console
+ACC1# send log 6 M24 info ACC1
+ACC1# send log 4 M24 warning ACC1
+ACC1# show logging | include M24
+```
+
+SAMPLE (not captured from a device), the ACC1 buffer keeps both:
+
+```text
+%SYS-6-USERLOG_INFO: Message from tty2(user id: netadmin): M24 info ACC1
+%SYS-4-USERLOG_WARNING: Message from tty2(user id: netadmin): M24 warning ACC1
+```
+
+On **SYSLOG1**:
+
+```console
+SYSLOG1:/# grep M24 /var/log/lab/all.log
+SYSLOG1:/# grep M24 /var/log/lab/warnings.log
+SYSLOG1:/# tail -n 2 /var/log/lab/host-{{ edge1.source_ip }}.log
+```
+
+SAMPLE (not captured from a device), `all.log`:
+
+```text
+2026-12-15T10:20:01+00:00 {{ core1.source_ip }} {{ core1.facility }}.info %SYS-6-USERLOG_INFO: Message from tty2(user id: netadmin): M24 info CORE1
+2026-12-15T10:20:05+00:00 {{ core1.source_ip }} {{ core1.facility }}.warning %SYS-4-USERLOG_WARNING: Message from tty2(user id: netadmin): M24 warning CORE1
+2026-12-15T10:21:13+00:00 {{ acc1.source_ip }} {{ acc1.facility }}.warning %SYS-4-USERLOG_WARNING: Message from tty2(user id: netadmin): M24 warning ACC1
+```
+
+The info message of ACC1 is missing on purpose: ACC1 sends severities 0-{{ acc1.trap_num }} ({{ acc1.trap }}), CORE1 sends
+0-{{ core1.trap_num }} ({{ core1.trap }}). `warnings.log` holds the two warning lines (filter `level(warning..emerg)`).
+EDGE1 lines carry `{{ edge1.facility }}` and land in `facility-{{ edge1.facility }}.log` and `host-{{ edge1.source_ip }}.log`.
+
+## 4. SNMP restored (tasks 5 and 6)
+
+On **CORE1**:
+
+```console
+CORE1# show snmp group
+CORE1# show snmp user
+CORE1# show snmp
+```
+
+SAMPLE (not captured from a device), key lines of `show snmp group`:
+
+```text
+groupname: {{ sn.group }}                           security model:v3 priv
+row status: active      access-list: {{ sn.acl.name }}
+```
+
+SAMPLE (not captured from a device), key lines of `show snmp`:
+
+```text
+SNMP logging: enabled
+    Logging to {{ sn.trap_host }}.162, 0/10, 2 sent, 0 dropped.
+```
+
+On **NMS1**:
+
+```console
+NMS1:/# snmpget -v2c -c {{ sn.community }} {{ c.ip4('CORE1', 'Loopback0') }} 1.3.6.1.2.1.1.5.0 1.3.6.1.2.1.1.6.0 1.3.6.1.2.1.1.4.0
+NMS1:/# snmpwalk {{ acc1.source_ip }} 1.3.6.1.2.1.1
+NMS1:/# snmpwalk {{ edge1.source_ip }} 1.3.6.1.2.1.1
+```
+
+SAMPLE (Net-SNMP client format), the first command:
+
+```text
+iso.3.6.1.2.1.1.5.0 = STRING: "CORE1.corp.example"
+iso.3.6.1.2.1.1.6.0 = STRING: "{{ sn.location }}"
+iso.3.6.1.2.1.1.4.0 = STRING: "{{ sn.contact }}"
+```
+
+The walks use SNMPv3 without any option: `snmp.conf` sets user {{ sn.user }}, authPriv, {{ sn.auth | upper }} and AES.
+They print the same group of objects (sysDescr .1.0 to sysLocation .6.0 and more), from the ACC1 and EDGE1 agents.
+
+On **ANSIBLE1**:
+
+```console
+labadmin@ANSIBLE1:~$ snmpget -v2c -c {{ sn.community }} {{ c.ip4('CORE1', 'Loopback0') }} 1.3.6.1.2.1.1.5.0
+```
+
+SAMPLE (Net-SNMP client format):
+
+```text
+Timeout: No Response from {{ c.ip4('CORE1', 'Loopback0') }}.
+```
+
+On **CORE1**:
+
+```console
+CORE1# show logging | include IPACCESSLOGS
+```
+
+SAMPLE (not captured from a device):
+
+```text
+%SEC-6-IPACCESSLOGS: list {{ sn.acl.name }} denied {{ c.addr('ANSIBLE1') }} 1 packet
+```
+
+The message has severity 6, so CORE1 ({{ core1.trap }}) also sends it to SYSLOG1; ACC1 ({{ acc1.trap }}) would keep it in
+its buffer.
+
+## 5. Trap (task 7)
+
+On **NMS1**:
+
+```console
+NMS1:/# tshark -i eth0 -f "udp port 162" -c 1 -O snmp
+```
+
+Then enter and leave configuration mode on CORE1 (`configure terminal`, `end`).
+
+SAMPLE (not captured from a device), key lines of the decoded trap:
+
+```text
+Internet Protocol Version 4, Src: {{ c.ip4('CORE1', 'Vlan99') }}, Dst: {{ sn.trap_host }}
+User Datagram Protocol, Src Port: 51522, Dst Port: 162
+Simple Network Management Protocol
+    version: v2c (1)
+    community: {{ sn.community }}
+    data: snmpV2-trap (7)
+                1.3.6.1.6.3.1.1.4.1.0: 1.3.6.1.4.1.9.9.43.2.0.1 (iso.3.6.1.4.1.9.9.43.2.0.1)
+```
+
+The trap leaves CORE1 from Vlan99, its interface toward NMS1 (no `snmp-server trap-source` in the lab). Without
+`tshark`, start a packet capture on link {{ nms_link.id }} ({{ nms_link.b }} {{ nms_link.b_if }} - NMS1) in the CML
+workbench with the filter `udp port 162`.
+
+{{ mod.automated(c) }}
+
+The comparison with the staged golden file can list lines that IOS keeps out of the running configuration: the
+SNMPv3 user and default values such as `logging trap informational`. That comparison is WARN only.

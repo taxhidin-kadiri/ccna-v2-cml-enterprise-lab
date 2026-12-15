@@ -2315,8 +2315,9 @@ ADHOC_MODULES = {
                              "diff_ignore_lines", "intended_config", "content"},
     "cisco.ios.ios_facts": {"gather_subset", "gather_network_resources", "available_network_resources"},
 }
-ADHOC_FLAGS = {"--check", "-C", "-o", "--one-line", "--list-hosts", "--graph", "--list"}
-ADHOC_VALUE_OPTS = {"-m", "-a", "-t", "--tree", "-l", "--limit", "-f", "-e"}
+# -o/--one-line and -t/--tree are left out on purpose: deprecated in ansible-core 2.22, removed in 2.23 (D-206).
+ADHOC_FLAGS = {"--check", "-C", "--list-hosts", "--graph", "--list"}
+ADHOC_VALUE_OPTS = {"-m", "-a", "-l", "--limit", "-f", "-e"}
 FENCES = {"text", "console", "ios"}
 README_SECTIONS = ("## Blueprint", "## Devices", "## Topology excerpt", "## Start state", "## Tasks", "## Success criteria")
 IOS_FRAME = {"configure terminal", "end"}

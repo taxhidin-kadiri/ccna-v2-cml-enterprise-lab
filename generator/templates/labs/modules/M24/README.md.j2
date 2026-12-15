@@ -1,0 +1,78 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set devs = ['CORE1', 'ACC1', 'EDGE1'] %}
+{% set sn = c.snmp('CORE1') %}
+{{ mod.header(c, '') }}
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+{{ mod.devices_table(c) }}
+
+| Host | Role in this module | Address | Tools |
+| --- | --- | --- | --- |
+| NMS1 | SNMP manager (Net-Tools container) | {{ c.addr('NMS1') }} | `snmpget`, `snmpwalk` (defaults in `/root/.snmp/snmp.conf`: SNMPv3 user {{ sn.user }}, authPriv), `tshark` |
+| SYSLOG1 | syslog server (Syslog NG container) | {{ c.addr('SYSLOG1') }} | files under `/var/log/lab/`, `tail`, `grep` |
+| ANSIBLE1 | a host that is not an SNMP manager | {{ c.addr('ANSIBLE1') }} | `snmpget` |
+| CORE2 | golden HQ core, the reference: it still polls and logs | {{ c.ip4('CORE2', 'Loopback0') }} (Loopback0) | - |
+
+## Topology excerpt
+
+{{ mod.topology(c, ['NMS1', 'SYSLOG1']) }}
+
+Syslog profiles of the module devices (golden), and where SYSLOG1 files their messages:
+
+| Device | Facility (code) | Trap level (severities sent) | Source interface (address) | Files on SYSLOG1 |
+| --- | --- | --- | --- | --- |
+{% for d in devs %}
+{% set s = c.syslog(d) %}
+| {{ d }} | {{ s.facility }} ({{ s.facility_code }}) | {{ s.trap }} (0-{{ s.trap_num }}) | {{ s.source }} ({{ s.source_ip }}) | `facility-{{ s.facility }}.log`, `host-{{ s.source_ip }}.log` |
+{% endfor %}
+
+SNMP of every managed device (golden): read-only community and SNMPv3 group {{ sn.group }} (security level
+{{ sn.level }}) both limited by standard ACL {{ sn.acl.name }} to NMS1 ({{ sn.trap_host }}); user {{ sn.user }} with
+{{ sn.auth | upper }} authentication and {{ sn.priv | upper }} privacy; traps `{{ sn.traps | join('` and `') }}` sent to
+NMS1 as SNMPv2c. The manager polls the agent on UDP 161; the agent sends traps to UDP 162.
+
+## Start state
+
+- CORE1, ACC1 and EDGE1 have no SNMP configuration (feature `snmp`: community, group, location, contact, traps and trap
+  receiver; ACL {{ sn.acl.name }} goes with them) and send nothing to SYSLOG1 (feature `syslog`: `logging facility`,
+  `logging trap`, `logging source-interface` and `logging host` are removed). The local buffer
+  (`logging buffered 64000 informational`) and the console level stay.
+- IOS keeps SNMPv3 users out of the running configuration, so `configure replace` cannot see user {{ sn.user }}:
+  `show snmp user` may still list it. Without group {{ sn.group }} it is of no use; task 5 configures it again anyway.
+- CORE2 and the other devices stay golden: compare with them at any time.
+
+{{ mod.run_start(c) }}
+
+## Tasks
+
+1. **Observe the gap.** On SYSLOG1 look for new messages from CORE1, ACC1 and EDGE1; on CORE1 send a test message and
+   find it in the local buffer only. From NMS1 read the sysName of CORE1 and of CORE2; on CORE1 read `show snmp` and
+   `show snmp user`.
+2. **Decode the messages.** Take three lines of SYSLOG1 (`all.log`) and name each part: time stamp, sender address,
+   syslog facility and severity, the IOS facility, severity and mnemonic, and the text. Fill the severity table 0-7 and
+   compute the priority value (PRI) the devices send for CORE1, ACC1 and EDGE1.
+3. **Restore syslog.** On CORE1, ACC1 and EDGE1 configure facility, trap level and source interface first, then the
+   server, with the values of the profile table.
+4. **Prove the trap level.** Send a severity-6 and a severity-4 test message from CORE1 and from ACC1, find out which
+   ones reach SYSLOG1 and in which files, and explain the difference.
+5. **Restore SNMP.** On the three devices configure ACL {{ sn.acl.name }}, the read-only community, group
+   {{ sn.group }}, user {{ sn.user }}, location, contact, the traps and the trap receiver.
+6. **Poll with SNMPv2c and SNMPv3.** From NMS1 read sysName, sysLocation and sysContact of the three devices with
+   SNMPv2c (community) and with SNMPv3 (the defaults of `snmp.conf`); poll CORE1 from ANSIBLE1 and explain the timeout
+   and the message SYSLOG1 receives.
+7. **Catch a trap.** Capture UDP 162 on NMS1 with `tshark`, enter and leave configuration mode on CORE1, and read the
+   trap: version, community, trap OID. Explain the difference between a poll, a trap and an inform.
+
+## Success criteria
+
+- SYSLOG1 has new lines from {% for d in devs %}{% set s = c.syslog(d) %}{{ d }} ({{ s.source_ip }}, {{ s.facility }}){{ ', ' if not loop.last else '' }}{% endfor %};
+  the severity-6 test of ACC1 is in its buffer but not on SYSLOG1; both severity-4 tests are also in `warnings.log`.
+- NMS1 reads the three sysName values with SNMPv2c and SNMPv3; ANSIBLE1 gets `Timeout: No Response`, and CORE1 logs
+  the denied poll (`%SEC-6-IPACCESSLOGS`), which SYSLOG1 receives.
+- The capture shows an SNMPv2c trap from CORE1 to NMS1 on UDP 162.
+- `module_verify.yml -e module={{ c.m.id }}` reports `MODULE-VERIFY {{ c.m.id }} PASS`.
