@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 3, S3-4)
+- Practice modules M17-M22 (Domain 4) under `labs/`: device access with local users, TACACS+/RADIUS AAA and SCP/SFTP; NAT and PAT (four addresses, static NAT of WEB-DMZ); DNS records (every record type, NXDOMAIN against NODATA, split DNS, zone transfer); IPsec VPN concepts with the SOHO1-EDGE2 static VTI; IPv4 ACLs (standard/extended, numbered/named, VTY, guest, edge); Layer 2 security (DHCP snooping, DAI, storm control, RA guard, port security and err-disable recovery) (D-198 … D-202).
+- 77 reasons and 18 module commands for Domain 4, host commands for SCP/SFTP, DNS and ARP tests, `ModuleContext.dns()` and `ifs_with()` (D-200); replay side effect of `aaa new-model` (D-199); 22 module checks; four self-test faults (61 cases).
+
+### Changed (Stage 3, S3-4)
+- Start-state feature `ipsec` also removes the static routes out of the tunnel (D-198); inventory 0.10.0 (M17-M22 `ready`); modules.csv notes (M19 starts from golden, D-202); feature support F124-F128, source S-AAALOCAL; risk R31 (D-203).
+
 ### Added (Stage 3, S3-3)
 - Practice modules M14-M16 (Domain 3) under `labs/`: routing table and static routing (default, network, host, floating; forwarding-decision table; failover test), single-area OSPFv2 and OSPFv3 (router IDs, point-to-point, DR/BDR on VLAN 900), HSRP and VRRP status (states, virtual MACs, preemption, failover) (D-194 … D-196).
 - Route reasons from the inventory and OSPF/FHRP helpers in `ModuleContext` (D-192); Domain 3 module command list (D-193); 15 module checks; three self-test faults (57 cases).
