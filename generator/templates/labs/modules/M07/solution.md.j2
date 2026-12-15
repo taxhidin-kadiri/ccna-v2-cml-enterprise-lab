@@ -1,0 +1,91 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set isp = c.label('BR2-R1', 1) %}
+{% macro server(dev) %}
+On **{{ dev }}**, configuration:
+
+```ios
+configure terminal
+{{ mod.explained(c, c.lines(dev, '^ip dhcp excluded-address ')) }}
+{% for p in c.pools(dev) %}
+{{ mod.explained(c, c.block(dev, 'ip dhcp pool ' ~ p.name)) }}
+{% endfor %}
+end
+```
+{% endmacro %}
+{% macro relay(dev) %}
+On **{{ dev }}**, configuration:
+
+```ios
+configure terminal
+{% for ln in c.lines(dev, '^interface Vlan') %}
+{% set rl = c.grep(c.block(dev, ln), '^ ip (helper-address|dhcp relay information trusted)') %}
+{% if rl %}
+! Enter the gateway of {{ ln.split(' ')[1] }}
+{{ ln }}
+{{ mod.explained(c, rl) }}
+{% endif %}
+{% endfor %}
+end
+```
+{% endmacro %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: symptom
+
+Clients in every site broadcast DHCPDISCOVER and get no offer (`udhcpc: no lease`); Linux clients keep no address (no
+APIPA by default; Windows would self-assign 169.254.x.x). BR2-R1 {{ isp }} is unassigned, so the static default via
+192.0.2.9 has no usable next hop and the floating default (AD 200) through EDGE2 is installed: Branch-2 users reach the
+Internet through HQ and EDGE2's PAT.
+
+## Task 2: the exchange
+
+1. DISCOVER: client 0.0.0.0:68 to 255.255.255.255:67 (broadcast).
+2. OFFER: server to client (the address offered, mask, gateway, DNS, lease).
+3. REQUEST: client broadcast again, naming the server whose offer it takes.
+4. ACK: server confirms; the client checks the address (ARP) and uses it.
+
+Routers do not forward broadcasts. The relay on the client's gateway (CORE1/CORE2 VLAN interface) receives the
+broadcast, writes its own interface address into giaddr (for VLAN 10: 10.10.10.2 or 10.10.10.3) and unicasts the
+request to the server; the server picks the pool whose network contains giaddr and answers the relay. Both cores relay,
+so EDGE1 receives each request twice and answers both: the client takes the first offer.
+
+## Task 3: EDGE1
+
+{{ server('EDGE1') }}
+
+## Task 4: relays
+
+{{ relay('CORE1') }}
+
+{{ relay('CORE2') }}
+
+## Task 5: branches
+
+Split scope: BR1-R1 excludes everything outside .100 to .199 and BR1-R2 everything below .200, so the two servers can
+never offer the same address and either one alone keeps the subnet working.
+
+{{ server('BR1-R1') }}
+
+{{ server('BR1-R2') }}
+
+{{ server('BR2-R1') }}
+
+On **BR2-R1**, configuration (Internet link):
+
+```ios
+configure terminal
+! Enter the link to ISP2
+interface {{ isp }}
+{{ mod.explained(c, c.grep(c.block('BR2-R1', 'interface ' ~ isp), '^ ip address dhcp')) }}
+end
+```
+
+When the lease arrives (`%DHCP-6-ADDRESS_ASSIGN`), {{ isp }} gets an address of 192.0.2.8/29, the static default via
+192.0.2.9 (AD 1) becomes usable again and replaces the floating default (AD 200); the default the DHCP lease installs
+(AD 254) stays in reserve.
+
+## Task 6: end to end
+
+`show ip dhcp binding` lists each client once, on the server that answered first (EDGE1 for HQ VLANs 10, 20, 30, 60, 99;
+BR1-R1 or BR1-R2 for Branch-1; BR2-R1 for Branch-2). GUEST1's lease comes from DHCP-EXT1 (dnsmasq log on the container,
+not an IOS binding). A renewed client shows the gateway and DNS servers of its pool (`ip route`, `/etc/resolv.conf`).

@@ -26,6 +26,33 @@ DOCS = ("README.md", "verify.md", "solution.md")
 TEMPLATE_DIR = "labs/modules"
 
 
+# One-line reasons for configuration lines the solutions take from the golden configs (first match wins).
+# {0}, {1}, ... are the regex groups. Modules add rules here instead of hand-writing the same reason twice.
+WHY = [
+    (r"^ip dhcp excluded-address (\S+) (\S+)$", "Never lease {0} to {1} (reserved for static addresses or for the other server's scope)"),
+    (r"^ip dhcp pool (\S+)$", "Create the pool {0}"),
+    (r"^network (\S+) (\S+)$", "Lease addresses of {0} mask {1}; the relay's giaddr (or the receiving interface) selects this pool"),
+    (r"^default-router (\S+)$", "Default gateway option: the FHRP virtual address {0}"),
+    (r"^dns-server (.+)$", "DNS servers option: {0}"),
+    (r"^domain-name (\S+)$", "DNS suffix option {0}"),
+    (r"^option 43 hex (\S+)$", "Option 43 (type f1, length 04, then WLC1's address in hex): AP discovery of the controller"),
+    (r"^lease (\d+)$", "Lease time {0} day(s)"),
+    (r"^ip helper-address (10\.0\.0\.\d+)$", "Relay DHCP broadcasts as unicast to the IOS DHCP server on EDGE1 ({0}, Loopback0)"),
+    (r"^ip helper-address (\S+)$", "Relay DHCP broadcasts as unicast to the external server DHCP-EXT1 ({0})"),
+    (r"^ip dhcp relay information trusted$", "Accept requests that carry the option 82 the access switches insert (DHCP snooping) instead of dropping them"),
+    (r"^ip address dhcp$", "Lease the provider address from ISP2 (DHCP client); the lease also installs a default route with AD 254"),
+]
+
+
+def why(line):
+    text = line.strip()
+    for rx, reason in WHY:
+        m = re.match(rx, text)
+        if m:
+            return reason.format(*m.groups())
+    raise KeyError(f"no reason rule for {text!r} (generator/modules.py WHY)")
+
+
 class ModuleContext:
     """Facts for one module's templates (read-only)."""
 
@@ -73,6 +100,22 @@ class ModuleContext:
         if not out:
             raise KeyError(f"{name}: no block {header!r} in the {state} configuration")
         return out
+
+    def sub(self, name, header, pattern, state="golden"):
+        """The first child line (stripped) of a block that matches pattern (anchored, without the indent)."""
+        rx = re.compile(pattern)
+        for ln in self.block(name, header, state)[1:]:
+            if rx.match(ln.strip()):
+                return ln.strip()
+        raise KeyError(f"{name}: no line {pattern!r} under {header!r}")
+
+    @staticmethod
+    def grep(lines, pattern):
+        rx = re.compile(pattern)
+        return [ln for ln in lines if rx.match(ln)]
+
+    def why(self, line):
+        return why(line)
 
     def lines(self, name, pattern, state="golden"):
         """Configuration lines of a device that match a regular expression (anchored at the line start)."""
@@ -208,11 +251,13 @@ class ModuleContext:
 
 
 def tidy_md(text):
-    """Strip line ends and collapse runs of blank lines left by template blocks."""
-    out = []
+    """Strip line ends, collapse runs of blank lines and drop blank lines inside code fences."""
+    out, fence = [], False
     for line in text.strip("\n").splitlines():
         line = line.rstrip()
-        if not line and out and not out[-1]:
+        if line.startswith("```"):
+            fence = not fence
+        if not line and ((out and not out[-1]) or fence):
             continue
         out.append(line)
     return "\n".join(out) + "\n"

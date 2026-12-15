@@ -95,3 +95,12 @@ SAMPLE (not captured from a device), the lines the check reads:
 {% endfor %}
 {% endfor %}
 {% endmacro %}
+
+{# Configuration lines from a golden block, each preceded by its reason (generator/modules.py WHY). #}
+{% macro explained(c, lines) %}
+{% for ln in lines %}
+{% set pad = ln[:(ln | length) - (ln | trim | length)] %}
+{{ pad }}! {{ c.why(ln) }}
+{{ ln }}
+{% endfor %}
+{% endmacro %}

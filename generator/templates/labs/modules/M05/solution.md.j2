@@ -1,0 +1,100 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set corp = c.block('WLC1', 'wlan CORP-WIFI 1 CORP-WIFI') %}
+{% set guest = c.block('WLC1', 'wlan GUEST-WIFI 2 GUEST-WIFI') %}
+{% set ppc = c.block('WLC1', 'wireless profile policy PP-CORP') %}
+{% set ppg = c.block('WLC1', 'wireless profile policy PP-GUEST') %}
+{{ mod.header(c, 'solution') }}
+
+## Task 1: WLANs, policy profiles and the policy tag
+
+On **WLC1**, configuration:
+
+```ios
+configure terminal
+! WLAN ID 1, profile and SSID CORP-WIFI (WLAN IDs 1-16 are also advertised by the default policy tag)
+{{ corp[0] }}
+ ! WPA2 with 802.1X key management (the default AKM of a new WLAN); EAP goes to the RADIUS1 list
+ {{ c.sub('WLC1', corp[0], 'security dot1x authentication-list ') }}
+ ! Enable the WLAN (a new WLAN is shut down)
+ no shutdown
+! WLAN ID 2 for guests
+{{ guest[0] }}
+ ! Pre-shared key (lab-only value from inventory/lab.yml credentials)
+ {{ c.sub('WLC1', guest[0], 'security wpa psk set-key ') }}
+ ! Remove the default 802.1X key management
+ no security wpa akm dot1x
+ ! Use PSK key management instead
+ security wpa akm psk
+ ! Enable the WLAN
+ no shutdown
+! Policy profile of the corporate WLAN: where its clients go
+{{ ppc[0] }}
+ ! Document the purpose
+ {{ c.sub('WLC1', ppc[0], 'description ') }}
+ ! Corporate wireless clients land in VLAN 60 (WLAN-CORP, gateway on CORE1/CORE2)
+ {{ c.sub('WLC1', ppc[0], 'vlan ') }}
+ ! Enable the policy profile
+ no shutdown
+! Policy profile of the guest WLAN
+{{ ppg[0] }}
+ ! Document the purpose
+ {{ c.sub('WLC1', ppg[0], 'description ') }}
+ ! Guests land in VLAN 70 (WLAN-GUEST, external DHCP, Internet only)
+ {{ c.sub('WLC1', ppg[0], 'vlan ') }}
+ ! Enable the policy profile
+ no shutdown
+! The policy tag AP1 carries (bound to its MAC, F93)
+wireless tag policy PT-HQ
+ ! Broadcast CORP-WIFI with the corporate policy
+ wlan CORP-WIFI policy PP-CORP
+ ! Broadcast GUEST-WIFI with the guest policy
+ wlan GUEST-WIFI policy PP-GUEST
+end
+```
+
+The 9800 changes the security of a WLAN only while it is shut down; the order above (security first, `no shutdown`
+last) avoids that error. If AP1 is not bound to PT-HQ (F93), it uses the default policy tag and broadcasts no
+WLAN with a policy: bind it as in `docs/IMPORT-AND-BOOT.md` section 5.3.
+
+## Task 2
+
+`show wlan summary` lists both WLANs as UP; `show ap summary` lists AP1 in Local mode with an address from EDGE1's
+pool HQ-AP-MGMT (10.10.99.200 upward). WCL1 on CORP-WIFI gets a VLAN 60 address from EDGE1 pool HQ-WLAN-CORP through
+the core relay. When the wireless client node does not associate (F66 Expected), record it: the WLAN part is then a
+SAMPLE exercise.
+
+## Task 3: bands and channels
+
+- 2.4 GHz has only three non-overlapping 20 MHz channels: 1, 6 and 11. Row 1: 1, 6, 11; row 2: 11, 1, 6 (no AP shares a
+  channel with a direct neighbour). Lower the transmit power rather than adding channels.
+- 5 GHz: 20 or 40 MHz in a dense office (more independent channels, less co-channel contention); 80 MHz only where
+  few APs are near each other. DFS channels (52-144 in most regulatory domains) must be left when radar is
+  detected, so the AP changes channel and clients reconnect.
+
+## Task 4: RF numbers
+
+- 20 dBm = 100 mW, 17 dBm = 50 mW (3 dB halves), 10 dBm = 10 mW (10 dB is a factor of ten).
+- EIRP = 17 dBm + 4 dBi - 1 dB = 20 dBm (100 mW).
+- SNR = -67 - (-92) = 25 dB; -67 dBm with 25 dB SNR is the usual design target for voice, so it is comfortable.
+- Absorption (walls, water, people) weakens the signal; reflection (metal, glass) bounces it; multipath is the
+  same signal arriving over several paths at different times, which can cancel or distort it.
+
+## Task 5: security
+
+| SSID | Key management | Encryption | Weakness / note |
+| --- | --- | --- | --- |
+| CORP-WIFI | 802.1X/EAP to RADIUS1 (WPA2/WPA3-Enterprise) | AES-CCMP | needs a RADIUS server and client certificates or credentials; strongest of the four |
+| GUEST-WIFI | PSK (WPA2-Personal) | AES-CCMP | one shared key: anyone who knows it can capture a handshake and try offline dictionary attacks |
+| GUEST-AP2 | PSK (WPA2-Personal) | AES-CCMP | same as GUEST-WIFI |
+| CORP-AP2 | SAE (WPA3-Personal) | AES-CCMP (GCMP in 192-bit mode) | SAE resists offline dictionary attacks and gives forward secrecy; protected management frames are mandatory |
+
+WEP (RC4, static keys) is broken within minutes and TKIP is deprecated: neither may be used.
+
+## Task 6: interference
+
+| AP | Diagnosis | Fix |
+| --- | --- | --- |
+| AP-A | co-channel interference: three other APs on channel 6 share the airtime | re-plan channels, reduce power, move clients to 5 GHz |
+| AP-B | adjacent-channel interference: channel 3 overlaps 1 and 6 | use only 1, 6 or 11 |
+| AP-C | non-Wi-Fi interference: high noise (-71 dBm) without Wi-Fi neighbours, worst at lunch (a microwave oven at 2.4 GHz) | move to 5 GHz or another channel; remove the source |
+| AP-D | DFS events: radar forces channel changes | use non-DFS channels (36-48, 149-165 where allowed) for this AP |

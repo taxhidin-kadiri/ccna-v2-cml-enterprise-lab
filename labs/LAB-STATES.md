@@ -69,7 +69,7 @@ equivalent solution can differ line by line). PASS/FAIL/WARN per check; the play
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | M01 | Interfaces and cables | 1.1 | golden | EDGE2, ACC1, BR1-R2 | Interfaces | Reachability | draft |
 | M02 | Hypervisors, VMs and containers | 1.2 | golden | DCSW1 | 4 Port-channels, Interfaces | Services | draft |
-| M03 | IPv4 addressing and subnetting | 1.3 | golden | BR1-R1, BR2-R1 | Interfaces, 6 DHCP through relay | Reachability | draft |
+| M03 | IPv4 addressing and subnetting | 1.3 | strip | BR1-R1, BR2-R1 | Interfaces | Reachability | draft |
 | M04 | IPv6 addressing, SLAAC and EUI-64 | 1.4 | strip | CORE1, CORE2, BR2-R1 | Interfaces | Reachability | draft |
 | M05 | Wireless principles | 1.5.a 1.5.b 1.5.c 1.5.d | strip | WLC1 | Wireless (beta) | - | draft |
 | M06 | Client connectivity | 1.6 | golden | - | - | Reachability, 7 DNS | draft |
@@ -101,6 +101,8 @@ work package (S3-1, S3-2, S3-3, S3-4, S3-5, S3-6) has not delivered its README.m
 
 | Module | Device | Features removed | Login after | SSH path | Paste lines |
 | --- | --- | --- | --- | --- | --- |
+| M03 | BR1-R1 | ipv4_addresses | inventory (AAA) | kept | 3 |
+| M03 | BR2-R1 | ipv4_addresses | inventory (AAA) | kept | 6 |
 | M04 | CORE1 | ipv6 (interfaces Vlan10) | inventory (AAA) | kept | 8 |
 | M04 | CORE2 | ipv6 (interfaces Vlan10) | inventory (AAA) | kept | 8 |
 | M04 | BR2-R1 | ipv6 (interfaces Ethernet0/2.10) | inventory (AAA) | kept | 3 |

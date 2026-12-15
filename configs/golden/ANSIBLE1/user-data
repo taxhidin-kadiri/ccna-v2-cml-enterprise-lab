@@ -4673,29 +4673,30 @@ write_files:
           dir: M03-ipv4-addressing
           leaf_ids:
           - '1.3'
-          start: golden
+          start: strip
           status: draft
           devices:
             BR1-R1:
-              path: golden/BR1-R1.cfg
-              bytes: 4933
-              features: []
+              path: M03/BR1-R1.cfg
+              bytes: 4932
+              features:
+              - ipv4_addresses
               login: aaa
               risk: false
               best_effort: false
             BR2-R1:
-              path: golden/BR2-R1.cfg
-              bytes: 4373
-              features: []
+              path: M03/BR2-R1.cfg
+              bytes: 4376
+              features:
+              - ipv4_addresses
               login: aaa
               risk: false
               best_effort: false
           areas:
           - Interfaces
-          - 6 DHCP through relay
           probe_areas:
           - Reachability
-          config_diff: false
+          config_diff: true
           checks: {}
         M04:
           title: IPv6 addressing, SLAAC and EUI-64
