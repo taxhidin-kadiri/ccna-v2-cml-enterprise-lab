@@ -1,0 +1,116 @@
+---
+# module_verify.yml - check one practice module on the running lab (S3-0).
+# Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/module_verify.yml -e module=M15
+# Checks: the golden device checks of the module's areas on the module's devices (vars/golden_expected.yml),
+# the module's own checks (vars/lab_states.yml, added by each module), the ANSIBLE1 probes of the module's
+# probe areas and, for modules that start from a stripped state, a best-effort comparison of the running
+# configuration with the golden file module_start staged on the device. PASS/FAIL/WARN per check; the
+# report is printed and kept in ~/lab/reports/module_verify-<module>-<run>.txt. The play fails on any FAIL.
+# Options: -e lab_fail_on_error=false (report only). The whole golden lab: verify_golden.yml.
+
+- name: Module verify 1/3 - probes from ANSIBLE1
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/golden_expected.yml
+    - vars/lab_states.yml
+  tasks:
+    - name: Check the module name
+      ansible.builtin.assert:
+        that:
+          - module is defined
+          - module in lab_modules
+        fail_msg: "Use -e module=<id>: one of {{ lab_modules | list | join(', ') }} (the golden lab: verify_golden.yml)"
+        quiet: true
+
+    - name: Set the run marker and the module
+      ansible.builtin.set_fact:
+        lab_v_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+        lab_mod: "{{ lab_modules[module] }}"
+        lab_v_probes: "{{ golden_probes | selectattr('area', 'in', lab_modules[module].probe_areas) | list }}"
+
+    - name: Run the probes of the module
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop: "{{ lab_v_probes }}"
+      loop_control:
+        label: "{{ item.id }}"
+      register: lab_v_probe_out
+      changed_when: false
+      failed_when: false
+
+    - name: Evaluate the probes
+      ansible.builtin.set_fact:
+        lab_v_probe_results: "{{ lab_v_probes | golden_eval(lab_v_probe_out | golden_outputs, lab_v_run, 'ANSIBLE1') }}"
+
+    - name: Add the module devices to the play group
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: lab_verify
+      loop: "{{ lab_mod.devices | list }}"
+      changed_when: false
+
+- name: Module verify 2/3 - device checks
+  hosts: lab_verify
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/golden_expected.yml
+    - vars/lab_states.yml
+  vars:
+    lab_v_run: "{{ hostvars['localhost']['lab_v_run'] }}"
+    lab_mod: "{{ hostvars['localhost']['lab_mod'] }}"
+  tasks:
+    - name: Run the checks of this device
+      ansible.builtin.import_tasks: tasks/lab_module_checks.yml
+
+- name: Module verify 3/3 - report
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    lab_report_dir: "{{ playbook_dir }}/../reports"
+    lab_fail_on_error: true
+  tasks:
+    - name: Collect every result
+      ansible.builtin.set_fact:
+        lab_v_all: "{{ lab_v_probe_results + (lab_v_devices | map('extract', hostvars) | map(attribute='lab_v_results', default=[lab_v_none]) | flatten) }}"
+      vars:
+        lab_v_devices: "{{ lab_mod.devices | list }}"
+        lab_v_none:
+          host: ANSIBLE1
+          id: device-no-result
+          area: Reachability
+          text: A module device returned no result (play stopped)
+          result: FAIL
+          detail: ""
+
+    - name: Build the report
+      ansible.builtin.set_fact:
+        lab_v_lines: "{{ lab_v_all | golden_report('MODULE-VERIFY ' ~ module) }}"
+
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ lab_report_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write the report file
+      ansible.builtin.copy:
+        content: "{{ (['module_verify ' ~ module ~ ' run ' ~ lab_v_run] + lab_v_lines) | join('\n') }}\n"
+        dest: "{{ lab_report_dir }}/module_verify-{{ module }}-{{ lab_v_run }}.txt"
+        mode: "0644"
+
+    - name: Print the report (one line per check)
+      ansible.builtin.debug:
+        msg: "{{ lab_v_lines }}"
+
+    - name: Verdict
+      ansible.builtin.assert:
+        that: lab_v_lines[-1] is search('MODULE-VERIFY \S+ PASS')
+        success_msg: "{{ lab_v_lines[-1] }}"
+        fail_msg: "{{ lab_v_lines[-1] }} - see the FAIL lines above and the module's verify.md"
+      when: lab_fail_on_error | bool

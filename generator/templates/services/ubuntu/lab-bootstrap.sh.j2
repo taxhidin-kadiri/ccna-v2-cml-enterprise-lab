@@ -105,6 +105,16 @@ sftp_dirs() {
     true
 }
 check "sftp: directories under {{ c.sftp.root }}" sftp_dirs
+{% if c.states %}
+sftp_states() {  # module start states and replace-safe golden configs (S3-0); devices copy them with SCP
+    install -d -m 0755 -o "$LABUSER" -g "$LABUSER" {{ c.sftp.root }}/{{ c.states.scp_dir }} &&
+    tar -xJf {{ c.sftp.root }}/{{ c.states.bundle }} -C {{ c.sftp.root }}/{{ c.states.scp_dir }} --no-same-owner &&
+    chown -R "$LABUSER:$LABUSER" {{ c.sftp.root }}/{{ c.states.scp_dir }} &&
+    ln -sfn {{ c.sftp.root }}/{{ c.states.scp_dir }} /{{ c.states.scp_dir }} &&
+    ls {{ c.sftp.root }}/{{ c.states.scp_dir }}/golden/*.cfg >/dev/null
+}
+check "sftp: start-state files unpacked into {{ c.sftp.root }}/{{ c.states.scp_dir }}" sftp_states
+{% endif %}
 check "sftp: sshd -t" sshd -t
 check "sftp: ssh reloaded" systemctl reload ssh
 {% endif %}
@@ -115,6 +125,8 @@ chown -R "$LABUSER:$LABUSER" "$LABHOME/{{ c.ansible.workdir }}" "$LABHOME/.ssh"
 check "ansible: inventory parses" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-inventory --list >/dev/null"
 check "ansible: cisco.ios collection present" su - "$LABUSER" -c "{{ c.ansible.venv }}/bin/ansible-doc -t module cisco.ios.ios_command >/dev/null"
 check "ansible: verify_golden.yml syntax-check" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-playbook --syntax-check playbooks/verify_golden.yml >/dev/null"
+check "ansible: module_start.yml syntax-check" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-playbook --syntax-check playbooks/module_start.yml >/dev/null"
+check "ansible: module_verify.yml syntax-check" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-playbook --syntax-check playbooks/module_verify.yml >/dev/null"
 {% endif %}
 {% if 'hypervisor' in c.services %}
 

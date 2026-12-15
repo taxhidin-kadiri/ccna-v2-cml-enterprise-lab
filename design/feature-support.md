@@ -34,7 +34,7 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F20 | Syslog to a remote host with facility, severity and source interface | 5.6 | Expected | S-SYSLOG | - |
 | F21 | NTP master and client, beyond v2.0 plumbing | - | Expected | IOS XE basic system management | local clocks; timestamps compared relative |
 | F22 | LLDP | 2.3 | Expected | IOS XE LLDP guide | CDP (Verified) |
-| F23 | Configure replace from a file staged by SCP/SFTP | lab states | Expected | S-CFGREPLACE | copy the file to startup-config and reload, or console paste (spec §7) |
+| F23 | Configure replace from a file staged by SCP/SFTP | lab states | Expected | S-CFGREPLACE; S-CLABIOL (community use of `configure replace unix:<file> force` on IOL); S3-0: `module_start.yml` runs `configure replace <fs>lab-start.cfg force` with files generated from the golden templates, the key-generating lines left out (D-169) | console fallback (D-174): `reload` without saving returns to golden; paste `labs/<module>/start-state/<NODE>.paste.txt` (G44-checked) |
 | F24 | Interface counters for CRC, collisions, duplex and speed faults | 1.1 | Unsupported | cml-iol (no physical layer; L1 signalling disabled) | SAMPLE output exercises (T02, M01) |
 | F25 | Link loss when a CML link is set OFF | 3.2.d, 3.4 | Unsupported | cml-iol: "no link loss", interface stays UP | failover tests use `shutdown` on the interface |
 | F26 | EEM applets | - | Unsupported | cml-iol | not used on IOL |
@@ -146,6 +146,19 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F102 | `send log 5 <text>` produces `%SYS-5-USERLOG_NOTICE` sent to the logging host | 5.6 | Expected | S-SENDLOG (D-162) | WARN only; any other event (`login on-success log` after an SSH login) proves arrival in `facility-local7.log` on SYSLOG1 |
 | F103 | syslog-ng network() UDP relay from SYSLOG1 to ANSIBLE1:5514 | 5.6 | Expected | syslog-ng 4.3 (G41 syntax check) (D-160) | Read `/var/log/lab/host-<ip>.log` on the SYSLOG1 console |
 | F104 | 9800 `show ap summary`, `show ap tag summary`, `show wlan summary` on CML 9800-CL | 1.5, 2.2.b | Expected | S-9800 | best effort: WARN only (wireless beta, R01) |
+
+## Lab states (module_start.yml and module_verify.yml, S3-0)
+
+| ID | Feature | Leaf IDs | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F105 | IOL/IOL-L2 `unix:` file system for staged files: `show file systems`, `delete /force unix:<f>`, `dir unix:<f>`, `configure replace unix:<f> force` | lab states, 4.2 | Expected | S-CLABIOL (IOL has no flash; `unix:` is the working directory) | the playbook takes the first of bootflash:, flash:, unix: that `show file systems` lists (`inventory lab_states.fs_preference`); fix loop adds the real name |
+| F106 | IOS XE `copy scp://user:pass@10.10.50.22/start-states/...` client to OpenSSH 9.6 on SFTP1 (legacy SCP protocol on the server side; prompts answered by the playbook) | 4.2 | Expected | S-SCP; S-SCPOPENSSH; SFTP1 appends `diffie-hellman-group14-sha1` and `ssh-rsa` (D-175, `sshd -t` in G41) | `copy sftp://...` with the same path; or the console paste file |
+| F107 | `show archive config differences <file> system:running-config` (Contextual Configuration Diff) after the replace and in module_verify | lab states | Expected | S-CLABIOL | containerlab community pull request "Bind a persistent flash folder into the Cisco IOL nodes" (IOL file system `unix:`, `configure replace unix:/flash/<name>.cfg force`), https://github.com/devogs-org/containerlab/pull/4 (retrieved 2026-12-15; community, not Cisco) |
+| S-SCPOPENSSH | Cisco TAC document 220371, SCP from clients on OpenSSH 9.0 to IOS XE, https://www.cisco.com/c/en/us/support/docs/troubleshooting/220371-scp-from-clients-on-openssh9-0-to-ios-xe.html |
+| S-CFGREPLACE | informational only: WARN in module_verify, note in module_start |
+| F108 | Catalyst 9800-CL configure replace from bootflash: (M05 removes the WLANs) | 1.5, lab states | Expected | S-CFGREPLACE, S-9800 | best effort (wireless beta): M05 falls back to golden + concept/SAMPLE (spec §5) |
+| F109 | Console paste files: negated lines (`no ...`) and value-less forms (`no switchport trunk allowed vlan`, `no channel-group`, `no snmp-server user U G v3`, `no access-list N`) accepted by IOL/IOL-L2 | lab states | Expected | generator/startstates.py NEG table; G44 replays every paste file on the golden text | configure replace from the device copy (`copy scp:`), or `reload` without saving |
+| F110 | network_cli login switch inside one play (set_fact `ansible_user`/`ansible_password` + `meta: reset_connection`) between the AAA account and the local admin | 4.1, 5.5 | Expected | ansible-core 2.22 connection variables | `-e ansible_user=labadmin -e ansible_password=...` on the command line for the module's devices |
 
 ## Sources
 

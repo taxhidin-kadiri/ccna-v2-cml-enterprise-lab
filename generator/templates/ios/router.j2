@@ -11,7 +11,7 @@ fhrp version vrrp v3
 !
 {% endif %}
 {{ m.aaa(c) }}
-{{ m.ssh(c, scp=(c.mgmt_profile == 'company')) }}
+{{ m.ssh(c, scp=c.scp_server) }}
 {{ m.dhcp(c) }}
 {{ m.ipsec(c) }}
 {% for i in c.interfaces %}

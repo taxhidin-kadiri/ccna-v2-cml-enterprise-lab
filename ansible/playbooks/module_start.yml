@@ -1,0 +1,169 @@
+---
+# module_start.yml - put the running golden lab into the start state of one practice module (S3-0, spec §7).
+# Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M15
+# Back to golden:   ansible-playbook playbooks/module_start.yml -e module=golden   (-e lab_all=true: every device)
+# How: each target device copies two files from SFTP1 with SCP, its replace-safe golden configuration and
+# the target state, onto its own file system (bootflash:, flash: or unix:), then runs
+# `configure replace <file> force`. Devices of the previous module that this module does not use go back
+# to golden. Devices not reachable in the first pass are retried once after a settle pause.
+# ~/lab/state/lab-state.yml records the state of every device; ~/lab/reports/module_start-<module>-<run>.txt
+# keeps the report. Nothing is saved to startup-config: `reload` without saving also returns a device to
+# golden. Console fallback and the module table: labs/LAB-STATES.md (repository).
+
+- name: Module start 1/5 - plan
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    lab_state_file: "{{ playbook_dir }}/../state/lab-state.yml"
+    lab_all: false
+  tasks:
+    - name: Check the module name
+      ansible.builtin.assert:
+        that:
+          - module is defined
+          - module == 'golden' or module in lab_modules
+        fail_msg: "Use -e module=<id>: golden or one of {{ lab_modules | list | join(', ') }}"
+        quiet: true
+
+    - name: Check that the module starts from the running golden lab
+      ansible.builtin.assert:
+        that: module == 'golden' or lab_modules[module].start != 'import-base'
+        fail_msg: "{{ module }} starts from the base lab: import cml/ccna-v2-ent60-base.yaml instead (labs/LAB-STATES.md)"
+        quiet: true
+
+    - name: Check whether a lab state was recorded
+      ansible.builtin.stat:
+        path: "{{ lab_state_file }}"
+      register: lab_state_stat
+
+    - name: Read the recorded lab state
+      ansible.builtin.slurp:
+        src: "{{ lab_state_file }}"
+      register: lab_state_raw
+      when: lab_state_stat.stat.exists
+
+    - name: Plan the changes
+      ansible.builtin.set_fact:
+        lab_state_before: "{{ lab_recorded }}"
+        lab_plan: "{{ lab_modules | lab_targets(module, lab_recorded, lab_states_golden, lab_states_managed, lab_all | bool) }}"
+        lab_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+      vars:
+        lab_recorded: "{{ ((lab_state_raw.content | b64decode) if lab_state_stat.stat.exists else '{}') | from_yaml or {} }}"
+
+    - name: Show the plan
+      ansible.builtin.debug:
+        msg: "{{ lab_plan | lab_plan_lines(module) }}"
+
+    - name: Add the target devices to the first pass
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: lab_pass1
+      loop: "{{ lab_plan | list }}"
+      changed_when: false
+
+- name: Module start 2/5 - stage the files and configure replace (first pass)
+  hosts: lab_pass1
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    lab_target: "{{ hostvars['localhost']['lab_plan'][inventory_hostname] }}"
+  tasks:
+    - name: Apply the target state
+      ansible.builtin.import_tasks: tasks/lab_state_apply.yml
+
+- name: Module start 3/5 - pause, then retry the devices that were not reachable
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/lab_states.yml
+  tasks:
+    - name: Collect the first-pass results
+      ansible.builtin.set_fact:
+        lab_results1: "{{ groups['lab_pass1'] | default([]) | map('extract', hostvars) | map(attribute='lab_result', default=none) | select | list }}"
+
+    - name: Choose the devices for the second pass
+      ansible.builtin.set_fact:
+        lab_retry: "{{ lab_results1 | lab_retry_hosts }}"
+
+    - name: Let routing and the access switches settle before the second pass
+      ansible.builtin.wait_for:
+        timeout: "{{ lab_states_settle_seconds }}"
+      when: lab_retry | length > 0
+
+    - name: Add the devices to the second pass
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: lab_pass2
+      loop: "{{ lab_retry }}"
+      changed_when: false
+
+- name: Module start 4/5 - second pass
+  hosts: lab_pass2
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    lab_target: "{{ hostvars['localhost']['lab_plan'][inventory_hostname] }}"
+  tasks:
+    - name: Apply the target state again
+      ansible.builtin.import_tasks: tasks/lab_state_apply.yml
+
+- name: Module start 5/5 - record and report
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    lab_state_file: "{{ playbook_dir }}/../state/lab-state.yml"
+    lab_report_dir: "{{ playbook_dir }}/../reports"
+    lab_fail_on_error: true
+  tasks:
+    - name: Merge the results of both passes
+      ansible.builtin.set_fact:
+        lab_results: "{{ lab_plan | lab_merge_results(lab_results1, lab_pass2_results) }}"
+      vars:
+        lab_pass2_results: "{{ groups['lab_pass2'] | default([]) | map('extract', hostvars) | map(attribute='lab_result', default=none) | select | list }}"
+
+    - name: Build the report
+      ansible.builtin.set_fact:
+        lab_lines: "{{ lab_results | lab_state_report(module, lab_run) }}"
+
+    - name: Create the state and report directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ lab_state_file | dirname }}"
+        - "{{ lab_report_dir }}"
+
+    - name: Record the state of every device
+      ansible.builtin.copy:
+        content: "{{ lab_state_before | lab_state_update(lab_results) | to_nice_yaml }}"
+        dest: "{{ lab_state_file }}"
+        mode: "0644"
+
+    - name: Write the report file
+      ansible.builtin.copy:
+        content: "{{ lab_lines | join('\n') }}\n"
+        dest: "{{ lab_report_dir }}/module_start-{{ module }}-{{ lab_run }}.txt"
+        mode: "0644"
+
+    - name: Print the report
+      ansible.builtin.debug:
+        msg: "{{ lab_lines }}"
+
+    - name: Verdict
+      ansible.builtin.assert:
+        that: lab_lines[-1] is search('MODULE-START PASS')
+        success_msg: "{{ lab_lines[-1] }}"
+        fail_msg: "{{ lab_lines[-1] }} - see the FAIL lines above and labs/LAB-STATES.md (console fallback)"
+      when: lab_fail_on_error | bool

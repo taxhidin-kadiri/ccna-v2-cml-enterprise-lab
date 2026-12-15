@@ -223,8 +223,18 @@ def web_files(lab, env, node):
 # --------------------------------------------------------------------- Ubuntu servers
 def sftp_files(lab, env, node):
     ctx = {"v": lab.meta["inventory_version"], "node": node["name"], "cfg": lab.data["services"]["sftp"]}
-    return [entry("sftp", "60-lab-sftp.conf", env.get_template(T + "sftp/60-lab-sftp.conf.j2").render(c=ctx),
-                  "/etc/ssh/sshd_config.d/60-lab-sftp.conf")]
+    out = [entry("sftp", "60-lab-sftp.conf", env.get_template(T + "sftp/60-lab-sftp.conf.j2").render(c=ctx),
+                 "/etc/ssh/sshd_config.d/60-lab-sftp.conf")]
+    ls = lab.data.get("lab_states")
+    if ls and ls["file_server"] == node["name"]:
+        # Module start states and the replace-safe golden configs (S3-0): one xz tarball, unpacked by
+        # lab-bootstrap.sh into <root>/<scp_dir>; its readable copy is labs/ (binary: no services/ copy).
+        import startstates
+        from model import ROOT
+        blob, _ = startstates.bundle(lab, env, ROOT)
+        out.append(entry("sftp", ls["bundle"], blob, f"{lab.data['services']['sftp']['root']}/{ls['bundle']}",
+                         encoding="b64"))
+    return out
 
 
 def lldpd_files(lab, env, node):
@@ -296,8 +306,13 @@ def ansible_files(lab, env, node):
     ] + verify_files(lab, wd)
 
 
-VERIFY_SOURCES = ("ansible/playbooks/verify_golden.yml", "ansible/playbooks/filter_plugins/golden.py")
+VERIFY_SOURCES = ("ansible/playbooks/verify_golden.yml", "ansible/playbooks/filter_plugins/golden.py",
+                  # S3-0 lab states: module start/verify playbooks and their task files
+                  "ansible/playbooks/module_start.yml", "ansible/playbooks/module_verify.yml",
+                  "ansible/playbooks/filter_plugins/labstate.py", "ansible/playbooks/tasks/lab_connect.yml",
+                  "ansible/playbooks/tasks/lab_state_apply.yml", "ansible/playbooks/tasks/lab_module_checks.yml")
 VERIFY_VARS = "ansible/playbooks/vars/golden_expected.yml"
+STATES_VARS = "ansible/playbooks/vars/lab_states.yml"
 
 
 def verify_files(lab, wd):
@@ -311,6 +326,12 @@ def verify_files(lab, wd):
                          f"~/{wd}/{sub}", repo_path=rel, source=True, encoding="b64"))
     out.append(entry("ansible-control", VERIFY_VARS.rsplit("/", 1)[1], golden.vars_text(lab),
                      f"~/{wd}/{VERIFY_VARS.split('ansible/', 1)[1]}", repo_path=VERIFY_VARS))
+    if lab.data.get("lab_states"):
+        import build
+        import startstates
+        _, meta = startstates.lab_files(lab, build.jinja_env(), ROOT)
+        out.append(entry("ansible-control", STATES_VARS.rsplit("/", 1)[1], startstates.vars_text(lab, meta),
+                         f"~/{wd}/{STATES_VARS.split('ansible/', 1)[1]}", repo_path=STATES_VARS))
     return out
 
 
@@ -367,6 +388,8 @@ def tree(lab, env):
     files = {}
     for n in lab.nodes:
         for f in node_files(lab, env, n):
+            if isinstance(f["content"], bytes):
+                continue  # binary bundle: its readable copy is labs/ (startstates.py)
             if f["repo_path"] and f["name"] not in ("ansible.cfg", "hosts.yml"):
                 if not f["source"]:
                     files[f["repo_path"]] = f["content"]

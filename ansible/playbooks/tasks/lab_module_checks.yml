@@ -1,0 +1,44 @@
+---
+# Run one device's module checks (S3-0): the golden checks of the module's areas, the module's own checks
+# and, for modules that start from a stripped state, a best-effort comparison with the staged golden file.
+# Input: lab_mod (lab_modules entry), lab_v_run. Output: lab_v_results (golden_eval results).
+- name: Reach the device and log in
+  ansible.builtin.import_tasks: lab_connect.yml
+
+- name: Select the checks of this device
+  ansible.builtin.set_fact:
+    lab_v_checks: "{{ golden_devices | lab_module_checks(lab_mod, inventory_hostname) }}"
+    lab_fs: ""
+
+- name: List the file systems (configuration comparison)
+  cisco.ios.ios_command:
+    commands:
+      - show file systems
+  register: lab_fs_out
+  failed_when: false
+  when: lab_conn == 'ok' and lab_mod.config_diff
+
+- name: Add the comparison with the staged golden file
+  ansible.builtin.set_fact:
+    lab_fs: "{{ lab_fs_pick }}"
+    lab_v_checks: >-
+      {{ lab_v_checks + [{'id': inventory_hostname ~ '-cfg-golden', 'area': 'Config vs golden',
+         'text': 'Running configuration equals the staged golden file (an equivalent solution may differ)',
+         'cmd': 'show archive config differences ' ~ lab_fs_pick ~ lab_states_files.golden ~ ' system:running-config',
+         'want': [{'re': '(?i)no changes were found', 'what': 'no differences'}], 'best_effort': true}] }}
+  vars:
+    lab_fs_pick: "{{ (lab_fs_out.stdout | default(['']))[0] | lab_pick_fs(lab_states_fs_preference) }}"
+  when: lab_conn == 'ok' and lab_mod.config_diff
+
+- name: Run the show commands
+  cisco.ios.ios_command:
+    commands:
+      - "{{ item }}"
+  loop: "{{ lab_v_checks | lab_check_commands(lab_v_run) }}"
+  register: lab_v_cli
+  failed_when: false
+  when: lab_conn == 'ok'
+
+- name: Evaluate the checks
+  ansible.builtin.set_fact:
+    lab_v_results: "{{ lab_v_checks | golden_eval(lab_v_cli | golden_outputs if lab_conn == 'ok' else none, lab_v_run, inventory_hostname) }}"

@@ -2,6 +2,51 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S3-0 Shared tooling (lab states) — 2026-12-15
+
+**Status**: done; pull request open, not merged. Gates 44 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 44/44, yamllint and ansible-lint (production) clean, two builds byte-identical. Stage 3 started before the Stage 2 CML test (owner's "go"): nothing here is proven in CML yet (R27).
+
+**Done**
+- Module registry in `inventory/lab.yml` 0.6.0: `lab_states:` and `modules:` (M01-M24 + CAP, all `draft`, first start-state choice per module, D-167, D-178). Titles and leaf IDs come from `design/modules.csv`.
+- `generator/startstates.py`: start state = golden render context minus catalogue features (22 features, D-168), rendered by the golden templates; replace-safe files without key-generating lines (D-169); console-paste files computed from the golden-to-start diff and replayed by G44 (D-174); SFTP1 bundle; Ansible vars; LAB-STATES.md.
+- Generated: `labs/golden/<NODE>.cfg` (15 replace-safe golden files), `labs/<module>/start-state/<NODE>.cfg` + `.paste.txt` (61 device start states in 16 modules), `labs/LAB-STATES.md` (states, how module_start works, module and device tables, console fallback, tickets, refresh, Expected items), `ansible/playbooks/vars/lab_states.yml`.
+- `ansible/playbooks/module_start.yml -e module=Mxx|golden [-e lab_all=true]`: plan from the registry and `~/lab/state/lab-state.yml`, login fallback AAA -> local admin, file system auto-detect, `copy scp:` from SFTP1, size check, `configure replace ... force`, re-login, config diff, second pass after 45 s, report + state file, never saves (D-172).
+- `ansible/playbooks/module_verify.yml -e module=Mxx`: golden checks of the module areas on its devices + module checks + probes + best-effort diff with the staged golden file; report `MODULE-VERIFY <id> PASS/FAIL` (D-173).
+- Delivery: SFTP1 user-data carries the xz bundle (76 files, 11 KB) unpacked into `/srv/lab/start-states` (status line `sftp: start-state files unpacked`); ANSIBLE1 user-data carries the playbooks, task files, filter plugin and vars (D-170); SFTP1 sshd appends legacy algorithms for IOS XE SCP clients (D-175).
+- Gate G44, G34/G35 and CI cover labs/, self-test +5 faults (D-177). Sandbox dry run without devices: module_start (M17, CAP refusal) and module_verify (M16) run end to end and report FAIL "not reachable" as designed.
+
+**Changed**
+- Templates: `scp_server` context flag and routed-only `l3()` on switches (D-176); configs/golden and configs/base unchanged apart from the version header. `golden_report` filter takes a title. Makefile STAGE 3. Feature support F23, F105-F110; sources S-CLABIOL, S-SCPOPENSSH; risks R24 (sizes), R25-R27.
+
+**Decisions**: D-167 … D-178 in DECISIONS.md.
+
+**Open issues**
+- Unproven until CML (Expected): configure replace from a generated file on IOL/IOL-L2/9800 (F23, R25), the IOL `unix:` file system (F105), `copy scp:` from IOS XE to OpenSSH 9.6 and its prompts (F106), `show archive config differences` (F107), paste negations (F109), the network_cli login switch (F110). The golden lab itself waits for the Stage 2 CML test.
+- Linux-side start states (M03 host addressing, M19 DNS zone faults) are not covered by configure replace; S3-1 and S3-4 add their own tasks (D-178). M11 drift uses the `descriptions` feature (ready, unused).
+- Start states marked "SSH path may be cut" cannot be confirmed by Ansible after the change (R26): restore at the console.
+- ANSIBLE1 user-data about 235 KB, golden YAML about 600 KB (R24).
+
+**Exact next steps**
+1. Owner: review and merge the S3-0 pull request.
+2. S3-1 … S3-5: per module write README.md, verify.md, solution.md under `labs/<dir>/`; refine `modules[].strip`, add `modules[].checks`, set `status: ready`; `make build validate` (G44 then requires the three files).
+3. Owner: Stage 2 CML test (still pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules.
+
+**Sandbox bootstrap for every new thread**
+```
+python3 -m venv .venv && . .venv/bin/activate && make deps
+make service-tools        # Ubuntu packages for gate G41 (root in the sandbox)
+apt-get install -y dnsutils iputils-ping sshpass   # only for a dry run of the playbooks
+make build && make lint && make determinism && make selftest && make validate
+```
+
+**How the owner tests this in CML** (after the Stage 2 golden lab passes; full text `labs/LAB-STATES.md`)
+1. Import `cml/ccna-v2-ent60-golden.yaml` of this branch (or replace the ANSIBLE1 and SFTP1 configs, wipe and restart them); wait for `LAB-BOOTSTRAP PASS` on SFTP1 and ANSIBLE1; on SFTP1 `ls /srv/lab/start-states` shows `golden` and the module folders.
+2. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_start.yml -e module=M16` (FHRP, no SSH-path risk); expect `MODULE-START PASS`; on CORE1 `show standby brief` is empty.
+3. `ansible-playbook playbooks/module_verify.yml -e module=M16`: expect FAIL in area 3 HSRP/VRRP (features missing).
+4. `ansible-playbook playbooks/module_start.yml -e module=golden`, then `module_verify.yml -e module=M16`: expect PASS; then `verify_golden.yml`.
+5. Repeat with M17 (AAA removed: login switch) and M15 (OSPF: SSH path cut, console restore `configure replace unix:lab-golden.cfg force`).
+6. Send back: the `~/lab/reports/module_start-*` and `module_verify-*` files, every line `configure replace` rejected (device name), the output of `show file systems` on one IOL and one IOL-L2 device, and any `copy scp:` error.
+
 ## S2-3 Validation, boot guide and golden verification — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 43 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage2.md`, with a spec §9 traceability table), self-test 39/39, yamllint clean, two builds byte-identical.

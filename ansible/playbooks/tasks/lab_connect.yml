@@ -1,0 +1,62 @@
+---
+# Reach one Cisco device over SSH and log in (S3-0). The VTY login depends on the device state: the
+# TACACS+/RADIUS user of the inventory in golden, the local admin where a module removed AAA (M17), and
+# the local admin also works where AAA uses the local list. Try the inventory account first, then the
+# local admin. Sets lab_conn (ok | down) and lab_login (inventory | local | none).
+- name: Remember the inventory account
+  ansible.builtin.set_fact:
+    lab_inventory_login:
+      user: "{{ ansible_user }}"
+      password: "{{ ansible_password }}"
+  when: lab_inventory_login is not defined
+
+- name: Check that SSH answers on the device
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: 22
+    timeout: 15
+  delegate_to: localhost
+  register: lab_ssh_port
+  failed_when: false
+
+- name: Use the inventory account
+  ansible.builtin.set_fact:
+    ansible_user: "{{ lab_inventory_login.user }}"
+    ansible_password: "{{ lab_inventory_login.password }}"
+
+- name: Reset the SSH session (inventory account)
+  ansible.builtin.meta: reset_connection
+
+- name: Log in with the inventory account
+  cisco.ios.ios_command:
+    commands:
+      - show clock
+  register: lab_try_inventory
+  failed_when: false
+  when: lab_ssh_port.state | default('') == 'started'
+
+- name: Use the local admin account
+  ansible.builtin.set_fact:
+    ansible_user: "{{ lab_states_local_login.user }}"
+    ansible_password: "{{ lab_states_local_login.password }}"
+  when:
+    - lab_ssh_port.state | default('') == 'started'
+    - lab_try_inventory.stdout is not defined
+
+- name: Reset the SSH session (local admin account)
+  ansible.builtin.meta: reset_connection
+
+- name: Log in with the local admin account
+  cisco.ios.ios_command:
+    commands:
+      - show clock
+  register: lab_try_local
+  failed_when: false
+  when:
+    - lab_ssh_port.state | default('') == 'started'
+    - lab_try_inventory.stdout is not defined
+
+- name: Record the login result
+  ansible.builtin.set_fact:
+    lab_conn: "{{ 'ok' if (lab_try_inventory.stdout is defined or lab_try_local.stdout is defined) else 'down' }}"
+    lab_login: "{{ 'inventory' if lab_try_inventory.stdout is defined else ('local' if lab_try_local.stdout is defined else 'none') }}"

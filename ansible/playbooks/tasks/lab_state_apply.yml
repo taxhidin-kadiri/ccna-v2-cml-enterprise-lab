@@ -1,0 +1,108 @@
+---
+# Put one device into its target state (S3-0, spec §7): copy the replace-safe golden file and the
+# target state from SFTP1 with SCP onto the device file system, then `configure replace <file> force`.
+# Input: lab_target (state, path, bytes, login, risk, best_effort) from the plan; vars/lab_states.yml.
+# Output: lab_result for the report. Nothing is written to startup-config.
+- name: Reach the device and log in
+  ansible.builtin.import_tasks: lab_connect.yml
+
+- name: Remember the login before the change
+  ansible.builtin.set_fact:
+    lab_conn_before: "{{ lab_conn }}"
+    lab_fs: ""
+    lab_copy_list: "{{ lab_target | lab_copies(lab_states_files, lab_states_golden[inventory_hostname]) }}"
+
+- name: List the file systems
+  cisco.ios.ios_command:
+    commands:
+      - show file systems
+  register: lab_fs_out
+  failed_when: false
+  when: lab_conn_before == 'ok'
+
+- name: Choose the file system for the staged files
+  ansible.builtin.set_fact:
+    lab_fs: "{{ (lab_fs_out.stdout | default(['']))[0] | lab_pick_fs(lab_states_fs_preference) }}"
+  when: lab_conn_before == 'ok'
+
+- name: Remove files staged by an earlier run
+  cisco.ios.ios_command:
+    commands:
+      - "delete /force {{ lab_fs }}{{ item.name }}"
+  loop: "{{ lab_copy_list }}"
+  loop_control:
+    label: "{{ lab_fs }}{{ item.name }}"
+  failed_when: false
+  when: lab_conn_before == 'ok' and lab_fs != ''
+
+- name: Copy the state files from SFTP1 with SCP
+  cisco.ios.ios_command:
+    commands:
+      - command: "copy {{ lab_src }}/{{ item.path }} {{ lab_fs }}{{ item.name }}"
+        prompt:
+          - 'remote host \['
+          - 'Source username \['
+          - 'Source filename \['
+          - 'Destination filename \['
+          - '[Pp]assword: ?$'
+          - '\[confirm\]'
+        answer:
+          - ""
+          - ""
+          - ""
+          - ""
+          - "{{ lab_states_sftp.password }}"
+          - ""
+  vars:
+    lab_src: "scp://{{ lab_states_sftp.user }}:{{ lab_states_sftp.password }}@{{ lab_states_sftp.host }}/{{ lab_states_sftp.dir }}"
+  loop: "{{ lab_copy_list }}"
+  loop_control:
+    label: "{{ lab_states_sftp.host }}:{{ lab_states_sftp.dir }}/{{ item.path }} -> {{ lab_fs }}{{ item.name }}"
+  register: lab_copy
+  failed_when: false
+  when: lab_conn_before == 'ok' and lab_fs != ''
+
+- name: Check the staged files
+  cisco.ios.ios_command:
+    commands:
+      - "dir {{ lab_fs }}{{ item.name }}"
+  loop: "{{ lab_copy_list }}"
+  loop_control:
+    label: "{{ lab_fs }}{{ item.name }}"
+  register: lab_dir
+  failed_when: false
+  when: lab_conn_before == 'ok' and lab_fs != ''
+
+- name: Decide whether the files are staged
+  ansible.builtin.set_fact:
+    lab_is_staged: "{{ lab_conn_before == 'ok' and lab_fs != '' and (lab_dir | lab_staged(lab_copy_list)) }}"
+    lab_replace_file: "{{ lab_fs }}{{ lab_states_files.start if lab_target.state != 'golden' else lab_states_files.golden }}"
+
+- name: Configure replace with the target state
+  cisco.ios.ios_command:
+    commands:
+      - "configure replace {{ lab_replace_file }} force"
+  vars:
+    ansible_command_timeout: "{{ lab_states_command_timeout }}"
+  register: lab_replace
+  failed_when: false
+  when: lab_is_staged | bool
+
+- name: Log in again with the login of the new state
+  ansible.builtin.import_tasks: lab_connect.yml
+  when: lab_is_staged | bool
+
+- name: Compare the running configuration with the target file
+  cisco.ios.ios_command:
+    commands:
+      - "show archive config differences {{ lab_replace_file }} system:running-config"
+  register: lab_diff
+  failed_when: false
+  when: lab_is_staged | bool and lab_conn == 'ok'
+
+- name: Record the result
+  ansible.builtin.set_fact:
+    lab_result: >-
+      {{ inventory_hostname | lab_apply_result(lab_target, lab_conn_before, lab_is_staged | bool,
+         lab_replace | default({'skipped': true}), lab_conn | default('down'),
+         lab_diff | default({'skipped': true}), lab_fs, lab_states_files) }}

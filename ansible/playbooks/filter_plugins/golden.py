@@ -82,8 +82,8 @@ def golden_unreached(devices, collected, hosts=None):
     return out
 
 
-def golden_report(results):
-    """Text lines: one per check, then totals per area and overall."""
+def golden_report(results, title="VERIFY-GOLDEN"):
+    """Text lines: one per check, then totals per area and overall (title: VERIFY-GOLDEN, MODULE-VERIFY Mxx)."""
     lines = []
     areas = {}
     for r in results:
@@ -97,7 +97,7 @@ def golden_report(results):
         lines.append(f"AREA {area:<22} PASS {a['PASS']:>3}  FAIL {a['FAIL']:>3}  WARN {a['WARN']:>3}")
     total = {k: sum(a[k] for a in areas.values()) for k in ("PASS", "FAIL", "WARN")}
     verdict = "PASS" if total["FAIL"] == 0 else "FAIL"
-    lines.append(f"VERIFY-GOLDEN {verdict}: {total['PASS']} PASS / {total['FAIL']} FAIL / {total['WARN']} WARN (best effort)")
+    lines.append(f"{title} {verdict}: {total['PASS']} PASS / {total['FAIL']} FAIL / {total['WARN']} WARN (best effort)")
     return lines
 
 
