@@ -301,12 +301,14 @@ class ModuleContext:
         golden.add_fhrp: the highest priority, then the highest interface address, is active/master."""
         groups = {}
         for i in self.lab.all_l3():
-            if i.fhrp and (not names or i.node in names):
+            if i.fhrp:
                 groups.setdefault((str(i.ipv4.network), i.fhrp["protocol"]), []).append(i)
         out = []
         for (_, proto), members in groups.items():
             top = max(members, key=lambda m: (int(m.fhrp["priority"]), int(m.ipv4.ip)))
             for m in members:
+                if names and m.node not in names:
+                    continue
                 f = m.fhrp
                 peer = next((x.node for x in members if x is not m), "")
                 fams = [("IPv4", f["group"], f["vip"])]

@@ -1,0 +1,182 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set hq = c.fhrp(['CORE1'])[0] %}
+{% set br = c.fhrp(['BR1-R1'])[0] %}
+{% macro sbrief(dev) %}
+                     P indicates configured to preempt.
+                     |
+Interface   Grp  Pri P State   Active          Standby         Virtual IP
+{% for r in c.fhrp([dev]) | selectattr('proto', 'equalto', 'hsrp') | selectattr('af', 'equalto', 'IPv4') %}
+{{ '%-11s %-4s %-3s %s %-7s %-15s %-15s %s' | format(r.ifname | replace('Vlan', 'Vl'), r.group, r.prio, 'P' if r.preempt else ' ', r.role, 'local' if r.role == 'Active' else c.ip4(r.peer, r.ifname), 'local' if r.role == 'Standby' else c.ip4(r.peer, r.ifname), r.vip) }}
+{% endfor %}
+{% endmacro %}
+{% macro vbrief(dev) %}
+Interface          Grp  A-F  Pri  Time Own Pre State   Master addr/Group addr
+{% for r in c.fhrp([dev]) | selectattr('proto', 'equalto', 'vrrp') %}
+{{ '%-18s %-4s %-4s %-4s 0    N   Y  %-7s %s(%s)' | format(r.ifname | replace('Ethernet', 'Et') | replace('Vlan', 'Vl'), r.group, r.af, r.prio, 'MASTER' if r.role == 'Master' else 'BACKUP', 'local' if r.role == 'Master' else c.ip4(r.peer, r.ifname), r.vip | upper) }}
+{% endfor %}
+{% endmacro %}
+{{ mod.header(c, 'verification') }}
+
+## 1. Start state (task 1)
+
+```console
+PC1:~$ ping -c 3 {{ hq.vip }}
+PC1:~$ ping -c 3 {{ c.ip4('CORE1', 'Vlan10') }}
+PC1:~$ ip neigh
+```
+
+SAMPLE (not captured from a device), start state, key lines: the gateway does not answer ARP:
+
+```text
+3 packets transmitted, 0 packets received, 100% packet loss
+{{ hq.vip }} dev eth0  FAILED
+```
+
+On **CORE1**:
+
+```console
+CORE1# show standby brief
+CORE1# show vrrp brief
+```
+
+Both print no group in the start state.
+
+## 2. HSRP status (tasks 3 and 5)
+
+On **CORE1**:
+
+```console
+CORE1# show standby brief
+CORE1# show standby Vlan10
+```
+
+The Active and Standby columns show `local` or the peer's real address; the line of the IPv6 group 1010 (left out
+below) shows link-local addresses there.
+
+SAMPLE (not captured from a device), `show standby brief` after the fix:
+
+```text
+{{ sbrief('CORE1') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show standby Vlan10`:
+
+```text
+Vlan10 - Group {{ hq.group }} (version 2)
+  State is Active
+  Virtual IP address is {{ hq.vip }}
+  Active virtual MAC address is {{ hq.vmac }} (MAC In Use)
+  Hello time 3 sec, hold time 10 sec
+  Preemption enabled
+  Active router is local
+  Standby router is {{ c.ip4('CORE2', 'Vlan10') }}, priority 100 (expires in 9.312 sec)
+  Priority 110 (configured 110)
+```
+
+On **CORE2**:
+
+```console
+CORE2# show standby brief
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+{{ sbrief('CORE2') }}
+```
+
+## 3. VRRP status (tasks 4 and 5)
+
+On **CORE2**:
+
+```console
+CORE2# show vrrp brief
+```
+
+SAMPLE (not captured from a device), after the fix:
+
+```text
+{{ vbrief('CORE2') }}
+```
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show vrrp brief
+BR1-R1# show vrrp
+```
+
+SAMPLE (not captured from a device), `show vrrp brief` after the fix:
+
+```text
+{{ vbrief('BR1-R1') }}
+```
+
+SAMPLE (not captured from a device), key lines of `show vrrp`:
+
+```text
+Ethernet0/1.10 - Group {{ br.group }} - Address-Family IPv4
+  State is MASTER
+  State duration 4 mins 12.200 secs
+  Virtual IP address is {{ br.vip }}
+  Virtual MAC address is {{ br.vmac }}
+  Advertise time 1000 msec
+  Preemption enabled
+  Priority is 110
+  Master Router is {{ c.ip4('BR1-R1', 'Ethernet0/1.10') }} (local), priority is 110
+```
+
+## 4. The host side (task 5)
+
+```console
+PC1:~$ ping -c 3 {{ c.addr('DNS1') }}
+PC1:~$ ip neigh
+BR1-PC1:~$ ping -c 3 {{ c.addr('DNS1') }}
+```
+
+SAMPLE (not captured from a device), key line of `ip neigh` on PC1: the gateway resolves to the HSRP virtual MAC:
+
+```text
+{{ hq.vip }} dev eth0 lladdr {{ hq.vmac[0:2] }}:{{ hq.vmac[2:4] }}:{{ hq.vmac[5:7] }}:{{ hq.vmac[7:9] }}:{{ hq.vmac[10:12] }}:{{ hq.vmac[12:14] }} REACHABLE
+```
+
+## 5. Failover (task 6)
+
+On **CORE2**, with CORE1 Vlan10 shut:
+
+```console
+CORE2# show standby brief
+```
+
+SAMPLE (not captured from a device), key line: CORE2 is active, no standby router:
+
+```text
+Vl10        {{ hq.group }}   100 P Active  local           unknown         {{ hq.vip }}
+```
+
+On **CORE1**, after `no shutdown`:
+
+```console
+CORE1# show logging | include HSRP
+```
+
+SAMPLE (not captured from a device), key lines: CORE1 preempts after Speak and Standby:
+
+```text
+%HSRP-5-STATECHANGE: Vlan10 Grp {{ hq.group }} state Speak -> Standby
+%HSRP-5-STATECHANGE: Vlan10 Grp {{ hq.group }} state Standby -> Active
+```
+
+On **BR1-R2**, with BR1-R1 Ethernet0/1.10 shut:
+
+```console
+BR1-R2# show vrrp brief
+```
+
+SAMPLE (not captured from a device), key line: BR1-R2 is master of group {{ br.group }} (IPv4):
+
+```text
+Et0/1.10           {{ '%-4s' | format(br.group) }} IPv4 100  0    N   Y  MASTER  local({{ br.vip }})
+```
+
+{{ mod.automated(c) }}

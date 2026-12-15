@@ -82,7 +82,7 @@ equivalent solution can differ line by line). PASS/FAIL/WARN per check; the play
 | M13 | Rapid PVST+ roots, roles, PortFast and guards | 2.5.a 2.5.b 2.5.c 2.5.d | strip | CORE1, CORE2, ACC1, ACC2, ACC3 | STP root | - | ready |
 | M14 | Routing table and static routing | 3.1 3.2.a 3.2.b 3.2.c 3.2.d | strip | EDGE1, EDGE2, BR1-R1, BR1-R2, BR2-R1 | - | Reachability | ready |
 | M15 | Single-area OSPFv2 and OSPFv3 | 3.3.a 3.3.b 3.3.c 3.3.d | strip | EDGE1, EDGE2, CORE1, CORE2, DCSW1, BR1-R1, BR1-R2 | 1 OSPF neighbours, 2 OSPF DR/BDR | Reachability | ready |
-| M16 | HSRP and VRRP status | 3.4 | strip | CORE1, CORE2, BR1-R1, BR1-R2 | 3 HSRP/VRRP | Reachability | draft |
+| M16 | HSRP and VRRP status | 3.4 | strip | CORE1, CORE2, BR1-R1, BR1-R2 | 3 HSRP/VRRP | Reachability | ready |
 | M17 | Device access: local users, AAA, SCP and SFTP | 4.1 4.2 | strip | EDGE1, CORE1, BR1-R1 | 9 TACACS+/RADIUS | - | draft |
 | M18 | NAT and PAT | 4.3 | strip | SOHO1, EDGE1, EDGE2, BR2-R1 | 8 NAT | Reachability | draft |
 | M19 | DNS records | 4.4 | golden | - | - | 7 DNS | draft |

@@ -1203,7 +1203,7 @@ lab_modules:
     leaf_ids:
     - '3.4'
     start: strip
-    status: draft
+    status: ready
     devices:
       CORE1:
         path: M16/CORE1.cfg
@@ -1242,7 +1242,49 @@ lab_modules:
     probe_areas:
     - Reachability
     config_diff: true
-    checks: {}
+    checks:
+      CORE1:
+      - id: M16-CORE1-01
+        area: Module M16
+        text: 'HSRPv2 group 10: CORE1 active with the virtual MAC 0000.0c9f.f00a and preemption'
+        cmd: show standby Vlan10
+        want:
+        - re: Vlan10 - Group 10 \(version 2\)\s*\n\s+State is Active
+          what: group 10 version 2 Active
+        - re: virtual MAC address is 0000\.0c9f\.f00a
+          what: virtual MAC 0000.0c9f.f00a
+        - re: Preemption enabled
+          what: preemption enabled
+      CORE2:
+      - id: M16-CORE2-01
+        area: Module M16
+        text: 'show standby brief: CORE2 active for VLAN 60, standby for VLAN 10'
+        cmd: show standby brief
+        want:
+        - re: (?m)^Vl60\s+60\s+110\s+P\s+Active\s
+          what: Vl60 group 60 priority 110 P Active
+        - re: (?m)^Vl10\s+10\s+100\s+P\s+Standby\s
+          what: Vl10 group 10 priority 100 P Standby
+      BR1-R1:
+      - id: M16-BR1-R1-01
+        area: Module M16
+        text: 'show vrrp brief: BR1-R1 master of VLAN 10, backup of VLAN 20'
+        cmd: show vrrp brief
+        want:
+        - re: (?m)^Et0/1\.10\s+10\s+IPv4\s+110\s.*\bMASTER\b
+          what: Et0/1.10 group 10 IPv4 110 MASTER
+        - re: (?m)^Et0/1\.20\s+20\s+IPv4\s+100\s.*\bBACKUP\b
+          what: Et0/1.20 group 20 IPv4 100 BACKUP
+      BR1-R2:
+      - id: M16-BR1-R2-01
+        area: Module M16
+        text: 'VRRPv3 group 20: BR1-R2 master with the virtual MAC 0000.5e00.0114'
+        cmd: show vrrp
+        want:
+        - re: Ethernet0/1\.20 - Group 20 - Address-Family IPv4\s*\n\s+State is MASTER
+          what: group 20 IPv4 MASTER
+        - re: Virtual MAC address is 0000\.5e00\.0114
+          what: virtual MAC 0000.5e00.0114
   M17:
     title: 'Device access: local users, AAA, SCP and SFTP'
     dir: M17-aaa-scp-sftp
