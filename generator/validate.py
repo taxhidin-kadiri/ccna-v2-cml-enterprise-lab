@@ -2760,9 +2760,11 @@ def g_capstone(lab):
         if not entry.get("score"):
             probs.append(f"ansible/playbooks/vars/lab_states.yml: {mid} has no score (run make build)")
             continue
-        plan = [p["id"] for p in gexp["golden_probes"] if p["area"] in entry["probe_areas"]]
+        planned = [p for p in gexp["golden_probes"] if p["area"] in entry["probe_areas"]]
         for dev in entry["devices"]:
-            plan += [c["id"] for c in plugin.lab_module_checks(gexp["golden_devices"], entry, dev)]
+            planned += plugin.lab_module_checks(gexp["golden_devices"], entry, dev)
+        plan = [c["id"] for c in planned]
+        best_effort = {c["id"] for c in planned if c.get("best_effort")}
         if len(plan) != len(set(plan)):
             probs.append(f"{mid}: a check ID occurs twice in the module_verify plan")
         items = capstone.expand_score(cap["score"], [(cid,) for cid in plan])   # the inventory's select regexes
@@ -2781,6 +2783,8 @@ def g_capstone(lab):
                 probs.append(f"{mid} {it['id']}: phase {it['phase']} is not a capstone phase")
             if not it["checks"]:
                 probs.append(f"{mid} {it['id']}: selects no check of the plan")
+            elif all(cid in best_effort for cid in it["checks"]):
+                probs.append(f"{mid} {it['id']}: every check is best effort, so lab_score may count none of them")
             for cid in it["checks"]:
                 seen.setdefault(cid, []).append(it["id"])
                 if cid not in plan:
@@ -2791,23 +2795,37 @@ def g_capstone(lab):
         leaves = {leaf for it in cap["score"] for leaf in it.get("leaves", [])}
         if leaves != set(m["leaf_ids"]):
             probs.append(f"{mid}: score item leaves {sorted(leaves ^ set(m['leaf_ids']))} differ from the module leaves")
-        # 4. lab_score: full marks, zero, one item failed, half of one item failed (points rounded down), WARN passes
+        # 4. lab_score: full marks, zero, one item failed, half of one item failed (points rounded down); a
+        #    best-effort WARN of a device that answered is not counted, a WARN without output and a missing result fail
         if not probs and items:
             first = entry["score"][0]
-            k, n = (len(first["checks"]) + 1) // 2, len(first["checks"])
-            half = set(first["checks"][:k])
+            fc, n = first["checks"], len(first["checks"])
+            k = (n + 1) // 2
+            half = set(fc[:k])
+            ok_, bad = {"result": "PASS", "detail": ""}, {"result": "FAIL", "detail": "missing: x"}
+            warn = {"result": "WARN", "detail": "missing: x"}
+            unreached = {"result": "WARN", "detail": "no output: command not run (host unreachable or play stopped)"}
+
+            def run(pick):
+                return [{"id": cid, **pick(cid)} for cid in plan if pick(cid) is not None]
             cases = [
-                ({c: "PASS" for c in plan}, top),
-                ({c: "FAIL" for c in plan}, 0),
-                ({c: ("FAIL" if c in first["checks"] else "PASS") for c in plan}, top - first["points"]),
-                ({c: ("FAIL" if c in half else "WARN") for c in plan},
+                ("every check PASS", run(lambda cid: ok_), top),
+                ("every check FAIL", run(lambda cid: bad), 0),
+                ("the first item FAIL", run(lambda cid: bad if cid in fc else ok_), top - first["points"]),
+                ("half of the first item FAIL", run(lambda cid: bad if cid in half else ok_),
                  top - first["points"] + first["points"] * (n - k) // n),
+                ("one best-effort WARN in the first item", run(lambda cid: warn if cid == fc[0] else ok_), top),
+                ("half of the first item FAIL, the rest WARN", run(lambda cid: bad if cid in half else warn if cid in fc
+                                                                    else ok_), top - first["points"]),
+                ("the first item WARN without output", run(lambda cid: unreached if cid in fc else ok_),
+                 top - first["points"]),
+                ("no result for the first item", run(lambda cid: None if cid in fc else ok_), top - first["points"]),
             ]
-            for got, want in cases:
-                last = plugin.lab_score([{"id": c, "result": r} for c, r in got.items()], entry)[-1]
+            for what, results, want in cases:
+                last = plugin.lab_score(results, entry)[-1]
                 verdict = "PASS" if want >= entry["pass_mark"] else "FAIL"
                 if last != f"CAPSTONE-SCORE {want}/{top} (pass mark {entry['pass_mark']}): {verdict}":
-                    probs.append(f"filter lab_score: `{last}`, expected {want}/{top} {verdict}")
+                    probs.append(f"filter lab_score ({what}): `{last}`, expected {want}/{top} {verdict}")
         # 5. targets within the time boxes, shown in the README with the scorecard; verify.md names every check
         try:
             sol = capstone.solution(lab, {}, ROOT, m)

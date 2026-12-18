@@ -19,7 +19,7 @@ Inside a phase the lines follow an order that works on a running device:
   services that use them, DHCP pools before the relays point at them, crypto profiles before the tunnel;
 - the OSPF process with its `router-id` before the interfaces, as the OSPF configuration guide orders it, so no
   interface joins the process before its router ID is set; the `passive-interface` lines come after the interfaces
-  they name, because IOS accepts only an interface that exists (decision D-212);
+  they name, so each interface exists when its name is typed (decision D-212);
 - trusted ports before DHCP snooping and dynamic ARP inspection are switched on, so the uplinks never drop the
   servers' replies (decision D-201);
 - `aaa new-model` before the method lists: from that moment `login local` no longer applies to the lines (Cisco TAC

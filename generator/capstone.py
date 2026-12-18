@@ -168,8 +168,8 @@ def split_processes(name, blocks):
     """OSPF process first, as the configuration guide does it (S-OSPF: `router ospf`, then `ip ospf <pid> area <a>`
     on the interfaces, D-212): the process line with every line that names no interface (`router-id`,
     `default-information originate`) goes before the first interface block, so the router ID is set before an
-    interface joins the process; the `passive-interface <name>` lines follow the interfaces they name (IOS takes only
-    an interface that exists)."""
+    interface joins the process; the `passive-interface <name>` lines follow the interfaces they name, so every name
+    exists when it is typed (objects before the commands that use them, D-201)."""
     heads, out = [], []
     for blk in blocks:
         if not PROCESS.match(blk[0]):

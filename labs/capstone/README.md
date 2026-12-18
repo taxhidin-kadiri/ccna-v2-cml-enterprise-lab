@@ -261,8 +261,10 @@ runs.
 | S20 | 3 | 4 | 33 | 5.4 5.6 | Syslog and SNMP |
 | Total | | 100 | 366 | | pass mark 80 |
 
-Each item earns its points times the share of its checks that pass, rounded down; a WARN (a best-effort check) counts
-as a pass, and every check of a device module_verify cannot reach fails. The 366 checks are:
+Each item earns its points times the share of its counted checks that pass, rounded down. A best-effort check that
+ends in WARN on a device that answered is not counted, because the image may lack the feature
+(`design/feature-support.md`); a check of a device that module_verify cannot reach fails. The
+366 checks are:
 
 - the golden checks of the areas 1 OSPF neighbours, 2 OSPF DR/BDR, 3 HSRP/VRRP, 4 Port-channels, 5 Trunks, 6 DHCP through relay, 8 NAT, 9 TACACS+/RADIUS, 10 Syslog, Interfaces, STP root on the rebuilt devices;
 - 80 checks reused from the practice modules (renamed `CAP-<module check>`);

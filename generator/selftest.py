@@ -153,8 +153,10 @@ def f_modpattern(dst): _edit(dst / "labs/M23-management-and-ansible/verify.md", 
 def f_capsol(dst): _edit(dst / "labs/capstone/solution.md", "\nspanning-tree vlan 10,30,70,99,900,998,999 priority 24576\n", "\n")
 def f_capgfile(dst): _edit(dst / "labs/capstone/given/SOHO1.paste.txt", " tunnel protection ipsec profile IPSEC-PROF\n", "")
 def f_capverify(dst): _edit(dst / "labs/capstone/verify.md", "- `DNS1-soa` (", "- DNS1-soa (")
-def f_capscore(dst): _edit(dst / "ansible/playbooks/filter_plugins/labstate.py", 'pts = it["points"] * ok // n if n else 0',
-                           'pts = it["points"] if ok == n else 0')
+def f_capscore(dst): _edit(dst / "ansible/playbooks/filter_plugins/labstate.py",
+                           'pts = it["points"] * ok // counted if counted else 0', 'pts = it["points"] if ok == counted else 0')
+def f_capwarn(dst): _edit(dst / "ansible/playbooks/filter_plugins/labstate.py",
+                          'if res == "WARN" and str(r.get("detail", "")).startswith(NO_OUTPUT):', 'if False:')
 def f_capmatrix(dst): _edit(dst / "design/coverage-matrix.csv", ",M11 CAP,", ",M11,")
 
 
@@ -178,7 +180,7 @@ FILE_CASES = [
     ("modsnmp", f_modsnmp, "G45"), ("modsyslog", f_modsyslog, "G45"), ("modadhoc", f_modadhoc, "G45"),
     ("modpattern", f_modpattern, "G45"),
     ("capsol", f_capsol, "G45"), ("capgfile", f_capgfile, "G46"), ("capverify", f_capverify, "G46"),
-    ("capscore", f_capscore, "G46"), ("capmatrix", f_capmatrix, "G31"),
+    ("capscore", f_capscore, "G46"), ("capwarn", f_capwarn, "G46"), ("capmatrix", f_capmatrix, "G31"),
 ]
 
 CASES = [

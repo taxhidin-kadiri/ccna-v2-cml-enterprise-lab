@@ -130,8 +130,10 @@ runs.
 {% endfor %}
 | Total | | {{ top }} | {{ c.meta.plan | length }} | | pass mark {{ c.cap.pass_mark }} |
 
-Each item earns its points times the share of its checks that pass, rounded down; a WARN (a best-effort check) counts
-as a pass, and every check of a device module_verify cannot reach fails. The {{ c.meta.plan | length }} checks are:
+Each item earns its points times the share of its counted checks that pass, rounded down. A best-effort check that
+ends in WARN on a device that answered is not counted, because the image may lack the feature
+(`design/feature-support.md`); a check of a device that module_verify cannot reach fails. The
+{{ c.meta.plan | length }} checks are:
 
 - the golden checks of the areas {{ c.areas | join(', ') }} on the rebuilt devices;
 - {{ c.reused() | length }} checks reused from the practice modules (renamed `{{ c.m.id }}-<module check>`);

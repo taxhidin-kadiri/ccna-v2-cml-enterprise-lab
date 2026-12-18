@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 GOLDEN = "golden"
+NO_OUTPUT = "no output"   # detail prefix golden_eval gives a check whose command never ran (golden.py)
 
 
 def _golden_target(golden, host):
@@ -195,21 +196,32 @@ def lab_check_commands(checks, run=""):
 
 
 def lab_score(results, module_entry):
-    """Capstone score lines (S3-6, D-214). Each score item of the module earns points x passed / planned checks,
-    rounded down; a check passes with PASS or WARN (best effort), and a planned check without a result (device
-    not reached, play stopped) fails. Then the points per phase and the total against the pass mark."""
-    got = {r["id"]: r["result"] for r in results or [] if isinstance(r, dict) and "id" in r}
+    """Capstone score lines (S3-6, D-214). Each score item earns floor(points x passed / counted checks). PASS
+    counts as passed. A best-effort WARN of a device that answered is not counted: the image may lack the feature
+    (design/feature-support.md), so the check cannot tell a missing line from a missing feature. A WARN without
+    output, a FAIL and a planned check without a result (device not reached, play stopped) count as failed.
+    Then the points per phase and the total against the pass mark."""
+    got = {}
+    for r in results or []:
+        if isinstance(r, dict) and "id" in r:
+            res = r.get("result")
+            if res == "WARN" and str(r.get("detail", "")).startswith(NO_OUTPUT):
+                res = "FAIL"
+            got[r["id"]] = res
     phases = {p["id"]: {"name": p["name"], "points": 0, "max": 0} for p in module_entry["phases"]}
     lines, total, top = [], 0, 0
     for it in module_entry["score"]:
-        n = len(it["checks"])
-        ok = sum(1 for cid in it["checks"] if got.get(cid) in ("PASS", "WARN"))
-        pts = it["points"] * ok // n if n else 0
+        warn = sum(1 for cid in it["checks"] if got.get(cid) == "WARN")
+        ok = sum(1 for cid in it["checks"] if got.get(cid) == "PASS")
+        counted = len(it["checks"]) - warn
+        pts = it["points"] * ok // counted if counted else 0
         total += pts
         top += it["points"]
         phases[it["phase"]]["points"] += pts
         phases[it["phase"]]["max"] += it["points"]
-        lines.append(f"SCORE {it['id']} phase {it['phase']} {pts:>2}/{it['points']:<2} {ok:>3}/{n:<3} checks  {it['text']}")
+        left = f" ({warn} best-effort WARN not counted)" if warn else ""
+        lines.append(f"SCORE {it['id']} phase {it['phase']} {pts:>2}/{it['points']:<2} {ok:>3}/{counted:<3} checks  "
+                     f"{it['text']}{left}")
     for pid, ph in phases.items():
         lines.append(f"PHASE {pid} {ph['name']}: {ph['points']}/{ph['max']}")
     mark = module_entry["pass_mark"]
