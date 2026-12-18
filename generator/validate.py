@@ -2817,8 +2817,8 @@ def g_capstone(lab):
                 ("one best-effort WARN in the first item", run(lambda cid: warn if cid == fc[0] else ok_), top),
                 ("half of the first item FAIL, the rest WARN", run(lambda cid: bad if cid in half else warn if cid in fc
                                                                     else ok_), top - first["points"]),
-                ("the first item WARN without output", run(lambda cid: unreached if cid in fc else ok_),
-                 top - first["points"]),
+                ("half of the first item WARN without output", run(lambda cid: unreached if cid in half else ok_),
+                 top - first["points"] + first["points"] * (n - k) // n),
                 ("no result for the first item", run(lambda cid: None if cid in fc else ok_), top - first["points"]),
             ]
             for what, results, want in cases:

@@ -46,9 +46,9 @@ Totals: 60 nodes, 20 counted (limit 60), 59264 MiB RAM (budget 76800 MiB), 61 vC
 | G36 | Hygiene | No real secrets: only the documented LabOnly- credential set | PASS | 15 credential values, all LabOnly-; 589 files scanned for keys and tokens |
 | G37 | Hygiene | No public addresses outside the documentation ranges (whole repository) | PASS | 13436 IPv4 literals in tracked files (version strings such as 'LibreOffice 24.2.7.2' skipped) |
 | G38 | Hygiene | No third-party or Cisco files in the repository | PASS | no images, captures, Packet Tracer files, exam PDF or owner exports |
-| G39 | Docs | Every device and address shown in the design docs exists in the inventory | PASS | 2031 device and address references in 6 documents; commands, interfaces and the boot guide: G42 |
+| G39 | Docs | Every device and address shown in the design docs exists in the inventory | PASS | 2050 device and address references in 6 documents; commands, interfaces and the boot guide: G42 |
 | G40 | YAML | Generated CML files: schema, keys, node definitions, labels and links follow REF-EXPORT and the inventory | PASS | 2 CML files: schema 0.3.1, REF-EXPORT keys, 60 nodes, 72 links, labels per REF-EXPORT and pattern |
-| G41 | Configs | Service files: carried unchanged by the CML files, consistent with the device configs, accepted by the real tools | PASS | 96 service files carried unchanged in both states; AAA: 14 device server blocks use the server keys; users and RADIUS clients present; syslog: 15 devices log to SYSLOG1 10.10.50.51, UDP/TCP 514; ... (14 lines, see below) |
+| G41 | Configs | Service files: carried unchanged by the CML files, consistent with the device configs, accepted by the real tools | PASS | 96 service files carried unchanged in both states; AAA: 14 device server blocks use the server keys; users and RADIUS clients present; syslog: 15 devices log to SYSLOG1 10.10.50.51, UDP/TCP 514; ... (13 lines, see below) |
 | G42 | Docs | IMPORT-AND-BOOT.md: every device, interface, address and command shown exists in the generated configs; output is SAMPLE | PASS | 222 device and 106 address references, 26 device commands (each matches a feature in the device's golden config), 102 interface references, 29 output blocks all labelled SAMPLE |
 | G43 | Configs | verify_golden: checks cover every device feature and service, regexes match their SAMPLE output, commands fit the configs | PASS | 327 checks (205 on 18 devices, 107 probes, 15 syslog arrivals); every check PASSes on its SAMPLE output and FAILs without it; 129 device commands match a feature of the device's golden config; 1 OSPF neighbours: 44; 2 OSPF DR/BDR: 4; 3 HSRP/VRRP: 24; 4 Port-channels: 7; 5 Trunks: 20; 6 DHCP through relay: 21; 7 DNS: 73; 8 NAT: 2; 9 TACACS+/RADIUS: 13; 10 Syslog: 45; Interfaces: 18; STP root: 19; Services: 13; Reachability: 21; Wireless (beta): 3 |
 | G44 | Configs | Lab states: module registry valid, start states and paste files consistent with golden, SFTP1 bundle and Ansible vars match labs/ | PASS | 25 modules registered (0 draft); 15 managed devices; 67 start-state files and 67 paste files checked against golden; bundle 82 files in both SFTP1 configurations |
@@ -161,12 +161,11 @@ Totals: 60 nodes, 20 counted (limit 60), 59264 MiB RAM (budget 76800 MiB), 61 vC
 - Ansible: 18 hosts; 15 VTY ACLs permit ANSIBLE1 10.10.50.30
 - 43 files under services/ and ansible/inventory/ free of template leftovers
 - named-checkconf -z (DNS1, DNS2); named-compilezone: 111 records present
-- 71 syntax checks (syslog-ng, dnsmasq, bash/sh -n, ssh -G, ansible)
+- 73 syntax checks (syslog-ng, dnsmasq, bash/sh -n, ssh -G, ansible)
 - nginx -t: 3 sites
 - freeradius -XC: radiusd.conf + users load
 - sshd -t: SFTP1 drop-in
 - cloud-init: 10 user-data/network-config pairs parse, pass `cloud-init schema` and `netplan generate`
-- skipped (tool not installed here; `make service-tools`): ansible-config, ansible-inventory
 
 ## Tool versions
 

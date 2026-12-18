@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 3, S3-6)
+- Capstone `labs/capstone/` (CAP, 39 leaves): rebuild the 13 company devices from the base YAML to golden in three phases of 120 minutes (switching; addressing and routing; services, security and operations), with a checkpoint per phase in `verify.md`, the solution per phase and device in `solution.md`, a 100-point scorecard (20 items, pass mark 80) and estimated target times of 70, 100 and 100 minutes (D-211, D-212, D-215).
+- `labs/capstone/given/<NODE>.paste.txt`: console pastes that bring INET, ISP1, ISP2, SOHO1 and WLC1 from base to golden before the clock starts (D-213).
+- Filter `lab_score` and the capstone score in `module_verify.yml`: 366 checks (192 golden device checks, 80 reused module checks, 94 probes), points per item, per phase and in total (D-214).
+- `generator/capstone.py`, gate G46 (capstone) and nine self-test faults (74 cases) (D-216).
+
+### Changed (Stage 3, S3-6)
+- G45 replays the solution of an import-base module from the base configuration; G31 also fails when a module lists a leaf its coverage row does not name (11 rows gained CAP); 22 new WHY reasons; the `ip tacacs/radius source-interface` and `description` reasons corrected, so the M08, M09, M11 and M17 solutions are regenerated; inventory 0.12.0 (CAP `ready`); modules.csv CAP row; feature support F134-F136, risk R33 (D-216).
+
 ### Added (Stage 3, S3-5)
 - Practice modules M23-M24 (Domain 5) under `labs/`: management approaches (device CLI, controller WLC1, standalone AP2, cloud as concept, Ansible, infrastructure as code) with Ansible inventory, ad-hoc commands, backups, check mode, idempotency and rollback; SNMP (v2c and v3 polls from NMS1, ACL 20, a config trap read with tshark) and syslog (message parts, severities, facilities, PRI, trap levels).
 - `ansible/playbooks/collect_show.yml`: show output and configuration backups per run on ANSIBLE1 (D-207); G45 checks of ad-hoc Ansible lines (D-206); Domain 5 module and host commands and WHY reasons (D-205); 11 module checks; four self-test faults (65 cases).
