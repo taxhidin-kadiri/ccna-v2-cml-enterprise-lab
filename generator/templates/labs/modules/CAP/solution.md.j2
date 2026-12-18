@@ -1,0 +1,86 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set ph = c.phases() %}
+{% macro phase_blocks(p) %}
+{% for d in p.devices %}
+### {{ d }}
+
+On **{{ d }}**, configuration:
+
+```ios
+configure terminal
+{% for blk in c.blocks(d, p.id) %}
+{{ mod.explained(c, blk, d) }}
+{% endfor %}
+end
+```
+
+{% endfor %}
+{% endmacro %}
+{{ mod.header(c, 'solution') }}
+
+One way to rebuild the lab: the golden configuration of every company device, phase by phase. Each line has a
+one-line reason. The blocks of one device, phase after phase, turn its base configuration into golden: gate G45
+replays them on the base configuration (without the RSA key line, which the device generates itself) and compares
+the result with golden. Lines the plan repeats on several devices (VLANs, AAA, syslog, SNMP, NTP) can be typed once in
+a text editor and pasted.
+
+Inside a phase the lines follow an order that works on a running device:
+
+- objects before the commands that use them: VLANs before the ports that carry them, member ports before their
+  port-channel (they bring their settings into it), access lists, AAA servers and method lists before the lines and
+  services that use them, DHCP pools before the relays point at them, crypto profiles before the tunnel;
+- interfaces before the OSPF processes: `ip ospf 1 area 0` on the first interface starts OSPF process 1, which takes
+  the address of Loopback0 as its router ID, the same value the `router-id` line then confirms;
+- trusted ports before DHCP snooping and dynamic ARP inspection are switched on, so the uplinks never drop the
+  servers' replies (decision D-201);
+- `aaa new-model` before the method lists: from that moment `login local` no longer applies to the lines (Cisco TAC
+  document 200173), VTY logins use the default list (TACACS+ or RADIUS, then local) and the console uses the local
+  list `CONSOLE` once its line points at it.
+
+## Phase 0: the given devices (before the clock)
+
+Paste each file on the console of its device in privileged EXEC mode. A file starts with `configure terminal`, ends
+with `end`, and follows the order of the golden configuration, the order in which the device reads it at boot. Gate
+G46 replays each file on the base configuration and compares the result with golden.
+
+| Device | Role | File | Lines |
+| --- | --- | --- | ---: |
+{% for g in c.given() %}
+| {{ g.name }} | {{ g.role }} | `{{ g.file }}` | {{ g.lines }} |
+{% endfor %}
+
+Then bind AP1's policy tag on WLC1 (`docs/IMPORT-AND-BOOT.md` section 5.3): the tag is bound to the AP's Ethernet
+MAC address, which exists only after AP1 has booted.
+
+## Phase 1: switching
+
+{{ ph[0].commands }} lines on {{ ph[0].devices | length }} switches ({{ ph[0].distinct }} distinct). The routed
+port-channels to DCSW1 are bundled here (`no switchport` on the members); their addresses come in phase 2.
+
+{{ phase_blocks(ph[0]) }}
+
+## Phase 2: addressing and routing
+
+{{ ph[1].commands }} lines on {{ ph[1].devices | length }} devices ({{ ph[1].distinct }} distinct). The management
+address of every device is already in base; this phase adds everything else that routes.
+
+{{ phase_blocks(ph[1]) }}
+
+## Phase 3: services, security and operations
+
+{{ ph[2].commands }} lines on {{ ph[2].devices | length }} devices ({{ ph[2].distinct }} distinct). Apart from the
+IPsec tunnel, the interface blocks of this phase add lines to interfaces built earlier: NAT inside and outside, access
+groups, helper addresses, port security, snooping trust, RA guard and storm control.
+
+{{ phase_blocks(ph[2]) }}
+
+## Score and acceptance
+
+```console
+labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_verify.yml -e module={{ c.m.id }}
+labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml
+```
+
+With every block above in place, the first command prints `MODULE-VERIFY {{ c.m.id }} PASS` and a score of
+{{ c.score | sum(attribute='points') }}/{{ c.score | sum(attribute='points') }}, the second `VERIFY-GOLDEN PASS`
+(`verify.md`).

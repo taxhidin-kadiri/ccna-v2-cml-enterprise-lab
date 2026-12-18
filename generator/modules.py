@@ -200,11 +200,11 @@ WHY = [
     (r"^snmp-server enable traps config$", "Send a trap when the configuration changes (CISCO-CONFIG-MAN-MIB ciscoConfigManEvent)"),
     (r"^snmp-server host (\S+) version 2c \S+$", "Send the enabled traps to the manager NMS1 {0} (UDP 162) as SNMPv2c traps with the community"),
     # S3-6 capstone (D-216): the lines a rebuild from the base lab adds and no module types
-    (r"^vtp mode transparent$", "VTP transparent: this switch keeps its own VLAN list and forwards no VTP updates (VTP is beyond v2.0, plumbing)"),
+    (r"^vtp mode transparent$", "VTP transparent: this switch keeps its own VLAN list and applies no VTP update from another switch (VTP is beyond v2.0, plumbing)"),
     (r"^vlan (\d+)$", "Create VLAN {0} (design/LLD.md VLAN table); a trunk carries only VLANs that exist on the switch"),
     (r"^name (\S+)$", "VLAN name {0}: the same name on every switch documents the VLAN"),
     (r"^spanning-tree mode rapid-pvst$", "Rapid PVST+: one rapid spanning tree (802.1w) per VLAN"),
-    (r"^spanning-tree extend system-id$", "Extended system ID: the bridge ID carries the VLAN number (priority 24576 + VLAN)"),
+    (r"^spanning-tree extend system-id$", "Extended system ID: the bridge ID carries the VLAN number (shown as the priority plus the VLAN ID)"),
     (r"^shutdown$", "Unused port: keep it administratively down"),
     (r"^lldp run$", "LLDP on: the standard neighbour discovery the Linux servers (lldpd) speak too; CDP is on by default"),
     (r"^ip routing$", "Route IPv4 between the SVIs and routed ports of this switch"),

@@ -194,9 +194,33 @@ def lab_check_commands(checks, run=""):
     return out
 
 
+def lab_score(results, module_entry):
+    """Capstone score lines (S3-6, D-214). Each score item of the module earns points x passed / planned checks,
+    rounded down; a check passes with PASS or WARN (best effort), and a planned check without a result (device
+    not reached, play stopped) fails. Then the points per phase and the total against the pass mark."""
+    got = {r["id"]: r["result"] for r in results or [] if isinstance(r, dict) and "id" in r}
+    phases = {p["id"]: {"name": p["name"], "points": 0, "max": 0} for p in module_entry["phases"]}
+    lines, total, top = [], 0, 0
+    for it in module_entry["score"]:
+        n = len(it["checks"])
+        ok = sum(1 for cid in it["checks"] if got.get(cid) in ("PASS", "WARN"))
+        pts = it["points"] * ok // n if n else 0
+        total += pts
+        top += it["points"]
+        phases[it["phase"]]["points"] += pts
+        phases[it["phase"]]["max"] += it["points"]
+        lines.append(f"SCORE {it['id']} phase {it['phase']} {pts:>2}/{it['points']:<2} {ok:>3}/{n:<3} checks  {it['text']}")
+    for pid, ph in phases.items():
+        lines.append(f"PHASE {pid} {ph['name']}: {ph['points']}/{ph['max']}")
+    mark = module_entry["pass_mark"]
+    lines.append(f"CAPSTONE-SCORE {total}/{top} (pass mark {mark}): {'PASS' if total >= mark else 'FAIL'}")
+    return lines
+
+
 class FilterModule:
     def filters(self):
         return {
+            "lab_score": lab_score,
             "lab_targets": lab_targets,
             "lab_plan_lines": lab_plan_lines,
             "lab_copies": lab_copies,

@@ -1,0 +1,161 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set ph = c.phases() %}
+{% set pace = c.cap.pace %}
+{% set top = c.score | sum(attribute='points') %}
+{{ mod.header(c, '') }}
+
+The capstone closes Stage 3. You start from the base lab and rebuild the company network to the golden design:
+{{ c.m.devices | length }} devices in {{ ph | length }} phases of {{ ph[0].time_box }} minutes each, the length of the exam. At the end
+`module_verify.yml` scores the result out of {{ top }}. There is no module start state: the base lab is the start.
+
+## Rules
+
+- Work at the device consoles. ANSIBLE1 reaches the company devices only after phase 2 has routed their management
+  addresses; until phase 3 rebuilds AAA, SSH logins use the local admin.
+- Your references are the design and this README: `design/LLD.md`, `design/ip-plan.csv`, `design/cabling.csv`, the
+  topology excerpt and the scorecard below. The golden configurations (`configs/golden/`, `labs/golden/`), the golden
+  CML YAML and `solution.md` hold the answers: leave them closed until you have your score.
+- Each phase has a time box of {{ ph[0].time_box }} minutes. When it ends, write down the time and start the next phase.
+  Work left over may be finished in a later phase, inside that phase's box: the score reads the state after the last
+  phase.
+- Lines you type once into a text editor and paste into several devices are fair: a VLAN list, an access-port
+  template, an AAA block.
+- At the end of each phase save the running configuration of every device you changed
+  (`copy running-config startup-config`).
+
+## Blueprint
+
+{{ mod.blueprint(c) }}
+
+## Devices
+
+Rebuilt during the capstone. The phase columns count the configuration lines `solution.md` enters in each phase; the
+last column is the only address a device has in base:
+
+| Device | Platform | Role | Phase 1 | Phase 2 | Phase 3 | Management address in base |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+{% for d in c.device_rows() %}
+{% set b = c.base_mgmt() | selectattr('name', 'equalto', d.name) | first %}
+| {{ d.name }} | {{ d.platform }} | {{ d.role }} | {{ d.lines[1] or '-' }} | {{ d.lines[2] or '-' }} | {{ d.lines[3] or '-' }} | {{ b.ifname }} {{ b.addr }} |
+{% endfor %}
+
+Given: restored before the clock starts with a generated console paste that turns their base configuration into
+golden. They are the lab Internet and the two providers (no company configuration), the teleworker router SOHO1 and
+the wireless controller WLC1 (wireless is outside the rebuild). Their links to the company devices come up when the
+company side is rebuilt.
+
+| Device | Platform | Role | Console paste | Lines |
+| --- | --- | --- | --- | ---: |
+{% for g in c.given() %}
+| {{ g.name }} | {{ g.platform }} | {{ g.role }} | `{{ g.file }}` | {{ g.lines }} |
+{% endfor %}
+
+Every other node (servers, hosts, phones, access points, wireless clients, the hypervisor and the containers) has the
+same configuration in base and golden: there is nothing to do on them (gate G46 checks it).
+
+## Topology excerpt
+
+The links of the rebuilt devices (the full plan: `design/cabling.csv` and `design/ip-plan.csv`):
+
+{{ mod.topology(c, c.m.devices) }}
+
+## Start state
+
+- Import `cml/ccna-v2-ent60-base.yaml` into CML 2.11 and start it like the golden lab: `docs/IMPORT-AND-BOOT.md`
+  section 3 (import, WAN-EMU1 settings) and section 4 (boot in waves). Wait for `LAB-BOOTSTRAP PASS` on the Ubuntu
+  servers (section 5.2): the servers run the same services as in golden.
+- Every company device has its hostname, the domain name corp.example, `no ip domain lookup`, the local admin
+  `labadmin` (console and SSH with `login local`), SSH version 2 and the management address of the Devices table.
+  The access switches also have VLAN 99, `no ip routing` and their default gateway. Nothing else: no other VLAN, no
+  trunk, no port-channel, no routing, no services.
+- The DHCP clients (PCs, phones, AP1) have no lease until phase 3: they keep asking in the background (`udhcpc -b`)
+  and get a lease once the DHCP servers and relays are back.
+- `module_start.yml -e module={{ c.m.id }}` refuses the capstone on purpose: importing the base lab is the start. To
+  start again, import the base YAML again. After a full rebuild the lab is golden, and every practice module works
+  from it again.
+
+## Phases and time boxes
+
+| Phase | Work | Time box | Target (estimate) | Devices | Lines in solution.md | Distinct lines | Blueprint |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+{% for p in ph %}
+| {{ p.id }} | {{ p.name }} | {{ p.time_box }} min | {{ p.target }} min | {{ p.devices | length }} | {{ p.commands }} | {{ p.distinct }} | {{ p.leaves }} |
+{% endfor %}
+| All | | {{ ph | sum(attribute='time_box') }} min | {{ ph | sum(attribute='target') }} min | {{ c.m.devices | length }} | {{ ph | sum(attribute='commands') }} | | |
+
+Target of a phase = {{ pace.verify_minutes }} minutes for its checkpoint + distinct lines / {{ pace.lines_per_minute }} lines per minute
++ {{ pace.minutes_per_device }} minutes per device (console, login, save), rounded up to 5 minutes (decision D-215). A line that several devices need (a VLAN, an AAA block) counts once, because it is typed once and
+pasted. The targets are estimates from the size of the solution, not a measured time: the run log below records real
+runs.
+
+## Tasks
+
+1. **Prepare the lab (not timed).** Import and boot the base lab (Start state). Paste each given file on the console
+   of its device in privileged EXEC mode, then bind AP1's policy tag as in `docs/IMPORT-AND-BOOT.md` section 5.3.
+   Check the given devices (`verify.md`, Before the clock), then start the clock.
+2. **Phase 1, switching ({{ ph[0].time_box }} min).** On the {{ ph[0].devices | length }} switches build the layer 2
+   network of the plan: VTP transparent mode, the VLANs and their names, Rapid PVST+ with the root priorities of the
+   plan, the 802.1Q trunks with native VLAN 999, the allowed VLAN lists and no DTP, the LACP port-channels (layer 2
+   between the cores, layer 3 from the cores to DCSW1, the trunk to HV1's bond), the edge ports of hosts, phones,
+   printers and access points, the trunk to WLC1, PortFast and BPDU guard on the edge ports, root guard and loop
+   guard where the plan puts them, unused ports shut down in VLAN 998, LLDP, and interface descriptions that match
+   what CDP and LLDP report. Run the phase 1 checkpoint of `verify.md` and write down the time.
+3. **Phase 2, addressing and routing ({{ ph[1].time_box }} min).** On all {{ ph[1].devices | length }} devices: IPv4
+   and IPv6 addresses on the routed ports, subinterfaces (router on a stick), routed port-channels, SVIs and
+   loopbacks; IP routing on the core and data-centre switches; the ISP2 DHCP client of BR2-R1; OSPFv2 and OSPFv3
+   process 1 in area 0 with the router IDs, network types, passive interfaces and priorities of the plan, and the
+   default route the edges originate; the static routes of the plan (default, network, host and floating); HSRP
+   version 2 and VRRP version 3 with the plan's groups, priorities and preemption. Run the phase 2 checkpoint of
+   `verify.md` (from here on ANSIBLE1 can reach the devices) and write down the time.
+4. **Phase 3, services, security and operations ({{ ph[2].time_box }} min).** On all {{ ph[2].devices | length }}
+   devices: name resolution, the access lists (VTY, SNMP, the named ACLs of the plan) and where they are applied,
+   AAA with TACACS+ and RADIUS for VTY logins with the local console list, SSH and SCP, the DHCP servers with their
+   exclusions and the relays, NAT and PAT on the edges and BR2-R1, the IPsec tunnel from EDGE2 to SOHO1 and its
+   routes, port security, DHCP snooping with option 82, dynamic ARP inspection, IPv6 RA guard and storm control,
+   errdisable recovery, syslog, SNMPv2c and SNMPv3, NTP, login logging and the console and VTY lines. Run the
+   phase 3 checkpoint of `verify.md` and write down the time.
+5. **Score the run.** On ANSIBLE1 run `module_verify.yml -e module={{ c.m.id }}` (`verify.md`, Automated check) without
+   changing anything after the last box: it prints the points of every score item, the points of every phase and
+   the total. Note the score and the three times in the run log.
+6. **Close the gaps and accept the lab.** Read the FAIL lines, compare your configurations with `solution.md`, fix
+   what is missing, and run `module_verify.yml` again until it prints `MODULE-VERIFY {{ c.m.id }} PASS`. Finish with
+   `verify_golden.yml` (`verify.md`, Acceptance): the lab is golden again.
+
+## Scorecard
+
+| Item | Phase | Points | Checks | Blueprint | What module_verify scores |
+| --- | ---: | ---: | ---: | --- | --- |
+{% for it in c.score %}
+| {{ it.id }} | {{ it.phase }} | {{ it.points }} | {{ it.checks | length }} | {{ it.leaves | join(' ') or '-' }} | {{ it.text }} |
+{% endfor %}
+| Total | | {{ top }} | {{ c.meta.plan | length }} | | pass mark {{ c.cap.pass_mark }} |
+
+Each item earns its points times the share of its checks that pass, rounded down; a WARN (a best-effort check) counts
+as a pass, and every check of a device module_verify cannot reach fails. The {{ c.meta.plan | length }} checks are:
+
+- the golden checks of the areas {{ c.areas | join(', ') }} on the rebuilt devices;
+- {{ c.reused() | length }} checks reused from the practice modules (renamed `{{ c.m.id }}-<module check>`);
+- the ANSIBLE1 probes of {{ c.probes | join(' and ') }}.
+
+Every check counts in exactly one item (gate G46); `verify.md` lists them all.
+
+## Success criteria
+
+- `module_verify.yml -e module={{ c.m.id }}` prints a `CAPSTONE-SCORE` of at least {{ c.cap.pass_mark }}/{{ top }} (the pass mark), and each
+  phase ended inside its time box of {{ ph[0].time_box }} minutes.
+- Full marks: every check passes, so the same run prints `MODULE-VERIFY {{ c.m.id }} PASS`, and `verify_golden.yml`
+  prints `VERIFY-GOLDEN PASS`.
+- You can name, for each FAIL line of your first run, the configuration line that was missing or wrong.
+
+## Run log
+
+{% if c.runs() %}
+| Date | Phase 1 | Phase 2 | Phase 3 | Total time | Score | Notes |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+{% for r in c.runs() %}
+| {{ r.date }} | {{ r.minutes[0] }} min | {{ r.minutes[1] }} min | {{ r.minutes[2] }} min | {{ r.minutes | sum }} min | {{ r.score }}/{{ top }} | {{ r.notes | default('') }} |
+{% endfor %}
+{% else %}
+No run is recorded yet: the targets above are estimates. After a run, add it to `inventory/lab.yml` (`modules` entry
+{{ c.m.id }}, `capstone.runs`: date, minutes per phase, score, notes) and run `make build`: the run then appears here.
+{% endif %}

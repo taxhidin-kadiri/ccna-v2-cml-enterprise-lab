@@ -6,6 +6,8 @@
 # probe areas and, for modules that start from a stripped state, a best-effort comparison of the running
 # configuration with the golden file module_start staged on the device. PASS/FAIL/WARN per check; the
 # report is printed and kept in ~/lab/reports/module_verify-<module>-<run>.txt. The play fails on any FAIL.
+# The capstone (-e module=CAP, S3-6) adds its score: points per score item, per phase and in total; the play
+# then fails only when the total is below the pass mark (labs/capstone/README.md).
 # Options: -e lab_fail_on_error=false (report only). The whole golden lab: verify_golden.yml.
 
 - name: Module verify 1/3 - probes from ANSIBLE1
@@ -92,6 +94,11 @@
       ansible.builtin.set_fact:
         lab_v_lines: "{{ lab_v_all | golden_report('MODULE-VERIFY ' ~ module) }}"
 
+    - name: Score the capstone (score items of the module)
+      ansible.builtin.set_fact:
+        lab_v_lines: "{{ lab_v_lines + [''] + (lab_v_all | lab_score(lab_mod)) }}"
+      when: lab_mod.score is defined
+
     - name: Create the report directory
       ansible.builtin.file:
         path: "{{ lab_report_dir }}"
@@ -110,7 +117,7 @@
 
     - name: Verdict
       ansible.builtin.assert:
-        that: lab_v_lines[-1] is search('MODULE-VERIFY \S+ PASS')
+        that: lab_v_lines[-1] is search('^(MODULE-VERIFY \S+|CAPSTONE-SCORE \d+/\d+ .*:) PASS')
         success_msg: "{{ lab_v_lines[-1] }}"
         fail_msg: "{{ lab_v_lines[-1] }} - see the FAIL lines above and the module's verify.md"
       when: lab_fail_on_error | bool
