@@ -162,7 +162,7 @@ On **CORE1**, configuration:
 configure terminal
 ! Create or enter the SVI Vlan30: the routed interface of the VLAN on this switch
 interface Vlan30
- ! Description 'PRINT-IOT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PRINT-IOT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PRINT-IOT gateway
  ! Interface address 10.10.30.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.30.2 255.255.255.0
@@ -195,7 +195,7 @@ On **CORE2**, configuration:
 configure terminal
 ! Create or enter the SVI Vlan30: the routed interface of the VLAN on this switch
 interface Vlan30
- ! Description 'PRINT-IOT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PRINT-IOT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PRINT-IOT gateway
  ! Interface address 10.10.30.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.30.3 255.255.255.0

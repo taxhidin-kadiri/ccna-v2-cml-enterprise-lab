@@ -17,8 +17,9 @@ Inside a phase the lines follow an order that works on a running device:
 - objects before the commands that use them: VLANs before the ports that carry them, member ports before their
   port-channel (they bring their settings into it), access lists, AAA servers and method lists before the lines and
   services that use them, DHCP pools before the relays point at them, crypto profiles before the tunnel;
-- interfaces before the OSPF processes: `ip ospf 1 area 0` on the first interface starts OSPF process 1, which takes
-  the address of Loopback0 as its router ID, the same value the `router-id` line then confirms;
+- the OSPF process with its `router-id` before the interfaces, as the OSPF configuration guide orders it, so no
+  interface joins the process before its router ID is set; the `passive-interface` lines come after the interfaces
+  they name, because IOS accepts only an interface that exists (decision D-212);
 - trusted ports before DHCP snooping and dynamic ARP inspection are switched on, so the uplinks never drop the
   servers' replies (decision D-201);
 - `aaa new-model` before the method lists: from that moment `login local` no longer applies to the lines (Cisco TAC
@@ -107,7 +108,7 @@ spanning-tree vlan 20,40,60 priority 28672
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Po1 member to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po1 member to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po1 member to CORE2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -125,7 +126,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Po1 member to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po1 member to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po1 member to CORE2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -143,7 +144,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'Po2 member to DCSW1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po2 member to DCSW1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po2 member to DCSW1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -153,7 +154,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'Po2 member to DCSW1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po2 member to DCSW1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po2 member to DCSW1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -163,7 +164,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'Downlink to ACC1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Downlink to ACC1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Downlink to ACC1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -181,7 +182,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'Downlink to ACC2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Downlink to ACC2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Downlink to ACC2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -199,7 +200,7 @@ interface Ethernet1/1
  no shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'Downlink to ACC3': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Downlink to ACC3': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Downlink to ACC3
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -217,7 +218,7 @@ interface Ethernet1/2
  no shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'VLAN 900 to EDGE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 900 to EDGE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 900 to EDGE1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -231,7 +232,7 @@ interface Ethernet1/3
  no shutdown
 ! Enter Ethernet2/0
 interface Ethernet2/0
- ! Description 'WLC1 uplink (network appliance)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WLC1 uplink (network appliance)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WLC1 uplink (network appliance)
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -251,7 +252,7 @@ interface Ethernet2/0
  no shutdown
 ! Enter Ethernet2/1
 interface Ethernet2/1
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -261,7 +262,7 @@ interface Ethernet2/1
  shutdown
 ! Enter Ethernet2/2
 interface Ethernet2/2
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -271,7 +272,7 @@ interface Ethernet2/2
  shutdown
 ! Enter Ethernet2/3
 interface Ethernet2/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -281,7 +282,7 @@ interface Ethernet2/3
  shutdown
 ! Enter Port-channel1 (created by this command or by the first channel-group of its members)
 interface Port-channel1
- ! Description 'L2 LACP trunk to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L2 LACP trunk to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L2 LACP trunk to CORE2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -299,7 +300,7 @@ interface Port-channel1
  no shutdown
 ! Enter Port-channel2 (created by this command or by the first channel-group of its members)
 interface Port-channel2
- ! Description 'L3 LACP to DCSW1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L3 LACP to DCSW1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L3 LACP to DCSW1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -368,7 +369,7 @@ spanning-tree vlan 10,30,70,99,900,998,999 priority 28672
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Po1 member to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po1 member to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po1 member to CORE1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -386,7 +387,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Po1 member to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po1 member to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po1 member to CORE1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -404,7 +405,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'Po2 member to DCSW1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po2 member to DCSW1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po2 member to DCSW1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -414,7 +415,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'Po2 member to DCSW1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po2 member to DCSW1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po2 member to DCSW1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -424,7 +425,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'Downlink to ACC1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Downlink to ACC1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Downlink to ACC1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -442,7 +443,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'Downlink to ACC2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Downlink to ACC2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Downlink to ACC2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -460,7 +461,7 @@ interface Ethernet1/1
  no shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'Downlink to ACC3': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Downlink to ACC3': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Downlink to ACC3
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -478,7 +479,7 @@ interface Ethernet1/2
  no shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'VLAN 900 to EDGE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 900 to EDGE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 900 to EDGE2
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -492,7 +493,7 @@ interface Ethernet1/3
  no shutdown
 ! Enter Port-channel1 (created by this command or by the first channel-group of its members)
 interface Port-channel1
- ! Description 'L2 LACP trunk to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L2 LACP trunk to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L2 LACP trunk to CORE1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -510,7 +511,7 @@ interface Port-channel1
  no shutdown
 ! Enter Port-channel2 (created by this command or by the first channel-group of its members)
 interface Port-channel2
- ! Description 'L3 LACP to DCSW1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L3 LACP to DCSW1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L3 LACP to DCSW1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -557,7 +558,7 @@ errdisable recovery interval 300
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Uplink to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Uplink to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Uplink to CORE1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -575,7 +576,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Uplink to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Uplink to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Uplink to CORE2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -593,7 +594,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'PC1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PC1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PC1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -607,7 +608,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'PC2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PC2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PC2
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -621,7 +622,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'PHONE1 (voice VLAN 20, PC port VLAN 10)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PHONE1 (voice VLAN 20, PC port VLAN 10)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PHONE1 (voice VLAN 20, PC port VLAN 10)
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -637,7 +638,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'PRN1 printer': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PRN1 printer': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PRN1 printer
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -651,7 +652,7 @@ interface Ethernet1/1
  no shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'IOT1 appliance': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'IOT1 appliance': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description IOT1 appliance
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -665,7 +666,7 @@ interface Ethernet1/2
  no shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -714,7 +715,7 @@ errdisable recovery interval 300
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Uplink to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Uplink to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Uplink to CORE1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -732,7 +733,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Uplink to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Uplink to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Uplink to CORE2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -750,7 +751,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'PC3': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PC3': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PC3
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -764,7 +765,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'PC4': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PC4': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PC4
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -778,7 +779,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'PHONE2 (voice VLAN 20, PC port VLAN 10)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PHONE2 (voice VLAN 20, PC port VLAN 10)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PHONE2 (voice VLAN 20, PC port VLAN 10)
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -794,7 +795,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'GUEST1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'GUEST1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description GUEST1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -808,7 +809,7 @@ interface Ethernet1/1
  no shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'V6HOST1 (SLAAC, EUI-64)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'V6HOST1 (SLAAC, EUI-64)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description V6HOST1 (SLAAC, EUI-64)
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -822,7 +823,7 @@ interface Ethernet1/2
  no shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'ROGUE1 validation host': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'ROGUE1 validation host': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description ROGUE1 validation host
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -871,7 +872,7 @@ errdisable recovery interval 300
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Uplink to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Uplink to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Uplink to CORE1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -889,7 +890,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Uplink to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Uplink to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Uplink to CORE2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -907,7 +908,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'AP1 controller-based (local mode)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'AP1 controller-based (local mode)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description AP1 controller-based (local mode)
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -921,7 +922,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'AP2 standalone (SSID-to-VLAN trunk)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'AP2 standalone (SSID-to-VLAN trunk)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description AP2 standalone (SSID-to-VLAN trunk)
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -941,7 +942,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'ADMIN1 workstation': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'ADMIN1 workstation': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description ADMIN1 workstation
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -955,7 +956,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'NMS1 SNMP manager': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'NMS1 SNMP manager': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description NMS1 SNMP manager
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -969,7 +970,7 @@ interface Ethernet1/1
  no shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -979,7 +980,7 @@ interface Ethernet1/2
  shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1020,7 +1021,7 @@ spanning-tree vlan 50,998,999 priority 24576
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Po1 member to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po1 member to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po1 member to CORE1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -1030,7 +1031,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Po1 member to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po1 member to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po1 member to CORE1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -1040,7 +1041,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'Po2 member to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po2 member to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po2 member to CORE2
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -1050,7 +1051,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'Po2 member to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po2 member to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po2 member to CORE2
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -1060,7 +1061,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'Po10 member to HV1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po10 member to HV1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po10 member to HV1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -1078,7 +1079,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'Po10 member to HV1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Po10 member to HV1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Po10 member to HV1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -1096,7 +1097,7 @@ interface Ethernet1/1
  no shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'DNS1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'DNS1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description DNS1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1110,7 +1111,7 @@ interface Ethernet1/2
  no shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'DNS2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'DNS2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description DNS2
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1124,7 +1125,7 @@ interface Ethernet1/3
  no shutdown
 ! Enter Ethernet2/0
 interface Ethernet2/0
- ! Description 'TACACS1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'TACACS1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description TACACS1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1138,7 +1139,7 @@ interface Ethernet2/0
  no shutdown
 ! Enter Ethernet2/1
 interface Ethernet2/1
- ! Description 'RADIUS1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'RADIUS1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description RADIUS1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1152,7 +1153,7 @@ interface Ethernet2/1
  no shutdown
 ! Enter Ethernet2/2
 interface Ethernet2/2
- ! Description 'SYSLOG1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'SYSLOG1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description SYSLOG1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1166,7 +1167,7 @@ interface Ethernet2/2
  no shutdown
 ! Enter Ethernet2/3
 interface Ethernet2/3
- ! Description 'DHCP-EXT1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'DHCP-EXT1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description DHCP-EXT1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1180,7 +1181,7 @@ interface Ethernet2/3
  no shutdown
 ! Enter Ethernet3/0
 interface Ethernet3/0
- ! Description 'WEB1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WEB1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WEB1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1194,7 +1195,7 @@ interface Ethernet3/0
  no shutdown
 ! Enter Ethernet3/1
 interface Ethernet3/1
- ! Description 'SFTP1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'SFTP1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description SFTP1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1208,7 +1209,7 @@ interface Ethernet3/1
  no shutdown
 ! Enter Ethernet3/2
 interface Ethernet3/2
- ! Description 'ANSIBLE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'ANSIBLE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description ANSIBLE1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1222,7 +1223,7 @@ interface Ethernet3/2
  no shutdown
 ! Enter Ethernet3/3
 interface Ethernet3/3
- ! Description 'MAIL1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MAIL1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MAIL1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1236,7 +1237,7 @@ interface Ethernet3/3
  no shutdown
 ! Enter Port-channel1 (created by this command or by the first channel-group of its members)
 interface Port-channel1
- ! Description 'L3 LACP to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L3 LACP to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L3 LACP to CORE1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -1244,7 +1245,7 @@ interface Port-channel1
  no shutdown
 ! Enter Port-channel2 (created by this command or by the first channel-group of its members)
 interface Port-channel2
- ! Description 'L3 LACP to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L3 LACP to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L3 LACP to CORE2
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -1252,7 +1253,7 @@ interface Port-channel2
  no shutdown
 ! Enter Port-channel10 (created by this command or by the first channel-group of its members)
 interface Port-channel10
- ! Description 'LACP trunk to HV1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'LACP trunk to HV1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description LACP trunk to HV1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -1309,7 +1310,7 @@ errdisable recovery interval 300
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Trunk to BR1-R1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Trunk to BR1-R1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Trunk to BR1-R1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -1325,7 +1326,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Trunk to BR1-R2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Trunk to BR1-R2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Trunk to BR1-R2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -1341,7 +1342,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'BR1-PC1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'BR1-PC1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description BR1-PC1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1355,7 +1356,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'BR1-PC2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'BR1-PC2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description BR1-PC2
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1369,7 +1370,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'BR1-PHONE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'BR1-PHONE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description BR1-PHONE1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1385,7 +1386,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1395,7 +1396,7 @@ interface Ethernet1/1
  shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1405,7 +1406,7 @@ interface Ethernet1/2
  shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1452,7 +1453,7 @@ errdisable recovery interval 300
 lldp run
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Trunk to BR2-R1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Trunk to BR2-R1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Trunk to BR2-R1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -1468,7 +1469,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'BR2-PC1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'BR2-PC1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description BR2-PC1
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1482,7 +1483,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'BR2-PC2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'BR2-PC2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description BR2-PC2
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1496,7 +1497,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'BR2-PRN1 printer': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'BR2-PRN1 printer': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description BR2-PRN1 printer
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1510,7 +1511,7 @@ interface Ethernet0/3
  no shutdown
 ! Enter Ethernet1/0
 interface Ethernet1/0
- ! Description 'BR2-V6HOST1 (IPv6 only)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'BR2-V6HOST1 (IPv6 only)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description BR2-V6HOST1 (IPv6 only)
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1524,7 +1525,7 @@ interface Ethernet1/0
  no shutdown
 ! Enter Ethernet1/1
 interface Ethernet1/1
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1534,7 +1535,7 @@ interface Ethernet1/1
  shutdown
 ! Enter Ethernet1/2
 interface Ethernet1/2
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1544,7 +1545,7 @@ interface Ethernet1/2
  shutdown
 ! Enter Ethernet1/3
 interface Ethernet1/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Access port: one untagged data VLAN, never a trunk
  switchport mode access
@@ -1557,7 +1558,7 @@ end
 
 ## Phase 2: addressing and routing
 
-551 lines on 13 devices (233 distinct). The management
+563 lines on 13 devices (233 distinct). The management
 address of every device is already in base; this phase adds everything else that routes.
 
 ### EDGE1
@@ -1570,9 +1571,21 @@ configure terminal
 ipv6 unicast-routing
 ! LLDP on: the standard neighbour discovery the Linux servers (lldpd) speak too; CDP is on by default
 lldp run
+! Enter OSPFv2 process 1
+router ospf 1
+ ! Router ID 10.0.0.1 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.1
+ ! Advertise this router's static default into OSPF as an external type 2 route, metric 10 (only while a default route is in the routing table)
+ default-information originate metric 10 metric-type 2
+! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
+ipv6 router ospf 1
+ ! Router ID 10.0.0.1 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.1
+ ! Advertise this router's static IPv6 default into OSPFv3 (only while it is in the routing table)
+ default-information originate
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management and OSPF router ID': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management and OSPF router ID': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management and OSPF router ID
  ! IPv6 address 2001:db8:0:1::1/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::1/128
@@ -1582,7 +1595,7 @@ interface Loopback0
  ipv6 ospf 1 area 0
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'WAN to ISP1 (Provider A)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WAN to ISP1 (Provider A)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WAN to ISP1 (Provider A)
  ! Point-to-point address 198.51.100.2 mask 255.255.255.252 (design/ip-plan.csv)
  ip address 198.51.100.2 255.255.255.252
@@ -1592,7 +1605,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'VLAN 900 OSPF transit via CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 900 OSPF transit via CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 900 OSPF transit via CORE1
  ! Interface address 10.255.90.1 mask 255.255.255.248 (design/ip-plan.csv)
  ip address 10.255.90.1 255.255.255.248
@@ -1610,7 +1623,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'WAN to BR1-R1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WAN to BR1-R1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WAN to BR1-R1
  ! Point-to-point address 10.255.1.1 mask 255.255.255.252 (design/ip-plan.csv)
  ip address 10.255.1.1 255.255.255.252
@@ -1628,7 +1641,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'DMZ (WEB-DMZ)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'DMZ (WEB-DMZ)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description DMZ (WEB-DMZ)
  ! Interface address 10.10.100.1 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.100.1 255.255.255.0
@@ -1644,20 +1657,12 @@ interface Ethernet0/3
  no shutdown
 ! Enter OSPFv2 process 1
 router ospf 1
- ! Router ID 10.0.0.1 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.1
  ! Advertise the subnet of Ethernet0/3 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/3
- ! Advertise this router's static default into OSPF as an external type 2 route, metric 10 (only while a default route is in the routing table)
- default-information originate metric 10 metric-type 2
 ! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
 ipv6 router ospf 1
- ! Router ID 10.0.0.1 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.1
  ! Advertise the subnet of Ethernet0/3 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/3
- ! Advertise this router's static IPv6 default into OSPFv3 (only while it is in the routing table)
- default-information originate
 ! Default route (3.2.a): Internet via ISP1 (originated into OSPF, metric 10)
 ip route 0.0.0.0 0.0.0.0 198.51.100.1
 ! Network route (3.2.b): Branch-2 via EDGE2 (no redistribution)
@@ -1687,9 +1692,19 @@ configure terminal
 ipv6 unicast-routing
 ! LLDP on: the standard neighbour discovery the Linux servers (lldpd) speak too; CDP is on by default
 lldp run
+! Enter OSPFv2 process 1
+router ospf 1
+ ! Router ID 10.0.0.2 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.2
+ ! Advertise this router's static default into OSPF as an external type 2 route, metric 20 (only while a default route is in the routing table)
+ default-information originate metric 20 metric-type 2
+! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
+ipv6 router ospf 1
+ ! Router ID 10.0.0.2 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.2
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management and OSPF router ID': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management and OSPF router ID': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management and OSPF router ID
  ! IPv6 address 2001:db8:0:1::2/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::2/128
@@ -1699,7 +1714,7 @@ interface Loopback0
  ipv6 ospf 1 area 0
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'WAN to ISP2 (Provider B)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WAN to ISP2 (Provider B)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WAN to ISP2 (Provider B)
  ! Point-to-point address 192.0.2.2 mask 255.255.255.252 (design/ip-plan.csv)
  ip address 192.0.2.2 255.255.255.252
@@ -1707,7 +1722,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'VLAN 900 OSPF transit via CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 900 OSPF transit via CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 900 OSPF transit via CORE2
  ! Interface address 10.255.90.2 mask 255.255.255.248 (design/ip-plan.csv)
  ip address 10.255.90.2 255.255.255.248
@@ -1725,7 +1740,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'WAN to BR1-R2 through WAN-EMU1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WAN to BR1-R2 through WAN-EMU1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WAN to BR1-R2 through WAN-EMU1
  ! Point-to-point address 10.255.2.1 mask 255.255.255.252 (design/ip-plan.csv)
  ip address 10.255.2.1 255.255.255.252
@@ -1743,7 +1758,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'Private WAN to BR2-R1 (/31, static)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Private WAN to BR2-R1 (/31, static)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Private WAN to BR2-R1 (/31, static)
  ! Point-to-point address 10.255.5.0 mask 255.255.255.254 (design/ip-plan.csv)
  ip address 10.255.5.0 255.255.255.254
@@ -1751,16 +1766,6 @@ interface Ethernet0/3
  ipv6 address 2001:db8:255:5::a/127
  ! Enable the interface
  no shutdown
-! Enter OSPFv2 process 1
-router ospf 1
- ! Router ID 10.0.0.2 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.2
- ! Advertise this router's static default into OSPF as an external type 2 route, metric 20 (only while a default route is in the routing table)
- default-information originate metric 20 metric-type 2
-! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
-ipv6 router ospf 1
- ! Router ID 10.0.0.2 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.2
 ! Default route (3.2.a): Internet via ISP2 (originated into OSPF, metric 20)
 ip route 0.0.0.0 0.0.0.0 192.0.2.1
 ! Network route (3.2.b): Branch-2 LANs
@@ -1786,9 +1791,17 @@ ip routing
 ipv6 unicast-routing
 ! VRRP version 3 (IPv4 and IPv6 address families); must come before any vrrp group
 fhrp version vrrp v3
+! Enter OSPFv2 process 1
+router ospf 1
+ ! Router ID 10.0.0.3 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.3
+! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
+ipv6 router ospf 1
+ ! Router ID 10.0.0.3 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.3
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management and OSPF router ID': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management and OSPF router ID': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management and OSPF router ID
  ! IPv6 address 2001:db8:0:1::3/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::3/128
@@ -1820,7 +1833,7 @@ interface Ethernet0/3
  no ip address
 ! Create or enter the SVI Vlan10: the routed interface of the VLAN on this switch
 interface Vlan10
- ! Description 'USERS gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'USERS gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description USERS gateway
  ! Interface address 10.10.10.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.10.2 255.255.255.0
@@ -1848,7 +1861,7 @@ interface Vlan10
  no shutdown
 ! Create or enter the SVI Vlan20: the routed interface of the VLAN on this switch
 interface Vlan20
- ! Description 'VOICE gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VOICE gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VOICE gateway
  ! Interface address 10.10.20.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.20.2 255.255.255.0
@@ -1866,7 +1879,7 @@ interface Vlan20
  no shutdown
 ! Create or enter the SVI Vlan30: the routed interface of the VLAN on this switch
 interface Vlan30
- ! Description 'PRINT-IOT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PRINT-IOT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PRINT-IOT gateway
  ! Interface address 10.10.30.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.30.2 255.255.255.0
@@ -1884,7 +1897,7 @@ interface Vlan30
  no shutdown
 ! Create or enter the SVI Vlan40: the routed interface of the VLAN on this switch
 interface Vlan40
- ! Description 'GUEST gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'GUEST gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description GUEST gateway
  ! Interface address 10.10.40.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.40.2 255.255.255.0
@@ -1902,7 +1915,7 @@ interface Vlan40
  no shutdown
 ! Create or enter the SVI Vlan60: the routed interface of the VLAN on this switch
 interface Vlan60
- ! Description 'WLAN-CORP gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WLAN-CORP gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WLAN-CORP gateway
  ! Interface address 10.10.60.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.60.2 255.255.255.0
@@ -1920,7 +1933,7 @@ interface Vlan60
  no shutdown
 ! Create or enter the SVI Vlan70: the routed interface of the VLAN on this switch
 interface Vlan70
- ! Description 'WLAN-GUEST gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WLAN-GUEST gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WLAN-GUEST gateway
  ! Interface address 10.10.70.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.70.2 255.255.255.0
@@ -1938,7 +1951,7 @@ interface Vlan70
  no shutdown
 ! Create or enter the SVI Vlan99: the routed interface of the VLAN on this switch
 interface Vlan99
- ! Description 'MGMT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MGMT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MGMT gateway
  ! Interface address 10.10.99.2 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.99.2 255.255.255.0
@@ -1956,7 +1969,7 @@ interface Vlan99
  no shutdown
 ! Create or enter the SVI Vlan900: the routed interface of the VLAN on this switch
 interface Vlan900
- ! Description 'OSPF-TRANSIT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'OSPF-TRANSIT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description OSPF-TRANSIT gateway
  ! Interface address 10.255.90.3 mask 255.255.255.248 (design/ip-plan.csv)
  ip address 10.255.90.3 255.255.255.248
@@ -1974,8 +1987,6 @@ interface Vlan900
  no shutdown
 ! Enter OSPFv2 process 1
 router ospf 1
- ! Router ID 10.0.0.3 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.3
  ! Advertise the subnet of Vlan10 but send no OSPF hellos to the hosts there
  passive-interface Vlan10
  ! Advertise the subnet of Vlan20 but send no OSPF hellos to the hosts there
@@ -1992,8 +2003,6 @@ router ospf 1
  passive-interface Vlan99
 ! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
 ipv6 router ospf 1
- ! Router ID 10.0.0.3 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.3
  ! Advertise the subnet of Vlan10 but send no OSPF hellos to the hosts there
  passive-interface Vlan10
 end
@@ -2011,9 +2020,17 @@ ip routing
 ipv6 unicast-routing
 ! VRRP version 3 (IPv4 and IPv6 address families); must come before any vrrp group
 fhrp version vrrp v3
+! Enter OSPFv2 process 1
+router ospf 1
+ ! Router ID 10.0.0.4 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.4
+! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
+ipv6 router ospf 1
+ ! Router ID 10.0.0.4 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.4
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management and OSPF router ID': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management and OSPF router ID': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management and OSPF router ID
  ! IPv6 address 2001:db8:0:1::4/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::4/128
@@ -2045,7 +2062,7 @@ interface Ethernet0/3
  no ip address
 ! Create or enter the SVI Vlan10: the routed interface of the VLAN on this switch
 interface Vlan10
- ! Description 'USERS gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'USERS gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description USERS gateway
  ! Interface address 10.10.10.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.10.3 255.255.255.0
@@ -2073,7 +2090,7 @@ interface Vlan10
  no shutdown
 ! Create or enter the SVI Vlan20: the routed interface of the VLAN on this switch
 interface Vlan20
- ! Description 'VOICE gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VOICE gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VOICE gateway
  ! Interface address 10.10.20.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.20.3 255.255.255.0
@@ -2091,7 +2108,7 @@ interface Vlan20
  no shutdown
 ! Create or enter the SVI Vlan30: the routed interface of the VLAN on this switch
 interface Vlan30
- ! Description 'PRINT-IOT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'PRINT-IOT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description PRINT-IOT gateway
  ! Interface address 10.10.30.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.30.3 255.255.255.0
@@ -2109,7 +2126,7 @@ interface Vlan30
  no shutdown
 ! Create or enter the SVI Vlan40: the routed interface of the VLAN on this switch
 interface Vlan40
- ! Description 'GUEST gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'GUEST gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description GUEST gateway
  ! Interface address 10.10.40.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.40.3 255.255.255.0
@@ -2127,7 +2144,7 @@ interface Vlan40
  no shutdown
 ! Create or enter the SVI Vlan60: the routed interface of the VLAN on this switch
 interface Vlan60
- ! Description 'WLAN-CORP gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WLAN-CORP gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WLAN-CORP gateway
  ! Interface address 10.10.60.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.60.3 255.255.255.0
@@ -2145,7 +2162,7 @@ interface Vlan60
  no shutdown
 ! Create or enter the SVI Vlan70: the routed interface of the VLAN on this switch
 interface Vlan70
- ! Description 'WLAN-GUEST gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WLAN-GUEST gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WLAN-GUEST gateway
  ! Interface address 10.10.70.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.70.3 255.255.255.0
@@ -2163,7 +2180,7 @@ interface Vlan70
  no shutdown
 ! Create or enter the SVI Vlan99: the routed interface of the VLAN on this switch
 interface Vlan99
- ! Description 'MGMT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MGMT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MGMT gateway
  ! Interface address 10.10.99.3 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.99.3 255.255.255.0
@@ -2181,7 +2198,7 @@ interface Vlan99
  no shutdown
 ! Create or enter the SVI Vlan900: the routed interface of the VLAN on this switch
 interface Vlan900
- ! Description 'OSPF-TRANSIT gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'OSPF-TRANSIT gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description OSPF-TRANSIT gateway
  ! Interface address 10.255.90.4 mask 255.255.255.248 (design/ip-plan.csv)
  ip address 10.255.90.4 255.255.255.248
@@ -2199,8 +2216,6 @@ interface Vlan900
  no shutdown
 ! Enter OSPFv2 process 1
 router ospf 1
- ! Router ID 10.0.0.4 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.4
  ! Advertise the subnet of Vlan10 but send no OSPF hellos to the hosts there
  passive-interface Vlan10
  ! Advertise the subnet of Vlan20 but send no OSPF hellos to the hosts there
@@ -2217,8 +2232,6 @@ router ospf 1
  passive-interface Vlan99
 ! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
 ipv6 router ospf 1
- ! Router ID 10.0.0.4 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.4
  ! Advertise the subnet of Vlan10 but send no OSPF hellos to the hosts there
  passive-interface Vlan10
 end
@@ -2232,7 +2245,7 @@ On **ACC1**, configuration:
 configure terminal
 ! Create or enter the SVI Vlan99: the routed interface of the VLAN on this switch
 interface Vlan99
- ! Description 'MGMT management': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MGMT management': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MGMT management
 end
 ```
@@ -2245,7 +2258,7 @@ On **ACC2**, configuration:
 configure terminal
 ! Create or enter the SVI Vlan99: the routed interface of the VLAN on this switch
 interface Vlan99
- ! Description 'MGMT management': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MGMT management': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MGMT management
 end
 ```
@@ -2258,7 +2271,7 @@ On **ACC3**, configuration:
 configure terminal
 ! Create or enter the SVI Vlan99: the routed interface of the VLAN on this switch
 interface Vlan99
- ! Description 'MGMT management': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MGMT management': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MGMT management
 end
 ```
@@ -2273,9 +2286,17 @@ configure terminal
 ip routing
 ! Route IPv6 between interfaces and send router advertisements (off by default)
 ipv6 unicast-routing
+! Enter OSPFv2 process 1
+router ospf 1
+ ! Router ID 10.0.0.5 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.5
+! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
+ipv6 router ospf 1
+ ! Router ID 10.0.0.5 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.5
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management and OSPF router ID': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management and OSPF router ID': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management and OSPF router ID
  ! IPv6 address 2001:db8:0:1::5/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::5/128
@@ -2329,7 +2350,7 @@ interface Ethernet0/3
  no ip address
 ! Create or enter the SVI Vlan50: the routed interface of the VLAN on this switch
 interface Vlan50
- ! Description 'SERVERS gateway': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'SERVERS gateway': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description SERVERS gateway
  ! Interface address 10.10.50.1 mask 255.255.255.0 (design/ip-plan.csv)
  ip address 10.10.50.1 255.255.255.0
@@ -2345,14 +2366,10 @@ interface Vlan50
  no shutdown
 ! Enter OSPFv2 process 1
 router ospf 1
- ! Router ID 10.0.0.5 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.5
  ! Advertise the subnet of Vlan50 but send no OSPF hellos to the hosts there
  passive-interface Vlan50
 ! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
 ipv6 router ospf 1
- ! Router ID 10.0.0.5 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.5
  ! Advertise the subnet of Vlan50 but send no OSPF hellos to the hosts there
  passive-interface Vlan50
 end
@@ -2370,9 +2387,17 @@ ipv6 unicast-routing
 fhrp version vrrp v3
 ! LLDP on: the standard neighbour discovery the Linux servers (lldpd) speak too; CDP is on by default
 lldp run
+! Enter OSPFv2 process 1
+router ospf 1
+ ! Router ID 10.0.0.11 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.11
+! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
+ipv6 router ospf 1
+ ! Router ID 10.0.0.11 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.11
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management and OSPF router ID': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management and OSPF router ID': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management and OSPF router ID
  ! IPv6 address 2001:db8:0:1::11/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::11/128
@@ -2382,7 +2407,7 @@ interface Loopback0
  ipv6 ospf 1 area 0
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'WAN to EDGE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WAN to EDGE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WAN to EDGE1
  ! Point-to-point address 10.255.1.2 mask 255.255.255.252 (design/ip-plan.csv)
  ip address 10.255.1.2 255.255.255.252
@@ -2400,7 +2425,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Trunk to BR1-SW1 (router-on-a-stick)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Trunk to BR1-SW1 (router-on-a-stick)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Trunk to BR1-SW1 (router-on-a-stick)
  ! The member carries no address: the address lives on the port-channel
  no ip address
@@ -2408,7 +2433,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/1.10
 interface Ethernet0/1.10
- ! Description 'VLAN 10 USERS': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 10 USERS': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 10 USERS
  ! This subinterface takes the frames tagged with VLAN 10 on the trunk (router on a stick)
  encapsulation dot1Q 10
@@ -2438,7 +2463,7 @@ interface Ethernet0/1.10
   exit-vrrp
 ! Enter Ethernet0/1.20
 interface Ethernet0/1.20
- ! Description 'VLAN 20 VOICE': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 20 VOICE': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 20 VOICE
  ! This subinterface takes the frames tagged with VLAN 20 on the trunk (router on a stick)
  encapsulation dot1Q 20
@@ -2456,7 +2481,7 @@ interface Ethernet0/1.20
   exit-vrrp
 ! Enter Ethernet0/1.99
 interface Ethernet0/1.99
- ! Description 'VLAN 99 MGMT': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 99 MGMT': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 99 MGMT
  ! This subinterface takes the frames tagged with VLAN 99 on the trunk (router on a stick)
  encapsulation dot1Q 99
@@ -2478,28 +2503,24 @@ interface Ethernet0/1.99
   exit-vrrp
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Unused port: keep it administratively down
  shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Unused port: keep it administratively down
  shutdown
 ! Enter OSPFv2 process 1
 router ospf 1
- ! Router ID 10.0.0.11 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.11
  ! Advertise the subnet of Ethernet0/1.10 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/1.10
  ! Advertise the subnet of Ethernet0/1.20 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/1.20
 ! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
 ipv6 router ospf 1
- ! Router ID 10.0.0.11 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.11
  ! Advertise the subnet of Ethernet0/1.10 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/1.10
 ! Floating static, AD 250 above the dynamic route it backs up (3.2.d): Backup for the OSPF default (AD 110)
@@ -2521,9 +2542,17 @@ ipv6 unicast-routing
 fhrp version vrrp v3
 ! LLDP on: the standard neighbour discovery the Linux servers (lldpd) speak too; CDP is on by default
 lldp run
+! Enter OSPFv2 process 1
+router ospf 1
+ ! Router ID 10.0.0.12 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.12
+! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
+ipv6 router ospf 1
+ ! Router ID 10.0.0.12 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
+ router-id 10.0.0.12
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management and OSPF router ID': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management and OSPF router ID': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management and OSPF router ID
  ! IPv6 address 2001:db8:0:1::12/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::12/128
@@ -2533,7 +2562,7 @@ interface Loopback0
  ipv6 ospf 1 area 0
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'WAN to EDGE2 through WAN-EMU1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'WAN to EDGE2 through WAN-EMU1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description WAN to EDGE2 through WAN-EMU1
  ! Point-to-point address 10.255.2.2 mask 255.255.255.252 (design/ip-plan.csv)
  ip address 10.255.2.2 255.255.255.252
@@ -2551,7 +2580,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Trunk to BR1-SW1 (router-on-a-stick)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Trunk to BR1-SW1 (router-on-a-stick)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Trunk to BR1-SW1 (router-on-a-stick)
  ! The member carries no address: the address lives on the port-channel
  no ip address
@@ -2559,7 +2588,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/1.10
 interface Ethernet0/1.10
- ! Description 'VLAN 10 USERS': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 10 USERS': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 10 USERS
  ! This subinterface takes the frames tagged with VLAN 10 on the trunk (router on a stick)
  encapsulation dot1Q 10
@@ -2589,7 +2618,7 @@ interface Ethernet0/1.10
   exit-vrrp
 ! Enter Ethernet0/1.20
 interface Ethernet0/1.20
- ! Description 'VLAN 20 VOICE': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 20 VOICE': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 20 VOICE
  ! This subinterface takes the frames tagged with VLAN 20 on the trunk (router on a stick)
  encapsulation dot1Q 20
@@ -2607,7 +2636,7 @@ interface Ethernet0/1.20
   exit-vrrp
 ! Enter Ethernet0/1.99
 interface Ethernet0/1.99
- ! Description 'VLAN 99 MGMT': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 99 MGMT': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 99 MGMT
  ! This subinterface takes the frames tagged with VLAN 99 on the trunk (router on a stick)
  encapsulation dot1Q 99
@@ -2629,28 +2658,24 @@ interface Ethernet0/1.99
   exit-vrrp
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Unused port: keep it administratively down
  shutdown
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Unused port: keep it administratively down
  shutdown
 ! Enter OSPFv2 process 1
 router ospf 1
- ! Router ID 10.0.0.12 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.12
  ! Advertise the subnet of Ethernet0/1.10 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/1.10
  ! Advertise the subnet of Ethernet0/1.20 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/1.20
 ! Enter OSPFv3 process 1 (IPv6 unicast routing is already on)
 ipv6 router ospf 1
- ! Router ID 10.0.0.12 (Loopback0): set by hand so it never changes with interface addresses (3.3.d)
- router-id 10.0.0.12
  ! Advertise the subnet of Ethernet0/1.10 but send no OSPF hellos to the hosts there
  passive-interface Ethernet0/1.10
 ! Floating static, AD 250 above the dynamic route it backs up (3.2.d): Backup for the OSPF default (AD 110)
@@ -2668,7 +2693,7 @@ On **BR1-SW1**, configuration:
 configure terminal
 ! Create or enter the SVI Vlan99: the routed interface of the VLAN on this switch
 interface Vlan99
- ! Description 'MGMT management': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MGMT management': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MGMT management
 end
 ```
@@ -2685,13 +2710,13 @@ ipv6 unicast-routing
 lldp run
 ! Enter Loopback0
 interface Loopback0
- ! Description 'Management': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Management': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Management
  ! IPv6 address 2001:db8:0:1::21/128 (design/ip-plan.csv)
  ipv6 address 2001:db8:0:1::21/128
 ! Enter Ethernet0/0
 interface Ethernet0/0
- ! Description 'Private WAN to EDGE2 (/31)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Private WAN to EDGE2 (/31)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Private WAN to EDGE2 (/31)
  ! Point-to-point address 10.255.5.1 mask 255.255.255.254 (design/ip-plan.csv)
  ip address 10.255.5.1 255.255.255.254
@@ -2701,7 +2726,7 @@ interface Ethernet0/0
  no shutdown
 ! Enter Ethernet0/1
 interface Ethernet0/1
- ! Description 'Internet to ISP2 (DHCP client)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Internet to ISP2 (DHCP client)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Internet to ISP2 (DHCP client)
  ! Lease the provider address from ISP2 (DHCP client); the lease also installs a default route with AD 254
  ip address dhcp
@@ -2709,7 +2734,7 @@ interface Ethernet0/1
  no shutdown
 ! Enter Ethernet0/2
 interface Ethernet0/2
- ! Description 'Trunk to BR2-SW1 (router-on-a-stick)': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'Trunk to BR2-SW1 (router-on-a-stick)': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description Trunk to BR2-SW1 (router-on-a-stick)
  ! The member carries no address: the address lives on the port-channel
  no ip address
@@ -2717,7 +2742,7 @@ interface Ethernet0/2
  no shutdown
 ! Enter Ethernet0/2.10
 interface Ethernet0/2.10
- ! Description 'VLAN 10 USERS': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 10 USERS': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 10 USERS
  ! This subinterface takes the frames tagged with VLAN 10 on the trunk (router on a stick)
  encapsulation dot1Q 10
@@ -2729,7 +2754,7 @@ interface Ethernet0/2.10
  ipv6 address 2001:db8:22:10::/64 eui-64
 ! Enter Ethernet0/2.30
 interface Ethernet0/2.30
- ! Description 'VLAN 30 PRINT-IOT': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 30 PRINT-IOT': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 30 PRINT-IOT
  ! This subinterface takes the frames tagged with VLAN 30 on the trunk (router on a stick)
  encapsulation dot1Q 30
@@ -2737,7 +2762,7 @@ interface Ethernet0/2.30
  ip address 10.22.30.1 255.255.255.0
 ! Enter Ethernet0/2.99
 interface Ethernet0/2.99
- ! Description 'VLAN 99 MGMT': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'VLAN 99 MGMT': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description VLAN 99 MGMT
  ! This subinterface takes the frames tagged with VLAN 99 on the trunk (router on a stick)
  encapsulation dot1Q 99
@@ -2745,7 +2770,7 @@ interface Ethernet0/2.99
  ip address 10.22.99.1 255.255.255.0
 ! Enter Ethernet0/3
 interface Ethernet0/3
- ! Description 'UNUSED': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'UNUSED': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description UNUSED
  ! Unused port: keep it administratively down
  shutdown
@@ -2774,7 +2799,7 @@ On **BR2-SW1**, configuration:
 configure terminal
 ! Create or enter the SVI Vlan99: the routed interface of the VLAN on this switch
 interface Vlan99
- ! Description 'MGMT management': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'MGMT management': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description MGMT management
 end
 ```

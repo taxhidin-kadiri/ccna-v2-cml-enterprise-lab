@@ -76,16 +76,16 @@ last column is the only address a device has in base:
 
 | Device | Platform | Role | Phase 1 | Phase 2 | Phase 3 | Management address in base |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| EDGE1 | iol | hq-edge | - | 54 | 119 | Loopback0 10.0.0.1 |
+| EDGE1 | iol | hq-edge | - | 56 | 119 | Loopback0 10.0.0.1 |
 | EDGE2 | iol | hq-edge | - | 44 | 89 | Loopback0 10.0.0.2 |
-| CORE1 | iol-l2 | hq-core | 126 | 108 | 75 | Loopback0 10.0.0.3 |
-| CORE2 | iol-l2 | hq-core | 101 | 108 | 75 | Loopback0 10.0.0.4 |
+| CORE1 | iol-l2 | hq-core | 126 | 110 | 75 | Loopback0 10.0.0.3 |
+| CORE2 | iol-l2 | hq-core | 101 | 110 | 75 | Loopback0 10.0.0.4 |
 | ACC1 | iol-l2 | hq-access | 74 | 2 | 101 | Vlan99 10.10.99.11 |
 | ACC2 | iol-l2 | hq-access | 76 | 2 | 107 | Vlan99 10.10.99.12 |
 | ACC3 | iol-l2 | hq-access | 72 | 2 | 87 | Vlan99 10.10.99.13 |
-| DCSW1 | iol-l2 | dc-switch | 137 | 43 | 43 | Loopback0 10.0.0.5 |
-| BR1-R1 | iol | branch1-router | - | 71 | 58 | Loopback0 10.0.0.11 |
-| BR1-R2 | iol | branch1-router | - | 71 | 56 | Loopback0 10.0.0.12 |
+| DCSW1 | iol-l2 | dc-switch | 137 | 45 | 43 | Loopback0 10.0.0.5 |
+| BR1-R1 | iol | branch1-router | - | 73 | 58 | Loopback0 10.0.0.11 |
+| BR1-R2 | iol | branch1-router | - | 73 | 56 | Loopback0 10.0.0.12 |
 | BR1-SW1 | iol-l2 | branch1-access | 67 | 2 | 83 | Vlan99 10.21.99.11 |
 | BR2-R1 | iol | branch2-router | - | 42 | 64 | Loopback0 10.0.0.21 |
 | BR2-SW1 | iol-l2 | branch2-access | 65 | 2 | 88 | Vlan99 10.22.99.11 |
@@ -193,9 +193,9 @@ The links of the rebuilt devices (the full plan: `design/cabling.csv` and `desig
 | Phase | Work | Time box | Target (estimate) | Devices | Lines in solution.md | Distinct lines | Blueprint |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | 1 | Switching | 120 min | 70 min | 8 | 718 | 142 | 2.1.a-d 2.2.a-e 2.3 2.5.a-d |
-| 2 | Addressing and routing | 120 min | 100 min | 13 | 551 | 233 | 1.3 1.4 1.7 2.1.a 2.1.d 2.4 3.2.a-d 3.3.a-d 3.4 |
+| 2 | Addressing and routing | 120 min | 100 min | 13 | 563 | 233 | 1.3 1.4 1.7 2.1.a 2.1.d 2.4 3.2.a-d 3.3.a-d 3.4 |
 | 3 | Services, security and operations | 120 min | 100 min | 13 | 1045 | 232 | 1.7 4.1 4.2 4.3 4.5 4.6 4.7.a-e 5.4 5.6 |
-| All | | 360 min | 270 min | 13 | 2314 | | |
+| All | | 360 min | 270 min | 13 | 2326 | | |
 
 Target of a phase = 15 minutes for its checkpoint + distinct lines / 4 lines per minute
 + 2 minutes per device (console, login, save), rounded up to 5 minutes (decision D-215). A line that several devices need (a VLAN, an AAA block) counts once, because it is typed once and

@@ -51,9 +51,9 @@ CHILD = [
 FOLLOW = re.compile(r"^(description |shutdown$|no shutdown$)")
 
 # Typing order of the top-level lines of each phase (golden order inside a pattern): objects before the commands
-# that use them, member ports before their L2 port-channel (D-187), interfaces before the OSPF processes (the
-# router ID then comes from Loopback0, the address the plan gives it), trusted ports before DHCP snooping and DAI
-# (D-201), NAT statements after the inside and outside interfaces.
+# that use them, member ports before their L2 port-channel (D-187), trusted ports before DHCP snooping and DAI
+# (D-201), NAT statements after the inside and outside interfaces. OSPF processes are split (split_processes): the
+# process with its router ID before the interfaces, the lines that name an interface after them (D-212).
 ORDER = {
     1: [r"^vtp ", r"^vlan ", r"^spanning-tree ", r"^errdisable ", r"^lldp ", r"^interface Ethernet",
         r"^interface Port-channel", r"^interface "],
@@ -66,6 +66,10 @@ ORDER = {
         r"^errdisable ", r"^(no )?ip dhcp snooping", r"^ip arp inspection ", r"^ip nat ", r"^(ip|ipv6) route ",
         r"^logging ", r"^login on-", r"^snmp-server ", r"^ntp ", r"^line "],
 }
+
+
+NAMES_IF = re.compile(r"^ (no )?passive-interface (?!default$)")
+PROCESS = re.compile(r"^(ipv6 )?router ospf ")
 
 
 class CapstoneError(ValueError):
@@ -156,8 +160,31 @@ def phase_blocks(lab, name, gold_text, base_text):
         if rest:
             raise CapstoneError(f"{name} phase {ph}: no typing position (ORDER) for {[b[0] for b in rest]}")
         if ordered:
-            out[ph] = ordered
+            out[ph] = split_processes(name, ordered)
     return out
+
+
+def split_processes(name, blocks):
+    """OSPF process first, as the configuration guide does it (S-OSPF: `router ospf`, then `ip ospf <pid> area <a>`
+    on the interfaces, D-212): the process line with every line that names no interface (`router-id`,
+    `default-information originate`) goes before the first interface block, so the router ID is set before an
+    interface joins the process; the `passive-interface <name>` lines follow the interfaces they name (IOS takes only
+    an interface that exists)."""
+    heads, out = [], []
+    for blk in blocks:
+        if not PROCESS.match(blk[0]):
+            out.append(blk)
+            continue
+        if any(ln.startswith("  ") for ln in blk[1:]):
+            raise CapstoneError(f"{name} {blk[0]}: a sub-block inside the process (generator/capstone.py split_processes)")
+        heads.append([blk[0]] + [ln for ln in blk[1:] if not NAMES_IF.match(ln)])
+        tail = [ln for ln in blk[1:] if NAMES_IF.match(ln)]
+        if tail:
+            out.append([blk[0]] + tail)
+    if not heads:
+        return out
+    first = next((i for i, blk in enumerate(out) if blk[0].startswith("interface ")), len(out))
+    return out[:first] + heads + out[first:]
 
 
 def solution(lab, files, root, cap):
@@ -171,22 +198,8 @@ def solution(lab, files, root, cap):
         got = startstates.canon(startstates.simulate(base, lines, replace=True))
         if got != startstates.canon(startstates.tree(gold)):
             raise CapstoneError(f"{name}: the capstone phases do not turn base into golden")
-        _router_id_from_loopback(name, gold)
         out[name] = blocks
     return out
-
-
-def _router_id_from_loopback(name, gold):
-    """solution.md types the OSPF interfaces before the process: the process then takes its router ID from Loopback0.
-    That is right only when the planned router ID is the Loopback0 address (D-212)."""
-    t = dict(startstates.tree(gold))
-    lo = [ln.split()[2] for ln, _ in t.get("interface Loopback0", []) if ln.startswith("ip address ")]
-    for head, children in t.items():
-        if head.startswith(("router ospf ", "ipv6 router ospf ")):
-            rid = [ln.split()[1] for ln, _ in children if ln.startswith("router-id ")]
-            if not rid or not lo or rid[0] != lo[0]:
-                raise CapstoneError(f"{name} {head}: router-id {rid} is not the Loopback0 address {lo}: type the "
-                                    "process before the interfaces (generator/capstone.py ORDER)")
 
 
 def read(files, root, rel):

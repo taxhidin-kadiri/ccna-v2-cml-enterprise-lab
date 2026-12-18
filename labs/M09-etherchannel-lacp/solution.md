@@ -47,7 +47,7 @@ interface Ethernet0/1
  channel-group 1 mode active
 ! Enter Port-channel1 (created by this command or by the first channel-group of its members)
 interface Port-channel1
- ! Description 'L2 LACP trunk to CORE2': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L2 LACP trunk to CORE2': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L2 LACP trunk to CORE2
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -80,7 +80,7 @@ interface Ethernet0/1
  channel-group 1 mode active
 ! Enter Port-channel1 (created by this command or by the first channel-group of its members)
 interface Port-channel1
- ! Description 'L2 LACP trunk to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L2 LACP trunk to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L2 LACP trunk to CORE1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q
@@ -110,7 +110,7 @@ On **CORE1**, configuration:
 configure terminal
 ! Enter Port-channel2 (created by this command or by the first channel-group of its members)
 interface Port-channel2
- ! Description 'L3 LACP to DCSW1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L3 LACP to DCSW1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L3 LACP to DCSW1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -145,7 +145,7 @@ On **DCSW1**, configuration:
 configure terminal
 ! Enter Port-channel1 (created by this command or by the first channel-group of its members)
 interface Port-channel1
- ! Description 'L3 LACP to CORE1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'L3 LACP to CORE1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description L3 LACP to CORE1
  ! Routed (L3) port: no VLAN membership, the interface takes an IP address
  no switchport
@@ -190,7 +190,7 @@ interface Ethernet1/1
  channel-group 10 mode active
 ! Enter Port-channel10 (created by this command or by the first channel-group of its members)
 interface Port-channel10
- ! Description 'LACP trunk to HV1': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)
+ ! Description 'LACP trunk to HV1': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)
  description LACP trunk to HV1
  ! 802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)
  switchport trunk encapsulation dot1q

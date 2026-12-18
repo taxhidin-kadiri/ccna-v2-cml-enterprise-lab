@@ -50,7 +50,7 @@ WHY = [
     (r"^interface (Vlan\d+)$", "Create or enter the SVI {0}: the routed interface of the VLAN on this switch"),
     (r"^interface (\S+)$", "Enter {0}"),
     (r"^description (IPsec .+)$", "Description '{0}': documents the far end of the tunnel"),
-    (r"^description (.+)$", "Description '{0}': the documentation on the device, true to the cabling (M11 checks it with CDP/LLDP)"),
+    (r"^description (.+)$", "Description '{0}': documentation on the device; on a cabled port it names the neighbour CDP and LLDP report (M11)"),
     (r"^switchport trunk encapsulation dot1q$", "802.1Q tagging (IOL-L2 also offers ISL, so the encapsulation must be set before trunk mode)"),
     (r"^switchport mode trunk$", "Static trunk: carry several VLANs tagged on this link"),
     (r"^switchport trunk native vlan (\d+)$", "Native (untagged) VLAN {0}, an unused VLAN, the same on both ends (a mismatch leaks frames between VLANs)"),
