@@ -1508,10 +1508,13 @@ def g_matrix(lab):
         for d in split_ids(r.get("devices")):
             if d not in lab.node:
                 probs.append(f"{r['leaf_id']}: unknown device {d}")
+    rows_by = {r["leaf_id"]: r for r in rows}
     for m in mods:
         for leaf in split_ids(m["leaf_ids"]):
             if leaf not in lab.leaf:
                 probs.append(f"module {m['module_id']}: unknown leaf {leaf}")
+            elif leaf in rows_by and m["module_id"] not in split_ids(rows_by[leaf].get("modules")):
+                probs.append(f"{leaf}: module {m['module_id']} lists this leaf, the coverage row does not name it")
         for d in split_ids(m.get("devices")):
             if d not in lab.node:
                 probs.append(f"module {m['module_id']}: unknown device {d}")
@@ -2524,6 +2527,8 @@ def g_modules(lab):
             probs.append(f"{base}/verify.md: no 'Automated check (module_verify)' section")
         # --- module checks: device, command, regexes against their SAMPLE output
         stripped = {d for d, feats in m["strip"].items() if feats}
+        if m["start"] == "import-base":     # S3-6: every device starts from base, so every one needs its solution
+            stripped = set(m["devices"])
         for dev, checks in m["checks"].items():
             if dev not in m["devices"]:
                 probs.append(f"{m['id']}: checks for {dev}, which is not a module device")
@@ -2660,7 +2665,11 @@ def g_modules(lab):
                 probs.append(f"{base}/solution.md: {dev} is not a device module_start manages")
                 continue
             gtext = gold.read_text(encoding="utf-8")
-            stext = start.read_text(encoding="utf-8") if dev in stripped and start.is_file() else gtext
+            if m["start"] == "import-base":   # S3-6: base without the replace-unsafe lines (the device keeps its key)
+                import capstone
+                stext = capstone.base_safe(lab, (ROOT / "configs" / "base" / f"{dev}.cfg").read_text(encoding="utf-8"))
+            else:
+                stext = start.read_text(encoding="utf-8") if dev in stripped and start.is_file() else gtext
             got = startstates.canon(startstates.simulate(stext, body, replace=True))
             if got != startstates.canon(startstates.tree(gtext)):
                 want = startstates.canon(startstates.tree(gtext))
@@ -2675,6 +2684,163 @@ def g_modules(lab):
         f"{n_sample} output blocks labelled SAMPLE; {n_replay} solution replays turn the start state into golden"])
 
 
+def load_labstate():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("labstate_filters",
+                                                  ROOT / "ansible" / "playbooks" / "filter_plugins" / "labstate.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def same_node_files(name):
+    """True when a node's configuration is the same in base and golden (Cisco: the configuration tree; other nodes:
+    every file of configs/<state>/<node>/)."""
+    b, g = ROOT / "configs" / "base", ROOT / "configs" / "golden"
+    if (b / f"{name}.cfg").is_file() or (g / f"{name}.cfg").is_file():
+        if not ((b / f"{name}.cfg").is_file() and (g / f"{name}.cfg").is_file()):
+            return False
+        bt, gt = (b / f"{name}.cfg").read_text(encoding="utf-8"), (g / f"{name}.cfg").read_text(encoding="utf-8")
+        return startstates.canon(startstates.tree(bt)) == startstates.canon(startstates.tree(gt))
+    bf = sorted(p.relative_to(b / name) for p in (b / name).rglob("*") if p.is_file()) if (b / name).is_dir() else []
+    gf = sorted(p.relative_to(g / name) for p in (g / name).rglob("*") if p.is_file()) if (g / name).is_dir() else []
+    return bf == gf and all((b / name / f).read_bytes() == (g / name / f).read_bytes() for f in bf)
+
+
+@gate("G46", "Docs", "Capstone: only the rebuilt and given devices differ between base and golden; given pastes turn base "
+                     "into golden; 100-point scorecard covers every planned check once; lab_score; targets within the time boxes")
+def g_capstone(lab):
+    try:
+        reg = startstates.registry(lab, ROOT)
+    except startstates.StateError as exc:
+        return result([f"inventory modules: {exc}"])
+    caps = [m for m in reg if m.get("capstone")]
+    if not caps:
+        return result([], na=True, info=["no capstone in the module registry yet"])
+    import capstone
+    probs, info = [], []
+    plugin = load_labstate()
+    vars_all = yaml.safe_load((ROOT / "ansible" / "playbooks" / "vars" / "lab_states.yml").read_text(encoding="utf-8"))
+    gexp = yaml.safe_load((ROOT / "ansible" / "playbooks" / "vars" / "golden_expected.yml").read_text(encoding="utf-8"))
+    for m in caps:
+        mid, cap, rel = m["id"], m["capstone"], f"labs/{m['dir']}"
+        given, rebuilt = list(cap["given"]), list(m["devices"])
+        # 1. the base lab differs from golden exactly on the rebuilt and the given devices
+        cisco = {n["name"] for n in lab.nodes if lab.is_cisco(n)}
+        for name in given:
+            if name not in cisco or name in rebuilt:
+                probs.append(f"{mid}: given device {name} must be a Cisco node outside the rebuilt devices")
+        differ = {n["name"] for n in lab.nodes if not same_node_files(n["name"])}
+        for name in sorted(differ - set(rebuilt) - set(given)):
+            probs.append(f"{mid}: {name} differs between configs/base and configs/golden but is neither rebuilt nor given")
+        for name in sorted((set(rebuilt) | set(given)) - differ):
+            probs.append(f"{mid}: {name} is rebuilt or given but has the same configuration in base and golden")
+        # 2. every given paste on disk turns base into golden (configlet semantics)
+        want_files = {f"{n}.paste.txt" for n in given}
+        gdir = ROOT / capstone.GIVEN_DIR
+        for p in sorted(gdir.glob("*")) if gdir.is_dir() else []:
+            if p.name not in want_files:
+                probs.append(f"{capstone.GIVEN_DIR}/{p.name}: not a given device of {mid} (stale file? run make build)")
+        for name in given:
+            p = gdir / f"{name}.paste.txt"
+            if not p.is_file():
+                probs.append(f"{capstone.GIVEN_DIR}/{name}.paste.txt missing: run make build")
+                continue
+            lines = p.read_text(encoding="utf-8").splitlines()
+            if "configure terminal" not in lines or lines[-1:] != ["end"]:
+                probs.append(f"{capstone.GIVEN_DIR}/{name}.paste.txt: no `configure terminal` ... `end` block")
+                continue
+            body = lines[lines.index("configure terminal") + 1:-1]
+            base = (ROOT / "configs" / "base" / f"{name}.cfg").read_text(encoding="utf-8")
+            gold = (ROOT / "configs" / "golden" / f"{name}.cfg").read_text(encoding="utf-8")
+            if startstates.canon(startstates.simulate(base, body)) != startstates.canon(startstates.tree(gold)):
+                probs.append(f"{capstone.GIVEN_DIR}/{name}.paste.txt does not turn configs/base/{name}.cfg into golden")
+        # 3. the scorecard module_verify runs (committed vars): 100 points, every planned check in exactly one item
+        entry = (vars_all.get("lab_modules") or {}).get(mid) or {}
+        if not entry.get("score"):
+            probs.append(f"ansible/playbooks/vars/lab_states.yml: {mid} has no score (run make build)")
+            continue
+        plan = [p["id"] for p in gexp["golden_probes"] if p["area"] in entry["probe_areas"]]
+        for dev in entry["devices"]:
+            plan += [c["id"] for c in plugin.lab_module_checks(gexp["golden_devices"], entry, dev)]
+        if len(plan) != len(set(plan)):
+            probs.append(f"{mid}: a check ID occurs twice in the module_verify plan")
+        items = capstone.expand_score(cap["score"], [(cid,) for cid in plan])   # the inventory's select regexes
+        if [(it["id"], it["phase"], it["points"], it["checks"]) for it in items] != \
+                [(it["id"], it["phase"], it["points"], it["checks"]) for it in entry["score"]]:
+            probs.append(f"ansible/playbooks/vars/lab_states.yml: the {mid} score items differ from inventory/lab.yml (run make build)")
+        top = sum(it["points"] for it in items)
+        if top != 100:
+            probs.append(f"{mid}: the score items add up to {top} points, not 100")
+        if not 0 < cap["pass_mark"] <= top:
+            probs.append(f"{mid}: pass mark {cap['pass_mark']} outside 1..{top}")
+        phase_ids = {p["id"] for p in cap["phases"]}
+        seen = {}
+        for it in items:
+            if it["phase"] not in phase_ids:
+                probs.append(f"{mid} {it['id']}: phase {it['phase']} is not a capstone phase")
+            if not it["checks"]:
+                probs.append(f"{mid} {it['id']}: selects no check of the plan")
+            for cid in it["checks"]:
+                seen.setdefault(cid, []).append(it["id"])
+                if cid not in plan:
+                    probs.append(f"{mid} {it['id']}: {cid} is not a check module_verify runs")
+        for cid in plan:
+            if len(seen.get(cid, [])) != 1:
+                probs.append(f"{mid}: check {cid} is scored by {len(seen.get(cid, []))} items ({', '.join(seen.get(cid, []))}), not 1")
+        leaves = {leaf for it in cap["score"] for leaf in it.get("leaves", [])}
+        if leaves != set(m["leaf_ids"]):
+            probs.append(f"{mid}: score item leaves {sorted(leaves ^ set(m['leaf_ids']))} differ from the module leaves")
+        # 4. lab_score: full marks, zero, one item failed, half of one item failed (points rounded down), WARN passes
+        if not probs and items:
+            first = entry["score"][0]
+            k, n = (len(first["checks"]) + 1) // 2, len(first["checks"])
+            half = set(first["checks"][:k])
+            cases = [
+                ({c: "PASS" for c in plan}, top),
+                ({c: "FAIL" for c in plan}, 0),
+                ({c: ("FAIL" if c in first["checks"] else "PASS") for c in plan}, top - first["points"]),
+                ({c: ("FAIL" if c in half else "WARN") for c in plan},
+                 top - first["points"] + first["points"] * (n - k) // n),
+            ]
+            for got, want in cases:
+                last = plugin.lab_score([{"id": c, "result": r} for c, r in got.items()], entry)[-1]
+                verdict = "PASS" if want >= entry["pass_mark"] else "FAIL"
+                if last != f"CAPSTONE-SCORE {want}/{top} (pass mark {entry['pass_mark']}): {verdict}":
+                    probs.append(f"filter lab_score: `{last}`, expected {want}/{top} {verdict}")
+        # 5. targets within the time boxes, shown in the README with the scorecard; verify.md names every check
+        try:
+            sol = capstone.solution(lab, {}, ROOT, m)
+            rows = capstone.targets(m, sol)
+        except capstone.CapstoneError as exc:
+            probs.append(f"{mid}: {exc}")
+            rows = []
+        readme = (ROOT / rel / "README.md").read_text(encoding="utf-8") if (ROOT / rel / "README.md").is_file() else ""
+        verify = (ROOT / rel / "verify.md").read_text(encoding="utf-8") if (ROOT / rel / "verify.md").is_file() else ""
+        for r in rows:
+            if r["target"] > r["time_box"]:
+                probs.append(f"{mid} phase {r['id']}: target {r['target']} min exceeds the time box of {r['time_box']} min")
+            if f"| {r['id']} | {r['name']} | {r['time_box']} min | {r['target']} min |" not in readme:
+                probs.append(f"{rel}/README.md: phase {r['id']} row (time box, target) missing or stale")
+        for it in items:
+            if f"| {it['id']} | {it['phase']} | {it['points']} | {len(it['checks'])} |" not in readme:
+                probs.append(f"{rel}/README.md: score item {it['id']} row missing or stale")
+        missing = [cid for cid in plan if f"`{cid}`" not in verify]
+        if missing:
+            probs.append(f"{rel}/verify.md: {len(missing)} planned checks not listed, e.g. {missing[:3]}")
+        for run in cap.get("runs") or []:
+            mins = run.get("minutes")
+            if not (re.match(r"^\d{4}-\d{2}-\d{2}$", str(run.get("date", ""))) and isinstance(mins, list)
+                    and len(mins) == len(rows) and all(isinstance(x, int) and x > 0 for x in mins)
+                    and isinstance(run.get("score"), int) and 0 <= run["score"] <= top):
+                probs.append(f"{mid}: run {run}: needs date YYYY-MM-DD, minutes per phase (positive integers) and a score 0..{top}")
+        info.append(f"{mid}: {len(rebuilt)} rebuilt and {len(given)} given devices are the only base/golden differences; "
+                    f"{len(given)} given pastes replay base -> golden; {len(items)} score items, {top} points, "
+                    f"pass mark {cap['pass_mark']}, {len(plan)} planned checks each in one item; targets "
+                    + ", ".join(f"{r['target']}/{r['time_box']} min" for r in rows))
+    return result(sorted(set(probs)), info=info)
+
+
 # =========================================================================== report
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
@@ -2687,7 +2853,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 

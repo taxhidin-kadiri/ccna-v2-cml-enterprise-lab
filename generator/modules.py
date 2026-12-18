@@ -119,7 +119,7 @@ WHY = [
     (r"^key (\S+)$", "Shared secret (lab-only) that the device and the server both hold"),
     (r"^aaa group server (?:tacacs\+|radius) (\S+)$", "Server group {0}: the method lists name the group, not the server"),
     (r"^server name (\S+)$", "Member {0}"),
-    (r"^ip (tacacs|radius) source-interface (\S+)$", "Send {0} requests from {1}: the server knows this device by its Loopback0 address"),
+    (r"^ip (tacacs|radius) source-interface (\S+)$", "Send {0} requests from {1}: the server knows this device by the address of {1}"),
     (r"^aaa authentication login default group (\S+) local$", "Logins on the VTY lines ask group {0} first; the local users only when no server answers"),
     (r"^aaa authentication login CONSOLE local$", "Method list CONSOLE: local users only, so the console works with every server down"),
     (r"^aaa authorization exec default group (\S+) local if-authenticated$", "Exec authorization from {0} (privilege level); without a server any authenticated user gets the shell"),
@@ -220,7 +220,7 @@ WHY = [
     (r"^logging console (\S+)$", "Print only severities up to {0} on the console, so it stays usable"),
     (r"^login on-failure log$", "Log every failed login (SEC_LOGIN-4-LOGIN_FAILED) to the buffer and to SYSLOG1"),
     (r"^login on-success log$", "Log every successful login (SEC_LOGIN-5-LOGIN_SUCCESS)"),
-    (r"^ntp server (\S+)$", "Take the time from {0}, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)"),
+    (r"^ntp server (\S+)$", "Take the time from {0}, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)"),
     (r"^ntp master (\d+)$", "EDGE1 is the time source of the lab at stratum {0}: the lab has no outside clock (beyond v2.0, plumbing)"),
 ] + [(rf"^logging trap {kw}$", f"Send severities 0 to {n} ({kw}) to the server; less severe messages (higher numbers) are not sent to it")
      for n, kw in enumerate(SEVERITIES)]

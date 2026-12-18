@@ -73,6 +73,11 @@ def m_stnoop(d): _mod(d, "M16")["strip"]["SOHO1"] = ["fhrp"]   # SOHO1 has no FH
 def m_stset(d): _mod(d, "M03")["strip"]["BR2-R1"] = [{"feature": "ipv4_addresses", "set": {"Ethernet0/1": "192.0.2.10/29"}}]   # DHCP link
 # Module faults (S3-1): a module check whose regex no longer matches its SAMPLE output.
 def m_modcheck(d): _mod(d, "M03")["checks"]["BR2-R1"][0]["want"][0]["re"] = r"Internet address is 10\.22\.30\.1/25"
+# Capstone faults (S3-6, G46): score points that no longer add up to 100, one check scored by two items, a given
+# device dropped from the list (it still differs between base and golden).
+def m_cappoints(d): _mod(d, "CAP")["capstone"]["score"][0]["points"] = 9
+def m_capselect(d): _mod(d, "CAP")["capstone"]["score"][1]["select"].append(r"-trunk-\d+$")
+def m_capgiven(d): _mod(d, "CAP")["capstone"]["given"].remove("WLC1")
 
 
 # Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
@@ -142,6 +147,16 @@ def f_modadhoc(dst): _edit(dst / "labs/M23-management-and-ansible/verify.md", "c
 def f_modpattern(dst): _edit(dst / "labs/M23-management-and-ansible/verify.md", "ansible routers --list-hosts",
                              "ansible hq_routers --list-hosts")
 
+# Capstone file faults (S3-6): a solution that forgets the root priority of CORE1 (G45 replays it from base), a given
+# paste without its tunnel protection, a probe missing from verify.md, a lab_score that drops partial points (G46),
+# a coverage row that no longer names the capstone (G31).
+def f_capsol(dst): _edit(dst / "labs/capstone/solution.md", "\nspanning-tree vlan 10,30,70,99,900,998,999 priority 24576\n", "\n")
+def f_capgfile(dst): _edit(dst / "labs/capstone/given/SOHO1.paste.txt", " tunnel protection ipsec profile IPSEC-PROF\n", "")
+def f_capverify(dst): _edit(dst / "labs/capstone/verify.md", "- `DNS1-soa` (", "- DNS1-soa (")
+def f_capscore(dst): _edit(dst / "ansible/playbooks/filter_plugins/labstate.py", 'pts = it["points"] * ok // n if n else 0',
+                           'pts = it["points"] if ok == n else 0')
+def f_capmatrix(dst): _edit(dst / "design/coverage-matrix.csv", ",M11 CAP,", ",M11,")
+
 
 def _edit(path, old, new):
     text = path.read_text(encoding="utf-8")
@@ -162,6 +177,8 @@ FILE_CASES = [
     ("modaaa", f_modaaa, "G45"), ("modnat", f_modnat, "G45"), ("modacl", f_modacl, "G45"), ("modl2", f_modl2, "G45"),
     ("modsnmp", f_modsnmp, "G45"), ("modsyslog", f_modsyslog, "G45"), ("modadhoc", f_modadhoc, "G45"),
     ("modpattern", f_modpattern, "G45"),
+    ("capsol", f_capsol, "G45"), ("capgfile", f_capgfile, "G46"), ("capverify", f_capverify, "G46"),
+    ("capscore", f_capscore, "G46"), ("capmatrix", f_capmatrix, "G31"),
 ]
 
 CASES = [
@@ -175,6 +192,7 @@ CASES = [
     ("ext", m_ext, "G09"), ("kali", m_kali, "G02"),
     ("stprov", m_stprovider, "G44"), ("stfeat", m_stfeature, "G44"), ("stnoop", m_stnoop, "G44"),
     ("stset", m_stset, "G44"), ("modcheck", m_modcheck, "G45"),
+    ("cappoints", m_cappoints, "G46"), ("capselect", m_capselect, "G46"), ("capgiven", m_capgiven, "G46"),
 ]
 
 

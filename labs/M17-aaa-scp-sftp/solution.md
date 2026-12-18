@@ -45,7 +45,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Loopback0: the server knows this device by the address of Loopback0
  ip tacacs source-interface Loopback0
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -80,7 +80,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Loopback0: the server knows this device by the address of Loopback0
  ip tacacs source-interface Loopback0
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -117,7 +117,7 @@ radius server RADIUS1
 aaa group server radius RADGRP
  ! Member RADIUS1
  server name RADIUS1
- ! Send radius requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send radius requests from Loopback0: the server knows this device by the address of Loopback0
  ip radius source-interface Loopback0
 ! Logins on the VTY lines ask group RADGRP first; the local users only when no server answers
 aaa authentication login default group RADGRP local

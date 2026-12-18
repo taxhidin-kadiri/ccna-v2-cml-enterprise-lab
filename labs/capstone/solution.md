@@ -2869,7 +2869,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Loopback0: the server knows this device by the address of Loopback0
  ip tacacs source-interface Loopback0
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -3078,7 +3078,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Loopback0: the server knows this device by the address of Loopback0
  ip tacacs source-interface Loopback0
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -3206,7 +3206,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -3273,7 +3273,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Loopback0: the server knows this device by the address of Loopback0
  ip tacacs source-interface Loopback0
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -3365,7 +3365,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -3432,7 +3432,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Loopback0: the server knows this device by the address of Loopback0
  ip tacacs source-interface Loopback0
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -3524,7 +3524,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -3573,7 +3573,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Vlan99: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Vlan99: the server knows this device by the address of Vlan99
  ip tacacs source-interface Vlan99
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -3735,7 +3735,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -3784,7 +3784,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Vlan99: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Vlan99: the server knows this device by the address of Vlan99
  ip tacacs source-interface Vlan99
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -3958,7 +3958,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -4007,7 +4007,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Vlan99: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Vlan99: the server knows this device by the address of Vlan99
  ip tacacs source-interface Vlan99
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -4141,7 +4141,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -4190,7 +4190,7 @@ tacacs server TACACS1
 aaa group server tacacs+ TACGRP
  ! Member TACACS1
  server name TACACS1
- ! Send tacacs requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send tacacs requests from Loopback0: the server knows this device by the address of Loopback0
  ip tacacs source-interface Loopback0
 ! Logins on the VTY lines ask group TACGRP first; the local users only when no server answers
 aaa authentication login default group TACGRP local
@@ -4236,7 +4236,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -4285,7 +4285,7 @@ radius server RADIUS1
 aaa group server radius RADGRP
  ! Member RADIUS1
  server name RADIUS1
- ! Send radius requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send radius requests from Loopback0: the server knows this device by the address of Loopback0
  ip radius source-interface Loopback0
 ! Logins on the VTY lines ask group RADGRP first; the local users only when no server answers
 aaa authentication login default group RADGRP local
@@ -4361,7 +4361,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -4410,7 +4410,7 @@ radius server RADIUS1
 aaa group server radius RADGRP
  ! Member RADIUS1
  server name RADIUS1
- ! Send radius requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send radius requests from Loopback0: the server knows this device by the address of Loopback0
  ip radius source-interface Loopback0
 ! Logins on the VTY lines ask group RADGRP first; the local users only when no server answers
 aaa authentication login default group RADGRP local
@@ -4482,7 +4482,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -4531,7 +4531,7 @@ radius server RADIUS1
 aaa group server radius RADGRP
  ! Member RADIUS1
  server name RADIUS1
- ! Send radius requests from Vlan99: the server knows this device by its Loopback0 address
+ ! Send radius requests from Vlan99: the server knows this device by the address of Vlan99
  ip radius source-interface Vlan99
 ! Logins on the VTY lines ask group RADGRP first; the local users only when no server answers
 aaa authentication login default group RADGRP local
@@ -4657,7 +4657,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -4712,7 +4712,7 @@ radius server RADIUS1
 aaa group server radius RADGRP
  ! Member RADIUS1
  server name RADIUS1
- ! Send radius requests from Loopback0: the server knows this device by its Loopback0 address
+ ! Send radius requests from Loopback0: the server knows this device by the address of Loopback0
  ip radius source-interface Loopback0
 ! Logins on the VTY lines ask group RADGRP first; the local users only when no server answers
 aaa authentication login default group RADGRP local
@@ -4794,7 +4794,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
@@ -4843,7 +4843,7 @@ radius server RADIUS1
 aaa group server radius RADGRP
  ! Member RADIUS1
  server name RADIUS1
- ! Send radius requests from Vlan99: the server knows this device by its Loopback0 address
+ ! Send radius requests from Vlan99: the server knows this device by the address of Vlan99
  ip radius source-interface Vlan99
 ! Logins on the VTY lines ask group RADGRP first; the local users only when no server answers
 aaa authentication login default group RADGRP local
@@ -4979,7 +4979,7 @@ snmp-server enable traps snmp
 snmp-server enable traps config
 ! Send the enabled traps to the manager NMS1 10.10.99.161 (UDP 162) as SNMPv2c traps with the community
 snmp-server host 10.10.99.161 version 2c LabOnly-RO-2027
-! Take the time from 10.0.0.1, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)
+! Take the time from 10.0.0.1, the NTP master EDGE1 (NTP is beyond v2.0: plumbing for the log timestamps)
 ntp server 10.0.0.1
 ! Enter line con 0
 line con 0
