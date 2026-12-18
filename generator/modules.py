@@ -199,6 +199,29 @@ WHY = [
     (r"^snmp-server enable traps snmp$", "Send the standard SNMP traps (authentication failure, link up and down, cold and warm start)"),
     (r"^snmp-server enable traps config$", "Send a trap when the configuration changes (CISCO-CONFIG-MAN-MIB ciscoConfigManEvent)"),
     (r"^snmp-server host (\S+) version 2c \S+$", "Send the enabled traps to the manager NMS1 {0} (UDP 162) as SNMPv2c traps with the community"),
+    # S3-6 capstone (D-216): the lines a rebuild from the base lab adds and no module types
+    (r"^vtp mode transparent$", "VTP transparent: this switch keeps its own VLAN list and forwards no VTP updates (VTP is beyond v2.0, plumbing)"),
+    (r"^vlan (\d+)$", "Create VLAN {0} (design/LLD.md VLAN table); a trunk carries only VLANs that exist on the switch"),
+    (r"^name (\S+)$", "VLAN name {0}: the same name on every switch documents the VLAN"),
+    (r"^spanning-tree mode rapid-pvst$", "Rapid PVST+: one rapid spanning tree (802.1w) per VLAN"),
+    (r"^spanning-tree extend system-id$", "Extended system ID: the bridge ID carries the VLAN number (priority 24576 + VLAN)"),
+    (r"^shutdown$", "Unused port: keep it administratively down"),
+    (r"^lldp run$", "LLDP on: the standard neighbour discovery the Linux servers (lldpd) speak too; CDP is on by default"),
+    (r"^ip routing$", "Route IPv4 between the SVIs and routed ports of this switch"),
+    (r"^ipv6 unicast-routing$", "Route IPv6 between interfaces and send router advertisements (off by default)"),
+    (r"^encapsulation dot1Q (\d+)$", "This subinterface takes the frames tagged with VLAN {0} on the trunk (router on a stick)"),
+    (r"^ipv6 address (\S+) link-local$", "Link-local address {0}: the gateway address the hosts learn from the router advertisements"),
+    (r"^ipv6 address (\S+) eui-64$", "Prefix {0} with a modified EUI-64 interface ID built from the interface MAC address"),
+    (r"^no cdp enable$", "No CDP toward the provider: do not describe this device to a network you do not control"),
+    (r"^no lldp (transmit|receive)$", "No LLDP {0} toward the provider (same reason as CDP)"),
+    (r"^ip domain lookup$", "Turn DNS lookups on again (the base lab has `no ip domain lookup`): names now resolve through DNS1 and DNS2"),
+    (r"^ip name-server (.+)$", "DNS servers of the device: {0} (DNS1, DNS2)"),
+    (r"^logging buffered (\d+) (\S+)$", "Keep the latest messages up to severity {1} in a {0}-byte local buffer (`show logging`)"),
+    (r"^logging console (\S+)$", "Print only severities up to {0} on the console, so it stays usable"),
+    (r"^login on-failure log$", "Log every failed login (SEC_LOGIN-4-LOGIN_FAILED) to the buffer and to SYSLOG1"),
+    (r"^login on-success log$", "Log every successful login (SEC_LOGIN-5-LOGIN_SUCCESS)"),
+    (r"^ntp server (\S+)$", "Take the time from {0}, EDGE1 Loopback0 (NTP is beyond v2.0: plumbing for the log timestamps)"),
+    (r"^ntp master (\d+)$", "EDGE1 is the time source of the lab at stratum {0}: the lab has no outside clock (beyond v2.0, plumbing)"),
 ] + [(rf"^logging trap {kw}$", f"Send severities 0 to {n} ({kw}) to the server; less severe messages (higher numbers) are not sent to it")
      for n, kw in enumerate(SEVERITIES)]
 
@@ -499,7 +522,8 @@ class ModuleContext:
         gold = self._files.get(f"labs/golden/{name}.cfg")
         if gold is None:
             raise KeyError(f"{name}: no replace-safe golden file (not a managed device)")
-        start = self._files.get(f"labs/{self.m['dir']}/start-state/{name}.cfg") or gold
+        start = self.start(name) if self.m["start"] == "import-base" else (
+            self._files.get(f"labs/{self.m['dir']}/start-state/{name}.cfg") or gold)
         rx = re.compile(pattern) if pattern else None
 
         def flat(line, children, depth):
@@ -701,7 +725,11 @@ def module_docs(lab, env, root, files, meta):
         tdir = root / "generator" / "templates" / TEMPLATE_DIR / mid
         if not (tdir / "README.md.j2").is_file():
             continue
-        ctx = ModuleContext(lab, m, meta, files, root)
+        if m.get("capstone"):            # S3-6: the capstone context adds phases, given pastes and the scorecard
+            import capstone
+            ctx = capstone.CapstoneContext(lab, m, meta, files, root)
+        else:
+            ctx = ModuleContext(lab, m, meta, files, root)
         for doc in DOCS:
             tpl = f"{TEMPLATE_DIR}/{mid}/{doc}.j2"
             text = env.get_template(tpl).render(c=ctx)

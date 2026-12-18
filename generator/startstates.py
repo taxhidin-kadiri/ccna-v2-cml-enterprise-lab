@@ -82,7 +82,7 @@ FEATURES = {
 }
 PROBE_AREAS = {"reach": golden.AREAS["reach"], "dns": golden.AREAS["dns"], "svc": golden.AREAS["svc"]}
 STARTS = ("golden", "strip", "import-base")
-STATE_DIRS = ("labs/golden",)            # plus labs/<module dir>/start-state of every module
+STATE_DIRS = ("labs/golden", "labs/capstone/given")   # plus labs/<module dir>/start-state of every module
 MODULES_CSV = "design/modules.csv"
 DOC = "labs/LAB-STATES.md"
 VARS = "ansible/playbooks/vars/lab_states.yml"
@@ -162,10 +162,37 @@ def registry(lab, root):
             if p not in PROBE_AREAS:
                 raise StateError(f"{mid}: probe area {p!r} not one of {', '.join(PROBE_AREAS)}")
         row = rows[mid]
+        if m.get("capstone") and m["start"] != "import-base":
+            raise StateError(f"{mid}: a capstone section needs start import-base")
         out.append({"id": mid, "dir": m["dir"], "title": row["title"], "leaf_ids": row["leaf_ids"].split(),
                     "wp": row["stage_wp"], "status": m.get("status", "draft"), "start": m["start"],
-                    "devices": devs, "strip": strip, "verify": verify, "checks": dict(m.get("checks") or {})})
+                    "devices": devs, "strip": strip, "verify": verify, "checks": dict(m.get("checks") or {}),
+                    "reuse_checks": m.get("reuse_checks"), "capstone": m.get("capstone")})
+    for m in out:
+        if m["reuse_checks"] is not None:
+            reuse(m, out)
     return out
+
+
+def reuse(m, mods):
+    """S3-6 (D-214): add the module checks of every other ready module on this module's devices, renamed
+    <id>-<check id> (the capstone scores the same facts the practice modules check)."""
+    skip = set(m["reuse_checks"].get("exclude", []))
+    known = {k["id"] for other in mods for ks in other["checks"].values() for k in ks}
+    bad = sorted(skip - known)
+    if bad:
+        raise StateError(f"{m['id']}: reuse_checks excludes unknown checks {bad}")
+    checks = {d: list(ks) for d, ks in m["checks"].items()}
+    for other in mods:
+        if other is m or other["status"] != "ready":
+            continue
+        for dev, ks in other["checks"].items():
+            if dev not in m["devices"]:
+                continue
+            for k in ks:
+                if k["id"] not in skip:
+                    checks.setdefault(dev, []).append(dict(k, id=f"{m['id']}-{k['id']}"))
+    m["checks"] = {d: checks[d] for d in m["devices"] if d in checks}
 
 
 # ----------------------------------------------------------------------------- feature removal
@@ -617,7 +644,31 @@ def _lab_files(lab, env, root):
                 entry[name] = dict(meta["golden"][name], features=[], login="aaa", risk=False, best_effort=False,
                                    paste_lines=0)
         meta["modules"][m["id"]] = {"module": m, "devices": entry}
+        if m.get("capstone"):
+            meta["modules"][m["id"]].update(capstone_meta(lab, m))
     return files, meta
+
+
+def golden_exp(lab):
+    """golden_expected.yml data (generator/golden.py), cached on the Lab object."""
+    cache = getattr(lab, "_golden_exp_cache", None)
+    if cache is None:
+        cache = golden.expectations(lab)
+        lab._golden_exp_cache = cache
+    return cache
+
+
+def capstone_meta(lab, m):
+    """S3-6: the checks module_verify runs for the capstone (plan), the score items expanded to them, and the
+    golden device checks per device (verify.md checkpoints)."""
+    import capstone
+    exp = golden_exp(lab)
+    entry = {"devices": m["devices"], "areas": [golden.AREAS[a] for a in m["verify"]["areas"]],
+             "probe_areas": [PROBE_AREAS[p] for p in m["verify"]["probes"]], "checks": m["checks"]}
+    plan = capstone.plan_checks(entry, exp["golden_devices"], exp["golden_probes"])
+    return {"plan": plan, "score": capstone.expand_score(m["capstone"]["score"], plan),
+            "golden_checks": {d: [c for c in exp["golden_devices"][d]["checks"] if c["area"] in entry["areas"]]
+                              for d in m["devices"]}}
 
 
 def paste_text(lab, m, name, lines):
@@ -689,6 +740,11 @@ def vars_data(lab, meta):
             "checks": {d: [{k: v for k, v in c.items() if k != "sample"} for c in cs]
                        for d, cs in reg["checks"].items()},
         }
+        if reg.get("capstone"):            # S3-6 (D-214): scorecard for module_verify (filter lab_score)
+            mods[mid]["score"] = [{k: v for k, v in it.items() if k != "leaves"} for it in m["score"]]
+            mods[mid]["pass_mark"] = reg["capstone"]["pass_mark"]
+            mods[mid]["phases"] = [{"id": p["id"], "name": p["name"], "time_box": p["time_box"]}
+                                   for p in reg["capstone"]["phases"]]
     return {
         "lab_states_sftp": sftp_access(lab),
         "lab_states_files": dict(ls["device_files"]),
