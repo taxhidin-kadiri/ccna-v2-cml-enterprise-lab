@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.12.0"
-  stage: S3-1
+  inventory_version: "0.13.0"
+  stage: S4-1
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -2219,6 +2219,802 @@ modules:
         - {id: S19, phase: 3, points: 2, text: "Name resolution through the rebuilt network", leaves: ["2.4"],
            select: ['^(DNS1|DNS2|PUB-DNS)-(?!ping$)']}
         - {id: S20, phase: 3, points: 4, text: "Syslog and SNMP", leaves: ["5.4", "5.6"], select: ['-syslog-\d+$', '^CAP-M24-']}
+
+# S4-1 (D-217..D-224): troubleshooting tickets T01-T20 (L1, one fault each). Title, level, leaf IDs, devices and
+# practice mode come from design/ticket-themes.csv (gate G32, one source per fact); this section holds what the
+# ticket playbooks (ticket_inject.yml, ticket_verify.yml, ticket_restore.yml) and gate G47 need.
+# inject: configuration lines typed on the running golden device, as [line, reason] (inject.cfg).
+# triggers / restore_triggers: steps after the inject / after the restore: {exec, prompt, answer}, {config: [lines]}
+#   or {wait: seconds}, each with its reason.
+# hosts: Linux steps of a host fault; via ssh (ticket_inject.yml runs them from ANSIBLE1 with sudo) or console
+#   (typed by hand); expect: lines the generated service files must contain for the commands to apply (G47).
+# reproduce: console steps the student runs to see the symptom (no spoiler, shown in ticket.md).
+# fix: the solution's configuration lines as [line, reason]; G47 replays them on the faulted configuration and
+#   requires golden again. Managed devices are restored by configure replace; the others by these lines.
+# verify: Cisco devices of the ticket checks and of the golden checks of the areas; probes: golden probe IDs.
+# checks (per device) and probes (ANSIBLE1): PASS on `sample` (fault fixed), FAIL on `fault_sample` (fault in place).
+tickets:
+  - id: T01
+    dir: T01-ospf-mtu-exstart
+    status: ready
+    inject:
+      BR1-R1:
+        - ["interface Ethernet0/0", "The WAN link to EDGE1"]
+        - [" ip mtu 1400", "IP MTU below the 1500 bytes of EDGE1 Ethernet0/2 (left over from a tunnel test)"]
+    triggers:
+      BR1-R1:
+        - {exec: "clear ip ospf process", prompt: 'Reset ALL OSPF processes\? \[no\]:', answer: "yes",
+           why: "Restart OSPFv2 so both neighbours run the database exchange again with the new MTU"}
+    settle: 30
+    fix:
+      BR1-R1:
+        - ["interface Ethernet0/0", "Enter the WAN link to EDGE1"]
+        - [" no ip mtu", "Back to the default IP MTU of 1500 bytes, the MTU EDGE1 announces in its DBD packets"]
+    verify: {devices: [BR1-R1, EDGE1], areas: [ospf]}
+    checks:
+      BR1-R1:
+        - id: T01-BR1-R1-01
+          area: Ticket T01
+          text: "BR1-R1 Ethernet0/0 IP MTU is 1500 bytes, as on EDGE1"
+          cmd: "show ip interface Ethernet0/0"
+          want:
+            - {re: 'MTU is 1500 bytes', what: "IP MTU 1500"}
+          sample: |
+            Ethernet0/0 is up, line protocol is up
+              Internet address is 10.255.1.2/30
+              Broadcast address is 255.255.255.255
+              MTU is 1500 bytes
+          fault_sample: |
+            Ethernet0/0 is up, line protocol is up
+              Internet address is 10.255.1.2/30
+              Broadcast address is 255.255.255.255
+              MTU is 1400 bytes
+        - id: T01-BR1-R1-02
+          area: Ticket T01
+          text: "BR1-R1 has EDGE1 (10.0.0.1) FULL on Ethernet0/0"
+          cmd: "show ip ospf neighbor"
+          want:
+            - {re: '(?m)^10\.0\.0\.1\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.1\.1\s+Ethernet0/0\s*$', what: "EDGE1 FULL"}
+          sample: |
+            Neighbor ID     Pri   State           Dead Time   Address         Interface
+            10.0.0.12         1   FULL/BDR        00:00:35    10.21.99.3      Ethernet0/1.99
+            10.0.0.1          0   FULL/  -        00:00:38    10.255.1.1      Ethernet0/0
+          fault_sample: |
+            Neighbor ID     Pri   State           Dead Time   Address         Interface
+            10.0.0.12         1   FULL/BDR        00:00:35    10.21.99.3      Ethernet0/1.99
+            10.0.0.1          0   EXSTART/  -     00:00:36    10.255.1.1      Ethernet0/0
+      EDGE1:
+        - id: T01-EDGE1-01
+          area: Ticket T01
+          text: "EDGE1 has BR1-R1 (10.0.0.11) FULL on Ethernet0/2"
+          cmd: "show ip ospf neighbor"
+          want:
+            - {re: '(?m)^10\.0\.0\.11\s+\d+\s+FULL/\s*-\s+\S+\s+10\.255\.1\.2\s+Ethernet0/2\s*$', what: "BR1-R1 FULL"}
+          sample: |
+            Neighbor ID     Pri   State           Dead Time   Address         Interface
+            10.0.0.11         0   FULL/  -        00:00:33    10.255.1.2      Ethernet0/2
+          fault_sample: |
+            Neighbor ID     Pri   State           Dead Time   Address         Interface
+            10.0.0.11         0   EXCHANGE/  -    00:00:37    10.255.1.2      Ethernet0/2
+  - id: T02
+    dir: T02-duplex-counters
+    status: ready
+    verify: {devices: [], areas: []}
+  - id: T03
+    dir: T03-iot-gateway
+    status: ready
+    hosts:
+      IOT1:
+        via: console
+        inject:
+          - "sudo route del default gw 10.10.30.1"
+          - "sudo route add default gw 10.10.30.254"
+        restore:
+          - "sudo route del default gw 10.10.30.254"
+          - "sudo route add default gw 10.10.30.1"
+        expect:
+          "configs/golden/IOT1/iosxe_config.txt": ["route add default gw 10.10.30.1"]
+    verify: {devices: [CORE1], areas: [], probes: [IOT1-ping]}
+    checks:
+      CORE1:
+        - id: T03-CORE1-01
+          area: Ticket T03
+          text: "IOT1 answers CORE1 Loopback0, an address outside VLAN 30"
+          cmd: "ping 10.10.30.20 source Loopback0"
+          want:
+            - {re: 'Success rate is ([6-9]0|100) percent', what: "replies from another subnet"}
+          sample: |
+            Sending 5, 100-byte ICMP Echos to 10.10.30.20, timeout is 2 seconds:
+            Packet sent with a source address of 10.0.0.3
+            !!!!!
+            Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms
+          fault_sample: |
+            Sending 5, 100-byte ICMP Echos to 10.10.30.20, timeout is 2 seconds:
+            Packet sent with a source address of 10.0.0.3
+            .....
+            Success rate is 0 percent (0/5)
+    probes:
+      - {golden: IOT1-ping, fault_sample: "3 packets transmitted, 0 received, 100% packet loss, time 2047ms"}
+  - id: T04
+    dir: T04-server-vlan-mask
+    status: ready
+    inject:
+      DCSW1:
+        - ["interface Vlan50", "The SERVERS gateway, the only router of VLAN 50"]
+        - [" ip address 10.10.50.1 255.255.255.192", "Mask /26 typed instead of /24: the router subnet ends at 10.10.50.63"]
+    settle: 15
+    fix:
+      DCSW1:
+        - ["interface Vlan50", "Enter the SERVERS gateway"]
+        - [" ip address 10.10.50.1 255.255.255.0", "The planned /24: every server of 10.10.50.0/24 is on the router's subnet again"]
+    verify: {devices: [DCSW1, CORE1], areas: []}
+    checks:
+      DCSW1:
+        - id: T04-DCSW1-01
+          area: Ticket T04
+          text: "DCSW1 Vlan50 is 10.10.50.1/24"
+          cmd: "show ip interface Vlan50"
+          want:
+            - {re: 'Internet address is 10\.10\.50\.1/24', what: "10.10.50.1/24"}
+          sample: |
+            Vlan50 is up, line protocol is up
+              Internet address is 10.10.50.1/24
+              Broadcast address is 255.255.255.255
+          fault_sample: |
+            Vlan50 is up, line protocol is up
+              Internet address is 10.10.50.1/26
+              Broadcast address is 255.255.255.255
+      CORE1:
+        - id: T04-CORE1-01
+          area: Ticket T04
+          text: "WEB1 (10.10.50.80) answers CORE1 Loopback0"
+          cmd: "ping 10.10.50.80 source Loopback0"
+          want:
+            - {re: 'Success rate is ([6-9]0|100) percent', what: "WEB1 reachable from another subnet"}
+          sample: |
+            Sending 5, 100-byte ICMP Echos to 10.10.50.80, timeout is 2 seconds:
+            Packet sent with a source address of 10.0.0.3
+            !!!!!
+            Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/3 ms
+          fault_sample: |
+            Sending 5, 100-byte ICMP Echos to 10.10.50.80, timeout is 2 seconds:
+            Packet sent with a source address of 10.0.0.3
+            .....
+            Success rate is 0 percent (0/5)
+  - id: T05
+    dir: T05-ipv6-slaac-flag
+    status: ready
+    inject:
+      CORE1:
+        - ["interface Vlan10", "The USERS gateway (HSRP group 1010 sends the router advertisements from FE80::1)"]
+        - [" ipv6 nd prefix 2001:db8:10:10::/64 2592000 604800 no-autoconfig", "Advertise the prefix with the A flag cleared: hosts may not build SLAAC addresses from it"]
+      CORE2:
+        - ["interface Vlan10", "The USERS gateway on the standby router (same template)"]
+        - [" ipv6 nd prefix 2001:db8:10:10::/64 2592000 604800 no-autoconfig", "The same prefix flags, so a failover changes nothing"]
+    settle: 10
+    reproduce:
+      V6HOST1: ["sudo ip link set dev eth0 down", "sudo ip link set dev eth0 up"]
+    fix:
+      CORE1:
+        - ["interface Vlan10", "Enter the USERS gateway"]
+        - [" no ipv6 nd prefix 2001:db8:10:10::/64", "Remove the prefix override: the interface prefix is advertised again with the L and A flags set"]
+      CORE2:
+        - ["interface Vlan10", "Enter the USERS gateway"]
+        - [" no ipv6 nd prefix 2001:db8:10:10::/64", "The same on the standby router"]
+    verify: {devices: [CORE1, CORE2], areas: []}
+    checks:
+      CORE1:
+        - id: T05-CORE1-01
+          area: Ticket T05
+          text: "CORE1 Vlan10 advertises 2001:db8:10:10::/64 with the default flags (no no-autoconfig override)"
+          cmd: "show running-config interface Vlan10"
+          want:
+            - {re: '(?m)^interface Vlan10\s*$', what: "Vlan10 configuration"}
+          absent:
+            - {re: '(?im)^ ipv6 nd prefix 2001:DB8:10:10::/64 .*no-autoconfig', what: "prefix with no-autoconfig"}
+          sample: |
+            Building configuration...
+
+            Current configuration : 512 bytes
+            !
+            interface Vlan10
+             description USERS gateway
+             ip address 10.10.10.2 255.255.255.0
+             ipv6 address 2001:DB8:10:10::2/64
+             standby 1010 ipv6 FE80::1
+            end
+          fault_sample: |
+            Building configuration...
+
+            Current configuration : 581 bytes
+            !
+            interface Vlan10
+             description USERS gateway
+             ip address 10.10.10.2 255.255.255.0
+             ipv6 address 2001:DB8:10:10::2/64
+             ipv6 nd prefix 2001:DB8:10:10::/64 2592000 604800 no-autoconfig
+             standby 1010 ipv6 FE80::1
+            end
+      CORE2:
+        - id: T05-CORE2-01
+          area: Ticket T05
+          text: "CORE2 Vlan10 advertises 2001:db8:10:10::/64 with the default flags (no no-autoconfig override)"
+          cmd: "show running-config interface Vlan10"
+          want:
+            - {re: '(?m)^interface Vlan10\s*$', what: "Vlan10 configuration"}
+          absent:
+            - {re: '(?im)^ ipv6 nd prefix 2001:DB8:10:10::/64 .*no-autoconfig', what: "prefix with no-autoconfig"}
+          sample: |
+            interface Vlan10
+             description USERS gateway
+             ipv6 address 2001:DB8:10:10::3/64
+             standby 1010 ipv6 FE80::1
+            end
+          fault_sample: |
+            interface Vlan10
+             description USERS gateway
+             ipv6 address 2001:DB8:10:10::3/64
+             ipv6 nd prefix 2001:DB8:10:10::/64 2592000 604800 no-autoconfig
+             standby 1010 ipv6 FE80::1
+            end
+  - id: T06
+    dir: T06-branch2-ipv6-prefix
+    status: ready
+    inject:
+      BR2-R1:
+        - ["interface Ethernet0/2.10", "Branch-2 USERS subinterface"]
+        - [" no ipv6 address 2001:db8:22:10::/64 eui-64", "Remove the planned VLAN 10 prefix"]
+        - [" ipv6 address 2001:db8:22:1::/64 eui-64", "A prefix typed with 1 instead of 10: the router no longer owns 2001:db8:22:10::/64"]
+    settle: 5
+    fix:
+      BR2-R1:
+        - ["interface Ethernet0/2.10", "Enter the Branch-2 USERS subinterface"]
+        - [" no ipv6 address 2001:db8:22:1::/64 eui-64", "Remove the mistyped prefix"]
+        - [" ipv6 address 2001:db8:22:10::/64 eui-64", "The planned prefix of VLAN 10: 2001:db8:22:10::/64 is a connected route again"]
+    verify: {devices: [BR2-R1], areas: []}
+    checks:
+      BR2-R1:
+        - id: T06-BR2-R1-01
+          area: Ticket T06
+          text: "BR2-R1 reaches 2001:db8:22:10::10 (BR2-V6HOST1) through its connected VLAN 10 prefix"
+          cmd: "show ipv6 route 2001:db8:22:10::10"
+          want:
+            - {re: '(?i)Routing entry for 2001:DB8:22:10::/64', what: "entry 2001:db8:22:10::/64"}
+            - {re: 'Known via "connected"', what: "connected route"}
+          sample: |
+            Routing entry for 2001:DB8:22:10::/64
+              Known via "connected", distance 0, metric 0, type connected
+              Route count is 1/1, share count 0
+              Routing paths:
+                directly connected via Ethernet0/2.10
+                  Last updated 00:12:41 ago
+          fault_sample: |
+            Routing entry for ::/0
+              Known via "static", distance 1, metric 0
+              Route count is 1/1, share count 0
+              Routing paths:
+                2001:DB8:255:5::A
+                  Last updated 03:02:17 ago
+  - id: T07
+    dir: T07-pc3-resolver
+    status: ready
+    hosts:
+      PC3:
+        via: console
+        inject:
+          - "sudo sh -c 'echo nameserver 10.10.50.80 > /etc/resolv.conf'"
+        restore:
+          - "sudo udhcpc -i eth0 -n -q"
+    verify: {devices: [], areas: []}
+  - id: T08
+    dir: T08-guest-ssid-trunk
+    status: ready
+    inject:
+      ACC3:
+        - ["interface Ethernet0/3", "The trunk to AP2 (one SSID per VLAN)"]
+        - [" switchport trunk allowed vlan 60,99,999", "Allowed list retyped without VLAN 70 (GUEST)"]
+    settle: 5
+    fix:
+      ACC3:
+        - ["interface Ethernet0/3", "Enter the trunk to AP2"]
+        - [" switchport trunk allowed vlan add 70", "Add GUEST VLAN 70 back without retyping the list (the bare command replaces it)"]
+    verify: {devices: [ACC3], areas: [trunk]}
+    checks:
+      ACC3:
+        - id: T08-ACC3-01
+          area: Ticket T08
+          text: "ACC3 trunk Ethernet0/3 to AP2 allows VLANs 60,70,99,999"
+          cmd: "show interfaces trunk"
+          want:
+            - {re: '(?m)^Et0/3\s+60,70,99,999\s*$', what: "Et0/3 allows 60,70,99,999"}
+          sample: |
+            Port        Vlans allowed on trunk
+            Et0/0       60,70,99,999
+            Et0/3       60,70,99,999
+          fault_sample: |
+            Port        Vlans allowed on trunk
+            Et0/0       60,70,99,999
+            Et0/3       60,99,999
+  - id: T09
+    dir: T09-dhcp-relay-missing
+    status: ready
+    inject:
+      CORE1:
+        - ["interface Vlan10", "The USERS gateway (HSRP active)"]
+        - [" no ip helper-address 10.0.0.1", "The DHCP relay to EDGE1 removed"]
+      CORE2:
+        - ["interface Vlan10", "The USERS gateway (HSRP standby)"]
+        - [" no ip helper-address 10.0.0.1", "The same change on the second core"]
+    settle: 5
+    reproduce:
+      PC1: ["sudo udhcpc -i eth0 -n -q"]
+    fix:
+      CORE1:
+        - ["interface Vlan10", "Enter the USERS gateway"]
+        - [" ip helper-address 10.0.0.1", "Relay the DHCP broadcasts of VLAN 10 to the EDGE1 server (Loopback0)"]
+      CORE2:
+        - ["interface Vlan10", "Enter the USERS gateway"]
+        - [" ip helper-address 10.0.0.1", "The same relay on the second core (either core may forward the broadcasts)"]
+    verify: {devices: [CORE1, CORE2], areas: []}
+    checks:
+      CORE1:
+        - id: T09-CORE1-01
+          area: Ticket T09
+          text: "CORE1 Vlan10 relays DHCP to 10.0.0.1"
+          cmd: "show ip interface Vlan10"
+          want:
+            - {re: 'Helper address is 10\.0\.0\.1', what: "helper 10.0.0.1"}
+          sample: |
+            Vlan10 is up, line protocol is up
+              Internet address is 10.10.10.2/24
+              Broadcast address is 255.255.255.255
+              Address determined by non-volatile memory
+              MTU is 1500 bytes
+              Helper address is 10.0.0.1
+          fault_sample: |
+            Vlan10 is up, line protocol is up
+              Internet address is 10.10.10.2/24
+              Broadcast address is 255.255.255.255
+              Address determined by non-volatile memory
+              MTU is 1500 bytes
+              Helper address is not set
+      CORE2:
+        - id: T09-CORE2-01
+          area: Ticket T09
+          text: "CORE2 Vlan10 relays DHCP to 10.0.0.1"
+          cmd: "show ip interface Vlan10"
+          want:
+            - {re: 'Helper address is 10\.0\.0\.1', what: "helper 10.0.0.1"}
+          sample: |
+            Vlan10 is up, line protocol is up
+              Internet address is 10.10.10.3/24
+              Helper address is 10.0.0.1
+          fault_sample: |
+            Vlan10 is up, line protocol is up
+              Internet address is 10.10.10.3/24
+              Helper address is not set
+  - id: T10
+    dir: T10-branch2-wan-dhcp
+    status: ready
+    inject:
+      ISP2:
+        - ["ip dhcp excluded-address 192.0.2.10 192.0.2.14", "Exclude the rest of the BR2-WAN /29: the pool has no address left to offer"]
+    triggers:
+      ISP2:
+        - {exec: "clear ip dhcp binding *", why: "Forget the lease BR2-R1 holds, so its next request is not acknowledged"}
+      BR2-R1:
+        - {wait: 15, why: "Let ISP2 clear its bindings first"}
+        - {config: ["interface Ethernet0/1", " shutdown"], why: "Take the ISP2 link down: the DHCP client drops its address"}
+        - {wait: 3, why: "Keep the link down for a moment"}
+        - {config: ["interface Ethernet0/1", " no shutdown"], why: "Bring the link up: the DHCP client starts again and finds no free address"}
+    restore_triggers:
+      BR2-R1:
+        - {config: ["interface Ethernet0/1", " shutdown"], why: "Restart the DHCP client of the ISP2 link"}
+        - {wait: 3, why: "Keep the link down for a moment"}
+        - {config: ["interface Ethernet0/1", " no shutdown"], why: "The client asks again and gets an address from the restored pool"}
+    settle: 40
+    fix:
+      ISP2:
+        - ["no ip dhcp excluded-address 192.0.2.10 192.0.2.14", "Give the addresses of the /29 back to the BR2-WAN pool"]
+    verify: {devices: [BR2-R1, ISP2], areas: []}
+    checks:
+      BR2-R1:
+        - id: T10-BR2-R1-01
+          area: Ticket T10
+          text: "BR2-R1 Ethernet0/1 has a DHCP address from ISP2 (192.0.2.8/29)"
+          cmd: "show ip interface brief"
+          want:
+            - {re: '(?m)^Ethernet0/1\s+192\.0\.2\.1[0-4]\s+YES\s+DHCP\s+up\s+up\s*$', what: "DHCP address on Ethernet0/1"}
+          sample: |
+            Interface              IP-Address      OK? Method Status                Protocol
+            Ethernet0/0            10.255.5.1      YES NVRAM  up                    up
+            Ethernet0/1            192.0.2.10      YES DHCP   up                    up
+          fault_sample: |
+            Interface              IP-Address      OK? Method Status                Protocol
+            Ethernet0/0            10.255.5.1      YES NVRAM  up                    up
+            Ethernet0/1            unassigned      YES DHCP   up                    up
+        - id: T10-BR2-R1-02
+          area: Ticket T10
+          text: "BR2-R1 default route is the static route to ISP2 (AD 1), not the floating route to EDGE2"
+          cmd: "show ip route 0.0.0.0"
+          want:
+            - {re: 'Known via "static", distance 1,', what: "static AD 1"}
+            - {re: '\* 192\.0\.2\.9\b', what: "next hop 192.0.2.9"}
+          sample: |
+            Routing entry for 0.0.0.0/0, supernet
+              Known via "static", distance 1, metric 0, candidate default path
+              Routing Descriptor Blocks:
+              * 192.0.2.9
+                  Route metric is 0, traffic share count is 1
+          fault_sample: |
+            Routing entry for 0.0.0.0/0, supernet
+              Known via "static", distance 200, metric 0, candidate default path
+              Routing Descriptor Blocks:
+              * 10.255.5.0
+                  Route metric is 0, traffic share count is 1
+      ISP2:
+        - id: T10-ISP2-01
+          area: Ticket T10
+          text: "ISP2 has leased an address of 192.0.2.8/29 to BR2-R1"
+          cmd: "show ip dhcp binding"
+          want:
+            - {re: '(?m)^192\.0\.2\.1[0-4]\s', what: "a binding in 192.0.2.8/29"}
+          sample: |
+            Bindings from all pools not associated with VRF:
+            IP address      Client-ID/              Lease expiration        Type       State      Interface
+                            Hardware address/
+                            User name
+            192.0.2.10      0063.6973.636f.2d61.     Dec 21 2026 09:14 AM    Automatic  Active     Ethernet0/1
+          fault_sample: |
+            Bindings from all pools not associated with VRF:
+            IP address      Client-ID/              Lease expiration        Type       State      Interface
+                            Hardware address/
+                            User name
+  - id: T11
+    dir: T11-acc2-uplink-descriptions
+    status: ready
+    inject:
+      ACC2:
+        - ["interface Ethernet0/0", "The uplink cabled to CORE1"]
+        - [" description Uplink to CORE2", "Wrong peer in the description"]
+        - ["interface Ethernet0/1", "The uplink cabled to CORE2"]
+        - [" description Uplink to CORE1", "Wrong peer in the description"]
+    settle: 2
+    fix:
+      ACC2:
+        - ["interface Ethernet0/0", "Ethernet0/0: CDP and LLDP show CORE1 on this port"]
+        - [" description Uplink to CORE1", "Describe the real peer"]
+        - ["interface Ethernet0/1", "Ethernet0/1: CDP and LLDP show CORE2 on this port"]
+        - [" description Uplink to CORE2", "Describe the real peer"]
+    verify: {devices: [ACC2], areas: []}
+    checks:
+      ACC2:
+        - id: T11-ACC2-01
+          area: Ticket T11
+          text: "ACC2 uplink descriptions name the neighbours CDP and LLDP report (Et0/0 CORE1, Et0/1 CORE2)"
+          cmd: "show interfaces description"
+          want:
+            - {re: '(?m)^Et0/0\s+up\s+up\s+Uplink to CORE1\s*$', what: "Et0/0 Uplink to CORE1"}
+            - {re: '(?m)^Et0/1\s+up\s+up\s+Uplink to CORE2\s*$', what: "Et0/1 Uplink to CORE2"}
+          sample: |
+            Interface                      Status         Protocol Description
+            Et0/0                          up             up       Uplink to CORE1
+            Et0/1                          up             up       Uplink to CORE2
+          fault_sample: |
+            Interface                      Status         Protocol Description
+            Et0/0                          up             up       Uplink to CORE2
+            Et0/1                          up             up       Uplink to CORE1
+  - id: T12
+    dir: T12-dcsw1-lldp-off
+    status: ready
+    inject:
+      DCSW1:
+        - ["no lldp run", "LLDP switched off on the whole switch"]
+    settle: 2
+    fix:
+      DCSW1:
+        - ["lldp run", "Turn LLDP back on: the Ubuntu servers and HV1 run lldpd and are found again within one LLDP interval"]
+    verify: {devices: [DCSW1], areas: []}
+    checks:
+      DCSW1:
+        - id: T12-DCSW1-01
+          area: Ticket T12
+          text: "DCSW1 runs LLDP and lists neighbours"
+          cmd: "show lldp neighbors"
+          want:
+            - {re: 'Total entries displayed: [1-9]', what: "LLDP neighbours listed"}
+          sample: |
+            Capability codes:
+                (R) Router, (B) Bridge, (T) Telephone, (C) DOCSIS Cable Device
+                (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other
+
+            Device ID           Local Intf     Hold-time  Capability      Port ID
+            CORE1               Po1            120        B,R             Et1/0
+
+            Total entries displayed: 7
+          fault_sample: |
+            % LLDP is not enabled
+  - id: T13
+    dir: T13-duplicate-web-address
+    status: ready
+    hosts:
+      HV1:
+        via: ssh
+        inject:
+          - "ip -n vm2 address add 10.10.50.80/24 dev vm2-eth0"
+          - "ip netns exec vm2 ping -c 3 -I 10.10.50.80 10.10.50.1"
+        restore:
+          - "ip -n vm2 address del 10.10.50.80/24 dev vm2-eth0"
+        expect:
+          "configs/golden/HV1/user-data": ["ip -n vm2 address add 10.10.50.102/24 dev vm2-eth0"]
+    restore_triggers:
+      DCSW1:
+        - {exec: "clear ip arp 10.10.50.80", why: "Drop the ARP entry that may still point to vm2"}
+    settle: 5
+    verify: {devices: [], areas: []}
+    probes:
+      - id: T13-HV1-01
+        area: Ticket T13
+        host: HV1
+        sudo: true
+        remote: "ip -n vm2 -4 -o address show dev vm2-eth0"
+        text: "vm2 on HV1 has only its own address 10.10.50.102"
+        want:
+          - {re: 'inet 10\.10\.50\.102/24', what: "10.10.50.102/24"}
+        absent:
+          - {re: 'inet 10\.10\.50\.80/', what: "the WEB1 address on vm2"}
+        sample: |
+          2: vm2-eth0    inet 10.10.50.102/24 scope global vm2-eth0\       valid_lft forever preferred_lft forever
+        fault_sample: |
+          2: vm2-eth0    inet 10.10.50.102/24 scope global vm2-eth0\       valid_lft forever preferred_lft forever
+          2: vm2-eth0    inet 10.10.50.80/24 scope global secondary vm2-eth0\       valid_lft forever preferred_lft forever
+  - id: T14
+    dir: T14-edge2-route-loop
+    status: ready
+    inject:
+      EDGE2:
+        - ["no ip route 10.22.0.0 255.255.0.0 10.255.5.1", "Remove the Branch-2 route to BR2-R1"]
+        - ["ip route 10.22.0.0 255.255.0.0 10.255.90.1", "Point Branch-2 at EDGE1, which points it back at EDGE2"]
+    settle: 5
+    fix:
+      EDGE2:
+        - ["no ip route 10.22.0.0 255.255.0.0 10.255.90.1", "Remove the route that points Branch-2 at EDGE1"]
+        - ["ip route 10.22.0.0 255.255.0.0 10.255.5.1", "Branch-2 (10.22.0.0/16) through BR2-R1 on the EDGE2-BR2-R1 link"]
+    verify: {devices: [EDGE2], areas: []}
+    checks:
+      EDGE2:
+        - id: T14-EDGE2-01
+          area: Ticket T14
+          text: "EDGE2 routes 10.22.0.0/16 to BR2-R1 (10.255.5.1)"
+          cmd: "show ip route 10.22.0.0"
+          want:
+            - {re: 'Routing entry for 10\.22\.0\.0/16', what: "entry 10.22.0.0/16"}
+            - {re: '\* 10\.255\.5\.1\b', what: "next hop 10.255.5.1"}
+          sample: |
+            Routing entry for 10.22.0.0/16
+              Known via "static", distance 1, metric 0
+              Redistributing via ospf 1
+              Routing Descriptor Blocks:
+              * 10.255.5.1
+                  Route metric is 0, traffic share count is 1
+          fault_sample: |
+            Routing entry for 10.22.0.0/16
+              Known via "static", distance 1, metric 0
+              Redistributing via ospf 1
+              Routing Descriptor Blocks:
+              * 10.255.90.1
+                  Route metric is 0, traffic share count is 1
+    probes:
+      - {golden: BR2-PRN1-ping, fault_sample: "3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2003ms"}
+  - id: T15
+    dir: T15-bpdu-guard-rogue
+    status: ready
+    hosts:
+      ROGUE1:
+        via: console
+        inject:
+          - "ip link add name br0 type bridge"
+          - "ip link set dev eth0 master br0"
+          - "ip link set dev br0 up"
+          - "echo 1 > /sys/class/net/br0/bridge/stp_state"
+        restore:
+          - "ip link del br0"
+    restore_triggers:
+      ACC2:
+        - {config: ["interface Ethernet1/3", " shutdown"], why: "Recover the err-disabled port now instead of after the 300 s recovery interval"}
+        - {config: ["interface Ethernet1/3", " no shutdown"], why: "Bring the port back up"}
+    settle: 10
+    verify: {devices: [ACC2], areas: []}
+    checks:
+      ACC2:
+        - id: T15-ACC2-01
+          area: Ticket T15
+          text: "ACC2 Ethernet1/3 (ROGUE1) is up, not err-disabled"
+          cmd: "show interfaces Ethernet1/3"
+          want:
+            - {re: '(?m)^Ethernet1/3 is up, line protocol is up', what: "Et1/3 up/up"}
+          sample: |
+            Ethernet1/3 is up, line protocol is up (connected)
+              Description: ROGUE1 validation host
+          fault_sample: |
+            Ethernet1/3 is down, line protocol is down (err-disabled)
+              Description: ROGUE1 validation host
+  - id: T16
+    dir: T16-acc3-native-vlan
+    status: ready
+    inject:
+      ACC3:
+        - ["interface Ethernet0/0", "The uplink trunk to CORE1"]
+        - [" no switchport trunk native vlan", "Native VLAN back to the default VLAN 1; CORE1 still uses 999"]
+    settle: 70
+    fix:
+      ACC3:
+        - ["interface Ethernet0/0", "Enter the uplink trunk to CORE1"]
+        - [" switchport trunk native vlan 999", "The planned unused native VLAN 999, the same on both ends of the trunk"]
+    verify: {devices: [ACC3], areas: [trunk]}
+    checks:
+      ACC3:
+        - id: T16-ACC3-01
+          area: Ticket T16
+          text: "ACC3 trunk Ethernet0/0 to CORE1 uses native VLAN 999"
+          cmd: "show interfaces trunk"
+          want:
+            - {re: '(?m)^Et0/0\s+\S+\s+802\.1q\s+trunking\s+999\s*$', what: "Et0/0 native 999"}
+          sample: |
+            Port        Mode             Encapsulation  Status        Native vlan
+            Et0/0       on               802.1q         trunking      999
+            Et0/3       on               802.1q         trunking      999
+          fault_sample: |
+            Port        Mode             Encapsulation  Status        Native vlan
+            Et0/0       on               802.1q         trunking      1
+            Et0/3       on               802.1q         trunking      999
+  - id: T17
+    dir: T17-floating-default-ad
+    status: ready
+    inject:
+      BR1-R1:
+        - ["no ip route 0.0.0.0 0.0.0.0 10.255.1.1 250", "Remove the floating default route (AD 250)"]
+        - ["ip route 0.0.0.0 0.0.0.0 10.255.1.1", "The same default typed without its administrative distance (AD 1)"]
+    settle: 5
+    fix:
+      BR1-R1:
+        - ["no ip route 0.0.0.0 0.0.0.0 10.255.1.1", "Remove the default route with the default AD 1"]
+        - ["ip route 0.0.0.0 0.0.0.0 10.255.1.1 250", "Floating static, AD 250 above OSPF (110): used only when the OSPF default disappears"]
+    verify: {devices: [BR1-R1], areas: []}
+    checks:
+      BR1-R1:
+        - id: T17-BR1-R1-01
+          area: Ticket T17
+          text: "BR1-R1 uses the OSPF default route; the floating static stays in reserve"
+          cmd: "show ip route 0.0.0.0"
+          want:
+            - {re: 'Known via "ospf 1", distance 110', what: "default known via ospf 1"}
+          absent:
+            - {re: 'Known via "static"', what: "static default in use"}
+          sample: |
+            Routing entry for 0.0.0.0/0, supernet
+              Known via "ospf 1", distance 110, metric 10, candidate default path
+              Tag 1, type extern 2, forward metric 10
+              Routing Descriptor Blocks:
+              * 10.255.1.1, from 10.0.0.1, 00:41:12 ago, via Ethernet0/0
+          fault_sample: |
+            Routing entry for 0.0.0.0/0, supernet
+              Known via "static", distance 1, metric 0, candidate default path
+              Routing Descriptor Blocks:
+              * 10.255.1.1
+                  Route metric is 0, traffic share count is 1
+  - id: T18
+    dir: T18-ospf-hello-mismatch
+    status: ready
+    inject:
+      BR1-R2:
+        - ["interface Ethernet0/1.99", "The VLAN 99 subinterface, the OSPF link to BR1-R1"]
+        - [" ip ospf hello-interval 5", "Hello 5 s (dead 20 s) against the default 10/40 s of BR1-R1"]
+    settle: 45
+    fix:
+      BR1-R2:
+        - ["interface Ethernet0/1.99", "Enter the VLAN 99 subinterface"]
+        - [" no ip ospf hello-interval", "Default hello 10 s and dead 40 s, the timers of BR1-R1"]
+    verify: {devices: [BR1-R1, BR1-R2], areas: [ospf]}
+    checks:
+      BR1-R1:
+        - id: T18-BR1-R1-01
+          area: Ticket T18
+          text: "BR1-R1 has BR1-R2 (10.0.0.12) FULL on Ethernet0/1.99"
+          cmd: "show ip ospf neighbor"
+          want:
+            - {re: '(?m)^10\.0\.0\.12\s+\d+\s+FULL/(DR|BDR)\s+\S+\s+10\.21\.99\.3\s+Ethernet0/1\.99\s*$', what: "BR1-R2 FULL"}
+          sample: |
+            Neighbor ID     Pri   State           Dead Time   Address         Interface
+            10.0.0.12         1   FULL/BDR        00:00:36    10.21.99.3      Ethernet0/1.99
+            10.0.0.1          0   FULL/  -        00:00:31    10.255.1.1      Ethernet0/0
+          fault_sample: |
+            Neighbor ID     Pri   State           Dead Time   Address         Interface
+            10.0.0.1          0   FULL/  -        00:00:31    10.255.1.1      Ethernet0/0
+      BR1-R2:
+        - id: T18-BR1-R2-01
+          area: Ticket T18
+          text: "BR1-R2 Ethernet0/1.99 uses hello 10 s and dead 40 s"
+          cmd: "show ip ospf interface Ethernet0/1.99"
+          want:
+            - {re: 'Hello 10, Dead 40', what: "hello 10, dead 40"}
+          sample: |
+            Ethernet0/1.99 is up, line protocol is up
+              Internet Address 10.21.99.3/24, Area 0, Attached via Interface Enable
+              Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5
+          fault_sample: |
+            Ethernet0/1.99 is up, line protocol is up
+              Internet Address 10.21.99.3/24, Area 0, Attached via Interface Enable
+              Timer intervals configured, Hello 5, Dead 20, Wait 20, Retransmit 5
+  - id: T19
+    dir: T19-hsrp-preempt
+    status: ready
+    inject:
+      CORE1:
+        - ["interface Vlan10", "The USERS gateway"]
+        - [" no standby 10 preempt", "CORE1 no longer takes the IPv4 active role back after a restart"]
+    triggers:
+      CORE1:
+        - {config: ["interface Vlan10", " shutdown"], why: "Simulate the CORE1 restart: the SVI resigns, CORE2 becomes active"}
+        - {wait: 5, why: "Let CORE2 take over"}
+        - {config: ["interface Vlan10", " no shutdown"], why: "CORE1 is back, but without preempt it stays standby"}
+    settle: 15
+    fix:
+      CORE1:
+        - ["interface Vlan10", "Enter the USERS gateway"]
+        - [" standby 10 preempt", "Priority 110 above 100 wins only with preempt: CORE1, the STP root of VLAN 10, takes the active role back"]
+    verify: {devices: [CORE1, CORE2], areas: [fhrp]}
+    checks:
+      CORE1:
+        - id: T19-CORE1-01
+          area: Ticket T19
+          text: "CORE1 is HSRP active for VLAN 10 group 10, with preempt"
+          cmd: "show standby brief"
+          want:
+            - {re: '(?m)^Vl10\s+10\s+110\s+P\s+Active\s', what: "Vl10 group 10 active with preempt"}
+          sample: |2
+                                 P indicates configured to preempt.
+                                 |
+            Interface   Grp  Pri P State   Active          Standby         Virtual IP
+            Vl10        10   110 P Active  local           10.10.10.3      10.10.10.1
+          fault_sample: |2
+                                 P indicates configured to preempt.
+                                 |
+            Interface   Grp  Pri P State   Active          Standby         Virtual IP
+            Vl10        10   110   Standby 10.10.10.3      local           10.10.10.1
+  - id: T20
+    dir: T20-dns-sftp-record
+    status: ready
+    hosts:
+      DNS1:
+        via: ssh
+        inject:
+          - "sed -i -e 's/^sftp IN A 10.10.50.22$/sftp IN A 10.10.50.23/' -e 's/2026121401 ; serial/2026121402 ; serial/' /var/lib/bind/db.corp.example"
+          - "rndc reload corp.example"
+        restore:
+          - "install -m 0644 -o root -g bind /opt/lab/bind/db.corp.example /var/lib/bind/db.corp.example"
+          - "rndc reload corp.example"
+        expect:
+          "services/bind/DNS1/db.corp.example": ["sftp IN A 10.10.50.22", "    2026121401 ; serial"]
+      DNS2:
+        via: ssh
+        inject:
+          - "rndc refresh corp.example"
+        restore:
+          - "rndc retransfer corp.example"
+    settle: 10
+    verify: {devices: [], areas: []}
+    probes:
+      - {golden: DNS1-A-sftp.corp.example, fault_sample: "10.10.50.23"}
+      - id: T20-DNS2-01
+        area: Ticket T20
+        text: "DNS2 (secondary) answers sftp.corp.example A 10.10.50.22"
+        argv: ["dig", "+short", "+time=3", "+tries=2", "@10.10.50.54", "sftp.corp.example", "A"]
+        want:
+          - {re: '(?m)^10\.10\.50\.22$', what: "10.10.50.22"}
+        sample: "10.10.50.22"
+        fault_sample: "10.10.50.23"
+
 
 nodes:
   # ---------------------------------------------------------------- Internet

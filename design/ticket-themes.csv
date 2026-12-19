@@ -2,8 +2,8 @@ ticket_id,level,faults,title,leaf_ids,devices,fault,symptom,practice_mode
 T01,L1,1,OSPF to Branch-1 stuck in EXSTART,1.1 3.3.a,BR1-R1 EDGE1,ip mtu 1400 on BR1-R1 Ethernet0/0,BR1-R1 and EDGE1 never reach FULL,CML hands-on
 T02,L1,1,Slow file copies through ACC1: read the counters,1.1,ACC1,"duplex mismatch shown as SAMPLE counters (late collisions, CRC, runts)",users report slow transfers,CML + SAMPLE output
 T03,L1,1,IoT sensor unreachable from other VLANs,1.3 1.6,IOT1,IOT1 default gateway 10.10.30.254,IOT1 answers only inside VLAN 30,CML hands-on
-T04,L1,1,Branch-1 users above .127 lose access,1.3,BR1-R1,BR1-R1 Ethernet0/1.10 mask /25,hosts .128-.199 cannot reach HQ,CML hands-on
-T05,L1,1,HQ IPv6 users have no global address,1.4,CORE1,ipv6 nd ra suppress all on CORE1 Vlan10 (HSRP IPv6 active),PC1 and V6HOST1 keep only link-local addresses,CML hands-on
+T04,L1,1,Some servers unreachable from the user VLANs,1.3,DCSW1 WEB1 DHCP-EXT1,DCSW1 Vlan50 mask 255.255.255.192 (/26) instead of /24,intranet and guest DHCP fail from other VLANs; servers above .63 lose their gateway; DNS and SFTP work,CML hands-on
+T05,L1,1,HQ IPv6 users have no global address,1.4,CORE1 CORE2 V6HOST1,ipv6 nd prefix 2001:db8:10:10::/64 no-autoconfig on Vlan10 of both cores (A flag cleared),PC1 and V6HOST1 keep only link-local addresses after a link restart,CML hands-on
 T06,L1,1,Branch-2 IPv6 traffic loops,1.4 2.4,BR2-R1,BR2-R1 Ethernet0/2.10 uses prefix 2001:db8:22:1::/64 eui-64,traceroute to BR2-V6HOST1 loops between BR2-R1 and EDGE2,CML hands-on
 T07,L1,1,PC3 cannot open intranet.corp.example,1.6 4.4,PC3,PC3 resolver set to a host that is not a name server,"ping 10.10.50.80 works, the name fails",CML hands-on
 T08,L1,1,Guest wireless client gets no address,1.6 2.2.b,ACC3 AP2 WCL2,VLAN 70 removed from the ACC3 trunk to AP2,WCL2 associates but DHCP times out,CML + SAMPLE output
@@ -18,7 +18,7 @@ T16,L1,1,CDP reports a native VLAN mismatch on ACC3,2.1.b 2.3,ACC3 CORE1,ACC3 Et
 T17,L1,1,Branch-1 ignores the OSPF default route,3.2.d 3.1,BR1-R1,BR1-R1 floating default AD 250 changed to 1,show ip route lists S* instead of O*E2,CML hands-on
 T18,L1,1,BR1-R1 and BR1-R2 are not OSPF neighbours,3.3.a,BR1-R2,ip ospf hello-interval 5 on BR1-R2 Ethernet0/1.99,no adjacency on VLAN 99,CML hands-on
 T19,L1,1,After a CORE1 reload VLAN 10 crosses the core link,3.4 2.5.a 2.5.b,CORE1,standby 10 preempt removed on CORE1,CORE2 stays HSRP active while CORE1 is STP root,CML hands-on
-T20,L1,1,sftp.corp.example resolves to the wrong host,4.4 4.2,DNS1,A record sftp points to 10.10.50.23,"SFTP backups fail by name, work by address",CML hands-on
+T20,L1,1,sftp.corp.example resolves to the wrong host,4.4 4.2,DNS1 DNS2,A record sftp points to 10.10.50.23,"SFTP backups fail by name, work by address",CML hands-on
 T21,L2,2,DCSW1 reaches CORE2 over one link only,2.1.c 2.1.a,CORE2 DCSW1,CORE2 Po2 LACP passive (DCSW1 is passive) and CORE2 Ethernet0/3 outside the channel-group,"Po2 down, one routed member up",CML hands-on
 T22,L2,2,HSRP on VLAN 60 shows INIT on CORE2,2.1.d 3.4,CORE2,VLAN 60 deleted from CORE2 and Vlan60 shut down,CORE1 active with no standby,CML hands-on
 T23,L2,2,PHONE2 gets a data address and drops off,2.2.c 4.7.e,ACC2 PHONE2,voice VLAN removed and port-security maximum 1 on the phone port,"phone in VLAN 10, then violations",CML hands-on
