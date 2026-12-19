@@ -35,6 +35,7 @@ import services  # noqa: E402
 import startstates  # noqa: E402
 import modules  # noqa: E402
 import capstone  # noqa: E402
+import tickets  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 DESIGN_FILES = [
@@ -773,7 +774,7 @@ def refexport_digest():
 
 # --------------------------------------------------------------------- configs and CML files (S2-1)
 STATES = ("golden", "base")
-LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory", "ansible/playbooks/vars")
+LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory", "ansible/playbooks/vars", "tickets")
 CML_FILES = {state: f"cml/{'ccna-v2-ent60'}-{state}.yaml" for state in STATES}
 
 
@@ -838,6 +839,8 @@ def render_lab_files(lab):
     for mm in st_meta["modules"].values():     # S3-6: console pastes of the devices outside the capstone
         if mm["module"].get("capstone"):
             files.update(capstone.given_files(lab, files, model.ROOT, mm["module"]))
+    if lab.data.get("tickets"):                 # S4-1: troubleshooting tickets (tickets/)
+        files.update(tickets.ticket_docs(lab, env, model.ROOT, files))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)

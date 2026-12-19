@@ -1,0 +1,25 @@
+---
+# One trigger step of a ticket on this device (S4-1): an EXEC command (with the answer to its prompt), configuration
+# lines (cisco.ios.ios_config, match none, nothing saved) or a pause. Input: tk_step from vars/tickets.yml, lab_conn.
+- name: Run the EXEC command
+  cisco.ios.ios_command:
+    commands:
+      - "{{ tk_step.ios }}"
+  register: tk_step_out
+  changed_when: true
+  failed_when: false
+  when: tk_step.kind == 'exec' and lab_conn == 'ok'
+
+- name: Send the configuration lines
+  cisco.ios.ios_config:
+    lines: "{{ tk_step.lines }}"
+    parents: "{{ tk_step.parents if tk_step.parents else omit }}"
+    match: none
+  failed_when: false
+  when: tk_step.kind == 'config' and lab_conn == 'ok'
+
+- name: Pause
+  ansible.builtin.wait_for:
+    timeout: "{{ tk_step.seconds }}"
+  delegate_to: localhost
+  when: tk_step.kind == 'wait'

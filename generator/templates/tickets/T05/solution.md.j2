@@ -1,0 +1,85 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Both gateways of VLAN 10 advertise the prefix 2001:db8:10:10::/64 with `no-autoconfig`: the A (autonomous) flag of
+the prefix information option is cleared, only the L (on-link) flag stays set. With an `ipv6 nd prefix` line for a
+prefix, IOS advertises that prefix with the flags and lifetimes of the line (Cisco IOS IPv6 command reference,
+`ipv6 nd prefix`). Hosts still learn the default router FE80::1 (the HSRP virtual link-local address) and that the
+prefix is on-link, but they may not build a SLAAC address from it. Addresses that hosts already had keep their
+remaining lifetime, so only hosts that restarted their link (or booted) lose IPv6: the fault shows slowly. The
+line is on both cores, so an HSRP failover would not help.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T05-CORE1-01') }}
+
+{{ tk.fault_evidence(c, 'T05-CORE2-01') }}
+
+On **CORE1**:
+
+```console
+CORE1# show ipv6 interface Vlan10 prefix
+```
+
+SAMPLE (not captured from a device): the prefix is advertised with the flag L only (A missing).
+
+```text
+IPv6 Prefix Advertisements Vlan10
+Codes: A - Address, P - Prefix-Advertisement, O - Pool
+       U - Per-user prefix, D - Default
+       N - Not advertised, C - Calendar
+
+AP   2001:DB8:10:10::/64 [L] Valid lifetime 2592000, preferred lifetime 604800
+```
+
+On **V6HOST1**, at the console after the link restart:
+
+```console
+V6HOST1:~$ ip -6 address show dev eth0
+V6HOST1:~$ ip -6 route
+```
+
+A link-local address and a default route learned from the RA, but no global address.
+SAMPLE (not captured from a device):
+
+```text
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP qlen 1000
+    inet6 fe80::5054:ff:fe12:3456/64 scope link
+       valid_lft forever preferred_lft forever
+fe80::/64 dev eth0 proto kernel metric 256
+default via fe80::1 dev eth0 proto ra metric 1024 expires 1798sec hoplimit 64
+```
+
+`show ipv6 interface Vlan10` still says "Hosts use stateless autoconfig for addresses.": that line reflects the
+M flag of the RA (no DHCPv6 for addresses), not the A flag of a prefix, so it does not show this fault.
+
+## Fix
+
+{{ tk.fix(c, 'CORE1') }}
+
+{{ tk.fix(c, 'CORE2') }}
+
+Without the override, each core advertises the prefixes of its interface addresses with the default flags (L and
+A) and lifetimes. Hosts build their SLAAC address at the next RA: restart the V6HOST1 link, or wait for the
+periodic RA.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+On **V6HOST1**, after a link restart:
+
+```console
+V6HOST1:~$ ip -6 address show dev eth0
+V6HOST1:~$ ping -c 3 2001:db8:10:50::53
+```
+
+## Exam lesson
+
+- SLAAC needs a router advertisement whose prefix has the A flag and a /64 prefix length; the host then builds its
+  interface ID with modified EUI-64 (or a random ID) (leaf 1.4).
+- The RA flags M and O (address and other information from DHCPv6) and the prefix flags L and A are different
+  things: a host can have a default router and no global address.
+- Change the same setting on both FHRP routers, and test after a client reconnects, not only on a running client.

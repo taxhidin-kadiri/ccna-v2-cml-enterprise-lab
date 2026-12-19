@@ -2300,13 +2300,31 @@ MODULE_COMMANDS = [
     # S3-5 Domain 5 modules (D-205)
     (r"^show snmp( user| group| community)?$", r"^snmp-server "),
     (r"^send log [0-7] .+$", r"^logging host "),
+    # S4-1 tickets (D-222): evidence commands and the EXEC trigger steps of the fault injections
+    (r"^show running-config interface \S+$", None),
+    (r"^show ipv6 interface \S+ prefix$", r"^ipv6 unicast-routing$"),
+    (r"^show ip route connected$", None),
+    (r"^show ip arp \S+$", None),
+    (r"^clear ip arp \S+$", None),
+    (r"^clear ip ospf process$", r"^router ospf "),
+    (r"^clear ip dhcp binding \*$", r"^ip dhcp pool "),
+    (r"^show ip dhcp conflict$", r"^ip dhcp pool "),
+    (r"^show dhcp lease$", r"^ ip address dhcp$"),
+    (r"^show lldp$", r"^lldp run$"),
+    (r"^show mac address-table address \S+$", r"^ switchport "),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",
                   "wpa_cli", "ansible-playbook", "ssh", "lldpcli",
                   "scp", "sftp", "ls", "arping", "named-checkzone", "rndc",   # S3-4 (D-200)
                   "ansible", "ansible-inventory", "ansible-doc", "tail", "grep", "snmpget", "snmpwalk",
-                  "tshark"}   # S3-5 (D-205)
+                  "tshark",   # S3-5 (D-205)
+                  "route", "sed", "tcpdump"}   # S4-1 (D-222)
+# S4-1 (D-224): host steps of the ticket injections and restores may also run these (never shown as console lines)
+HOST_STEP_COMMANDS = LINUX_COMMANDS | {"sh", "echo", "install"}
+TICKET_SECTIONS = ("## Blueprint", "## Symptom", "## Scope", "## Start point", "## Hints", "## Evidence to collect",
+                   "## Done when", "## Restore")
+SOLUTION_SECTIONS = ("## Root cause", "## Evidence", "## Fix", "## Verification", "## Exam lesson")
 # S3-5 (D-206): ad-hoc `ansible` commands in the module documents. The module must be one of these and every key of
 # `-a` one of its options (ansible-doc of cisco.ios 11.7.1, the collection ansible==15.1.0 bundles and
 # ansible/requirements.yml pins); host patterns and `-e collect_target=` must resolve in ansible/inventory/hosts.yml.
@@ -2476,6 +2494,127 @@ def md_blocks(text):
     return out
 
 
+def ticket_ids(lab):
+    return {t["id"] for t in lab.data.get("tickets") or []}
+
+
+def doc_env(lab, module_ids, tickets=(), linux=None):
+    """Shared facts for doc_problems (G45 module documents, G47 ticket documents)."""
+    known, prefixes = plan_refs(lab)
+    all_ifs = set()
+    for n in lab.nodes:
+        if lab.is_cisco(n):
+            all_ifs |= cfg_ifnames(golden_cfg(n["name"]))
+    inv_hosts, inv_groups = ansible_inventory_names()
+    return {"known": known, "prefixes": prefixes, "subnets4": [s.net4 for s in lab.subnets if s.net4 is not None],
+            "rx_node": node_regex(lab), "all_ifs": all_ifs,
+            "playbooks": {p.name for p in (ROOT / "ansible" / "playbooks").glob("*.yml")},
+            "inv_hosts": inv_hosts, "inv_groups": inv_groups, "modules": set(module_ids) | {"golden"},
+            "tickets": set(tickets), "linux": set(linux or LINUX_COMMANDS)}
+
+
+def doc_problems(lab, rel, text, env, replay=None):
+    """Problems of one generated Markdown document under the G45 conventions: devices, interfaces, addresses, code
+    fences (text = SAMPLE output, console = commands checked against MODULE_COMMANDS / the host command list, ios =
+    configuration with a reason per line). ios bodies go into replay {device: lines} when replay is given.
+    Returns (problems, counts)."""
+    probs = []
+    cnt = {"addr": 0, "sample": 0, "cmd": 0, "lin": 0, "adhoc": 0}
+    p2, cnt["addr"] = module_address_problems(rel, text, env["known"], env["prefixes"], env["subnets4"])
+    probs += p2
+    for mm in env["rx_node"].finditer(text):
+        if mm.group(1) not in lab.node:
+            probs.append(f"{rel}: unknown device {mm.group(1)}")
+    for im in IFNAME_RE.finditer(re.sub(r"(?ms)^```.*?^```", "", text)):
+        if im.group(1) not in env["all_ifs"]:
+            probs.append(f"{rel}: interface {im.group(1)} is in no generated config")
+    current = None
+    for lang, body, before in md_blocks(text):
+        on = re.findall(r"On \*\*([A-Z0-9-]+)\*\*", before)
+        if on:
+            current = on[-1]
+        lines = [x for x in body if x.strip()]
+        if lang not in FENCES:
+            probs.append(f"{rel}: code fence `{lang or '(none)'}`: use text (SAMPLE output), console (commands) or ios (configuration)")
+            continue
+        if not lines:
+            probs.append(f"{rel}: empty {lang} block")
+            continue
+        if lang == "text":
+            cnt["sample"] += 1
+            lead = [x for x in before.splitlines() if x.strip()]
+            if not lead or "SAMPLE" not in lead[-1]:
+                probs.append(f"{rel}: output block without a SAMPLE label: {lines[0][:60]}")
+            if current and current in lab.node and lab.is_cisco(lab.node[current]):
+                ifs = cfg_ifnames(golden_cfg(current))
+                for rx in (IFNAME_RE, SHORT_RE):
+                    for im in rx.finditer("\n".join(lines)):
+                        if expand_if(im.group(1)) not in ifs:
+                            probs.append(f"{rel}: SAMPLE output of {current} names {im.group(1)}, not an interface of {current}")
+        elif lang == "console":
+            for line in lines:
+                pm, lm = PROMPT_RE.match(line), LINUX_PROMPT.match(line)
+                if pm and pm["dev"] in lab.node and lab.is_cisco(lab.node[pm["dev"]]):
+                    cnt["cmd"] += 1
+                    dev, cmd = pm["dev"], pm["cmd"]
+                    cfg = golden_cfg(dev)
+                    prob = module_command_problem(dev, cmd, cfg)
+                    if prob:
+                        probs.append(f"{rel}: {prob}")
+                    for im in IFNAME_RE.finditer(cmd):
+                        if im.group(1) not in cfg_ifnames(cfg):
+                            probs.append(f"{rel}: {dev} has no interface {im.group(1)}")
+                elif lm and lm["host"] in lab.node and not lab.is_cisco(lab.node[lm["host"]]):
+                    cnt["lin"] += 1
+                    words = lm["cmd"].split()
+                    word = words[1] if words[0] == "sudo" and len(words) > 1 else words[0]
+                    if word not in env["linux"]:
+                        probs.append(f"{rel}: `{lm['cmd']}` on {lm['host']}: {word} is not a known host command (LINUX_COMMANDS)")
+                    if word == "ansible-playbook":
+                        pb = next((w for w in words if w.startswith("playbooks/")), "")
+                        if pb.split("/", 1)[-1] not in env["playbooks"]:
+                            probs.append(f"{rel}: playbook {pb or '(none)'} does not exist")
+                        mod = re.search(r"-e module=(\S+)", lm["cmd"])
+                        if mod and mod.group(1) not in env["modules"]:
+                            probs.append(f"{rel}: unknown module {mod.group(1)}")
+                        tkt = re.search(r"-e ticket=(\S+)", lm["cmd"])
+                        if tkt and tkt.group(1) not in env["tickets"]:
+                            probs.append(f"{rel}: unknown ticket {tkt.group(1)}")
+                        # S3-5 (D-206): targets of collect_show.yml and --limit must resolve in the inventory
+                        for tm in re.finditer(r"(?:-e collect_target=|--limit |-l )(\S+)", lm["cmd"]):
+                            p3 = pattern_problem(tm.group(1).strip("'\""), env["inv_hosts"], env["inv_groups"])
+                            if p3:
+                                probs.append(f"{rel}: {p3}")
+                    if word in ("ansible", "ansible-inventory", "ansible-doc"):
+                        cnt["adhoc"] += 1
+                        try:
+                            probs += [f"{rel}: {x}" for x in adhoc_problems(shlex.split(lm["cmd"]), env["inv_hosts"], env["inv_groups"])]
+                        except ValueError as exc:
+                            probs.append(f"{rel}: `{lm['cmd']}`: {exc}")
+                else:
+                    probs.append(f"{rel}: console line without a known device prompt: {line[:70]}")
+        else:   # ios
+            if not current or current not in lab.node or not lab.is_cisco(lab.node[current]):
+                probs.append(f"{rel}: ios block without a preceding `On **<Cisco device>**`")
+                continue
+            if lines[0].strip() != "configure terminal" or lines[-1].strip() != "end":
+                probs.append(f"{rel}: ios block for {current} must start with `configure terminal` and end with `end`")
+            prev = ""
+            for line in lines:
+                s = line.strip()
+                if not s.startswith("!") and s not in IOS_FRAME and not prev.startswith("!"):
+                    probs.append(f"{rel}: {current}: `{s}` has no one-line reason (`! ...`) before it")
+                prev = s
+            body2 = [x for x in lines if x.strip() not in IOS_FRAME]
+            for x in body2:
+                for im in IFNAME_RE.finditer(x):
+                    if im.group(1) not in cfg_ifnames(golden_cfg(current)):
+                        probs.append(f"{rel}: {current} has no interface {im.group(1)}")
+            if replay is not None:
+                replay.setdefault(current, []).extend(body2)
+    return probs, cnt
+
+
 @gate("G45", "Docs", "Practice modules: README/verify/solution complete; devices, interfaces, addresses and commands exist; "
                      "output SAMPLE; module checks PASS on their SAMPLE; every solution turns the start state into golden")
 def g_modules(lab):
@@ -2488,17 +2627,9 @@ def g_modules(lab):
         return result([], na=True, info=["no module is ready yet"])
     import modules as mdocs
     probs = []
-    known, prefixes = plan_refs(lab)
-    subnets4 = [s.net4 for s in lab.subnets if s.net4 is not None]
-    rx_node = node_regex(lab)
     plugin = load_plugin()
-    playbooks = {p.name for p in (ROOT / "ansible" / "playbooks").glob("*.yml")}
-    all_ifs = set()
-    for n in lab.nodes:
-        if lab.is_cisco(n):
-            all_ifs |= cfg_ifnames(golden_cfg(n["name"]))
+    denv = doc_env(lab, [x["id"] for x in reg], ticket_ids(lab))
     n_cmd = n_lin = n_sample = n_replay = n_checks = n_addr = n_adhoc = 0
-    inv_hosts, inv_groups = ansible_inventory_names()
     for m in ready:
         base = f"labs/{m['dir']}"
         tdir = ROOT / "generator" / "templates" / mdocs.TEMPLATE_DIR / m["id"]
@@ -2563,97 +2694,13 @@ def g_modules(lab):
         # --- every document
         replay = {}
         for d, text in docs.items():
-            rel = f"{base}/{d}"
-            p2, na = module_address_problems(rel, text, known, prefixes, subnets4)
+            p2, cnt = doc_problems(lab, f"{base}/{d}", text, denv, replay if d == "solution.md" else None)
             probs += p2
-            n_addr += na
-            for mm in rx_node.finditer(text):
-                if mm.group(1) not in lab.node:
-                    probs.append(f"{rel}: unknown device {mm.group(1)}")
-            for im in IFNAME_RE.finditer(re.sub(r"(?ms)^```.*?^```", "", text)):
-                if im.group(1) not in all_ifs:
-                    probs.append(f"{rel}: interface {im.group(1)} is in no generated config")
-            current = None
-            for lang, body, before in md_blocks(text):
-                on = re.findall(r"On \*\*([A-Z0-9-]+)\*\*", before)
-                if on:
-                    current = on[-1]
-                lines = [x for x in body if x.strip()]
-                if lang not in FENCES:
-                    probs.append(f"{rel}: code fence `{lang or '(none)'}`: use text (SAMPLE output), console (commands) or ios (configuration)")
-                    continue
-                if not lines:
-                    probs.append(f"{rel}: empty {lang} block")
-                    continue
-                if lang == "text":
-                    n_sample += 1
-                    lead = [x for x in before.splitlines() if x.strip()]
-                    if not lead or "SAMPLE" not in lead[-1]:
-                        probs.append(f"{rel}: output block without a SAMPLE label: {lines[0][:60]}")
-                    if current and current in lab.node and lab.is_cisco(lab.node[current]):
-                        ifs = cfg_ifnames(golden_cfg(current))
-                        for rx in (IFNAME_RE, SHORT_RE):
-                            for im in rx.finditer("\n".join(lines)):
-                                if expand_if(im.group(1)) not in ifs:
-                                    probs.append(f"{rel}: SAMPLE output of {current} names {im.group(1)}, not an interface of {current}")
-                elif lang == "console":
-                    for line in lines:
-                        pm, lm = PROMPT_RE.match(line), LINUX_PROMPT.match(line)
-                        if pm and pm["dev"] in lab.node and lab.is_cisco(lab.node[pm["dev"]]):
-                            n_cmd += 1
-                            dev, cmd = pm["dev"], pm["cmd"]
-                            cfg = golden_cfg(dev)
-                            prob = module_command_problem(dev, cmd, cfg)
-                            if prob:
-                                probs.append(f"{rel}: {prob}")
-                            for im in IFNAME_RE.finditer(cmd):
-                                if im.group(1) not in cfg_ifnames(cfg):
-                                    probs.append(f"{rel}: {dev} has no interface {im.group(1)}")
-                        elif lm and lm["host"] in lab.node and not lab.is_cisco(lab.node[lm["host"]]):
-                            n_lin += 1
-                            words = lm["cmd"].split()
-                            word = words[1] if words[0] == "sudo" and len(words) > 1 else words[0]
-                            if word not in LINUX_COMMANDS:
-                                probs.append(f"{rel}: `{lm['cmd']}` on {lm['host']}: {word} is not a known host command (LINUX_COMMANDS)")
-                            if word == "ansible-playbook":
-                                pb = next((w for w in words if w.startswith("playbooks/")), "")
-                                if pb.split("/", 1)[-1] not in playbooks:
-                                    probs.append(f"{rel}: playbook {pb or '(none)'} does not exist")
-                                mod = re.search(r"-e module=(\S+)", lm["cmd"])
-                                if mod and mod.group(1) not in {x["id"] for x in reg} | {"golden"}:
-                                    probs.append(f"{rel}: unknown module {mod.group(1)}")
-                                # S3-5 (D-206): targets of collect_show.yml and --limit must resolve in the inventory
-                                for tm in re.finditer(r"(?:-e collect_target=|--limit |-l )(\S+)", lm["cmd"]):
-                                    p3 = pattern_problem(tm.group(1).strip("'\""), inv_hosts, inv_groups)
-                                    if p3:
-                                        probs.append(f"{rel}: {p3}")
-                            if word in ("ansible", "ansible-inventory", "ansible-doc"):
-                                n_adhoc += 1
-                                try:
-                                    probs += [f"{rel}: {x}" for x in adhoc_problems(shlex.split(lm["cmd"]), inv_hosts, inv_groups)]
-                                except ValueError as exc:
-                                    probs.append(f"{rel}: `{lm['cmd']}`: {exc}")
-                        else:
-                            probs.append(f"{rel}: console line without a known device prompt: {line[:70]}")
-                else:   # ios
-                    if not current or current not in lab.node or not lab.is_cisco(lab.node[current]):
-                        probs.append(f"{rel}: ios block without a preceding `On **<Cisco device>**`")
-                        continue
-                    if lines[0].strip() != "configure terminal" or lines[-1].strip() != "end":
-                        probs.append(f"{rel}: ios block for {current} must start with `configure terminal` and end with `end`")
-                    prev = ""
-                    for line in lines:
-                        s = line.strip()
-                        if not s.startswith("!") and s not in IOS_FRAME and not prev.startswith("!"):
-                            probs.append(f"{rel}: {current}: `{s}` has no one-line reason (`! ...`) before it")
-                        prev = s
-                    body2 = [x for x in lines if x.strip() not in IOS_FRAME]
-                    for x in body2:
-                        for im in IFNAME_RE.finditer(x):
-                            if im.group(1) not in cfg_ifnames(golden_cfg(current)):
-                                probs.append(f"{rel}: {current} has no interface {im.group(1)}")
-                    if d == "solution.md":
-                        replay.setdefault(current, []).extend(body2)
+            n_addr += cnt["addr"]
+            n_sample += cnt["sample"]
+            n_cmd += cnt["cmd"]
+            n_lin += cnt["lin"]
+            n_adhoc += cnt["adhoc"]
         # --- the solution turns the start state into golden (replace-safe files, single-value semantics)
         for dev in sorted(stripped - set(replay)):
             probs.append(f"{base}/solution.md: no ios block for {dev}, which the start state changes")
@@ -2859,6 +2906,253 @@ def g_capstone(lab):
     return result(sorted(set(probs)), info=info)
 
 
+
+def host_word(cmd):
+    words = cmd.split()
+    return words[1] if words and words[0] == "sudo" and len(words) > 1 else (words[0] if words else "")
+
+
+def leaf_lines(lines):
+    """Configuration lines without the mode lines that only enter a block (interface, router ...), stripped."""
+    out = []
+    for i, ln in enumerate(lines):
+        nxt = lines[i + 1] if i + 1 < len(lines) else None
+        if nxt is not None and len(nxt) - len(nxt.lstrip()) > len(ln) - len(ln.lstrip()):
+            continue
+        out.append(ln.strip())
+    return out
+
+
+def sections_in_order(text, heads):
+    pos = [text.find(h + "\n") for h in heads]
+    return -1 not in pos and pos == sorted(pos)
+
+
+def section(text, head):
+    return text.split(head + "\n", 1)[-1].split("\n## ", 1)[0] if head + "\n" in text else ""
+
+
+@gate("G47", "Docs", "Tickets: registry valid; ticket.md (3 graded hints, no spoiler) and solution complete; the fault changes "
+                     "golden and the fix returns to it; ticket checks PASS on SAMPLE and FAIL on the fault; commands exist")
+def g_tickets(lab):
+    import tickets as tmod
+    try:
+        reg = tmod.registry(lab, ROOT)
+    except (tmod.TicketError, KeyError) as exc:
+        return result([f"inventory tickets: {exc}"])
+    if not reg:
+        return result([], na=True, info=["no ticket in inventory/lab.yml yet"])
+    probs = []
+    plugin = load_plugin()
+    try:
+        mods = [m["id"] for m in startstates.registry(lab, ROOT)]
+    except startstates.StateError:
+        mods = []
+    denv = doc_env(lab, mods, [t["id"] for t in reg])
+    n_checks = n_replay = n_docs = n_host = 0
+    cnt = {"addr": 0, "sample": 0, "cmd": 0, "lin": 0, "adhoc": 0}
+
+    def eval1(k, text, dev):
+        return plugin.golden_eval([{x: v for x, v in k.items() if x not in ("sample", "fault_sample")}],
+                                  {str(k.get("cmd", k["id"])): text}, "SAMPLE", dev)[0]
+
+    matrix = {m["leaf_id"]: m for m in read_csv("coverage-matrix.csv") or []}
+    for t in reg:
+        tid = t["id"]
+        # --- coverage matrix: every leaf of a ready ticket names it, with its task
+        for leaf in t["leaf_ids"]:
+            row = matrix.get(leaf)
+            if row is None or tid not in split_ids(row.get("ticket_themes")) or f"{tid} " not in row.get("hands_on_task", ""):
+                probs.append(f"{tid}: coverage-matrix.csv row {leaf} must list {tid} under ticket_themes and name it in "
+                             "hands_on_task")
+        # --- checks and probes: PASS on the healthy SAMPLE, FAIL on the fault SAMPLE and on empty output
+        ids = set()
+        for dev, checks in t["checks"].items():
+            for k in checks:
+                n_checks += 1
+                for key in ("id", "area", "text", "cmd", "want", "sample", "fault_sample"):
+                    if key not in k:
+                        probs.append(f"{tid} {dev}: check without {key}")
+                if not str(k.get("id", "")).startswith(tid + "-") or k.get("id") in ids or k.get("area") != f"Ticket {tid}":
+                    probs.append(f"{tid} {dev}: check {k.get('id')} needs a unique id {tid}-..., area 'Ticket {tid}'")
+                ids.add(k.get("id"))
+                prob = module_command_problem(dev, str(k.get("cmd", "")), golden_cfg(dev))
+                if prob:
+                    probs.append(f"{tid} check {k.get('id')}: {prob}")
+                for im in IFNAME_RE.finditer(str(k.get("cmd", ""))):
+                    if im.group(1) not in cfg_ifnames(golden_cfg(dev)):
+                        probs.append(f"{tid} check {k.get('id')}: {dev} has no interface {im.group(1)}")
+                try:
+                    if eval1(k, k.get("sample", ""), dev)["result"] != "PASS":
+                        probs.append(f"{tid} check {k['id']}: does not PASS on its SAMPLE ({eval1(k, k.get('sample', ''), dev)['detail']})")
+                    if eval1(k, k.get("fault_sample", ""), dev)["result"] == "PASS":
+                        probs.append(f"{tid} check {k['id']}: PASSes on its fault SAMPLE (cannot see the fault)")
+                    if eval1(k, "", dev)["result"] == "PASS":
+                        probs.append(f"{tid} check {k['id']}: PASSes on empty output")
+                except (KeyError, re.error) as exc:
+                    probs.append(f"{tid} check {k.get('id')}: {exc}")
+        for pr in t["probes"]:
+            n_checks += 1
+            if not pr["golden_probe"]:
+                if not str(pr.get("id", "")).startswith(tid + "-") or pr.get("id") in ids:
+                    probs.append(f"{tid} probe {pr.get('id')}: needs a unique id {tid}-...")
+                if pr.get("area") != f"Ticket {tid}":
+                    probs.append(f"{tid} probe {pr.get('id')}: area must be 'Ticket {tid}'")
+                if eval1(pr, pr.get("sample", ""), "ANSIBLE1")["result"] != "PASS":
+                    probs.append(f"{tid} probe {pr['id']}: does not PASS on its SAMPLE")
+            ids.add(pr.get("id"))
+            if not pr.get("fault_sample") or eval1(pr, pr["fault_sample"], "ANSIBLE1")["result"] == "PASS":
+                probs.append(f"{tid} probe {pr.get('id')}: needs a fault SAMPLE on which it FAILs")
+            if eval1(pr, "", "ANSIBLE1")["result"] == "PASS":
+                probs.append(f"{tid} probe {pr.get('id')}: PASSes on empty output")
+        console_only = not t["inject"] and t["hosts"] and all(h["via"] == "console" for h in t["hosts"].values())
+        if t["mode"] == "hands-on" and not ids and not console_only:
+            probs.append(f"{tid}: a hands-on ticket needs at least one check or probe that sees the fault")
+        # --- the fault changes golden; the fix lines turn the faulted configuration back into golden
+        for dev in t["inject"]:
+            gtext = tmod.golden_text(lab, {}, ROOT, dev)
+            gold = startstates.canon(startstates.tree(gtext))
+            faulted = tmod.faulted_text(lab, {}, ROOT, t, dev)
+            if startstates.canon(startstates.tree(faulted)) == gold:
+                probs.append(f"{tid}: the inject lines change nothing on {dev}")
+            n_replay += 1
+            got = startstates.canon(startstates.simulate(faulted, tmod.lines_of(t["fix"][dev]), replace=True))
+            if got != gold:
+                probs.append(f"{tid}: the fix lines do not turn the faulted {dev} back into golden")
+            for line in tmod.lines_of(t["inject"][dev]) + tmod.lines_of(t["fix"][dev]):
+                for im in IFNAME_RE.finditer(line):
+                    if im.group(1) not in cfg_ifnames(gtext):
+                        probs.append(f"{tid}: {dev} has no interface {im.group(1)}")
+        for kind, steps in (("trigger", t["triggers"]), ("restore trigger", t["restore_triggers"])):
+            for dev, sts in steps.items():
+                for st in sts:
+                    if st["kind"] == "exec":
+                        prob = module_command_problem(dev, st["exec"], golden_cfg(dev))
+                        if prob:
+                            probs.append(f"{tid} {kind}: {prob}")
+                    for line in st.get("config", []):
+                        for im in IFNAME_RE.finditer(line):
+                            if im.group(1) not in cfg_ifnames(golden_cfg(dev)):
+                                probs.append(f"{tid} {kind}: {dev} has no interface {im.group(1)}")
+        # --- host steps: known commands; the golden lines the restore relies on exist in the generated files
+        for name, h in t["hosts"].items():
+            for cmd in h["inject"] + h["restore"]:
+                n_host += 1
+                if host_word(cmd) not in HOST_STEP_COMMANDS:
+                    probs.append(f"{tid} {name}: `{cmd}`: {host_word(cmd)} is not a known host command")
+            for rel, lines in h["expect"].items():
+                path = ROOT / rel
+                text = path.read_text(encoding="utf-8") if path.is_file() else None
+                if text is None:
+                    probs.append(f"{tid} {name}: expected file {rel} does not exist")
+                    continue
+                have = {x.strip() for x in text.splitlines()}
+                for ln in lines:
+                    if ln.strip() not in have:
+                        probs.append(f"{tid} {name}: {rel} has no line {ln!r}")
+        for name, cmds in t["reproduce"].items():
+            for cmd in cmds:
+                if host_word(cmd) not in LINUX_COMMANDS:
+                    probs.append(f"{tid} reproduce on {name}: {host_word(cmd)} is not a known host command")
+        # --- documents
+        if t["status"] != "ready":
+            continue
+        tdir = ROOT / "generator" / "templates" / tmod.TEMPLATE_DIR / tid
+        if not (tdir / "ticket.md.j2").is_file() or not (tdir / "solution.md.j2").is_file():
+            probs.append(f"{tid} is ready but has no ticket.md.j2 and solution.md.j2 in generator/templates/{tmod.TEMPLATE_DIR}/{tid}/")
+            continue
+        rels = {"ticket": f"{tmod.OUT_DIR}/{t['dir']}/ticket.md", "solution": f"{tmod.SOLUTIONS}/{tid}.md",
+                "inject": f"{tmod.OUT_DIR}/{t['dir']}/inject.cfg", "restore": f"{tmod.OUT_DIR}/{t['dir']}/restore.cfg"}
+        docs = {}
+        for k, rel in rels.items():
+            p = ROOT / rel
+            docs[k] = p.read_text(encoding="utf-8") if p.is_file() else ""
+            if not docs[k]:
+                probs.append(f"{rel} missing: run make build")
+        if not all(docs.values()):
+            continue
+        n_docs += 2
+        tk, sol = docs["ticket"], docs["solution"]
+        if not sections_in_order(tk, TICKET_SECTIONS):
+            probs.append(f"{rels['ticket']}: sections must be, in order: {', '.join(TICKET_SECTIONS)}")
+        bp = section(tk, "## Blueprint")
+        for leaf in t["leaf_ids"]:
+            if not re.search(rf"^\| {re.escape(leaf)} \|", bp, re.M):
+                probs.append(f"{rels['ticket']}: leaf {leaf} missing from the Blueprint section")
+        hints = re.findall(r"<summary>Hint (\d)\b", section(tk, "## Hints"))
+        if hints != ["1", "2", "3"]:
+            probs.append(f"{rels['ticket']}: Hints must hold exactly three graded hints (<summary>Hint 1..3), got {hints}")
+        if "```console" not in section(tk, "## Evidence to collect"):
+            probs.append(f"{rels['ticket']}: Evidence to collect needs the commands in a console block")
+        if not section(tk, "## Symptom").strip() or not section(tk, "## Scope").strip():
+            probs.append(f"{rels['ticket']}: empty Symptom or Scope")
+        if t["mode"] == "sample" and "SAMPLE" not in section(tk, "## Symptom"):
+            probs.append(f"{rels['ticket']}: a reading exercise must say in its Symptom that the output is SAMPLE")
+        if "```ios" in tk:
+            probs.append(f"{rels['ticket']}: configuration blocks belong in the solution, not in the ticket")
+        # no spoiler: no inject line of the fault and no host inject command in the ticket
+        spoilers = [x for d in t["inject"] for x in leaf_lines(tmod.lines_of(t["inject"][d]))]
+        spoilers += [c.split(" ", 1)[1] if c.startswith("sudo ") else c for h in t["hosts"].values() for c in h["inject"]]
+        for sp in dict.fromkeys(spoilers):
+            if sp and sp in tk:
+                probs.append(f"{rels['ticket']}: shows the fault (`{sp}`): keep it for the solution")
+        if not sections_in_order(sol, SOLUTION_SECTIONS):
+            probs.append(f"{rels['solution']}: sections must be, in order: {', '.join(SOLUTION_SECTIONS)}")
+        for cid in sorted(i for i in ids if i):
+            if cid not in sol:
+                probs.append(f"{rels['solution']}: check {cid} not shown in the Verification")
+        for kdoc, rel in (("ticket", rels["ticket"]), ("solution", rels["solution"])):
+            replay = {} if kdoc == "solution" else None
+            p2, c2 = doc_problems(lab, rel, docs[kdoc], denv, replay)
+            probs += p2
+            for x in cnt:
+                cnt[x] += c2[x]
+            if replay is None:
+                continue
+            if t["mode"] == "sample" and replay:
+                probs.append(f"{rel}: a reading exercise has no configuration to replay")
+            for dev in t["inject"]:
+                if dev not in replay:
+                    probs.append(f"{rel}: no ios block for {dev}, which the fault changes")
+            for dev, body in replay.items():
+                n_replay += 1
+                try:
+                    gtext = tmod.golden_text(lab, {}, ROOT, dev)
+                except tmod.TicketError as exc:
+                    probs.append(f"{rel}: {exc}")
+                    continue
+                start = tmod.faulted_text(lab, {}, ROOT, t, dev) if dev in t["inject"] else gtext
+                got = startstates.canon(startstates.simulate(start, body, replace=True))
+                want = startstates.canon(startstates.tree(gtext))
+                if got != want:
+                    missing = [ln for ln, _ in want if ln not in {x for x, _ in got}][:3]
+                    extra = [ln for ln, _ in got if ln not in {x for x, _ in want}][:3]
+                    probs.append(f"{rel}: the {dev} commands do not turn the faulted configuration into golden "
+                                 f"(missing {missing or 'child lines'}, extra {extra})")
+        for k in ("inject", "restore"):
+            if f"ticket={tid}" not in docs[k]:
+                probs.append(f"{rels[k]}: does not name the playbook run for {tid}")
+    # --- the Ansible vars on disk match the registry
+    vpath = ROOT / tmod.VARS
+    if not vpath.is_file():
+        probs.append(f"{tmod.VARS} missing: run make build")
+    else:
+        import yaml
+        data = yaml.safe_load(vpath.read_text(encoding="utf-8")) or {}
+        if data != tmod.vars_data(lab, reg):
+            probs.append(f"{tmod.VARS} differs from the registry: run make build")
+    for pb in ("ticket_inject.yml", "ticket_verify.yml", "ticket_restore.yml"):
+        if pb not in denv["playbooks"]:
+            probs.append(f"ansible/playbooks/{pb} missing")
+    ready = [t for t in reg if t["status"] == "ready"]
+    return result(sorted(set(probs)), info=[
+        f"{len(reg)} tickets ({len(ready)} ready: {', '.join(t['id'] for t in ready)}); {n_checks} ticket checks and probes "
+        f"PASS on their SAMPLE and FAIL on the fault SAMPLE and on empty output; {n_replay} fix replays (registry and "
+        f"solution ios blocks) turn the faulted configuration into golden; {n_host} host steps; {n_docs} documents: "
+        f"{cnt['cmd']} device and {cnt['lin']} host commands, {cnt['addr']} address references, {cnt['sample']} output "
+        f"blocks labelled SAMPLE; no inject line in any ticket.md"])
+
+
 # =========================================================================== report
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
@@ -2871,7 +3165,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 

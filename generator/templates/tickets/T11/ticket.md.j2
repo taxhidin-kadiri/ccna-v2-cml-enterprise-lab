@@ -1,0 +1,75 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Network documentation team
+> **Subject:** Which ACC2 uplink goes where?
+>
+> During last night's maintenance the operator shut down the ACC2 port whose description said it was the uplink
+> to CORE2, and CORE1 reported its link to ACC2 down. Before anyone touches these uplinks again, please find out
+> which description is right and make the switch match reality.
+
+## Scope
+
+- ACC2 and its two uplinks Ethernet0/0 and Ethernet0/1 to the cores, and the downlinks of CORE1 and CORE2 to ACC2.
+- The cabling has not changed since the design (`design/cabling.csv`); the trunks work. Use the neighbour
+  discovery protocols as the source of truth.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC2, CORE1 and CORE2 (SSH from ANSIBLE1). Do not shut any port.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+A description is free text that anyone can type. Which commands show what is really connected to each ACC2
+uplink?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Put `show interfaces description` and `show cdp neighbors` (or `show lldp neighbors`) of ACC2 side by side: for
+each uplink, compare the description with the device ID and port ID of the neighbour.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Check the other end too: the descriptions of the CORE1 and CORE2 downlinks and their neighbour entries for ACC2
+agree with the cabling plan. Which two ACC2 descriptions disagree with what the neighbours report?
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC2# show interfaces description
+ACC2# show cdp neighbors
+ACC2# show lldp neighbors
+ACC2# show cdp neighbors Ethernet0/0 detail
+CORE1# show cdp neighbors
+CORE2# show cdp neighbors
+```
+
+Write down, for Ethernet0/0 and Ethernet0/1 of ACC2: the description, and the neighbour device and port that CDP
+and LLDP report.
+
+## Done when
+
+- Each ACC2 uplink description names the core switch CDP and LLDP report on that port.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

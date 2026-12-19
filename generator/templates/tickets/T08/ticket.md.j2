@@ -1,0 +1,78 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Reception
+> **Subject:** Visitors' Wi-Fi in the meeting rooms has no Internet
+>
+> Visitors in the meeting rooms can join the GUEST-AP2 network (the password is accepted) but their devices then
+> say "no Internet" and show no address. Staff on CORP-AP2 in the same rooms are fine. Someone changed a switch
+> port this morning.
+
+## Scope
+
+- The standalone access point AP2 (one SSID per VLAN: CORP-AP2 on VLAN 60, GUEST-AP2 on VLAN 70, management VLAN
+  99), its 802.1Q trunk on ACC3, ACC3 and its trunk to CORE1, and the guest client WCL2.
+- The guest gateway (VLAN 70 on the cores, VRRP) and the guest DHCP server DHCP-EXT1, which hand out addresses to
+  wired guests as usual.
+- The CML wireless nodes are best effort: if WCL2 shows nothing, work from the switch side; the wireless client
+  output in the solution is SAMPLE.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC3 (SSH from ANSIBLE1) and, if it runs, the WCL2 console.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+The client associates, so the radio side works. Follow the guest VLAN from the AP toward the gateway: on which
+switch ports should VLAN 70 be carried, tagged?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+`show interfaces trunk` has three sections: VLANs allowed, allowed and active, and forwarding (not pruned by STP).
+Compare the lists of the AP2 trunk with the SSID-to-VLAN plan.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+`switchport trunk allowed vlan <list>` replaces the whole list; only `add` and `remove` change part of it.
+Which VLAN is missing from the AP2 trunk, and which command restores it without touching the others?
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC3# show interfaces trunk
+ACC3# show interfaces Ethernet0/3 switchport
+ACC3# show mac address-table dynamic vlan 70
+ACC3# show vlan brief
+WCL2:~$ wpa_cli status
+WCL2:~$ ip -4 address
+```
+
+Write down: the VLAN lists of each trunk, where VLAN 70 stops, and what the client shows.
+
+## Done when
+
+- The AP2 trunk carries VLANs 60, 70, 99 and 999 again and a guest client gets an address from the 10.10.70.0/24
+  pool.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

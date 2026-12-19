@@ -1,0 +1,24 @@
+---
+# Send one ticket's configuration lines to this device (S4-1): the inject lines (ticket_inject.yml) or the fix lines
+# of a provider device (ticket_restore.yml), with cisco.ios.ios_config and match none (every line is sent as typed;
+# nothing is saved to startup-config). Input: tk_blocks [{parents, lines}], tk_show. Output: tk_dev_result.
+- name: Reach the device and log in
+  ansible.builtin.import_tasks: lab_connect.yml
+
+- name: Send the configuration lines
+  cisco.ios.ios_config:
+    lines: "{{ item.lines }}"
+    parents: "{{ item.parents if item.parents else omit }}"
+    match: none
+  loop: "{{ tk_blocks }}"
+  loop_control:
+    label: "{{ ((item.parents + item.lines) | join(' / ')) if tk_show | bool else 'block ' ~ (tk_idx + 1) }}"
+    index_var: tk_idx
+  register: tk_cfg_out
+  failed_when: false
+  no_log: "{{ not (tk_show | bool) }}"
+  when: lab_conn == 'ok'
+
+- name: Record the result
+  ansible.builtin.set_fact:
+    tk_dev_result: "{{ inventory_hostname | ticket_device_result(lab_conn, tk_cfg_out | default({})) }}"

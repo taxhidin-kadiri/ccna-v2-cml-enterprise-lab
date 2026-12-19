@@ -1,0 +1,64 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The contractor changed the default gateway of IOT1 at run time: the default route points to 10.10.30.254, an
+address no device in VLAN 30 owns, instead of the HSRP virtual address 10.10.30.1. Hosts in VLAN 30 (PRN1, the
+Vlan30 interfaces of CORE1 and CORE2) still reach IOT1 because they need no gateway. Every reply to another subnet
+goes to the missing next hop: IOT1 sends ARP requests for 10.10.30.254, gets no answer and drops the packets. The
+boot script of the node (`configs/golden/IOT1/iosxe_config.txt`) still holds the correct gateway, so a reboot would
+also have repaired it; the running state differed from the saved one.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T03-CORE1-01') }}
+
+{{ tk.fault_evidence(c, 'IOT1-ping') }}
+
+On **IOT1**, at the console:
+
+```console
+IOT1:~$ route -n
+IOT1:~$ cat /proc/net/arp
+```
+
+SAMPLE (not captured from a device), the routing table and the ARP table of IOT1:
+
+```text
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags Metric Ref    Use Iface
+0.0.0.0         10.10.30.254    0.0.0.0         UG    0      0        0 eth0
+10.10.30.0      0.0.0.0         255.255.255.0   U     0      0        0 eth0
+IP address       HW type     Flags       HW address            Mask     Device
+10.10.30.254     0x1         0x0         00:00:00:00:00:00     *        eth0
+10.10.30.2       0x1         0x2         aa:bb:cc:00:03:00     *        eth0
+```
+
+The default route via 10.10.30.254 and its incomplete ARP entry (flags 0x0, no hardware address) are the proof;
+the entry for the CORE1 Vlan30 address is complete, so layer 2 works.
+
+## Fix
+
+On **IOT1**, at the console:
+
+```console
+IOT1:~$ sudo route del default gw 10.10.30.254
+IOT1:~$ sudo route add default gw 10.10.30.1
+IOT1:~$ ping -c 3 10.10.50.53
+```
+
+The gateway of VLAN 30 is the HSRP virtual address 10.10.30.1: it stays valid when CORE1 or CORE2 fails. The boot
+script keeps the same gateway, so the fix survives a reboot.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- A host that answers in its own subnet but not from other subnets has a gateway problem: wrong default gateway,
+  wrong mask or a gateway that does not answer (leaves 1.3 and 1.6).
+- Check the client in this order: address and mask, default gateway, ARP for the gateway, then DNS; on Linux
+  `route -n` or `ip route`, and the ARP table (`/proc/net/arp` or `ip neigh`).
+- The gateway of a redundant subnet is the FHRP virtual address, never the real address of one router.

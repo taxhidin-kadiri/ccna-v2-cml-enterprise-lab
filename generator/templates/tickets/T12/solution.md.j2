@@ -1,0 +1,64 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+LLDP was switched off globally on DCSW1 (`no lldp run`). The switch neither sends nor processes LLDP frames on
+any port, so its own neighbour table is empty and the servers' lldpd ages out DCSW1 after its time to live
+(120 seconds by default). CDP still runs, so DCSW1 sees the Cisco cores, but the Linux servers do not speak CDP.
+Nothing else breaks: LLDP is a discovery protocol, no traffic depends on it.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T12-DCSW1-01') }}
+
+On **DCSW1**:
+
+```console
+DCSW1# show lldp
+DCSW1# show running-config | include lldp
+```
+
+SAMPLE (not captured from a device): LLDP is disabled and no `lldp run` line is left.
+
+```text
+% LLDP is not enabled
+no lldp run
+```
+
+On **DNS1**, `lldpcli show neighbors` prints the header only: no neighbour on ens2.
+
+## Fix
+
+{{ tk.fix(c, 'DCSW1') }}
+
+DCSW1 sends LLDP frames again at the next interval (30 seconds by default) and the servers list it; DCSW1 learns
+the servers from their own LLDP frames.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+On **DNS1**:
+
+```console
+labadmin@DNS1:~$ lldpcli show neighbors
+```
+
+SAMPLE (not captured from a device), key lines:
+
+```text
+Interface:    ens2, via: LLDP, RID: 1, Time: 0 day, 00:00:41
+    SysName:      DCSW1.corp.example
+    PortID:       ifname Et1/2
+    PortDescr:    DNS1
+```
+
+## Exam lesson
+
+- LLDP (IEEE 802.1AB) is vendor neutral and disabled by default on many IOS platforms: `lldp run` enables it
+  globally, `lldp transmit` and `lldp receive` per interface. CDP is Cisco proprietary and on by default
+  (leaf 2.3).
+- Servers, phones from other vendors and Linux hosts speak LLDP, not CDP: an inventory built on LLDP needs it on
+  every switch.
+- One switch affected on all ports at once points at a global command.

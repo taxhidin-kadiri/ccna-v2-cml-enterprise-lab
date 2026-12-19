@@ -1,0 +1,55 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The configuration template pushed to ACC3 removed the native VLAN setting from the uplink Ethernet0/0, so ACC3
+uses the default native VLAN 1 while CORE1 Ethernet1/2 keeps the planned native VLAN 999. CORE1 sends VLAN 999
+untagged; ACC3 puts untagged frames into its native VLAN 1, which the trunk does not allow, and sends VLAN 999
+tagged. CDP carries the native VLAN of each end and reports the mismatch about every minute on both switches.
+Rapid PVST+ on ACC3 receives the untagged BPDU of VLAN 999 (its port VLAN ID field says 999) on native VLAN 1 and
+blocks the port for the inconsistent VLAN ("port VLAN ID inconsistent"). User traffic is not affected because
+VLANs 60, 70 and 99 are tagged on both ends and VLAN 999 carries no traffic; on a trunk that allowed VLAN 1, the
+mismatch would join two VLANs into one broadcast domain.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T16-ACC3-01') }}
+
+On **ACC3**:
+
+```console
+ACC3# show logging
+```
+
+SAMPLE (not captured from a device), the messages of the mismatch (Expected format, F140):
+
+```text
+%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on Ethernet0/0 (1), with CORE1.corp.example Ethernet1/2 (999).
+%SPANTREE-2-RECV_PVID_ERR: Received BPDU with inconsistent peer vlan id 999 on Ethernet0/0 VLAN1.
+%SPANTREE-2-BLOCK_PVID_PEER: Blocking Ethernet0/0 on VLAN0999. Inconsistent peer vlan.
+```
+
+`show spanning-tree inconsistentports` lists the blocked port and VLAN while the mismatch lasts.
+
+`show interfaces trunk` on CORE1 still lists native VLAN 999 for Et1/2: the ACC3 end differs from the design.
+
+## Fix
+
+{{ tk.fix(c, 'ACC3') }}
+
+Spanning tree leaves the inconsistent state as soon as the BPDUs match again, and CDP stops reporting at its next
+advertisement (60 seconds by default).
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- Both ends of an 802.1Q trunk must agree on the native VLAN (and on the allowed VLANs); CDP reports a mismatch,
+  `show interfaces trunk` shows each end's setting (leaf 2.1.b).
+- A native VLAN that carries no traffic (here 999) and does not appear among the user VLANs limits the damage of
+  a mismatch; never leave the native VLAN at 1 on some trunks only.
+- CDP is also a documentation check (leaf 2.3): `show cdp neighbors <interface> detail` lists the neighbour's
+  native VLAN and duplex.

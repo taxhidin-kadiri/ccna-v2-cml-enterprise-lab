@@ -1,0 +1,63 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+BR1-R1 Ethernet0/0, the WAN link to EDGE1, has an IP MTU of 1400 bytes (`ip mtu 1400`, left over from a tunnel
+test); EDGE1 Ethernet0/2 uses the default 1500. OSPFv2 hellos carry no MTU, so the routers become neighbours, but
+each DBD packet carries the interface MTU. BR1-R1 rejects the DBD packets of EDGE1 because they announce a larger
+MTU than its own and stays in EXSTART; EDGE1 accepts BR1-R1's packets, moves on and stays in EXCHANGE
+(Cisco TAC document 13684, "Why are OSPF neighbors stuck in exstart/exchange state?"). The adjacency never reaches
+FULL, so the routes through EDGE1 disappear: BR1-R1, the gateway of the office VLAN 10, now reaches HQ through
+BR1-R2, EDGE2 and the WAN emulator (30 ms delay each way). Everything still works, only slower; the voice VLAN 20
+already used that path through its gateway BR1-R2. `ip mtu` changes the IPv4 MTU only, so OSPFv3 on the same link
+stays FULL (Expected).
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T01-BR1-R1-02') }}
+
+{{ tk.fault_evidence(c, 'T01-EDGE1-01') }}
+
+{{ tk.fault_evidence(c, 'T01-BR1-R1-01') }}
+
+On **EDGE1**, the other end of the link:
+
+```console
+EDGE1# show ip interface Ethernet0/2
+```
+
+SAMPLE (not captured from a device):
+
+```text
+Ethernet0/2 is up, line protocol is up
+  Internet address is 10.255.1.1/30
+  Broadcast address is 255.255.255.255
+  MTU is 1500 bytes
+```
+
+The proof is the pair: EXSTART on the side with the smaller MTU, EXCHANGE on the side with the larger one, and
+1400 against 1500 bytes on the two ends of one point-to-point link. The traceroute from BR1-R1 to DNS1 leaves
+through BR1-R2 (10.21.99.3) instead of EDGE1.
+
+## Fix
+
+{{ tk.fix(c, 'BR1-R1') }}
+
+The routers retransmit DBD packets every retransmit interval (5 seconds by default), so the adjacency reaches
+FULL within seconds without clearing the OSPF process. `ip ospf mtu-ignore` would also bring the adjacency up, but
+it hides the mismatch: packets larger than 1400 bytes would still be fragmented on one side. Set the same MTU on
+both ends instead.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- OSPF neighbour states tell you where to look: INIT (hellos only one way), 2WAY (normal between DROTHERs on a
+  broadcast segment), EXSTART/EXCHANGE (DBD exchange fails: MTU mismatch, also duplicate router IDs), LOADING
+  (link-state requests unanswered), FULL.
+- Hello parameters (area, subnet, hello and dead timers, network type, authentication) decide whether routers
+  become neighbours at all; the MTU check comes later, in the DBD exchange (leaf 3.3.a).
+- Interface settings are part of "interface issues" (leaf 1.1): compare both ends of a link, not only one side.

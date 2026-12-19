@@ -1,0 +1,84 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** HQ helpdesk
+> **Subject:** No IPv6 after reconnecting
+>
+> Users in the HQ office VLAN who unplugged or restarted their PCs this afternoon have no IPv6 any more: the
+> IPv6-only test site fails and `ip -6 address` shows only an fe80 address. Colleagues who did not reconnect are
+> fine. IPv4 works for everyone.
+
+## Scope
+
+- HQ VLAN 10 (USERS): the gateways CORE1 and CORE2 (HSRP, IPv6 virtual link-local FE80::1), the access switches
+  and the IPv6 test host V6HOST1 (Alpine, SLAAC with modified EUI-64) on ACC2.
+- Out of scope: DHCPv4, the servers, the WAN. RA guard on the access ports works as designed.
+
+## Start point
+
+{{ tk.start(c) }}
+
+To see the symptom, restart the link of V6HOST1 at its console in CML:
+
+```console
+V6HOST1:~$ sudo ip link set dev eth0 down
+V6HOST1:~$ sudo ip link set dev eth0 up
+V6HOST1:~$ ip -6 address show dev eth0
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+V6HOST1 still learns a default router after the link restart. Which part of the router advertisement does a
+host need to build a global address with SLAAC, besides the router itself?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+A prefix in a router advertisement carries flags: L (on-link) and A (autonomous address configuration). Hosts
+build a SLAAC address only from a prefix with the A flag set. Look at what the gateways advertise for the VLAN 10
+prefix.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Compare the IPv6 neighbour discovery lines in the running configuration of Vlan10 on CORE1 and CORE2 with the
+golden configuration: one line changes how the prefix 2001:db8:10:10::/64 is advertised.
+
+</details>
+
+## Evidence to collect
+
+```console
+V6HOST1:~$ ip -6 address show dev eth0
+V6HOST1:~$ ip -6 route
+CORE1# show ipv6 interface Vlan10
+CORE1# show ipv6 interface Vlan10 prefix
+CORE1# show running-config interface Vlan10
+CORE2# show running-config interface Vlan10
+CORE1# show standby brief
+```
+
+Write down: the addresses and routes V6HOST1 has, which router sends the advertisements, and the flags each
+gateway advertises for 2001:db8:10:10::/64.
+
+## Done when
+
+- After a link restart V6HOST1 has a global 2001:db8:10:10::/64 address built from its MAC address (EUI-64) and
+  pings 2001:db8:10:50::53.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

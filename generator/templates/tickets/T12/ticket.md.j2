@@ -1,0 +1,74 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Asset management
+> **Subject:** Server room missing from the port inventory
+>
+> Our inventory script reads the LLDP neighbours of every switch and of the Linux servers (lldpd). Since this
+> morning the server-room switch reports no neighbour at all and the servers DNS1, DNS2, SFTP1 and ANSIBLE1 no
+> longer see which switch port they are on. The access switches still report as usual. Nothing is down.
+
+## Scope
+
+- DCSW1 (server-room switch) and the Ubuntu servers attached to it, which run lldpd.
+- Out of scope: the access switches, the cores and the servers' network settings. CDP is not part of the
+  inventory: the servers do not speak it.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from DCSW1 (SSH from ANSIBLE1) and a server shell, for example DNS1 (SSH from ANSIBLE1 as the lab user).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Compare what DCSW1 shows for its neighbours with LLDP and with CDP. Which protocol still works, and which
+neighbours can speak it?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+If one switch is affected on every port at once, look at a global setting before the interfaces. What does
+`show lldp` say on DCSW1, compared with ACC2?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+On IOS, LLDP is off until it is enabled globally; it can also be switched off globally. Compare the LLDP lines of
+the DCSW1 running configuration with the golden configuration.
+
+</details>
+
+## Evidence to collect
+
+```console
+DCSW1# show lldp
+DCSW1# show lldp neighbors
+DCSW1# show cdp neighbors
+DCSW1# show running-config | include lldp
+ACC2# show lldp
+labadmin@DNS1:~$ lldpcli show neighbors
+```
+
+Write down: what each command says on DCSW1, what ACC2 says for comparison, and what DNS1 sees.
+
+## Done when
+
+- DCSW1 lists its LLDP neighbours (the cores and the Ubuntu servers) and DNS1 sees DCSW1 Ethernet1/2 again.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

@@ -1,0 +1,77 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Branch-2 IT contact
+> **Subject:** IPv6 test host unreachable from HQ
+>
+> Since a colleague "tidied up" the Branch-2 router yesterday, HQ cannot reach the Branch-2 IPv6 test host
+> BR2-V6HOST1 (2001:db8:22:10::10): pings time out and a traceroute from HQ bounces between two addresses until it
+> gives up. IPv4 in Branch-2 works.
+
+## Scope
+
+- Branch-2: the router BR2-R1 (router-on-a-stick for the Branch-2 VLANs, static routes only), the switch BR2-SW1
+  and the hosts of VLAN 10, among them BR2-V6HOST1 (static IPv6 address, gateway FE80::1).
+- The private WAN link BR2-R1 to EDGE2 (2001:db8:255:5::/127) and the static routes on both ends.
+- Out of scope: OSPF at HQ, the Internet path, IPv4.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from EDGE2 and BR2-R1 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Run the traceroute from EDGE2 and identify the two addresses that repeat. Which routers own them, and what does
+each one think is the next hop to 2001:db8:22:10::10?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+EDGE2 sends the whole Branch-2 /48 to BR2-R1, and BR2-R1 sends everything it has no better route for back to
+EDGE2. A loop between them means BR2-R1 has no route for the VLAN 10 prefix. Which route should it have, and
+where does such a route come from?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+A router gets a connected IPv6 route from each global address on its interfaces. Compare the IPv6 addresses of
+BR2-R1 Ethernet0/2.10 with the VLAN 10 prefix of the plan (2001:db8:22:10::/64).
+
+</details>
+
+## Evidence to collect
+
+```console
+EDGE2# traceroute 2001:db8:22:10::10
+EDGE2# show ipv6 route 2001:db8:22:10::10
+BR2-R1# show ipv6 route 2001:db8:22:10::10
+BR2-R1# show ipv6 interface Ethernet0/2.10
+BR2-R1# show ipv6 route static
+```
+
+Write down: the repeating hops, the route each router uses for the host, and the global addresses of
+Ethernet0/2.10.
+
+## Done when
+
+- A traceroute from EDGE2 to 2001:db8:22:10::10 ends at the host after two hops, and BR2-R1 lists
+  2001:db8:22:10::/64 as a connected route.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}
