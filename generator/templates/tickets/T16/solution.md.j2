@@ -3,13 +3,14 @@
 
 ## Root cause
 
-The template removed the native VLAN setting from the ACC3 uplink Ethernet0/0, so ACC3 uses the default native
-VLAN 1 while CORE1 Ethernet1/2 still uses the planned native VLAN 999. Untagged frames from CORE1 (VLAN 999) arrive
-in VLAN 1 on ACC3 and the other way round. CDP carries the native VLAN of each end and reports the mismatch every
-minute on both switches; Rapid PVST+ sees BPDUs whose VLAN does not match the native VLAN and puts the port into
-the "port VLAN ID inconsistent" state for VLAN 1 and VLAN 999 (blocking those two VLANs only). User traffic is not
-affected here because VLANs 60, 70 and 99 are tagged and VLAN 1 is not allowed on the trunk; on a trunk that
-allowed VLAN 1, the mismatch would join two VLANs into one broadcast domain.
+The configuration template pushed to ACC3 removed the native VLAN setting from the uplink Ethernet0/0, so ACC3
+uses the default native VLAN 1 while CORE1 Ethernet1/2 keeps the planned native VLAN 999. CORE1 sends VLAN 999
+untagged; ACC3 puts untagged frames into its native VLAN 1, which the trunk does not allow, and sends VLAN 999
+tagged. CDP carries the native VLAN of each end and reports the mismatch about every minute on both switches.
+Rapid PVST+ on ACC3 receives the untagged BPDU of VLAN 999 (its port VLAN ID field says 999) on native VLAN 1 and
+blocks the port for the inconsistent VLAN ("port VLAN ID inconsistent"). User traffic is not affected because
+VLANs 60, 70 and 99 are tagged on both ends and VLAN 999 carries no traffic; on a trunk that allowed VLAN 1, the
+mismatch would join two VLANs into one broadcast domain.
 
 ## Evidence
 
@@ -21,13 +22,15 @@ On **ACC3**:
 ACC3# show logging
 ```
 
-SAMPLE (not captured from a device), the messages of the mismatch (Expected format):
+SAMPLE (not captured from a device), the messages of the mismatch (Expected format, F140):
 
 ```text
 %CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on Ethernet0/0 (1), with CORE1.corp.example Ethernet1/2 (999).
-%SPANTREE-2-RECV_PVID_ERR: Received BPDU with inconsistent peer vlan id 999 on Ethernet0/0 VLAN0001.
-%SPANTREE-2-BLOCK_PVID_LOCAL: Blocking Ethernet0/0 on VLAN0001. Inconsistent local vlan.
+%SPANTREE-2-RECV_PVID_ERR: Received BPDU with inconsistent peer vlan id 999 on Ethernet0/0 VLAN1.
+%SPANTREE-2-BLOCK_PVID_PEER: Blocking Ethernet0/0 on VLAN0999. Inconsistent peer vlan.
 ```
+
+`show spanning-tree inconsistentports` lists the blocked port and VLAN while the mismatch lasts.
 
 `show interfaces trunk` on CORE1 still lists native VLAN 999 for Et1/2: the ACC3 end differs from the design.
 

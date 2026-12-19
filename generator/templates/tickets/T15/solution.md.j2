@@ -20,7 +20,7 @@ On **ACC2**:
 ACC2# show logging
 ```
 
-SAMPLE (not captured from a device), the two messages of each event (Expected format, F85):
+SAMPLE (not captured from a device), the two messages of each event (Expected format, F141):
 
 ```text
 %SPANTREE-2-BLOCK_BPDUGUARD: Received BPDU on port Ethernet1/3 with BPDU Guard enabled. Disabling port.
@@ -52,7 +52,7 @@ ROGUE1:~# ip link del br0
 ROGUE1:~# ip link show
 ```
 
-On **ACC2**, bring the port back now instead of waiting for the recovery timer:
+Then bring the ACC2 port back now instead of waiting for the recovery timer.
 
 On **ACC2**, configuration:
 

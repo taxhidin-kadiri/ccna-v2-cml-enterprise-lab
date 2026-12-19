@@ -24,8 +24,10 @@ labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml
    nothing saved to startup-config), runs the trigger steps that make the symptom show (for example an OSPF process
    restart), runs host steps over SSH on the Ubuntu servers and pauses for console steps on the Alpine and Tiny Core
    hosts. It waits for the protocol timers and runs the ticket checks, which must FAIL now:
-   `TICKET-INJECT <id> DONE`. The report names no device (`-e ticket_show=true` prints everything). It refuses to
-   start while `~/lab/state/lab-state.yml` records a node outside golden, and records the ticket on its nodes.
+   `TICKET-INJECT <id> DONE` (`FAIL` when a node did not take its steps). The report names no device
+   (`-e ticket_show=true` prints everything). It refuses to start while `~/lab/state/lab-state.yml` records a node
+   outside golden, and records the ticket on its nodes, also after a failed inject, so that `ticket_restore.yml`
+   cleans them up.
 2. **Solve.** Read `ticket.md`: the users' symptom, the scope, where to start, three graded hints and the evidence
    to collect. Fix the fault from the device CLI or the host shell, as on a real network.
 3. **Verify.** `ticket_verify.yml` runs the ticket checks, the golden checks of the ticket's areas on its devices and

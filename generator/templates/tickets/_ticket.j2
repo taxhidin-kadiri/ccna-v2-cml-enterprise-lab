@@ -39,9 +39,9 @@ labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=
 
 {% set console = c.t.hosts.values() | selectattr('via', 'eq', 'console') | list %}
 The play puts the fault in place without printing it, waits {{ c.t.settle }} seconds for the protocol timers and
-checks that the symptom shows: the last line reads `TICKET-INJECT {{ c.t.id }} DONE`. It refuses to start while
-`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
-solution before you have a fix.
+checks that the symptom shows: the last line reads `TICKET-INJECT {{ c.t.id }} DONE` (`FAIL` means a node did not
+take the fault: run `ticket_restore.yml` and inject again). It refuses to start while `~/lab/state/lab-state.yml`
+records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
 {% if console %}
 
 This ticket changes a host that has only a console: the play pauses once and asks for the console steps of

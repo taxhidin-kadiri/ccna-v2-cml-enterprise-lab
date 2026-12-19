@@ -42,9 +42,9 @@ labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=
 ```
 
 The play puts the fault in place without printing it, waits 10 seconds for the protocol timers and
-checks that the symptom shows: the last line reads `TICKET-INJECT T15 DONE`. It refuses to start while
-`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
-solution before you have a fix.
+checks that the symptom shows: the last line reads `TICKET-INJECT T15 DONE` (`FAIL` means a node did not
+take the fault: run `ticket_restore.yml` and inject again). It refuses to start while `~/lab/state/lab-state.yml`
+records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
 
 This ticket changes a host that has only a console: the play pauses once and asks for the console steps of
 `inject.cfg`. Let a partner type them, or type them before you read this ticket.

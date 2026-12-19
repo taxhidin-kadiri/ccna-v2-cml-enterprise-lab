@@ -285,6 +285,10 @@ def ticket_apply_report(dev_results, ssh_out, ticket, phase, show=False, run="")
         lines += [f"{r['verdict']:<6} {r['host']:<9} {r['note']}".rstrip() for r in shown]
     bad = sum(1 for r in rows if r["verdict"] != "PASS")
     hidden = "" if (show or phase != "inject" or not rows or bad == len(rows)) else " (names hidden: -e ticket_show=true)"
+    if not rows:
+        lines.append(f"{label} {ticket} SENT: no {phase} steps to send from ANSIBLE1 ("
+                     + ("configure replace and console steps only)" if phase != "inject" else "console steps only)"))
+        return lines
     lines.append(f"{label} {ticket} {'SENT' if not bad else 'FAIL'}: {len(rows) - bad} of {len(rows)} node(s) took the "
                  f"{phase} steps from ANSIBLE1{hidden}")
     return lines
@@ -299,13 +303,18 @@ def ticket_restored(ticket_entry, dev_results, ssh_out):
     return [n for n in ticket_entry.get("nodes") or [] if n not in managed and n not in failed]
 
 
-def ticket_symptom(results, ticket_entry, ticket, phase="verify"):
+def ticket_symptom(results, ticket_entry, ticket, phase="verify", apply_line=""):
     """Summary lines of a ticket check run. Phase inject: the ticket's own checks and probes must FAIL now, the fault
     is in place; one that still PASSes means the symptom has not shown yet (timers) or the inject failed.
+    apply_line is the last line of the inject report (ticket_apply_report): when it says FAIL, a node did not take
+    its inject steps and the summary says FAIL whatever the checks show.
     Phase verify: every check (ticket checks, golden checks of the areas, probes) must PASS."""
     ids = {c["id"] for cs in (ticket_entry.get("checks") or {}).values() for c in cs}
     ids |= {p["id"] for p in ticket_entry.get("probes") or []}
     own = [r for r in results or [] if r.get("id") in ids]
+    if phase == "inject" and re.search(r"^TICKET-INJECT \S+ FAIL", apply_line or ""):
+        return [f"TICKET-INJECT {ticket} FAIL: the inject steps did not reach every node (report above); run "
+                f"ticket_restore.yml -e ticket={ticket}, check the connections and inject again"]
     if phase != "inject":
         if not results:
             return [f"TICKET-VERIFY {ticket}: no automated check (the fault is on a console-only host): check at the "

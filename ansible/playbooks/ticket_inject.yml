@@ -145,6 +145,10 @@
       vars:
         tk_dev: "{{ groups['tk_cfg'] | default([]) | map('extract', hostvars) | map(attribute='tk_dev_result', default=none) | select | list }}"
 
+    - name: Keep the verdict of the inject steps for the check play
+      ansible.builtin.set_fact:
+        tk_inject_line: "{{ tk_lines[-1] }}"
+
     - name: Create the state and report directories
       ansible.builtin.file:
         path: "{{ item }}"

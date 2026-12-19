@@ -15,7 +15,7 @@ edit the generated files under `labs/golden/` or `labs/<module>/start-state/`.
 | golden | every feature of the LLD; `verify_golden.yml` passes | import `cml/ccna-v2-ent60-golden.yaml` | `module_start.yml -e module=golden` |
 | base | hostname, local admin, console/VTY, SSH and the management interface only | import `cml/ccna-v2-ent60-base.yaml` (capstone) | import the golden YAML again |
 | module start state | golden minus the module's features (table in section 4) | `module_start.yml -e module=Mxx` on the running golden lab | `module_start.yml -e module=golden` |
-| ticket | golden plus the ticket's faults (Stage 4, `tickets/`) | `ticket_inject.yml -e ticket=Txx` (Stage 4) | `ticket_restore.yml` (Stage 4): the same configure replace to golden as below |
+| ticket | golden plus the ticket's fault (`tickets/`, section 6) | `ticket_inject.yml -e ticket=Txx` on the running golden lab | `ticket_restore.yml -e ticket=Txx`: the same configure replace to golden, plus the ticket's steps on the other nodes |
 
 A module start state is rendered by the generator from the golden render context with the module's
 features removed, then made safe for `configure replace`: the lines that regenerate keys
@@ -118,12 +118,25 @@ Use the device console in CML when module_start cannot reach a device.
 After any console change, run `module_start.yml -e module=golden -e lab_all=true` once the device is
 reachable again, so `~/lab/state/lab-state.yml` matches the lab.
 
-## 6. Tickets (Stage 4)
+## 6. Tickets
 
-Tickets are injected on the running golden lab and restored with the same replace-safe golden files:
-`ticket_restore.yml` (S4-4) reuses `tasks/lab_state_apply.yml` with the golden target, then
-`verify_golden.yml` must pass again. Ticket faults are not module start states; a ticket starts from
-golden, so run `module_start.yml -e module=golden` first if a module was in progress.
+Tickets (`tickets/README.md`) are faults injected on the running golden lab; they are not module start states.
+A ticket starts from golden, so run `module_start.yml -e module=golden` first if a module was in progress:
+`ticket_inject.yml` refuses to start while `~/lab/state/lab-state.yml` records a node outside golden.
+
+1. `ticket_inject.yml -e ticket=Txx` sends the fault's lines to the Cisco devices (`cisco.ios.ios_config`, nothing
+   saved), runs the trigger steps (for example `clear ip ospf process`), runs host steps over SSH on the Ubuntu
+   servers and pauses for console steps on the Alpine and Tiny Core hosts. It records `Txx` for every node of the
+   ticket in the state file, then runs the ticket checks: they must FAIL (`TICKET-INJECT Txx DONE`).
+2. `ticket_verify.yml -e ticket=Txx` runs the ticket checks, the golden checks of the ticket's areas and its
+   probes: `TICKET-VERIFY Txx PASS` once the fault is fixed.
+3. `ticket_restore.yml -e ticket=Txx` imports `module_start.yml -e module=golden`, which puts every managed device
+   that the state file records as `Txx` back to golden with the configure replace of section 2; the solution's
+   lines go to the devices outside configure replace (the provider routers), the host steps run over SSH or at the
+   console, and the restore triggers run (for example a port that BPDU guard disabled). Nodes that took their
+   steps are recorded as golden again. `verify_golden.yml` must then pass (spec §7).
+
+`tickets/<ticket>/inject.cfg` and `restore.cfg` hold the same steps for the console, without Ansible.
 
 ## 7. After an update of the repository
 

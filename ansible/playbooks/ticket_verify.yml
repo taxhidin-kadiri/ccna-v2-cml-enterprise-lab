@@ -90,7 +90,7 @@
     - name: Build the report
       ansible.builtin.set_fact:
         tk_lines: "{{ tk_all | golden_report('TICKET-VERIFY ' ~ ticket) }}"
-        tk_summary: "{{ tk_all | ticket_symptom(tk, ticket, tk_now) }}"
+        tk_summary: "{{ tk_all | ticket_symptom(tk, ticket, tk_now, hostvars['localhost']['tk_inject_line'] | default('')) }}"
 
     - name: Create the report directory
       ansible.builtin.file:
@@ -120,3 +120,10 @@
         success_msg: "{{ tk_lines[-1] }}"
         fail_msg: "{{ tk_lines[-1] }} - see the FAIL lines above, the ticket's ticket.md and tickets/solutions/{{ ticket }}.md"
       when: tk_now != 'inject' and lab_fail_on_error | bool
+
+    - name: Verdict of the inject
+      ansible.builtin.assert:
+        that: tk_summary[-1] is not search('^TICKET-INJECT \S+ FAIL')
+        success_msg: "{{ tk_summary[-1] }}"
+        fail_msg: "{{ tk_summary[-1] }}"
+      when: tk_now == 'inject' and lab_fail_on_error | bool

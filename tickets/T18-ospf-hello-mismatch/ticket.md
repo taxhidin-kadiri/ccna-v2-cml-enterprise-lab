@@ -41,9 +41,9 @@ labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=
 ```
 
 The play puts the fault in place without printing it, waits 45 seconds for the protocol timers and
-checks that the symptom shows: the last line reads `TICKET-INJECT T18 DONE`. It refuses to start while
-`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
-solution before you have a fix.
+checks that the symptom shows: the last line reads `TICKET-INJECT T18 DONE` (`FAIL` means a node did not
+take the fault: run `ticket_restore.yml` and inject again). It refuses to start while `~/lab/state/lab-state.yml`
+records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
 
 Then work from BR1-R1 and BR1-R2 (SSH from ANSIBLE1).
 
