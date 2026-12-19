@@ -166,13 +166,15 @@ def f_capwarn(dst): _edit(dst / "ansible/playbooks/filter_plugins/labstate.py",
                           'if res == "WARN" and str(r.get("detail", "")).startswith(NO_OUTPUT):', 'if False:')
 def f_capmatrix(dst): _edit(dst / "design/coverage-matrix.csv", ",M11 CAP,", ",M11,")
 # Ticket document faults (S4-1, G47): a ticket with two hints, a hint that gives the injected line away, a solution
-# without its exam lesson, a solution fix that sets a timer instead of returning to the default.
+# without its exam lesson, a solution fix that sets a timer instead of returning to the default, a coverage row that
+# no longer names its ticket's task.
 def f_tkhint(dst): _edit(dst / "tickets/T08-guest-ssid-trunk/ticket.md", "<details><summary>Hint 3 (almost the answer)</summary>",
                          "<details><summary>Last hint (almost the answer)</summary>")
 def f_tkspoil(dst): _edit(dst / "tickets/T12-dcsw1-lldp-off/ticket.md", "it can also be switched off globally.",
                           "it can also be switched off globally (no lldp run).")
 def f_tklesson(dst): _edit(dst / "tickets/solutions/T12.md", "## Exam lesson", "## Lesson")
 def f_tksol(dst): _edit(dst / "tickets/solutions/T18.md", " no ip ospf hello-interval\n", " ip ospf hello-interval 10\n")
+def f_tkmatrix(dst): _edit(dst / "design/coverage-matrix.csv", "; tickets (S4-1): T19 restore HSRP preemption after a core reload", "")
 
 
 def _edit(path, old, new):
@@ -197,6 +199,7 @@ FILE_CASES = [
     ("capsol", f_capsol, "G45"), ("capgfile", f_capgfile, "G46"), ("capverify", f_capverify, "G46"),
     ("capscore", f_capscore, "G46"), ("capwarn", f_capwarn, "G46"), ("capmatrix", f_capmatrix, "G31"),
     ("tkhint", f_tkhint, "G47"), ("tkspoil", f_tkspoil, "G47"), ("tklesson", f_tklesson, "G47"), ("tksol", f_tksol, "G47"),
+    ("tkmatrix", f_tkmatrix, "G47"),
 ]
 
 CASES = [

@@ -14,7 +14,7 @@ T12,L1,1,LLDP inventory misses the server farm,2.3,DCSW1,no lldp run on DCSW1,se
 T13,L1,1,intranet.corp.example works only sometimes,2.4 1.3,HV1 WEB1,vm2 configured with 10.10.50.80 (duplicate of WEB1),ARP entry for 10.10.50.80 flaps,CML hands-on
 T14,L1,1,Traceroute from HQ to Branch-2 loops,2.4 3.1 3.2.b,EDGE2,EDGE2 route 10.22.0.0/16 points to EDGE1,TTL expires between EDGE1 and EDGE2,CML hands-on
 T15,L1,1,ROGUE1 port goes down by itself,2.5.d 5.6,ACC2 ROGUE1,ROGUE1 sends BPDUs into a BPDU-guard port,"ACC2 Ethernet1/3 err-disabled, SPANTREE log",CML hands-on
-T16,L1,1,CDP reports a native VLAN mismatch on ACC3,2.1.b 2.3,ACC3 CORE1,ACC3 Ethernet0/0 native VLAN 1,CDP native VLAN mismatch and STP port VLAN ID inconsistent logs on ACC3 and CORE1,CML hands-on
+T16,L1,1,CDP reports a native VLAN mismatch on ACC3,2.1.b 2.3,ACC3 CORE1,ACC3 Ethernet0/0 native VLAN 1,CDP native VLAN mismatch logs on ACC3 and CORE1; STP port VLAN ID inconsistent logs on ACC3,CML hands-on
 T17,L1,1,Branch-1 ignores the OSPF default route,3.2.d 3.1,BR1-R1,BR1-R1 floating default AD 250 changed to 1,show ip route lists S* instead of O*E2,CML hands-on
 T18,L1,1,BR1-R1 and BR1-R2 are not OSPF neighbours,3.3.a,BR1-R2,ip ospf hello-interval 5 on BR1-R2 Ethernet0/1.99,no adjacency on VLAN 99,CML hands-on
 T19,L1,1,After a CORE1 reload VLAN 10 crosses the core link,3.4 2.5.a 2.5.b,CORE1,standby 10 preempt removed on CORE1,CORE2 stays HSRP active while CORE1 is STP root,CML hands-on

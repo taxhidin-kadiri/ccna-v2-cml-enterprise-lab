@@ -2,6 +2,39 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S4-1 Tickets T01-T20 (L1, one fault each) — 2026-12-19
+
+**Status**: done; pull request open, not merged. Gates 47 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new gate G47), self-test 83/83, yamllint and ansible-lint (production, in G29) clean, two builds byte-identical. The Stage 2 CML test and the Stage 3 gate test are still pending: every device output in the tickets is SAMPLE and every ticket behaviour is Expected (F137-F145, R34, R35).
+
+**Done**
+- 20 L1 tickets under `tickets/` (`T01-ospf-mtu-exstart` ... `T20-dns-sftp-record`), generated from `inventory/lab.yml` (`tickets:`) and `design/ticket-themes.csv` by `generator/tickets.py` with per-ticket templates in `generator/templates/tickets/Txx/` (D-217):
+  - `ticket.md`: user-style symptom, scope, start point, three graded hints (closed `<details>`), evidence to collect, done-when with `ticket_verify.yml`, restore; no inject line (G47 checks for spoilers).
+  - `tickets/solutions/Txx.md`: root cause, the evidence lines that prove it (SAMPLE), fix (`ios` blocks with a reason per line, replayed by G47), verification (every ticket check with its pattern and SAMPLE), exam lesson with leaf IDs.
+  - `inject.cfg` and `restore.cfg`: the same steps for the console, without Ansible; `tickets/README.md`: workflow, ticket table and the blueprint leaves covered.
+- 19 hands-on tickets and one SAMPLE reading exercise (T02, duplex and counters: F24, F54). Faults on 10 Cisco devices (BR1-R1, BR1-R2, BR2-R1, CORE1, CORE2, DCSW1, ACC2, ACC3, EDGE2, ISP2), host faults over SSH (HV1 in T13; DNS1 and DNS2 in T20) and at the console (IOT1 in T03, PC3 in T07, ROGUE1 in T15) (D-224). T04 and T05 were redesigned so their symptom always shows (D-219, D-220); T10 uses ISP2 exclusions, a binding clear and an interface restart (D-221).
+- Playbooks (D-218): `ticket_inject.yml`, `ticket_verify.yml` and `ticket_restore.yml` (`-e ticket=Txx`), tasks `ticket_device.yml` and `ticket_step.yml`, filters in `filter_plugins/labstate.py` (`ticket_busy`, `ticket_mark`, `ticket_apply_report`, `ticket_restored`, `ticket_symptom`), vars `vars/tickets.yml`; shipped in ANSIBLE1 user-data like the other playbooks. Sandbox dry runs without devices: T07 verify, T08 and T20 inject and restore ran end to end; inject now ends `TICKET-INJECT <id> FAIL` when a node misses its steps, and the state file keeps the ticket on such nodes.
+- Gate G47 (D-222): 20 tickets, 29 ticket checks and probes PASS on their SAMPLE and FAIL on the fault SAMPLE and on empty output, 34 fix replays turn the faulted configuration into golden, 21 host steps, 40 documents (167 device and 145 host commands, 258 address references, 83 SAMPLE blocks). G45 and G47 share one document checker; G45's result is unchanged. Simulator: single-valued trunk allowed lists with `add`/`remove` (D-223). Every leaf of a ticket names it in `design/coverage-matrix.csv` (ticket_themes and hands_on_task, 21 rows updated). Self-test +9 faults (83 cases).
+- Inventory 0.13.0; Makefile `STAGE ?= 4`; `labs/LAB-STATES.md` section 6 describes the ticket workflow; theme rows T04, T05, T16, T20 updated; feature support F137-F145 with sources S-OSPFMTU to S-BIND; risks R34, R35, R24 updated (ANSIBLE1 user-data now about 396 KB, golden YAML about 795 KB).
+
+**Decisions**: D-217 … D-224 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML: injection and restore on IOL/IOL-L2 (F137), every symptom and SAMPLE output, the Linux bridge on the Alpine ROGUE1 (F141), `sudo -S` over SSH (F144), `rndc` on the running servers (F145).
+- T07 has no automated check (console-only PC3); T03, T07 and T15 need console steps typed by a partner or before reading the ticket.
+- Settle times are estimates (R34); state outside the configuration (err-disabled port, ARP, DHCP bindings, zone serial) is cleared by restore triggers and host steps, not by configure replace (R35).
+- The option-82 + DHCP snooping case of the brief is T25 (L2), in S4-2.
+
+**Exact next steps**
+1. Owner: review and merge the S4-1 pull request.
+2. S4-2 Tickets T21-T40 (14 L2, 6 L3), then S4-3 and S4-4 (Ansible: ad-hoc examples, evidence collection, backups to SFTP1; may extend the ticket playbooks).
+3. Owner: the Stage 2 CML test and the Stage 3 gate test are still open; the Stage 4 gate test needs the golden lab to pass first.
+
+**How the owner tests this in CML** (Stage 4 gate: 5 tickets, after `verify_golden.yml` passes on the golden lab)
+1. On ANSIBLE1 (`cd ~/lab`), for each of T01, T08, T10, T15 and T20 (device lines with a prompt answer, a trunk list, provider router plus restore triggers, console host plus err-disable recovery, SSH host steps): `ansible-playbook playbooks/ticket_inject.yml -e ticket=Txx`; expect `TICKET-INJECT Txx DONE` (for T15, type the console steps of `tickets/T15-bpdu-guard-rogue/inject.cfg` on ROGUE1 when the play pauses).
+2. Solve from `tickets/<Txx-slug>/ticket.md` (or apply the solution), then `ansible-playbook playbooks/ticket_verify.yml -e ticket=Txx`; expect `TICKET-VERIFY Txx PASS`.
+3. `ansible-playbook playbooks/ticket_restore.yml -e ticket=Txx`, then `ansible-playbook playbooks/verify_golden.yml`; expect `VERIFY-GOLDEN PASS`.
+4. Send back the reports `~/lab/reports/ticket_*-Txx-<run>.txt` and `verify_golden-<run>.txt`, and every output line that differs from a SAMPLE block or a symptom that did not show within the settle time.
+
 ## S3-6 Capstone: rebuild from the base YAML — 2026-12-18
 
 **Status**: done; pull request open, not merged. Gates 46 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`, new gate G46), self-test 74/74, yamllint and ansible-lint (production, in G29) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the capstone is SAMPLE, and the given pastes, the OSPF typing order and the score run on ANSIBLE1 are Expected (F134-F136, R33). With S3-6 every Stage 3 package is done: M01-M24 and CAP are `ready`.

@@ -2956,8 +2956,15 @@ def g_tickets(lab):
         return plugin.golden_eval([{x: v for x, v in k.items() if x not in ("sample", "fault_sample")}],
                                   {str(k.get("cmd", k["id"])): text}, "SAMPLE", dev)[0]
 
+    matrix = {m["leaf_id"]: m for m in read_csv("coverage-matrix.csv") or []}
     for t in reg:
         tid = t["id"]
+        # --- coverage matrix: every leaf of a ready ticket names it, with its task
+        for leaf in t["leaf_ids"]:
+            row = matrix.get(leaf)
+            if row is None or tid not in split_ids(row.get("ticket_themes")) or f"{tid} " not in row.get("hands_on_task", ""):
+                probs.append(f"{tid}: coverage-matrix.csv row {leaf} must list {tid} under ticket_themes and name it in "
+                             "hands_on_task")
         # --- checks and probes: PASS on the healthy SAMPLE, FAIL on the fault SAMPLE and on empty output
         ids = set()
         for dev, checks in t["checks"].items():

@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 4, S4-1)
+- Tickets T01-T20 (L1, one fault each) under `tickets/`: `ticket.md` (symptom, scope, start point, three graded hints, evidence, done-when, restore), `inject.cfg` and `restore.cfg` for the console, `tickets/solutions/Txx.md` (root cause, evidence, fix, verification, exam lesson) and `tickets/README.md`; 19 hands-on tickets and one SAMPLE reading exercise (T02) (D-217, D-219, D-220, D-221, D-224).
+- `ansible/playbooks/ticket_inject.yml`, `ticket_verify.yml`, `ticket_restore.yml` (`-e ticket=Txx`), tasks `ticket_device.yml` and `ticket_step.yml`, ticket filters in `filter_plugins/labstate.py` and `vars/tickets.yml` (D-218).
+- `generator/tickets.py`, gate G47 (tickets) and nine self-test faults (83 cases) (D-222).
+
+### Changed (Stage 4, S4-1)
+- G45 and G47 share one document checker; new module and host commands for ticket evidence; the configuration simulator handles `switchport trunk allowed vlan add|remove` (D-222, D-223); inventory 0.13.0 (`tickets:` registry); ticket themes T04, T05, T16 and T20 updated; `labs/LAB-STATES.md` section 6 describes the ticket workflow; Makefile `STAGE ?= 4`; the coverage matrix names the S4-1 tickets in 21 hands-on task cells; feature support F137-F145 (sources S-OSPFMTU to S-BIND); risks R34, R35, R24 updated.
+
 ### Added (Stage 3, S3-6)
 - Capstone `labs/capstone/` (CAP, 39 leaves): rebuild the 13 company devices from the base YAML to golden in three phases of 120 minutes (switching; addressing and routing; services, security and operations), with a checkpoint per phase in `verify.md`, the solution per phase and device in `solution.md`, a 100-point scorecard (20 items, pass mark 80) and estimated target times of 70, 100 and 100 minutes (D-211, D-212, D-215).
 - `labs/capstone/given/<NODE>.paste.txt`: console pastes that bring INET, ISP1, ISP2, SOHO1 and WLC1 from base to golden before the clock starts (D-213).
