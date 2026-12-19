@@ -1124,7 +1124,7 @@ lab_tickets:
     ssh:
       inject:
       - host: DNS1
-        text: sed -i -e 's/^sftp IN A 10.10.50.22$/sftp IN A 10.10.50.23/' -e 's/2026121401 ; serial/2026121402 ; serial/' /var/lib/bind/db.corp.example
+        text: sed -i 's/^sftp IN A 10.10.50.22$/sftp IN A 10.10.50.23/' /var/lib/bind/db.corp.example
         argv:
         - sshpass
         - -p
@@ -1139,7 +1139,24 @@ lab_tickets:
         - -o
         - LogLevel=ERROR
         - labadmin@10.10.50.53
-        - printf '%s\n' LabOnly-Admin-2027 | sudo -S -p '' sh -c 'sed -i -e '"'"'s/^sftp IN A 10.10.50.22$/sftp IN A 10.10.50.23/'"'"' -e '"'"'s/2026121401 ; serial/2026121402 ; serial/'"'"' /var/lib/bind/db.corp.example'
+        - printf '%s\n' LabOnly-Admin-2027 | sudo -S -p '' sh -c 'sed -i '"'"'s/^sftp IN A 10.10.50.22$/sftp IN A 10.10.50.23/'"'"' /var/lib/bind/db.corp.example'
+      - host: DNS1
+        text: sed -i 's/2026121401 ; serial/2026121402 ; serial/' /var/lib/bind/db.corp.example
+        argv:
+        - sshpass
+        - -p
+        - LabOnly-Admin-2027
+        - ssh
+        - -o
+        - StrictHostKeyChecking=no
+        - -o
+        - UserKnownHostsFile=/dev/null
+        - -o
+        - ConnectTimeout=8
+        - -o
+        - LogLevel=ERROR
+        - labadmin@10.10.50.53
+        - printf '%s\n' LabOnly-Admin-2027 | sudo -S -p '' sh -c 'sed -i '"'"'s/2026121401 ; serial/2026121402 ; serial/'"'"' /var/lib/bind/db.corp.example'
       - host: DNS1
         text: rndc reload corp.example
         argv:

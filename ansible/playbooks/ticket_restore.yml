@@ -59,7 +59,9 @@
 
     - name: Show the console steps (console-only hosts)
       ansible.builtin.debug:
-        msg: "{{ ['Console steps of tickets/' ~ tk.dir ~ '/restore.cfg (type each at the console of its host):'] + (tk.console.restore | dict2items | map(attribute='key') | list) }}"
+        msg: "{{ [tk_head] + (tk.console.restore | dict2items | map(attribute='key') | list) }}"
+      vars:
+        tk_head: "Console steps of tickets/{{ tk.dir }}/restore.cfg (type each at the console of its host):"
       when: tk.console.restore | length > 0
 
     - name: Print the console commands

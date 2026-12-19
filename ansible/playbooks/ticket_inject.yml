@@ -60,7 +60,10 @@
       ansible.builtin.debug:
         msg:
           - "ticket_inject {{ ticket }}: {{ tk.title }} (blueprint {{ tk.leaf_ids | join(', ') }})"
-          - "{{ 'A reading exercise with SAMPLE output: nothing to inject; open tickets/' ~ tk.dir ~ '/ticket.md' if tk.mode == 'sample' else 'Hands-on ticket: the fault stays hidden; read tickets/' ~ tk.dir ~ '/ticket.md' }}"
+          - "{{ tk_intro if tk.mode == 'sample' else tk_hidden }} tickets/{{ tk.dir }}/ticket.md"
+      vars:
+        tk_intro: "A reading exercise with SAMPLE output: nothing to inject; open"
+        tk_hidden: "Hands-on ticket: the fault stays hidden; read"
 
     - name: Name the console steps (console-only hosts)
       ansible.builtin.debug:

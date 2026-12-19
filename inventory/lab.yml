@@ -2991,7 +2991,8 @@ tickets:
       DNS1:
         via: ssh
         inject:
-          - "sed -i -e 's/^sftp IN A 10.10.50.22$/sftp IN A 10.10.50.23/' -e 's/2026121401 ; serial/2026121402 ; serial/' /var/lib/bind/db.corp.example"
+          - "sed -i 's/^sftp IN A 10.10.50.22$/sftp IN A 10.10.50.23/' /var/lib/bind/db.corp.example"
+          - "sed -i 's/2026121401 ; serial/2026121402 ; serial/' /var/lib/bind/db.corp.example"
           - "rndc reload corp.example"
         restore:
           - "install -m 0644 -o root -g bind /opt/lab/bind/db.corp.example /var/lib/bind/db.corp.example"
