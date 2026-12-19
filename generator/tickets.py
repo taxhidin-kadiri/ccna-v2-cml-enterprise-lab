@@ -150,7 +150,7 @@ def registry(lab, root):
             probes.append(dict(p, golden_probe=False))
         mode = "sample" if "SAMPLE" in row["practice_mode"] and not inject and not host_steps else "hands-on"
         out.append({"id": tid, "dir": t["dir"], "status": t.get("status", "draft"), "title": row["title"],
-                    "level": row["level"], "leaf_ids": row["leaf_ids"].split(), "devices": row["devices"].split(),
+                    "level": row["level"], "faults": int(row["faults"]), "leaf_ids": row["leaf_ids"].split(), "devices": row["devices"].split(),
                     "practice": row["practice_mode"], "fault_summary": row["fault"], "symptom_summary": row["symptom"],
                     "mode": mode, "inject": inject, "fix": fix, "triggers": triggers, "restore_triggers": rtriggers,
                     "hosts": host_steps, "reproduce": dict(t.get("reproduce") or {}),
@@ -266,7 +266,7 @@ def vars_data(lab, reg):
             "restore_triggers": {d: [step_vars(s) for s in st] for d, st in t["restore_triggers"].items()},
             "ssh": ssh,
             "console": console,
-            "reproduce": t["reproduce"],
+            "reproduce": [f"{h}: {'; '.join(cs)}" for h, cs in t["reproduce"].items()],
             "nodes": sorted(set(t["inject"]) | set(t["hosts"])),
         }
     return {"lab_tickets": tickets}
@@ -303,6 +303,20 @@ class TicketContext(modules.ModuleContext):
 
     def faulted(self, dev):
         return faulted_text(self.lab, self._files, self.root, self.t, dev)
+
+    def start(self, name):
+        """The configuration with the fault in place (block(..., state='start') shows the faulted block)."""
+        return self.faulted(name) if name in self.t["inject"] else self.golden(name)
+
+    def fix_lines(self, dev):
+        return self.t["fix"][dev]
+
+    def ids(self):
+        return [c["id"] for _, c in self.all_checks()]
+
+    def owner(self, cid):
+        """Device that runs a check (ANSIBLE1 for a probe)."""
+        return next(d for d, c in self.all_checks() if c["id"] == cid)
 
     def check(self, cid):
         for cs in self.t["checks"].values():
@@ -401,6 +415,7 @@ def ticket_docs(lab, env, root, files):
             env.get_template(f"{TEMPLATE_DIR}/{t['id']}/solution.md.j2").render(c=ctx))
         out[f"{OUT_DIR}/{t['dir']}/inject.cfg"] = inject_cfg(lab, t)
         out[f"{OUT_DIR}/{t['dir']}/restore.cfg"] = restore_cfg(lab, t)
+    out[f"{SOLUTIONS}/.gitkeep"] = ""        # the placeholder of Stage 0 stays (generated, so G35 accepts it)
     if rows:
         out[INDEX] = modules.tidy_md(env.get_template(f"{TEMPLATE_DIR}/README.md.j2").render(
             c={"v": lab.meta["inventory_version"], "rows": rows, "notice": lab.data["credentials"]["notice"],

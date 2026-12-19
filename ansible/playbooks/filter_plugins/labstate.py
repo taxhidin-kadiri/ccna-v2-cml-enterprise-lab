@@ -248,10 +248,55 @@ def ticket_device_result(host, conn, cfg):
     """One device of an inject or restore: PASS when every configuration call answered without error."""
     if conn != "ok":
         return {"host": host, "verdict": "FAIL", "note": "not reachable: type the lines at the console (inject.cfg / restore.cfg)"}
-    bad = [r for r in (cfg or {}).get("results", []) if r.get("failed") or r.get("unreachable")]
+    calls = [r for r in (cfg or {}).get("results", []) if not r.get("skipped")]
+    bad = [r for r in calls if r.get("failed") or r.get("unreachable")]
     if bad:
         return {"host": host, "verdict": "FAIL", "note": f"{len(bad)} configuration call(s) failed: {_out(bad[0])[:120]}"}
-    return {"host": host, "verdict": "PASS", "note": ""}
+    return {"host": host, "verdict": "PASS", "note": f"{len(calls)} configuration call(s) answered"}
+
+
+def _ssh_rows(ssh_out):
+    """[{host, verdict, note}] per Linux host from a registered loop over the SSH steps (item: host, text, argv)."""
+    rows = {}
+    for r in (ssh_out or {}).get("results", []):
+        host = (r.get("item") or {}).get("host", "?")
+        row = rows.setdefault(host, {"host": host, "verdict": "PASS", "steps": 0, "note": ""})
+        row["steps"] += 1
+        if r.get("rc") != 0 and row["verdict"] == "PASS":
+            err = (r.get("stderr") or r.get("msg") or "").strip().splitlines()
+            row["verdict"] = "FAIL"
+            row["note"] = f"step {row['steps']} exit {r.get('rc')}: {(err[-1] if err else 'no output')[:100]}"
+    out = []
+    for row in rows.values():
+        note = row["note"] or f"{row['steps']} SSH step(s) exit 0"
+        out.append({"host": row["host"], "verdict": row["verdict"], "note": note})
+    return out
+
+
+def ticket_apply_report(dev_results, ssh_out, ticket, phase, show=False, run=""):
+    """Report lines of the inject or restore steps sent from ANSIBLE1 (Cisco devices and SSH hosts). Without show,
+    the inject report names only the nodes that failed: the device list would give the fault away."""
+    rows = list(dev_results or []) + _ssh_rows(ssh_out)
+    label = "TICKET-INJECT" if phase == "inject" else "TICKET-RESTORE"
+    shown = rows if (show or phase != "inject") else [r for r in rows if r["verdict"] != "PASS"]
+    lines = [f"ticket_{phase} {ticket} run {run}".rstrip()]
+    if shown:
+        lines.append(f"{'RESULT':<6} {'NODE':<9} NOTE")
+        lines += [f"{r['verdict']:<6} {r['host']:<9} {r['note']}".rstrip() for r in shown]
+    bad = sum(1 for r in rows if r["verdict"] != "PASS")
+    hidden = "" if (show or phase != "inject" or not rows or bad == len(rows)) else " (names hidden: -e ticket_show=true)"
+    lines.append(f"{label} {ticket} {'SENT' if not bad else 'FAIL'}: {len(rows) - bad} of {len(rows)} node(s) took the "
+                 f"{phase} steps from ANSIBLE1{hidden}")
+    return lines
+
+
+def ticket_restored(ticket_entry, dev_results, ssh_out):
+    """Nodes of the ticket that the restore returned to golden outside configure replace: provider devices and hosts
+    whose steps passed (console hosts count: the playbook asked for their steps). Managed devices are recorded by
+    module_start.yml."""
+    failed = {r["host"] for r in list(dev_results or []) + _ssh_rows(ssh_out) if r["verdict"] != "PASS"}
+    managed = set(ticket_entry.get("managed") or [])
+    return [n for n in ticket_entry.get("nodes") or [] if n not in managed and n not in failed]
 
 
 def ticket_symptom(results, ticket_entry, ticket, phase="verify"):
@@ -262,6 +307,9 @@ def ticket_symptom(results, ticket_entry, ticket, phase="verify"):
     ids |= {p["id"] for p in ticket_entry.get("probes") or []}
     own = [r for r in results or [] if r.get("id") in ids]
     if phase != "inject":
+        if not results:
+            return [f"TICKET-VERIFY {ticket}: no automated check (the fault is on a console-only host): check at the "
+                    "console as ticket.md says under Done when"]
         bad = [r for r in results or [] if r.get("result") == "FAIL"]
         return [f"TICKET-VERIFY {ticket}: {len(results or []) - len(bad)} of {len(results or [])} checks pass"
                 + ("" if not bad else f"; FAIL: {', '.join(r['id'] for r in bad)}")]
@@ -280,6 +328,8 @@ class FilterModule:
             "ticket_busy": ticket_busy,
             "ticket_mark": ticket_mark,
             "ticket_device_result": ticket_device_result,
+            "ticket_apply_report": ticket_apply_report,
+            "ticket_restored": ticket_restored,
             "ticket_symptom": ticket_symptom,
             "lab_score": lab_score,
             "lab_targets": lab_targets,

@@ -1,0 +1,187 @@
+---
+# ticket_inject.yml - inject one troubleshooting ticket into the running golden lab (S4-1, spec §7).
+# Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/ticket_inject.yml -e ticket=T01
+# Solve it, check it: ansible-playbook playbooks/ticket_verify.yml -e ticket=T01
+# Back to golden:     ansible-playbook playbooks/ticket_restore.yml -e ticket=T01
+# How: the fault's configuration lines go to the Cisco devices with cisco.ios.ios_config (match none, nothing is
+# saved to startup-config), then the trigger steps run (for example `clear ip ospf process`); Ubuntu servers get
+# their steps over SSH; console-only hosts (Alpine, Tiny Core) get a pointer to inject.cfg and a pause. The plays
+# then wait for the protocol timers and run ticket_verify.yml, whose ticket checks must now FAIL: the fault is in
+# place. The report hides which nodes changed (-e ticket_show=true shows every line). A ticket starts from golden:
+# the play refuses to run while ~/lab/state/lab-state.yml records a node outside golden (-e ticket_force=true).
+# Every step and the faults: tickets/<ticket>/inject.cfg (repository, SPOILER). The tickets: tickets/README.md.
+
+- name: Ticket inject 1/4 - plan and host steps
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/tickets.yml
+  vars:
+    lab_state_file: "{{ playbook_dir }}/../state/lab-state.yml"
+    ticket_force: false
+    ticket_show: false
+  tasks:
+    - name: Check the ticket name
+      ansible.builtin.assert:
+        that:
+          - ticket is defined
+          - ticket in lab_tickets
+          - lab_tickets[ticket].status == 'ready'
+        fail_msg: "Use -e ticket=<id>: one of {{ lab_tickets | dict2items | selectattr('value.status', 'eq', 'ready') | map(attribute='key') | join(', ') }}"
+        quiet: true
+
+    - name: Check whether a lab state was recorded
+      ansible.builtin.stat:
+        path: "{{ lab_state_file }}"
+      register: tk_state_stat
+
+    - name: Read the recorded lab state
+      ansible.builtin.slurp:
+        src: "{{ lab_state_file }}"
+      register: tk_state_raw
+      when: tk_state_stat.stat.exists
+
+    - name: Set the ticket, the run marker and the recorded state
+      ansible.builtin.set_fact:
+        tk: "{{ lab_tickets[ticket] }}"
+        tk_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+        tk_recorded: "{{ ((tk_state_raw.content | b64decode) if tk_state_stat.stat.exists else '{}') | from_yaml or {} }}"
+
+    - name: Check that the lab is golden
+      ansible.builtin.assert:
+        that: tk_recorded | ticket_busy | length == 0 or ticket_force | bool
+        fail_msg: >-
+          Not golden: {{ tk_recorded | ticket_busy | join(', ') }}. Restore first: ticket_restore.yml -e ticket=<that ticket>,
+          or module_start.yml -e module=golden for a module (-e ticket_force=true skips this check).
+        quiet: true
+
+    - name: Show the ticket
+      ansible.builtin.debug:
+        msg:
+          - "ticket_inject {{ ticket }}: {{ tk.title }} (blueprint {{ tk.leaf_ids | join(', ') }})"
+          - "{{ 'A reading exercise with SAMPLE output: nothing to inject; open tickets/' ~ tk.dir ~ '/ticket.md' if tk.mode == 'sample' else 'Hands-on ticket: the fault stays hidden; read tickets/' ~ tk.dir ~ '/ticket.md' }}"
+
+    - name: Name the console steps (console-only hosts)
+      ansible.builtin.debug:
+        msg:
+          - "Console steps needed on {{ tk.console.inject | list | join(', ') }}: type the section of each host from"
+          - "tickets/{{ tk.dir }}/inject.cfg at its console (it shows the fault: ask a partner, or type it before reading the ticket)."
+          - "{{ tk.console.inject if ticket_show | bool else 'The commands: -e ticket_show=true' }}"
+      when: tk.console.inject | length > 0
+
+    - name: Wait until the console steps are done
+      ansible.builtin.pause:
+        prompt: "Type the console steps of tickets/{{ tk.dir }}/inject.cfg, then press Enter"
+      when: tk.console.inject | length > 0
+
+    - name: Run the host steps over SSH
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop: "{{ tk.ssh.inject }}"
+      loop_control:
+        label: "{{ (item.host ~ ': ' ~ item.text) if ticket_show | bool else item.host }}"
+      register: tk_ssh_out
+      changed_when: true
+      failed_when: false
+      no_log: "{{ not (ticket_show | bool) }}"
+
+    - name: Add the devices of the fault to the configuration play
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: tk_cfg
+      loop: "{{ tk.inject | list }}"
+      changed_when: false
+
+    - name: Add the devices of the trigger steps to the trigger play
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: tk_trig
+      loop: "{{ tk.triggers | list }}"
+      changed_when: false
+
+- name: Ticket inject 2/4 - configuration lines of the fault
+  hosts: tk_cfg
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    tk_blocks: "{{ hostvars['localhost']['tk'].inject[inventory_hostname] }}"
+    tk_show: "{{ ticket_show | default(false) }}"
+  tasks:
+    - name: Send the fault
+      ansible.builtin.import_tasks: tasks/ticket_device.yml
+
+- name: Ticket inject 3/4 - trigger steps
+  hosts: tk_trig
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  tasks:
+    - name: Reach the device and log in
+      ansible.builtin.import_tasks: tasks/lab_connect.yml
+
+    - name: Run the trigger steps
+      ansible.builtin.include_tasks: tasks/ticket_step.yml
+      loop: "{{ hostvars['localhost']['tk'].triggers[inventory_hostname] }}"
+      loop_control:
+        loop_var: tk_step
+        label: "{{ tk_step.text if ticket_show | default(false) | bool else tk_step.kind }}"
+
+- name: Ticket inject 4/4 - record, report and wait for the timers
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    lab_state_file: "{{ playbook_dir }}/../state/lab-state.yml"
+    lab_report_dir: "{{ playbook_dir }}/../reports"
+    ticket_show: false
+  tasks:
+    - name: Build the report
+      ansible.builtin.set_fact:
+        tk_lines: "{{ tk_dev | ticket_apply_report(tk_ssh_out, ticket, 'inject', ticket_show | bool, tk_run) }}"
+      vars:
+        tk_dev: "{{ groups['tk_cfg'] | default([]) | map('extract', hostvars) | map(attribute='tk_dev_result', default=none) | select | list }}"
+
+    - name: Create the state and report directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ lab_state_file | dirname }}"
+        - "{{ lab_report_dir }}"
+
+    - name: Record the ticket on its nodes (ticket_restore.yml puts them back)
+      ansible.builtin.copy:
+        content: "{{ tk_recorded | ticket_mark(tk.nodes, ticket) | to_nice_yaml }}"
+        dest: "{{ lab_state_file }}"
+        mode: "0644"
+      when: tk.nodes | length > 0
+
+    - name: Write the report file
+      ansible.builtin.copy:
+        content: "{{ tk_lines | join('\n') }}\n"
+        dest: "{{ lab_report_dir }}/ticket_inject-{{ ticket }}-{{ tk_run }}.txt"
+        mode: "0644"
+
+    - name: Print the report
+      ansible.builtin.debug:
+        msg: "{{ tk_lines }}"
+
+    - name: Wait for the protocol timers (OSPF, HSRP, STP, DHCP)
+      ansible.builtin.wait_for:
+        timeout: "{{ tk.settle }}"
+      when: tk.mode == 'hands-on'
+
+    - name: Show how to see the symptom
+      ansible.builtin.debug:
+        msg: "{{ ['To see the symptom, at the console:'] + tk.reproduce }}"
+      when: tk.reproduce | length > 0
+
+- name: Ticket inject - check that the fault is in place
+  ansible.builtin.import_playbook: ticket_verify.yml
+  vars:
+    tk_phase: inject

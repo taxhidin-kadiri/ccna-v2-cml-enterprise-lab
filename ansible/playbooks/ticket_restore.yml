@@ -1,0 +1,191 @@
+---
+# ticket_restore.yml - put the lab back to golden after a troubleshooting ticket (S4-1, spec §7).
+# Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/ticket_restore.yml -e ticket=T01
+# How: the managed devices of the ticket are recorded with the ticket and module_start.yml -e module=golden
+# runs `configure replace <fs>lab-golden.cfg force` on them (and on any other device the state file records
+# outside golden); the other Cisco devices get the fix lines of the solution (cisco.ios.ios_config, match none);
+# the Ubuntu servers get their restore steps over SSH; console-only hosts get a pointer to restore.cfg and a
+# pause; then the restore trigger steps run (for example a port bounce after err-disable). ticket_verify.yml
+# checks the ticket's devices and probes at the end: every check must PASS. Nothing is saved to
+# startup-config. Then run verify_golden.yml: every golden check must pass again (spec §7).
+# Every step: tickets/<ticket>/restore.cfg (repository).
+
+- name: Ticket restore 1/6 - plan and console steps
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/tickets.yml
+  vars:
+    lab_state_file: "{{ playbook_dir }}/../state/lab-state.yml"
+  tasks:
+    - name: Check the ticket name
+      ansible.builtin.assert:
+        that:
+          - ticket is defined
+          - ticket in lab_tickets
+        fail_msg: "Use -e ticket=<id>: one of {{ lab_tickets | list | join(', ') }}"
+        quiet: true
+
+    - name: Check whether a lab state was recorded
+      ansible.builtin.stat:
+        path: "{{ lab_state_file }}"
+      register: tk_state_stat
+
+    - name: Read the recorded lab state
+      ansible.builtin.slurp:
+        src: "{{ lab_state_file }}"
+      register: tk_state_raw
+      when: tk_state_stat.stat.exists
+
+    - name: Set the ticket and the run marker
+      ansible.builtin.set_fact:
+        tk: "{{ lab_tickets[ticket] }}"
+        tk_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+        tk_recorded: "{{ ((tk_state_raw.content | b64decode) if tk_state_stat.stat.exists else '{}') | from_yaml or {} }}"
+
+    - name: Create the state directory
+      ansible.builtin.file:
+        path: "{{ lab_state_file | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Record the ticket on its managed devices (module_start.yml then replaces them with golden)
+      ansible.builtin.copy:
+        content: "{{ tk_recorded | ticket_mark(tk.managed, ticket) | to_nice_yaml }}"
+        dest: "{{ lab_state_file }}"
+        mode: "0644"
+      when: tk.managed | length > 0
+
+    - name: Show the console steps (console-only hosts)
+      ansible.builtin.debug:
+        msg: "{{ ['Console steps of tickets/' ~ tk.dir ~ '/restore.cfg (type each at the console of its host):'] + (tk.console.restore | dict2items | map(attribute='key') | list) }}"
+      when: tk.console.restore | length > 0
+
+    - name: Print the console commands
+      ansible.builtin.debug:
+        var: tk.console.restore
+      when: tk.console.restore | length > 0
+
+    - name: Wait until the console steps are done
+      ansible.builtin.pause:
+        prompt: "Type the console steps above, then press Enter"
+      when: tk.console.restore | length > 0
+
+- name: Ticket restore 2/6 - managed devices back to golden (configure replace)
+  ansible.builtin.import_playbook: module_start.yml
+  vars:
+    module: golden
+    lab_fail_on_error: false
+
+- name: Ticket restore 3/6 - host steps over SSH
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Run the restore steps over SSH
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop: "{{ tk.ssh.restore }}"
+      loop_control:
+        label: "{{ item.host ~ ': ' ~ item.text }}"
+      register: tk_ssh_out
+      changed_when: true
+      failed_when: false
+
+    - name: Add the provider devices to the fix play
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: tk_fix
+      loop: "{{ tk.restore_lines | list }}"
+      changed_when: false
+
+    - name: Add the devices of the restore trigger steps to their play
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: tk_rtrig
+      loop: "{{ tk.restore_triggers | list }}"
+      changed_when: false
+
+- name: Ticket restore 4/6 - fix lines on the devices outside configure replace
+  hosts: tk_fix
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    tk_blocks: "{{ hostvars['localhost']['tk'].restore_lines[inventory_hostname] }}"
+    tk_show: true
+  tasks:
+    - name: Send the fix lines
+      ansible.builtin.import_tasks: tasks/ticket_device.yml
+
+- name: Ticket restore 5/6 - restore trigger steps
+  hosts: tk_rtrig
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  tasks:
+    - name: Reach the device and log in
+      ansible.builtin.import_tasks: tasks/lab_connect.yml
+
+    - name: Run the restore trigger steps
+      ansible.builtin.include_tasks: tasks/ticket_step.yml
+      loop: "{{ hostvars['localhost']['tk'].restore_triggers[inventory_hostname] }}"
+      loop_control:
+        loop_var: tk_step
+        label: "{{ tk_step.text }}"
+
+- name: Ticket restore 6/6 - record, report and wait for the timers
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    lab_state_file: "{{ playbook_dir }}/../state/lab-state.yml"
+    lab_report_dir: "{{ playbook_dir }}/../reports"
+  tasks:
+    - name: Collect the results
+      ansible.builtin.set_fact:
+        tk_dev: "{{ groups['tk_fix'] | default([]) | map('extract', hostvars) | map(attribute='tk_dev_result', default=none) | select | list }}"
+
+    - name: Build the report
+      ansible.builtin.set_fact:
+        tk_lines: "{{ tk_dev | ticket_apply_report(tk_ssh_out, ticket, 'restore', true, tk_run) + [lab_lines[-1] | default('MODULE-START: no result')] }}"
+
+    - name: Read the lab state module_start.yml recorded
+      ansible.builtin.slurp:
+        src: "{{ lab_state_file }}"
+      register: tk_state_now
+
+    - name: Record golden on the nodes restored outside configure replace
+      ansible.builtin.copy:
+        content: "{{ (tk_state_now.content | b64decode | from_yaml or {}) | ticket_mark(tk | ticket_restored(tk_dev, tk_ssh_out), 'golden') | to_nice_yaml }}"
+        dest: "{{ lab_state_file }}"
+        mode: "0644"
+
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ lab_report_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write the report file
+      ansible.builtin.copy:
+        content: "{{ tk_lines | join('\n') }}\n"
+        dest: "{{ lab_report_dir }}/ticket_restore-{{ ticket }}-{{ tk_run }}.txt"
+        mode: "0644"
+
+    - name: Print the report
+      ansible.builtin.debug:
+        msg: "{{ tk_lines }}"
+
+    - name: Wait for the protocol timers (OSPF, HSRP, STP, DHCP)
+      ansible.builtin.wait_for:
+        timeout: "{{ tk.settle }}"
+      when: tk.mode == 'hands-on'
+
+- name: Ticket restore - check the ticket's devices and probes
+  ansible.builtin.import_playbook: ticket_verify.yml
+  vars:
+    tk_phase: restore
