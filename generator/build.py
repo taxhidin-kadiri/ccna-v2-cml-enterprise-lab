@@ -34,6 +34,7 @@ import model  # noqa: E402
 import services  # noqa: E402
 import startstates  # noqa: E402
 import modules  # noqa: E402
+import capstone  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 DESIGN_FILES = [
@@ -834,6 +835,9 @@ def render_lab_files(lab):
     files[startstates.VARS] = startstates.vars_text(lab, st_meta)
     files[startstates.DOC] = tidy(env.get_template("labs/LAB-STATES.md.j2").render(c=startstates.doc_context(lab, st_meta)))
     files.update(modules.module_docs(lab, env, model.ROOT, files, st_meta))
+    for mm in st_meta["modules"].values():     # S3-6: console pastes of the devices outside the capstone
+        if mm["module"].get("capstone"):
+            files.update(capstone.given_files(lab, files, model.ROOT, mm["module"]))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)

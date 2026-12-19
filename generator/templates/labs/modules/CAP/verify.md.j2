@@ -1,0 +1,133 @@
+{% import 'labs/modules/_module.j2' as mod %}
+{% set ph = c.phases() %}
+{% macro checkpoint(phase) %}
+{% for dev, checks in c.phase_checks(phase).items() %}
+### {{ dev }}
+
+On **{{ dev }}**:
+
+```console
+{% for cmd in checks | map(attribute='cmd') | unique %}
+{% if '@RUN@' not in cmd %}
+{{ dev }}# {{ cmd }}
+{% endif %}
+{% endfor %}
+```
+
+{% for k in checks %}
+{% set note = c.pending(dev, k, phase) %}
+- `{{ k.id }}` ({{ c.item_of(k.id) }}): {{ k.text.rstrip('.') }}. Looks for: {{ k.want | map(attribute='what') | join('; ') }}{% if k.get('absent') %}; and not: {{ k.absent | map(attribute='what') | join('; ') }}{% endif %}.{% if k.get('best_effort') %} Best effort (WARN, not FAIL).{% endif %}{% if note %} Note: {{ note }}.{% endif %}
+
+{% endfor %}
+{% endfor %}
+{% set probes = c.probes_of(phase) %}
+{% if probes %}
+### ANSIBLE1 probes
+
+module_verify runs these from ANSIBLE1; the same command by hand gives the same answer:
+
+{% for cid, area, text in probes %}
+{% set p = c.probe(cid) %}
+- `{{ cid }}` ({{ c.item_of(cid) }}, {{ area }}): {{ text.rstrip('.') }}. Command: `{{ p.argv | join(' ') }}`.
+{% endfor %}
+{% endif %}
+{% endmacro %}
+{{ mod.header(c, 'verification') }}
+
+The capstone is scored once, by `module_verify.yml` after the last phase (Automated check, below). The checkpoints
+after each phase are for you: run the commands on the consoles and compare the output with the bullets. Each bullet
+is one check module_verify scores later: its ID, the score item it counts in, and the lines it looks for. A check that
+can pass only after a later phase (because the far end of a link is configured then) says so in a note.
+
+## Before the clock: the given devices
+
+After the console pastes, each given device shows its interfaces of the plan with their addresses. The links to the
+rebuilt devices come up in the phase that configures the far end:
+
+| Given device | Interface | Far end | Comes up |
+| --- | --- | --- | --- |
+{% for g in c.given() %}
+{% for r in c.links_of([g.name]) %}
+{% set rd = c.ready(g.name, r.a_if) %}
+| {{ g.name }} | {{ r.a_if }} | {{ r.b }} {{ r.b_if }} | {% if rd[0] %}phase {{ rd[0] }}{% else %}before the clock{% endif %} |
+{% endfor %}
+{% endfor %}
+
+{% for g in c.given() %}
+On **{{ g.name }}**:
+
+```console
+{{ g.name }}# show ip interface brief
+```
+
+{% endfor %}
+
+## Phase 1 checkpoint: switching
+
+ANSIBLE1 reaches no company device yet: check on the consoles. The phase 1 items are
+{% for it in c.score if it.phase == 1 %}{{ it.id }} ({{ it.points }} points){% if not loop.last %}, {% endif %}{% endfor %}.
+
+{{ checkpoint(1) }}
+
+## Phase 2 checkpoint: addressing and routing
+
+From this phase on, ANSIBLE1 reaches every company device over SSH (local admin until phase 3), so
+`module_verify.yml -e module={{ c.m.id }} -e lab_fail_on_error=false` already gives an interim score: the items of
+phase 3 still score low. The phase 2 items are
+{% for it in c.score if it.phase == 2 %}{{ it.id }} ({{ it.points }} points){% if not loop.last %}, {% endif %}{% endfor %}.
+
+{{ checkpoint(2) }}
+
+## Phase 3 checkpoint: services, security and operations
+
+The phase 3 items are
+{% for it in c.score if it.phase == 3 %}{{ it.id }} ({{ it.points }} points){% if not loop.last %}, {% endif %}{% endfor %}.
+The DHCP checks need leases: the clients ask again in the background, and on a client console
+`sudo udhcpc -i eth0 -n -q` asks at once. module_verify sends the syslog marker of each device itself
+(`send log 5 VERIFY-GOLDEN <run> <device>`).
+
+{{ checkpoint(3) }}
+
+## Automated check (module_verify)
+
+On **ANSIBLE1**, after the last phase, without changing anything:
+
+```console
+labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_verify.yml -e module={{ c.m.id }}
+```
+
+It runs the {{ c.meta.plan | length }} checks of the scorecard: the golden checks of the areas
+{{ c.areas | join(', ') }} on {{ c.m.devices | join(', ') }}; the {{ c.reused() | length }} checks reused from the
+practice modules (table below); and the ANSIBLE1 probes of {{ c.probes | join(' and ') }}. It prints one line per
+check, the totals per area and `MODULE-VERIFY {{ c.m.id }} PASS` or `FAIL` (every check), then the score: one line per
+score item (points, passed checks), one line per phase and the total against the pass mark. The play fails only when
+the total is below the pass mark; the report is kept in `~/lab/reports/module_verify-{{ c.m.id }}-<run>.txt`.
+
+The score lines below come from the filter `lab_score` of `ansible/playbooks/filter_plugins/labstate.py`, the code
+the playbook runs, applied to a run in which every check passes.
+
+SAMPLE (not captured from a device), the score lines of a run in which every check passes:
+
+```text
+{{ c.sample_score() | join('\n') }}
+```
+
+Checks reused from the practice modules (`inventory/lab.yml`, `reuse_checks` of {{ c.m.id }}: every module check of
+a ready module on a rebuilt device, except {{ c.m.reuse_checks.exclude | join(', ') }}, which test the task wording
+of their own module):
+
+| Check | Device | Module | Item | What it checks |
+| --- | --- | --- | --- | --- |
+{% for r in c.reused() %}
+| `{{ r.id }}` | {{ r.dev }} | {{ r.src }} | {{ c.item_of(r.id) }} | {{ r.text }} |
+{% endfor %}
+
+## Acceptance: verify_golden
+
+After a full score (`MODULE-VERIFY {{ c.m.id }} PASS`), check the whole lab, every device and service:
+
+```console
+labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml
+```
+
+It ends with `VERIFY-GOLDEN PASS` when the lab is golden again (`docs/IMPORT-AND-BOOT.md` section 7).

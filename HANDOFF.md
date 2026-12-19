@@ -2,6 +2,41 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S3-6 Capstone: rebuild from the base YAML — 2026-12-18
+
+**Status**: done; pull request open, not merged. Gates 46 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`, new gate G46), self-test 74/74, yamllint and ansible-lint (production, in G29) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the capstone is SAMPLE, and the given pastes, the OSPF typing order and the score run on ANSIBLE1 are Expected (F134-F136, R33). With S3-6 every Stage 3 package is done: M01-M24 and CAP are `ready`.
+
+**Done**
+- `labs/capstone/` (CAP, 39 leaves, `start: import-base`), generated from `inventory/lab.yml` (modules entry CAP) by `generator/capstone.py` and `generator/templates/labs/modules/CAP/`:
+  - `README.md`: rules, the 13 rebuilt devices with their lines per phase and base management address, the 5 given devices, topology excerpt, start state, phases and time boxes with target times, six tasks (prepare, three phases, score, close the gaps and accept), scorecard, success criteria, run log.
+  - `verify.md`: before the clock (given devices and their links), one checkpoint per phase with every scored check, its item and what it looks for (6 checks marked as passing only after a later phase), the automated score with a SAMPLE of the score lines, the 80 reused checks, acceptance with verify_golden.
+  - `solution.md`: phase 0 (given pastes, AP1 policy tag), then per phase and device one ios block with a reason per line; G45 replays it on base and gets golden.
+- Phases (D-211, D-212): 1 Switching (8 switches, 718 lines), 2 Addressing and routing (13 devices, 563 lines), 3 Services, security and operations (13 devices, 1,045 lines); 120 minutes each; estimated targets 70, 100 and 100 minutes (D-215). The OSPF process and its router ID are typed before the interfaces, the `passive-interface` lines after them (Cisco OSPF guide order).
+- `labs/capstone/given/`: INET, ISP1, ISP2, SOHO1, WLC1 from base to golden in golden order (D-213).
+- Score (D-214): 20 items, 100 points, pass mark 80, 366 checks (192 golden device checks, 80 reused module checks, 94 probes); filter `lab_score` in `module_verify.yml`. A sandbox run of `module_verify.yml -e module=CAP` without devices first scored 1/100 (best-effort WARNs without output counted as passed); fixed: such a WARN fails, a best-effort WARN of a device that answered is not counted; the run now prints `CAPSTONE-SCORE 0/100 (pass mark 80): FAIL`.
+- Gates (D-216): new G46 (given pastes, base/golden node difference, scorecard partition, 8 `lab_score` cases, targets, run log); G45 replays import-base solutions from base; G31 checks module leaves against the coverage rows (11 rows gained CAP). 22 new WHY reasons, two corrected (M08, M09, M11, M17 solutions regenerated). Self-test +9 faults (74 cases).
+- Inventory 0.12.0; modules.csv CAP row (39 leaves); feature support F134-F136; risk R33.
+
+**Decisions**: D-211 … D-216 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML yet: the given pastes on IOL and on the 9800-CL (F134), the OSPF typing order (F135), the score run on ANSIBLE1 (F136).
+- The target times are estimates from the size of the solution; no run is recorded (`capstone.runs: []`).
+- Six checkpoint checks pass only after a later phase (marked in verify.md); the PCs and phones get DHCP leases only after phase 3 (R33).
+- `module_start.yml -e module=CAP` refuses the capstone on purpose: importing the base YAML is the start.
+
+**Exact next steps**
+1. Owner: review and merge the S3-6 pull request (the last Stage 3 package).
+2. Owner: Stage 2 CML test (pending), then the Stage 3 gate test of `module_start`/`module_verify` on 3 modules of your choice; a capstone run is optional and gives the first recorded time.
+3. Stage 4 plan (tickets T01-T40, Ansible, AI-Ops) after the Stage 3 merges and the owner's go.
+
+**How the owner tests this in CML** (after the golden lab passes)
+1. Import `cml/ccna-v2-ent60-base.yaml` and boot it as `docs/IMPORT-AND-BOOT.md` sections 3 to 5.2 describe; wait for `LAB-BOOTSTRAP PASS` on the Ubuntu servers.
+2. Paste the five files of `labs/capstone/given/` on the consoles of INET, ISP1, ISP2, SOHO1 and WLC1 in privileged EXEC mode, bind AP1's policy tag (section 5.3), then run "Before the clock" of `labs/capstone/verify.md`. Note any line a device rejects.
+3. Run the three phases against the clock, or paste the `solution.md` blocks for a quick functional test; run each phase checkpoint.
+4. On ANSIBLE1: `cd ~/lab && ansible-playbook playbooks/module_verify.yml -e module=CAP`; after a full rebuild expect `MODULE-VERIFY CAP PASS` and `CAPSTONE-SCORE 100/100 (pass mark 80): PASS`; then `ansible-playbook playbooks/verify_golden.yml`: expect `VERIFY-GOLDEN PASS`.
+5. Send back `~/lab/reports/module_verify-CAP-<run>.txt`, the three phase times and the score (for `capstone.runs`), every rejected given-paste line, and every output line that differs from a SAMPLE block.
+
 ## S3-5 Domain 5 modules (M23-M24) — 2026-12-15
 
 **Status**: done; pull request open, not merged. Gates 45 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage3.md`), self-test 65/65, yamllint and ansible-lint (production, 4 playbooks) clean, two builds byte-identical. The Stage 2 CML test is still pending: every device output in the modules is SAMPLE and every module behaviour is Expected (F129-F133, R32). With S3-5 every practice module (M01-M24) is `ready`; only the capstone (S3-6) is still `draft`.
