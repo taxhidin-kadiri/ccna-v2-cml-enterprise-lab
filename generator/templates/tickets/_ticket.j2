@@ -125,6 +125,14 @@ On **ANSIBLE1**, the probe `{{ k.id }}` ({{ k.text }}), SAMPLE (not captured fro
 
 {# Every ticket check: command, what it must match, SAMPLE output after the fix - Verification section. #}
 {% macro checks(c) %}
+{% if not c.ids() %}
+{% if c.t.mode == 'sample' %}
+This reading exercise changes nothing in the lab, so there is no automated check.
+{% else %}
+There is no automated check: the fault is on a host that has only a console. The test above at that console is
+the proof; `ticket_verify.yml -e ticket={{ c.t.id }}` reports that it has nothing to check.
+{% endif %}
+{% else %}
 `ansible-playbook playbooks/ticket_verify.yml -e ticket={{ c.t.id }}` runs{% if c.areas %} the golden checks of the areas
 {{ c.areas | join(', ') }} on {{ c.t.verify.devices | join(', ') }} (`ansible/playbooks/vars/golden_expected.yml`) and{% endif %}
 these ticket checks (`inventory/lab.yml` `tickets[].checks` and `probes`); `ticket_inject.yml` runs the same checks
@@ -160,4 +168,5 @@ SAMPLE (not captured from a device), after the fix:
 {% endif %}
 
 {% endfor %}
+{% endif %}
 {% endmacro %}

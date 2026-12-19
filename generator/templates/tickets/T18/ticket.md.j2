@@ -1,0 +1,76 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** NOC
+> **Subject:** Branch-1 routers lost each other
+>
+> Since a colleague worked on BR1-R2 this afternoon "to make failover faster", the monitoring shows the OSPF
+> adjacency between BR1-R1 and BR1-R2 down. Branch-1 users notice nothing yet, but the two routers no longer
+> back each other up over the management VLAN.
+
+## Scope
+
+- BR1-R1 and BR1-R2 and their OSPF link on VLAN 99 (Ethernet0/1.99 on both, 10.21.99.0/24, broadcast network
+  type, area 0); BR1-SW1 carries the VLAN.
+- Out of scope: the WAN links (their adjacencies are FULL), VRRP on VLANs 10 and 20, the edge routers.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from BR1-R1 and BR1-R2 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Check that the two routers still reach each other on VLAN 99 (ping), then compare what each one lists as OSPF
+neighbours. A neighbour missing on both sides points at the hello exchange.
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Routers become neighbours only when their hellos agree on area, subnet and mask, hello and dead intervals,
+network type, authentication and the stub flag. Compare the OSPF settings of Ethernet0/1.99 on both routers.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+`show ip ospf interface Ethernet0/1.99` prints the timer intervals. Which side differs from the default, and which
+interface command sets that value?
+
+</details>
+
+## Evidence to collect
+
+```console
+BR1-R1# ping 10.21.99.3
+BR1-R1# show ip ospf neighbor
+BR1-R2# show ip ospf neighbor
+BR1-R1# show ip ospf interface Ethernet0/1.99
+BR1-R2# show ip ospf interface Ethernet0/1.99
+BR1-R1# show logging
+BR1-R1# show ipv6 ospf neighbor
+```
+
+Write down: whether the routers reach each other, the neighbour lists, the timers of each side, the log message
+of the adjacency change, and whether OSPFv3 on the same VLAN is affected.
+
+## Done when
+
+- BR1-R1 and BR1-R2 are FULL OSPF neighbours on Ethernet0/1.99 (DR and BDR) with the same timers on both ends.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

@@ -22,9 +22,9 @@ documented IOS XE or Linux format and are Expected until the CML test (`design/f
 > **From:** Branch-1 office manager
 > **Subject:** Head office slow since the carrier maintenance
 >
-> Since the carrier's maintenance window last night everything at head office answers more slowly from
-> Branch-1: file copies crawl and the intranet pages take a moment longer. Nothing is down. The carrier says the
-> circuit to head office is up and error-free.
+> Since the carrier's maintenance window last night the office PCs at Branch-1 reach head office more slowly:
+> file copies crawl and the intranet pages take a moment longer. Nothing is down and the phones are fine. The
+> carrier says the circuit to head office is up and error-free.
 
 The network monitoring adds one line: the OSPF adjacency between BR1-R1 and EDGE1 is not FULL.
 
@@ -33,8 +33,9 @@ The network monitoring adds one line: the OSPF adjacency between BR1-R1 and EDGE
 - Branch-1 routers BR1-R1 and BR1-R2, the HQ edge routers EDGE1 and EDGE2, and the two WAN links between them
   (BR1-R1 to EDGE1 direct, BR1-R2 to EDGE2 through WAN-EMU1). One device holds the fault.
 - Out of scope: the providers, the LAN switches and the servers. The Branch-1 users' gateways (VRRP) work.
-- Design reference: both WAN links run OSPF area 0 as point-to-point networks; the direct link to EDGE1 is the
-  preferred path to HQ, the WAN-EMU1 path the backup (`design/` and `labs/M15-*/README.md`).
+- Design reference: both WAN links run OSPF area 0 as point-to-point networks. BR1-R1, the VRRP master of the
+  office VLAN 10, reaches HQ over its direct link to EDGE1; BR1-R2, master of the voice VLAN 20, over WAN-EMU1 to
+  EDGE2 (modules M15 and M16).
 
 ## Start point
 

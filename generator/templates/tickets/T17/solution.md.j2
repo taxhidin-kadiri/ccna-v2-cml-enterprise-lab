@@ -1,0 +1,48 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The floating static default of BR1-R1 was retyped without its administrative distance: `ip route 0.0.0.0 0.0.0.0
+10.255.1.1` uses the default AD of 1 instead of 250. A static route with AD 1 beats the OSPF external default
+(AD 110), so BR1-R1 installs `S* 0.0.0.0/0` toward EDGE1 permanently. While EDGE1 forwards to the Internet nothing
+seems wrong, because both routes use the same next hop. When EDGE1 lost ISP1 in the drill, it stopped originating
+the OSPF default and HQ followed the default of EDGE2, but BR1-R1 kept sending everything to EDGE1 on its static
+route: a black hole for Branch-1 office traffic. The IPv6 floating default (AD 250) is unchanged.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T17-BR1-R1-01') }}
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show running-config | include ip route
+```
+
+SAMPLE (not captured from a device), compared with BR1-R2 (`ip route 0.0.0.0 0.0.0.0 10.255.2.1 250`):
+
+```text
+ip route 0.0.0.0 0.0.0.0 10.255.1.1
+```
+
+`show ip ospf database` still lists the type-5 external LSAs for 0.0.0.0 from EDGE1 (10.0.0.1) and EDGE2
+(10.0.0.2): the OSPF default exists, the static route only hides it.
+
+## Fix
+
+{{ tk.fix(c, 'BR1-R1') }}
+
+Remove the AD 1 route, then add the route with AD 250, in the order above. The routing table then shows
+`O*E2 0.0.0.0/0 [110/10] via 10.255.1.1`, and the static default returns only if the OSPF default is withdrawn.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- Administrative distance decides between sources of the same prefix: connected 0, static 1, eBGP 20, EIGRP 90,
+  OSPF 110, RIP 120; a floating static route has an AD above its routing protocol's (leaf 3.2.d).
+- Read the routing table code and the `[AD/metric]` pair of the default route: `S*` versus `O*E2` (leaf 3.1).
+- A backup route that is always active hides failures until the day the primary path changes.

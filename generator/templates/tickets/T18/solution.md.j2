@@ -1,0 +1,53 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+BR1-R2 Ethernet0/1.99 was given an OSPF hello interval of 5 seconds (`ip ospf hello-interval 5`); IOS then sets
+the dead interval to four times the hello, 20 seconds. BR1-R1 keeps the defaults for a broadcast network, 10 and 40
+seconds. Hello and dead intervals must match: each router discards the other's hellos, the dead timer on BR1-R1
+expires and the adjacency on VLAN 99 goes down and stays down. Users notice nothing because each Branch-1 router
+still has its own WAN adjacency, but the cross path between the routers is gone. `ip ospf hello-interval` affects
+OSPFv2 only, so the OSPFv3 adjacency on the same VLAN stays FULL (Expected).
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T18-BR1-R1-01') }}
+
+{{ tk.fault_evidence(c, 'T18-BR1-R2-01') }}
+
+On **BR1-R1**:
+
+```console
+BR1-R1# show logging
+```
+
+SAMPLE (not captured from a device), the adjacency change (Expected format):
+
+```text
+%OSPF-5-ADJCHG: Process 1, Nbr 10.0.0.12 on Ethernet0/1.99 from FULL to DOWN, Neighbor Down: Dead timer expired
+```
+
+The ping between the routers works and `show ip ospf interface Ethernet0/1.99` on BR1-R1 shows `Hello 10, Dead 40`:
+the link is fine, the timers differ.
+
+## Fix
+
+{{ tk.fix(c, 'BR1-R2') }}
+
+The routers accept each other's hellos at once; the adjacency goes through EXSTART and EXCHANGE to FULL within
+seconds and the DR and BDR election on VLAN 99 runs again. To change the timers on purpose, change them on every
+router of the segment.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- OSPF neighbours must agree on area, subnet and mask, hello and dead intervals, network type, authentication and
+  area type; a mismatch shows as no neighbour at all, while an MTU mismatch shows as EXSTART or EXCHANGE
+  (leaf 3.3.a).
+- Defaults: hello 10 s and dead 40 s on broadcast and point-to-point networks; setting only the hello interval
+  changes the dead interval to four times the hello.
+- `show ip ospf interface <interface>` shows the timers, the network type, the DR and BDR and the neighbour count.

@@ -1,0 +1,76 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** HQ helpdesk
+> **Subject:** Intranet works only sometimes
+>
+> Since the virtualisation team tested a new VM on HV1 this morning, intranet.corp.example works only now and
+> then: sometimes the page loads, sometimes the browser says "connection refused" a minute later, and then it
+> works again. Ping to the intranet always answers.
+
+## Scope
+
+- HQ server VLAN 50: WEB1 (intranet, 10.10.50.80, container, no shell), the hypervisor HV1 with its two network
+  namespaces vm1 (10.10.50.101) and vm2 (10.10.50.102) bridged into VLAN 50, the gateway DCSW1 and ANSIBLE1.
+- Out of scope: DNS (the name resolves correctly), the clients, the cores.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from DCSW1 (SSH from ANSIBLE1), the ANSIBLE1 shell and HV1 (SSH from ANSIBLE1 as the lab user).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+"Ping always answers, the web page does not" means something answers for the address that is not the web
+server. Which table on the gateway maps 10.10.50.80 to a host, and does that mapping stay the same?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Look at the ARP entry for 10.10.50.80 on DCSW1 a few times, then find the switch port of each MAC address you
+see with the MAC address table. Which port should WEB1 be on (`design/cabling.csv`)?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+One MAC address is behind the port channel to HV1. List the IPv4 addresses inside the HV1 namespaces
+(`sudo ip -n vm1 -4 address show` and the same for vm2) and compare them with the plan.
+
+</details>
+
+## Evidence to collect
+
+```console
+DCSW1# show ip arp 10.10.50.80
+DCSW1# show mac address-table address <mac>
+DCSW1# show interfaces description
+labadmin@ANSIBLE1:~$ ping -c 3 10.10.50.80
+labadmin@ANSIBLE1:~$ ip neigh show 10.10.50.80
+labadmin@HV1:~$ sudo ip -n vm2 -4 address show
+```
+
+Replace `<mac>` with each hardware address the ARP entry shows. Write down: the MAC addresses seen for
+10.10.50.80, the port behind each, and the addresses configured on HV1.
+
+## Done when
+
+- The ARP entry for 10.10.50.80 on DCSW1 stays on the MAC address learned on Ethernet3/0 (WEB1), and only WEB1
+  holds 10.10.50.80.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

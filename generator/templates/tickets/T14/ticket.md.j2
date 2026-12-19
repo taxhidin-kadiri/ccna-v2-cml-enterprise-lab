@@ -1,0 +1,77 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Branch-2 IT contact
+> **Subject:** HQ unreachable from Branch-2 since last night
+>
+> Since the change window on the HQ edge routers last night, nobody in Branch-2 can reach anything at HQ (mail,
+> intranet, file shares). The Internet works. HQ IT adds that a traceroute from HQ to Branch-2 never arrives: it
+> bounces between two addresses until it times out.
+
+## Scope
+
+- The HQ edge routers EDGE1 and EDGE2 (both on the OSPF transit VLAN 900, 10.255.90.0/29), the private WAN from
+  EDGE2 to BR2-R1 and the static routes for Branch-2 (10.22.0.0/16) on both edge routers.
+- Branch-2 runs no routing protocol: HQ reaches it only through static routes (module M14).
+- Out of scope: BR2-R1 (its routes to HQ are fine), OSPF inside HQ, the providers.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from CORE1, EDGE1 and EDGE2 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Trace from CORE1 to the Branch-2 gateway 10.22.10.1 and note the two addresses that repeat. Which routers own
+them?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+A loop between two routers means each one's best route for the destination points at the other. Ask both edge
+routers how they reach 10.22.0.0/16, and compare with the design: which router is attached to Branch-2?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+EDGE1 sends Branch-2 traffic to EDGE2 on purpose, because only EDGE2 has the link to BR2-R1. Check the next hop
+of the EDGE2 static route for 10.22.0.0/16 against the address of BR2-R1 on that link.
+
+</details>
+
+## Evidence to collect
+
+```console
+CORE1# traceroute 10.22.10.1
+EDGE1# show ip route 10.22.0.0
+EDGE2# show ip route 10.22.0.0
+EDGE2# show ip route static
+EDGE2# show running-config | include ip route
+EDGE2# ping 10.22.10.1
+```
+
+Write down: the repeating hops, the route and next hop each edge router uses for 10.22.0.0/16, and the next hop
+the design gives EDGE2.
+
+## Done when
+
+- A traceroute from CORE1 to 10.22.10.1 reaches Branch-2 through EDGE1, EDGE2 and BR2-R1, and Branch-2 reaches
+  the HQ servers.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

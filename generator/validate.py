@@ -2302,6 +2302,7 @@ MODULE_COMMANDS = [
     (r"^send log [0-7] .+$", r"^logging host "),
     # S4-1 tickets (D-222): evidence commands and the EXEC trigger steps of the fault injections
     (r"^show running-config interface \S+$", None),
+    (r"^show ipv6 interface \S+ prefix$", r"^ipv6 unicast-routing$"),
     (r"^show ip route connected$", None),
     (r"^show ip arp \S+$", None),
     (r"^clear ip arp \S+$", None),

@@ -1,0 +1,106 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** HQ helpdesk
+> **Subject:** File copies from the first floor crawl
+>
+> Users on the first-floor switch say copying files to the servers is very slow since the cabling work on Friday;
+> small web pages are fine. A colleague pasted the counters of the uplink from the switch and from the core.
+
+The output below is SAMPLE output in the format of a physical Catalyst switch: the lab's virtual links have no
+physical layer, so IOL-L2 cannot show these counters (`design/feature-support.md` F24, F54). The device and
+interface names are those of the lab: the ACC1 uplink Ethernet0/0 to CORE1 Ethernet1/0.
+
+## Scope
+
+- One link: ACC1 Ethernet0/0 (access switch uplink) to CORE1 Ethernet1/0 (core downlink), a copper trunk.
+- The fault is a setting on one end of that link. Nothing else is wrong; no lab device changes for this ticket.
+
+## Start point
+
+{{ tk.start(c) }}
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Read the duplex and speed line of each end first, then the error counters. Which side counts errors on input and
+which side on output?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Collisions exist only in half duplex. A late collision is one detected after the first 64 bytes of a frame, which
+a correctly working half-duplex segment never sees. What does the other end do that makes it transmit while this
+end is sending?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+One end runs full duplex and sends whenever it likes; the other negotiated half duplex because its partner does
+not take part in auto-negotiation. Which end was set by hand during the cabling work?
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC1# show interfaces Ethernet0/0
+CORE1# show interfaces Ethernet1/0
+ACC1# show interfaces status
+```
+
+On **ACC1**, uplink to CORE1. SAMPLE (not captured from a device):
+
+```text
+Ethernet0/0 is up, line protocol is up (connected)
+  Description: Uplink to CORE1
+  Half-duplex, 100Mb/s, media type is 10/100/1000BaseTX
+     201844 packets input, 98221430 bytes, 0 no buffer
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+     312406 packets output, 402117395 bytes, 0 underruns
+     2716 output errors, 9842 collisions, 0 interface resets
+     2716 late collision, 618 deferred
+```
+
+On **CORE1**, downlink to ACC1. SAMPLE (not captured from a device):
+
+```text
+Ethernet1/0 is up, line protocol is up (connected)
+  Description: Downlink to ACC1
+  Full-duplex, 100Mb/s, media type is 10/100/1000BaseTX
+     309512 packets input, 398004812 bytes, 0 no buffer
+     6193 runts, 0 giants, 0 throttles
+     8907 input errors, 2714 CRC, 0 frame, 0 overrun, 0 ignored
+     203117 packets output, 98614221 bytes, 0 underruns
+     0 output errors, 0 collisions, 0 interface resets
+     0 late collision, 0 deferred
+```
+
+On **ACC1**, the port summary. SAMPLE (not captured from a device):
+
+```text
+Port      Name               Status       Vlan       Duplex  Speed Type
+Et0/0     Uplink to CORE1    connected    trunk      a-half  a-100 10/100/1000BaseTX
+```
+
+Write down: the duplex and speed of each end and how each was set (the `a-` prefix means auto-negotiated), which
+counters grow on which end, and the configuration change that removes the errors.
+
+## Done when
+
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

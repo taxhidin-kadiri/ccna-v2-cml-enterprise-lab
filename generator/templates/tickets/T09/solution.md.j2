@@ -1,0 +1,65 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The DHCP relay was removed from the VLAN 10 gateway interfaces of both cores (`ip helper-address 10.0.0.1` is
+gone from Vlan10 on CORE1 and CORE2). The DHCP server of the HQ VLANs is EDGE1 (Loopback0 10.0.0.1), outside
+VLAN 10. A client's DHCP discover is a broadcast that stays in its VLAN; without a relay agent nothing forwards it
+to the server, so new clients get no offer (Windows then uses an APIPA 169.254 address, Alpine's udhcpc gives up
+with "no lease"). Clients with a valid lease keep working until they need a new one. VLANs 20 and 30 still relay,
+so the server and its pools are fine.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T09-CORE1-01') }}
+
+{{ tk.fault_evidence(c, 'T09-CORE2-01') }}
+
+On **PC1**, at the console:
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+```
+
+SAMPLE (not captured from a device):
+
+```text
+udhcpc: started, v1.36.1
+udhcpc: broadcasting discover
+udhcpc: broadcasting discover
+udhcpc: broadcasting discover
+udhcpc: no lease, failing
+```
+
+On EDGE1, `show ip dhcp binding` lists no new 10.10.10.x binding while PC1 retries, and ACC1
+`show ip dhcp snooping binding` gets no entry for PC1: the request never reached a server.
+
+## Fix
+
+{{ tk.fix(c, 'CORE1') }}
+
+{{ tk.fix(c, 'CORE2') }}
+
+Both cores receive the broadcast in VLAN 10 and both relay it (the active HSRP router does not matter for
+relaying); EDGE1 answers the relay address (giaddr) of each and the client takes one offer. Repeat the request on
+PC1: it gets an address from 10.10.10.100 upward (the pool excludes .1 to .99).
+
+## Verification
+
+{{ tk.checks(c) }}
+
+On **PC1**, at the console:
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+PC1:~$ ip -4 address show dev eth0
+```
+
+## Exam lesson
+
+- DHCP discover and request are broadcasts: a server in another subnet needs a relay agent (`ip helper-address`)
+  on the client VLAN's gateway interface, on every gateway of a redundant pair (leaf 1.7).
+- New clients failing while old ones work points at lease renewal: existing leases hide the fault until they
+  expire.
+- The relay sets giaddr to its interface address; the server picks the pool whose network contains giaddr.

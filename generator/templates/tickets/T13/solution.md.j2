@@ -1,0 +1,75 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+During the test the virtualisation team added 10.10.50.80, the address of WEB1, to the namespace vm2 on HV1
+(as a second address next to its own 10.10.50.102). Two hosts now own one IPv4 address in VLAN 50. Each ARP
+exchange that involves 10.10.50.80 overwrites the ARP entries of DCSW1 and the other hosts with the MAC address
+of whichever host spoke last: WEB1 on DCSW1 Ethernet3/0, or vm2 behind Port-channel10 (HV1). While the entry points
+to vm2, pings still answer (vm2 replies), but vm2 runs no web server and refuses the connection. The flapping ARP
+entry is the classic sign of a duplicate address.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T13-HV1-01') }}
+
+On **DCSW1**, the ARP entry read twice, a minute apart:
+
+```console
+DCSW1# show ip arp 10.10.50.80
+```
+
+SAMPLE (not captured from a device): the hardware address changes between the two reads.
+
+```text
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.10.50.80             0   5254.0012.0b80  ARPA   Vlan50
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  10.10.50.80             0   5254.0047.c102  ARPA   Vlan50
+```
+
+On **DCSW1**:
+
+```console
+DCSW1# show mac address-table address <mac>
+```
+
+For the two addresses, one is learned on Et3/0 (WEB1), the other on Po10 (HV1).
+SAMPLE (not captured from a device):
+
+```text
+  50    5254.0012.0b80    DYNAMIC     Et3/0
+  50    5254.0047.c102    DYNAMIC     Po10
+```
+
+## Fix
+
+On **HV1**, remove the duplicate address from vm2 (the plan gives vm2 only 10.10.50.102):
+
+```console
+labadmin@HV1:~$ sudo ip -n vm2 address del 10.10.50.80/24 dev vm2-eth0
+labadmin@HV1:~$ sudo ip -n vm2 -4 address show
+```
+
+On **DCSW1**, drop the stale ARP entry so the switch asks again and only WEB1 answers:
+
+```console
+DCSW1# clear ip arp 10.10.50.80
+DCSW1# show ip arp 10.10.50.80
+```
+
+The other VLAN 50 hosts correct their own caches at the next ARP exchange with WEB1. The boot script of HV1 adds
+only 10.10.50.102 to vm2, so the change would not survive a reboot either.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- A duplicate IPv4 address shows as an ARP entry whose MAC address changes; the MAC address table then names
+  the port of each owner (leaves 2.4 and 1.3).
+- "Ping works, the application does not" can mean another host answers for the address: check who answers, not
+  only whether something answers.
+- `clear ip arp <address>` forces a fresh ARP request; the fix is removing the duplicate, not clearing caches.

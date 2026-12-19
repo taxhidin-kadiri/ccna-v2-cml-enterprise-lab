@@ -2729,9 +2729,13 @@ tickets:
                 (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other
 
             Device ID           Local Intf     Hold-time  Capability      Port ID
-            CORE1               Po1            120        B,R             Et1/0
+            CORE1.corp.example  Et0/0          120        B,R             Et0/2
+            DNS1                Et1/2          120        S               ens2
+            DNS2                Et1/3          120        S               ens2
+            SFTP1               Et3/1          120        S               ens2
+            ANSIBLE1            Et3/2          120        S               ens2
 
-            Total entries displayed: 7
+            Total entries displayed: 5
           fault_sample: |
             % LLDP is not enabled
   - id: T13
@@ -2793,14 +2797,12 @@ tickets:
           sample: |
             Routing entry for 10.22.0.0/16
               Known via "static", distance 1, metric 0
-              Redistributing via ospf 1
               Routing Descriptor Blocks:
               * 10.255.5.1
                   Route metric is 0, traffic share count is 1
           fault_sample: |
             Routing entry for 10.22.0.0/16
               Known via "static", distance 1, metric 0
-              Redistributing via ospf 1
               Routing Descriptor Blocks:
               * 10.255.90.1
                   Route metric is 0, traffic share count is 1

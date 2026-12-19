@@ -43,25 +43,25 @@ manual way, without Ansible); `ansible/playbooks/vars/tickets.yml` holds the sam
 | Ticket | Level | Title | Blueprint | Practice | Solution |
 | --- | --- | --- | --- | --- | --- |
 | T01 | L1 | [OSPF to Branch-1 stuck in EXSTART](T01-ospf-mtu-exstart/ticket.md) | 1.1, 3.3.a | CML hands-on | [T01](solutions/T01.md) |
-| T02 | L1 | Slow file copies through ACC1: read the counters (documents to come) | 1.1 | CML + SAMPLE output | - |
-| T03 | L1 | IoT sensor unreachable from other VLANs (documents to come) | 1.3, 1.6 | CML hands-on | - |
-| T04 | L1 | Some servers unreachable from the user VLANs (documents to come) | 1.3 | CML hands-on | - |
-| T05 | L1 | HQ IPv6 users have no global address (documents to come) | 1.4 | CML hands-on | - |
-| T06 | L1 | Branch-2 IPv6 traffic loops (documents to come) | 1.4, 2.4 | CML hands-on | - |
-| T07 | L1 | PC3 cannot open intranet.corp.example (documents to come) | 1.6, 4.4 | CML hands-on | - |
-| T08 | L1 | Guest wireless client gets no address (documents to come) | 1.6, 2.2.b | CML + SAMPLE output | - |
-| T09 | L1 | New HQ users get 169.254 addresses (documents to come) | 1.7 | CML hands-on | - |
-| T10 | L1 | Branch-2 Internet is slow and leaves through HQ (documents to come) | 1.7, 3.1, 3.2.a, 3.2.d | CML hands-on | - |
-| T11 | L1 | Diagram and switch disagree about ACC2 uplinks (documents to come) | 2.3 | CML hands-on | - |
-| T12 | L1 | LLDP inventory misses the server farm (documents to come) | 2.3 | CML hands-on | - |
-| T13 | L1 | intranet.corp.example works only sometimes (documents to come) | 2.4, 1.3 | CML hands-on | - |
-| T14 | L1 | Traceroute from HQ to Branch-2 loops (documents to come) | 2.4, 3.1, 3.2.b | CML hands-on | - |
-| T15 | L1 | ROGUE1 port goes down by itself (documents to come) | 2.5.d, 5.6 | CML hands-on | - |
-| T16 | L1 | CDP reports a native VLAN mismatch on ACC3 (documents to come) | 2.1.b, 2.3 | CML hands-on | - |
-| T17 | L1 | Branch-1 ignores the OSPF default route (documents to come) | 3.2.d, 3.1 | CML hands-on | - |
-| T18 | L1 | BR1-R1 and BR1-R2 are not OSPF neighbours (documents to come) | 3.3.a | CML hands-on | - |
-| T19 | L1 | After a CORE1 reload VLAN 10 crosses the core link (documents to come) | 3.4, 2.5.a, 2.5.b | CML hands-on | - |
-| T20 | L1 | sftp.corp.example resolves to the wrong host (documents to come) | 4.4, 4.2 | CML hands-on | - |
+| T02 | L1 | [Slow file copies through ACC1: read the counters](T02-duplex-counters/ticket.md) | 1.1 | CML + SAMPLE output | [T02](solutions/T02.md) |
+| T03 | L1 | [IoT sensor unreachable from other VLANs](T03-iot-gateway/ticket.md) | 1.3, 1.6 | CML hands-on | [T03](solutions/T03.md) |
+| T04 | L1 | [Some servers unreachable from the user VLANs](T04-server-vlan-mask/ticket.md) | 1.3 | CML hands-on | [T04](solutions/T04.md) |
+| T05 | L1 | [HQ IPv6 users have no global address](T05-ipv6-slaac-flag/ticket.md) | 1.4 | CML hands-on | [T05](solutions/T05.md) |
+| T06 | L1 | [Branch-2 IPv6 traffic loops](T06-branch2-ipv6-prefix/ticket.md) | 1.4, 2.4 | CML hands-on | [T06](solutions/T06.md) |
+| T07 | L1 | [PC3 cannot open intranet.corp.example](T07-pc3-resolver/ticket.md) | 1.6, 4.4 | CML hands-on | [T07](solutions/T07.md) |
+| T08 | L1 | [Guest wireless client gets no address](T08-guest-ssid-trunk/ticket.md) | 1.6, 2.2.b | CML + SAMPLE output | [T08](solutions/T08.md) |
+| T09 | L1 | [New HQ users get 169.254 addresses](T09-dhcp-relay-missing/ticket.md) | 1.7 | CML hands-on | [T09](solutions/T09.md) |
+| T10 | L1 | [Branch-2 Internet is slow and leaves through HQ](T10-branch2-wan-dhcp/ticket.md) | 1.7, 3.1, 3.2.a, 3.2.d | CML hands-on | [T10](solutions/T10.md) |
+| T11 | L1 | [Diagram and switch disagree about ACC2 uplinks](T11-acc2-uplink-descriptions/ticket.md) | 2.3 | CML hands-on | [T11](solutions/T11.md) |
+| T12 | L1 | [LLDP inventory misses the server farm](T12-dcsw1-lldp-off/ticket.md) | 2.3 | CML hands-on | [T12](solutions/T12.md) |
+| T13 | L1 | [intranet.corp.example works only sometimes](T13-duplicate-web-address/ticket.md) | 2.4, 1.3 | CML hands-on | [T13](solutions/T13.md) |
+| T14 | L1 | [Traceroute from HQ to Branch-2 loops](T14-edge2-route-loop/ticket.md) | 2.4, 3.1, 3.2.b | CML hands-on | [T14](solutions/T14.md) |
+| T15 | L1 | [ROGUE1 port goes down by itself](T15-bpdu-guard-rogue/ticket.md) | 2.5.d, 5.6 | CML hands-on | [T15](solutions/T15.md) |
+| T16 | L1 | [CDP reports a native VLAN mismatch on ACC3](T16-acc3-native-vlan/ticket.md) | 2.1.b, 2.3 | CML hands-on | [T16](solutions/T16.md) |
+| T17 | L1 | [Branch-1 ignores the OSPF default route](T17-floating-default-ad/ticket.md) | 3.2.d, 3.1 | CML hands-on | [T17](solutions/T17.md) |
+| T18 | L1 | [BR1-R1 and BR1-R2 are not OSPF neighbours](T18-ospf-hello-mismatch/ticket.md) | 3.3.a | CML hands-on | [T18](solutions/T18.md) |
+| T19 | L1 | [After a CORE1 reload VLAN 10 crosses the core link](T19-hsrp-preempt/ticket.md) | 3.4, 2.5.a, 2.5.b | CML hands-on | [T19](solutions/T19.md) |
+| T20 | L1 | [sftp.corp.example resolves to the wrong host](T20-dns-sftp-record/ticket.md) | 4.4, 4.2 | CML hands-on | [T20](solutions/T20.md) |
 
 ## Blueprint leaves covered
 
