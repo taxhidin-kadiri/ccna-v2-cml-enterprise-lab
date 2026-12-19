@@ -44,9 +44,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T09
 ```
 
-The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T09 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T09 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 To see the symptom, ask for a new lease at the PC1 console in CML:
 
@@ -97,14 +98,16 @@ server's counters or bindings change when PC1 asks.
 
 - `sudo udhcpc -i eth0 -n -q` on PC1 gets a lease from 10.10.10.0/24 with gateway 10.10.10.1 and the server shows
   the binding.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T09
 ```
 
-It ends with `TICKET-VERIFY T09 PASS` when the ticket checks pass; the report is kept in
-`~/lab/reports/ticket_verify-T09-<run>.txt`. Then compare your fix with `tickets/solutions/T09.md`.
+It ends with `TICKET-VERIFY T09 PASS` when the ticket checks
+pass; the report is kept in `~/lab/reports/ticket_verify-T09-<run>.txt`. Then compare your fix with
+`tickets/solutions/T09.md`.
 
 ## Restore
 

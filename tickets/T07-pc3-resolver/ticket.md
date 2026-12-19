@@ -39,10 +39,13 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T07
 ```
 
-The play puts the fault in place without printing it(it pauses once and asks for console steps from `inject.cfg`: let a partner type them, or type them before you read
-this ticket), waits 10 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T07 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 10 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T07 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
+
+This ticket changes a host that has only a console: the play pauses once and asks for the console steps of
+`inject.cfg`. Let a partner type them, or type them before you read this ticket.
 
 Then work at the PC3 console in CML.
 
@@ -86,6 +89,7 @@ Write down: what each command answers, which server the client asks and what tha
 
 - `nslookup intranet.corp.example` on PC3 answers 10.10.50.80 through DNS1 or DNS2 and `ping -c 3
   intranet.corp.example` works.
+
 This ticket has no automated check: the fault is on a host that has only a console, so the test above at that
 console is the proof (`ticket_verify.yml -e ticket=T07` says so too). Then compare your fix with
 `tickets/solutions/T07.md`.

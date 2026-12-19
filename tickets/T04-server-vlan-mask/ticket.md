@@ -41,9 +41,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T04
 ```
 
-The play puts the fault in place without printing it, waits 15 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T04 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 15 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T04 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from CORE1 and DCSW1 (SSH from ANSIBLE1) and the ANSIBLE1 shell.
 
@@ -88,14 +89,16 @@ ANSIBLE1 is not affected.
 ## Done when
 
 - WEB1, DHCP-EXT1 and the HV1 addresses answer pings from CORE1 Loopback0, and guest clients get addresses again.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T04
 ```
 
-It ends with `TICKET-VERIFY T04 PASS` when the ticket checks pass; the report is kept in
-`~/lab/reports/ticket_verify-T04-<run>.txt`. Then compare your fix with `tickets/solutions/T04.md`.
+It ends with `TICKET-VERIFY T04 PASS` when the ticket checks
+pass; the report is kept in `~/lab/reports/ticket_verify-T04-<run>.txt`. Then compare your fix with
+`tickets/solutions/T04.md`.
 
 ## Restore
 

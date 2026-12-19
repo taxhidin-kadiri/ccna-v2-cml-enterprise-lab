@@ -314,6 +314,11 @@ class TicketContext(modules.ModuleContext):
     def ids(self):
         return [c["id"] for _, c in self.all_checks()]
 
+    def area_text(self):
+        """'the area "1 OSPF neighbours"' style text for the golden check areas of the ticket."""
+        names = [f'"{a}"' for a in self.areas]
+        return ("the area " if len(names) == 1 else "the areas ") + ", ".join(names)
+
     def owner(self, cid):
         """Device that runs a check (ANSIBLE1 for a probe)."""
         return next(d for d, c in self.all_checks() if c["id"] == cid)
@@ -376,24 +381,27 @@ def _sections(t, phase):
             out += ["! Either `configure replace <fs>lab-golden.cfg force` (<fs>: the file system module_start.yml",
                     "! staged the golden file on, bootflash:, flash: or unix:), or type the fix lines:"]
         out += ["configure terminal"] + [p["line"] for p in t["fix"][d]] + ["end"]
-    steps = t["triggers"] if phase == "inject" else t["restore_triggers"]
-    for d, st in steps.items():
-        out += ["!", f"! ===== {d}: {'then' if phase == 'inject' else 'after the restore'} ====="]
-        for s in st:
-            out.append(f"! {s['why']}")
-            if s["kind"] == "exec":
-                out.append(s["exec"])
-                if s.get("prompt"):
-                    out.append(f"! answer the prompt with: {s.get('answer', '')}")
-            elif s["kind"] == "config":
-                out += ["configure terminal"] + list(s["config"]) + ["end"]
-            else:
-                out.append(f"! wait {s['wait']} seconds")
+    hosts = []
     for name, h in t["hosts"].items():
         how = ("SSH from ANSIBLE1 (the playbook does it), or the console" if h["via"] == "ssh" else "console only")
-        out += ["!", f"! ===== {name} (Linux shell, {how}; commands run as root: sudo or a root shell) ====="]
-        out += [f"! {c}" for c in h[phase]]
-    return out
+        hosts += ["!", f"! ===== {name} (Linux shell, {how}; commands run as root: sudo or a root shell) ====="]
+        hosts += [f"! {c}" for c in h[phase]]
+    steps = t["triggers"] if phase == "inject" else t["restore_triggers"]
+    trig = []
+    for d, st in steps.items():
+        trig += ["!", f"! ===== {d}: {'then' if phase == 'inject' else 'after the restore'} ====="]
+        for s in st:
+            trig.append(f"! {s['why']}")
+            if s["kind"] == "exec":
+                trig.append(s["exec"])
+                if s.get("prompt"):
+                    trig.append(f"! answer the prompt with: {s.get('answer', '')}")
+            elif s["kind"] == "config":
+                trig += ["configure terminal"] + list(s["config"]) + ["end"]
+            else:
+                trig.append(f"! wait {s['wait']} seconds")
+    # restore: the hosts first (a host may still send what the trigger clears, T15), as ticket_restore.yml does
+    return out + (trig + hosts if phase == "inject" else hosts + trig)
 
 
 def ticket_docs(lab, env, root, files):

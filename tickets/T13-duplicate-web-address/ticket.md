@@ -41,9 +41,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T13
 ```
 
-The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T13 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T13 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from DCSW1 (SSH from ANSIBLE1), the ANSIBLE1 shell and HV1 (SSH from ANSIBLE1 as the lab user).
 
@@ -88,14 +89,16 @@ Replace `<mac>` with each hardware address the ARP entry shows. Write down: the 
 
 - The ARP entry for 10.10.50.80 on DCSW1 stays on the MAC address learned on Ethernet3/0 (WEB1), and only WEB1
   holds 10.10.50.80.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T13
 ```
 
-It ends with `TICKET-VERIFY T13 PASS` when the ticket checks and the ANSIBLE1 probes pass; the report is kept in
-`~/lab/reports/ticket_verify-T13-<run>.txt`. Then compare your fix with `tickets/solutions/T13.md`.
+It ends with `TICKET-VERIFY T13 PASS` when the ticket checks and the ANSIBLE1 probes
+pass; the report is kept in `~/lab/reports/ticket_verify-T13-<run>.txt`. Then compare your fix with
+`tickets/solutions/T13.md`.
 
 ## Restore
 

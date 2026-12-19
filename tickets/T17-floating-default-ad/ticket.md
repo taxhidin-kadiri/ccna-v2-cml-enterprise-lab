@@ -42,9 +42,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T17
 ```
 
-The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T17 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T17 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from BR1-R1 (SSH from ANSIBLE1).
 
@@ -89,14 +90,16 @@ defaults of BR1-R1 and BR1-R2 differ.
 
 - BR1-R1 lists `O*E2 0.0.0.0/0` as its gateway of last resort and keeps its static default out of the routing
   table until the OSPF default disappears.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T17
 ```
 
-It ends with `TICKET-VERIFY T17 PASS` when the ticket checks pass; the report is kept in
-`~/lab/reports/ticket_verify-T17-<run>.txt`. Then compare your fix with `tickets/solutions/T17.md`.
+It ends with `TICKET-VERIFY T17 PASS` when the ticket checks
+pass; the report is kept in `~/lab/reports/ticket_verify-T17-<run>.txt`. Then compare your fix with
+`tickets/solutions/T17.md`.
 
 ## Restore
 

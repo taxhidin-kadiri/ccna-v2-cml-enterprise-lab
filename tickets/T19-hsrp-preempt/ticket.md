@@ -42,9 +42,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T19
 ```
 
-The play puts the fault in place without printing it, waits 15 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T19 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 15 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T19 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from CORE1 and CORE2 (SSH from ANSIBLE1). In this lab the restart is simulated by a restart of the
 VLAN 10 interface of CORE1.
@@ -90,15 +91,16 @@ VLAN 10.
 
 - CORE1 is HSRP active for VLAN 10 (IPv4 and IPv6) and takes that role back by itself after a restart of its
   VLAN 10 interface.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T19
 ```
 
-It ends with `TICKET-VERIFY T19 PASS` when the ticket checks, the golden checks of the areas
-3 HSRP/VRRP pass; the report is kept in
-`~/lab/reports/ticket_verify-T19-<run>.txt`. Then compare your fix with `tickets/solutions/T19.md`.
+It ends with `TICKET-VERIFY T19 PASS` when the ticket checks and the golden checks of the area "3 HSRP/VRRP"
+pass; the report is kept in `~/lab/reports/ticket_verify-T19-<run>.txt`. Then compare your fix with
+`tickets/solutions/T19.md`.
 
 ## Restore
 

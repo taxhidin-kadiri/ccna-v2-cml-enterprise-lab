@@ -41,9 +41,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T16
 ```
 
-The play puts the fault in place without printing it, waits 70 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T16 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 70 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T16 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from ACC3 and CORE1 (SSH from ANSIBLE1).
 
@@ -88,15 +89,16 @@ port for the inconsistent VLANs.
 
 - Both ends of the ACC3 to CORE1 trunk use native VLAN 999 and no new CDP or spanning-tree message about it
   appears for two minutes.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T16
 ```
 
-It ends with `TICKET-VERIFY T16 PASS` when the ticket checks, the golden checks of the areas
-5 Trunks pass; the report is kept in
-`~/lab/reports/ticket_verify-T16-<run>.txt`. Then compare your fix with `tickets/solutions/T16.md`.
+It ends with `TICKET-VERIFY T16 PASS` when the ticket checks and the golden checks of the area "5 Trunks"
+pass; the report is kept in `~/lab/reports/ticket_verify-T16-<run>.txt`. Then compare your fix with
+`tickets/solutions/T16.md`.
 
 ## Restore
 

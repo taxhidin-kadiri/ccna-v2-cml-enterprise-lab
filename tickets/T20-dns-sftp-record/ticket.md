@@ -40,9 +40,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T20
 ```
 
-The play puts the fault in place without printing it, waits 10 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T20 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 10 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T20 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from the ANSIBLE1 shell and DNS1 (SSH from ANSIBLE1 as the lab user).
 
@@ -86,14 +87,16 @@ SFTP1 (`design/ip-plan.csv`).
 ## Done when
 
 - Both name servers answer 10.10.50.22 for sftp.corp.example and a backup by name works.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T20
 ```
 
-It ends with `TICKET-VERIFY T20 PASS` when the ticket checks and the ANSIBLE1 probes pass; the report is kept in
-`~/lab/reports/ticket_verify-T20-<run>.txt`. Then compare your fix with `tickets/solutions/T20.md`.
+It ends with `TICKET-VERIFY T20 PASS` when the ticket checks and the ANSIBLE1 probes
+pass; the report is kept in `~/lab/reports/ticket_verify-T20-<run>.txt`. Then compare your fix with
+`tickets/solutions/T20.md`.
 
 ## Restore
 

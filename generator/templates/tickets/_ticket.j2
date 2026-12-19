@@ -37,15 +37,21 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket={{ c.t.id }}
 ```
 
-The play puts the fault in place without printing it{% if c.t.hosts.values() | selectattr('via', 'eq', 'console') | list %}
-(it pauses once and asks for console steps from `inject.cfg`: let a partner type them, or type them before you read
-this ticket){% endif %}, waits {{ c.t.settle }} seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT {{ c.t.id }} DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+{% set console = c.t.hosts.values() | selectattr('via', 'eq', 'console') | list %}
+The play puts the fault in place without printing it, waits {{ c.t.settle }} seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT {{ c.t.id }} DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
+{% if console %}
+
+This ticket changes a host that has only a console: the play pauses once and asks for the console steps of
+`inject.cfg`. Let a partner type them, or type them before you read this ticket.
+{% endif %}
 {% endif %}
 {% endmacro %}
 
 {% macro done(c) %}
+
 {% if c.t.mode == 'sample' %}
 You can name the cause from the output alone, say which line proves it on each side, and give the configuration
 that fixes it on a physical switch. Then read `tickets/solutions/{{ c.t.id }}.md`.
@@ -60,9 +66,10 @@ When the users' symptom is gone, run on ANSIBLE1:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket={{ c.t.id }}
 ```
 
-It ends with `TICKET-VERIFY {{ c.t.id }} PASS` when the ticket checks{% if c.areas %}, the golden checks of the areas
-{{ c.areas | join(', ') }}{% endif %}{% if c.t.probes %} and the ANSIBLE1 probes{% endif %} pass; the report is kept in
-`~/lab/reports/ticket_verify-{{ c.t.id }}-<run>.txt`. Then compare your fix with `tickets/solutions/{{ c.t.id }}.md`.
+{% set parts = ['the ticket checks'] + (['the golden checks of ' ~ c.area_text()] if c.areas else []) + (['the ANSIBLE1 probes'] if c.t.probes else []) %}
+It ends with `TICKET-VERIFY {{ c.t.id }} PASS` when {{ parts[:-1] | join(', ') }}{{ ' and ' if parts | length > 1 else '' }}{{ parts[-1] }}
+pass; the report is kept in `~/lab/reports/ticket_verify-{{ c.t.id }}-<run>.txt`. Then compare your fix with
+`tickets/solutions/{{ c.t.id }}.md`.
 {% endif %}
 {% endmacro %}
 
@@ -133,10 +140,10 @@ There is no automated check: the fault is on a host that has only a console. The
 the proof; `ticket_verify.yml -e ticket={{ c.t.id }}` reports that it has nothing to check.
 {% endif %}
 {% else %}
-`ansible-playbook playbooks/ticket_verify.yml -e ticket={{ c.t.id }}` runs{% if c.areas %} the golden checks of the areas
-{{ c.areas | join(', ') }} on {{ c.t.verify.devices | join(', ') }} (`ansible/playbooks/vars/golden_expected.yml`) and{% endif %}
-these ticket checks (`inventory/lab.yml` `tickets[].checks` and `probes`); `ticket_inject.yml` runs the same checks
-and expects the ticket checks to FAIL.
+{% set gpart = (' the golden checks of ' ~ c.area_text() ~ ' on ' ~ (c.t.verify.devices | join(', ')) ~ ' (`ansible/playbooks/vars/golden_expected.yml`) and') if c.areas else '' %}
+`ansible-playbook playbooks/ticket_verify.yml -e ticket={{ c.t.id }}` runs{{ gpart }} these ticket checks
+(`inventory/lab.yml` `tickets[].checks` and `probes`); `ticket_inject.yml` runs the same checks and expects the
+ticket checks to FAIL.
 
 {% for dev, k in c.all_checks() %}
 ### {{ k.id }}: {{ k.text }}

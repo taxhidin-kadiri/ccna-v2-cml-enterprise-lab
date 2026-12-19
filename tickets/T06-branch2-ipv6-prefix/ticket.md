@@ -42,9 +42,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T06
 ```
 
-The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T06 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T06 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from EDGE2 and BR2-R1 (SSH from ANSIBLE1).
 
@@ -89,14 +90,16 @@ Ethernet0/2.10.
 
 - A traceroute from EDGE2 to 2001:db8:22:10::10 ends at the host after two hops, and BR2-R1 lists
   2001:db8:22:10::/64 as a connected route.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T06
 ```
 
-It ends with `TICKET-VERIFY T06 PASS` when the ticket checks pass; the report is kept in
-`~/lab/reports/ticket_verify-T06-<run>.txt`. Then compare your fix with `tickets/solutions/T06.md`.
+It ends with `TICKET-VERIFY T06 PASS` when the ticket checks
+pass; the report is kept in `~/lab/reports/ticket_verify-T06-<run>.txt`. Then compare your fix with
+`tickets/solutions/T06.md`.
 
 ## Restore
 

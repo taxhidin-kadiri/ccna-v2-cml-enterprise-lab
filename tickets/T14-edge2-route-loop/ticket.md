@@ -43,9 +43,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T14
 ```
 
-The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T14 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T14 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from CORE1, EDGE1 and EDGE2 (SSH from ANSIBLE1).
 
@@ -90,14 +91,16 @@ the design gives EDGE2.
 
 - A traceroute from CORE1 to 10.22.10.1 reaches Branch-2 through EDGE1, EDGE2 and BR2-R1, and Branch-2 reaches
   the HQ servers.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T14
 ```
 
-It ends with `TICKET-VERIFY T14 PASS` when the ticket checks and the ANSIBLE1 probes pass; the report is kept in
-`~/lab/reports/ticket_verify-T14-<run>.txt`. Then compare your fix with `tickets/solutions/T14.md`.
+It ends with `TICKET-VERIFY T14 PASS` when the ticket checks and the ANSIBLE1 probes
+pass; the report is kept in `~/lab/reports/ticket_verify-T14-<run>.txt`. Then compare your fix with
+`tickets/solutions/T14.md`.
 
 ## Restore
 

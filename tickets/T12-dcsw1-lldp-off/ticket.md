@@ -40,9 +40,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T12
 ```
 
-The play puts the fault in place without printing it, waits 2 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T12 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 2 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T12 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from DCSW1 (SSH from ANSIBLE1) and a server shell, for example DNS1 (SSH from ANSIBLE1 as the lab user).
 
@@ -85,14 +86,16 @@ Write down: what each command says on DCSW1, what ACC2 says for comparison, and 
 ## Done when
 
 - DCSW1 lists its LLDP neighbours (the cores and the Ubuntu servers) and DNS1 sees DCSW1 Ethernet1/2 again.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T12
 ```
 
-It ends with `TICKET-VERIFY T12 PASS` when the ticket checks pass; the report is kept in
-`~/lab/reports/ticket_verify-T12-<run>.txt`. Then compare your fix with `tickets/solutions/T12.md`.
+It ends with `TICKET-VERIFY T12 PASS` when the ticket checks
+pass; the report is kept in `~/lab/reports/ticket_verify-T12-<run>.txt`. Then compare your fix with
+`tickets/solutions/T12.md`.
 
 ## Restore
 

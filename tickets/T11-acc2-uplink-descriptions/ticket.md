@@ -40,9 +40,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T11
 ```
 
-The play puts the fault in place without printing it, waits 2 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T11 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 2 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T11 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from ACC2, CORE1 and CORE2 (SSH from ANSIBLE1). Do not shut any port.
 
@@ -86,14 +87,16 @@ and LLDP report.
 ## Done when
 
 - Each ACC2 uplink description names the core switch CDP and LLDP report on that port.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T11
 ```
 
-It ends with `TICKET-VERIFY T11 PASS` when the ticket checks pass; the report is kept in
-`~/lab/reports/ticket_verify-T11-<run>.txt`. Then compare your fix with `tickets/solutions/T11.md`.
+It ends with `TICKET-VERIFY T11 PASS` when the ticket checks
+pass; the report is kept in `~/lab/reports/ticket_verify-T11-<run>.txt`. Then compare your fix with
+`tickets/solutions/T11.md`.
 
 ## Restore
 

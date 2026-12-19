@@ -46,9 +46,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T01
 ```
 
-The play puts the fault in place without printing it, waits 30 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T01 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 30 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T01 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then log in to BR1-R1 (SSH from ANSIBLE1 as the lab user, or the console).
 
@@ -94,15 +95,16 @@ the value that differs between the two ends of the link, and whether OSPFv3 on t
 ## Done when
 
 - BR1-R1 and EDGE1 are FULL OSPFv2 neighbours again and the Branch-1 traceroute to HQ leaves through EDGE1.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T01
 ```
 
-It ends with `TICKET-VERIFY T01 PASS` when the ticket checks, the golden checks of the areas
-1 OSPF neighbours pass; the report is kept in
-`~/lab/reports/ticket_verify-T01-<run>.txt`. Then compare your fix with `tickets/solutions/T01.md`.
+It ends with `TICKET-VERIFY T01 PASS` when the ticket checks and the golden checks of the area "1 OSPF neighbours"
+pass; the report is kept in `~/lab/reports/ticket_verify-T01-<run>.txt`. Then compare your fix with
+`tickets/solutions/T01.md`.
 
 ## Restore
 

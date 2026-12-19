@@ -41,10 +41,13 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T15
 ```
 
-The play puts the fault in place without printing it(it pauses once and asks for console steps from `inject.cfg`: let a partner type them, or type them before you read
-this ticket), waits 10 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T15 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 10 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T15 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
+
+This ticket changes a host that has only a console: the play pauses once and asks for the console steps of
+`inject.cfg`. Let a partner type them, or type them before you read this ticket.
 
 Then work from ACC2 (SSH from ANSIBLE1) and the ROGUE1 console in CML.
 
@@ -89,14 +92,16 @@ interval, and what ROGUE1 runs on eth0.
 ## Done when
 
 - ACC2 Ethernet1/3 stays up for more than five minutes and ROGUE1 reaches its gateway.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T15
 ```
 
-It ends with `TICKET-VERIFY T15 PASS` when the ticket checks pass; the report is kept in
-`~/lab/reports/ticket_verify-T15-<run>.txt`. Then compare your fix with `tickets/solutions/T15.md`.
+It ends with `TICKET-VERIFY T15 PASS` when the ticket checks
+pass; the report is kept in `~/lab/reports/ticket_verify-T15-<run>.txt`. Then compare your fix with
+`tickets/solutions/T15.md`.
 
 ## Restore
 

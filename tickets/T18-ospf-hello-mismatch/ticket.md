@@ -40,9 +40,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T18
 ```
 
-The play puts the fault in place without printing it, waits 45 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T18 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 45 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T18 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from BR1-R1 and BR1-R2 (SSH from ANSIBLE1).
 
@@ -87,15 +88,16 @@ of the adjacency change, and whether OSPFv3 on the same VLAN is affected.
 ## Done when
 
 - BR1-R1 and BR1-R2 are FULL OSPF neighbours on Ethernet0/1.99 (DR and BDR) with the same timers on both ends.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T18
 ```
 
-It ends with `TICKET-VERIFY T18 PASS` when the ticket checks, the golden checks of the areas
-1 OSPF neighbours pass; the report is kept in
-`~/lab/reports/ticket_verify-T18-<run>.txt`. Then compare your fix with `tickets/solutions/T18.md`.
+It ends with `TICKET-VERIFY T18 PASS` when the ticket checks and the golden checks of the area "1 OSPF neighbours"
+pass; the report is kept in `~/lab/reports/ticket_verify-T18-<run>.txt`. Then compare your fix with
+`tickets/solutions/T18.md`.
 
 ## Restore
 

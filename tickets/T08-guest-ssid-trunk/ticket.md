@@ -44,9 +44,10 @@ On the ANSIBLE1 console as the lab user:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_inject.yml -e ticket=T08
 ```
 
-The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and checks that the symptom shows:
-the last line reads `TICKET-INJECT T08 DONE`. It refuses to start while `~/lab/state/lab-state.yml`
-records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the solution before you have a fix.
+The play puts the fault in place without printing it, waits 5 seconds for the protocol timers and
+checks that the symptom shows: the last line reads `TICKET-INJECT T08 DONE`. It refuses to start while
+`~/lab/state/lab-state.yml` records a device outside golden. Do not open `inject.cfg`, `restore.cfg` or the
+solution before you have a fix.
 
 Then work from ACC3 (SSH from ANSIBLE1) and, if it runs, the WCL2 console.
 
@@ -90,15 +91,16 @@ Write down: the VLAN lists of each trunk, where VLAN 70 stops, and what the clie
 
 - The AP2 trunk carries VLANs 60, 70, 99 and 999 again and a guest client gets an address from the 10.10.70.0/24
   pool.
+
 When the users' symptom is gone, run on ANSIBLE1:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/ticket_verify.yml -e ticket=T08
 ```
 
-It ends with `TICKET-VERIFY T08 PASS` when the ticket checks, the golden checks of the areas
-5 Trunks pass; the report is kept in
-`~/lab/reports/ticket_verify-T08-<run>.txt`. Then compare your fix with `tickets/solutions/T08.md`.
+It ends with `TICKET-VERIFY T08 PASS` when the ticket checks and the golden checks of the area "5 Trunks"
+pass; the report is kept in `~/lab/reports/ticket_verify-T08-<run>.txt`. Then compare your fix with
+`tickets/solutions/T08.md`.
 
 ## Restore
 
