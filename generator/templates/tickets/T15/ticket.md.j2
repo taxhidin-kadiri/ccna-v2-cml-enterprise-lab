@@ -1,0 +1,76 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Security team
+> **Subject:** Test PC drops off the network every few minutes
+>
+> Our validation host ROGUE1 on ACC2 loses its network every few minutes since a colleague "set up some
+> virtual networking" on it this morning. It comes back on its own after a while, then drops again. The switch
+> port LED goes dark when it happens.
+
+## Scope
+
+- ACC2 Ethernet1/3, the access port of ROGUE1 (VLAN 10, port security, PortFast, BPDU guard, err-disable
+  recovery), and the Alpine host ROGUE1 (console only, root shell).
+- Out of scope: the rest of VLAN 10 and the cores: other users are not affected.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC2 (SSH from ANSIBLE1) and the ROGUE1 console in CML.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+A port that goes down and comes back on its own after a fixed time is usually err-disabled and recovered by a
+timer. Which reason does the switch give?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Read the log messages of ACC2 for Ethernet1/3 and the err-disable recovery settings. An access port with PortFast
+protects itself against one kind of frame: which one, and who would send it from a PC?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+A Linux bridge with spanning tree enabled sends BPDUs. List the interfaces of ROGUE1 and check whether eth0 is a
+member of a bridge.
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC2# show interfaces status err-disabled
+ACC2# show interfaces Ethernet1/3
+ACC2# show logging
+ACC2# show errdisable recovery
+ACC2# show spanning-tree interface Ethernet1/3 detail
+ROGUE1:~# ip link show
+ROGUE1:~# bridge link
+```
+
+Write down: the err-disable reason, the log messages with their facility, severity and mnemonic, the recovery
+interval, and what ROGUE1 runs on eth0.
+
+## Done when
+
+- ACC2 Ethernet1/3 stays up for more than five minutes and ROGUE1 reaches its gateway.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

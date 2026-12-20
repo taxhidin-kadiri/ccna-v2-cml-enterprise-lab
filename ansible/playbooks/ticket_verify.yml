@@ -1,0 +1,129 @@
+---
+# ticket_verify.yml - check one troubleshooting ticket on the running lab (S4-1).
+# Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/ticket_verify.yml -e ticket=T01
+# Checks: the ticket's own checks (vars/tickets.yml), the golden device checks of the ticket's areas on its devices
+# (vars/golden_expected.yml) and the ticket's ANSIBLE1 probes. PASS/FAIL/WARN per check; the report is printed and
+# kept in ~/lab/reports/ticket_verify-<ticket>-<run>.txt. The play fails on any FAIL.
+# ticket_inject.yml imports this playbook with tk_phase=inject: the ticket's own checks must then FAIL (the fault is
+# in place) and only the summary is printed (no spoiler; -e ticket_show=true prints every line). ticket_restore.yml
+# imports it with tk_phase=restore: every check must PASS again (reports ticket_<phase>-checks-<ticket>-<run>.txt).
+# Options: -e lab_fail_on_error=false (report only). The whole golden lab: verify_golden.yml.
+
+- name: Ticket verify 1/3 - probes from ANSIBLE1
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/tickets.yml
+  tasks:
+    - name: Check the ticket name
+      ansible.builtin.assert:
+        that:
+          - ticket is defined
+          - ticket in lab_tickets
+        fail_msg: "Use -e ticket=<id>: one of {{ lab_tickets | list | join(', ') }}"
+        quiet: true
+
+    - name: Set the run marker and the ticket
+      ansible.builtin.set_fact:
+        tk_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
+        tk: "{{ lab_tickets[ticket] }}"
+
+    - name: Run the probes of the ticket
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+      loop: "{{ tk.probes }}"
+      loop_control:
+        label: "{{ item.id }}"
+      register: tk_probe_out
+      changed_when: false
+      failed_when: false
+
+    - name: Evaluate the probes
+      ansible.builtin.set_fact:
+        tk_probe_results: "{{ tk.probes | golden_eval(tk_probe_out | golden_outputs, tk_run, 'ANSIBLE1') }}"
+
+    - name: Add the ticket devices to the play group
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: tk_verify
+      loop: "{{ tk.devices | list }}"
+      changed_when: false
+
+- name: Ticket verify 2/3 - device checks
+  hosts: tk_verify
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/golden_expected.yml
+    - vars/lab_states.yml
+  vars:
+    lab_v_run: "{{ hostvars['localhost']['tk_run'] }}"
+    lab_mod: "{{ hostvars['localhost']['tk'] }}"
+  tasks:
+    - name: Run the checks of this device
+      ansible.builtin.import_tasks: tasks/lab_module_checks.yml
+
+- name: Ticket verify 3/3 - report
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    lab_report_dir: "{{ playbook_dir }}/../reports"
+    lab_fail_on_error: true
+    ticket_show: false
+    tk_now: "{{ tk_phase | default('verify') }}"
+  tasks:
+    - name: Collect every result
+      ansible.builtin.set_fact:
+        tk_all: "{{ tk_probe_results + (tk_devices | map('extract', hostvars) | map(attribute='lab_v_results', default=[tk_none]) | flatten) }}"
+      vars:
+        tk_devices: "{{ tk.devices | list }}"
+        tk_none:
+          host: ANSIBLE1
+          id: device-no-result
+          area: Reachability
+          text: A ticket device returned no result (play stopped)
+          result: FAIL
+          detail: ""
+
+    - name: Build the report
+      ansible.builtin.set_fact:
+        tk_lines: "{{ tk_all | golden_report('TICKET-VERIFY ' ~ ticket) }}"
+        tk_summary: "{{ tk_all | ticket_symptom(tk, ticket, tk_now, hostvars['localhost']['tk_inject_line'] | default('')) }}"
+
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ lab_report_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write the report file
+      ansible.builtin.copy:
+        content: "{{ (['ticket_' ~ tk_now ~ ' ' ~ ticket ~ ' run ' ~ tk_run] + tk_lines + [''] + tk_summary) | join('\n') }}\n"
+        dest: "{{ lab_report_dir }}/{{ 'ticket_verify' if tk_now == 'verify' else 'ticket_' ~ tk_now ~ '-checks' }}-{{ ticket }}-{{ tk_run }}.txt"
+        mode: "0644"
+
+    - name: Print the report (one line per check)
+      ansible.builtin.debug:
+        msg: "{{ tk_lines + [''] + tk_summary }}"
+      when: tk_now != 'inject' or ticket_show | bool
+
+    - name: Print the summary (no spoiler)
+      ansible.builtin.debug:
+        msg: "{{ tk_summary }}"
+      when: tk_now == 'inject' and not (ticket_show | bool)
+
+    - name: Verdict
+      ansible.builtin.assert:
+        that: tk_lines[-1] is search('^TICKET-VERIFY \S+ PASS')
+        success_msg: "{{ tk_lines[-1] }}"
+        fail_msg: "{{ tk_lines[-1] }} - see the FAIL lines above, the ticket's ticket.md and tickets/solutions/{{ ticket }}.md"
+      when: tk_now != 'inject' and lab_fail_on_error | bool
+
+    - name: Verdict of the inject
+      ansible.builtin.assert:
+        that: tk_summary[-1] is not search('^TICKET-INJECT \S+ FAIL')
+        success_msg: "{{ tk_summary[-1] }}"
+        fail_msg: "{{ tk_summary[-1] }}"
+      when: tk_now == 'inject' and lab_fail_on_error | bool

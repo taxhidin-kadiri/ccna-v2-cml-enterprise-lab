@@ -1,0 +1,86 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** HQ helpdesk
+> **Subject:** New starters get 169.254 addresses
+>
+> Three new starters in the office VLAN cannot work: their laptops show a 169.254 (APIPA) address and "no
+> network". People who were already logged in are fine. The network team changed "something about DHCP" on the
+> core switches last night.
+
+In the lab the office client PC1 (Alpine Linux) shows the same problem as "no lease" when it asks for a new
+address.
+
+## Scope
+
+- HQ VLAN 10 (USERS, 10.10.10.0/24): the clients, the access switches ACC1 and ACC2 (DHCP snooping, option 82),
+  the gateways CORE1 and CORE2 (HSRP virtual address 10.10.10.1) and the IOS DHCP server on EDGE1 (Loopback0
+  10.0.0.1, pool HQ-USERS).
+- Out of scope: DHCP-EXT1 (guest VLANs only), the WAN, the providers.
+
+## Start point
+
+{{ tk.start(c) }}
+
+To see the symptom, ask for a new lease at the PC1 console in CML:
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Clients that already had a lease keep it until it expires; only new requests fail. Follow a DHCP discover from
+PC1: it is a broadcast, so where does it stop?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+The DHCP server is not in VLAN 10. A router does not forward broadcasts, unless an interface is told to relay
+them as unicasts to a server. Does EDGE1 see any request from VLAN 10?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Look at the relay setting of the VLAN 10 gateway interfaces on both cores (`show ip interface Vlan10`) and compare
+it with the golden configuration.
+
+</details>
+
+## Evidence to collect
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+PC1:~$ ip -4 address show dev eth0
+CORE1# show ip interface Vlan10
+CORE2# show ip interface Vlan10
+CORE1# show standby brief
+EDGE1# show ip dhcp pool HQ-USERS
+EDGE1# show ip dhcp binding
+ACC1# show ip dhcp snooping binding
+```
+
+Write down: what the client prints, which gateway is active, the relay setting of each core and whether the
+server's counters or bindings change when PC1 asks.
+
+## Done when
+
+- `sudo udhcpc -i eth0 -n -q` on PC1 gets a lease from 10.10.10.0/24 with gateway 10.10.10.1 and the server shows
+  the binding.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

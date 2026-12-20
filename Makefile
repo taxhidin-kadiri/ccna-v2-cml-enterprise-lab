@@ -3,7 +3,7 @@
 # lands; they never claim a PASS. Replace the stub, keep the target name.
 .DEFAULT_GOAL := help
 PYTHON ?= python3
-STAGE ?= 3
+STAGE ?= 4
 YAMLLINT_PATHS := .github ansible inventory cml configs services design
 
 .PHONY: help deps service-tools design ref-digest build validate selftest lint determinism docs

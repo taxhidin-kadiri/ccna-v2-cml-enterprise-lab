@@ -312,9 +312,14 @@ VERIFY_SOURCES = ("ansible/playbooks/verify_golden.yml", "ansible/playbooks/filt
                   "ansible/playbooks/filter_plugins/labstate.py", "ansible/playbooks/tasks/lab_connect.yml",
                   "ansible/playbooks/tasks/lab_state_apply.yml", "ansible/playbooks/tasks/lab_module_checks.yml",
                   # S3-5 (D-207): show collection and configuration backups of module M23 (S4-4 extends it)
-                  "ansible/playbooks/collect_show.yml")
+                  "ansible/playbooks/collect_show.yml",
+                  # S4-1 (D-218): troubleshooting tickets, inject / verify / restore and their task files
+                  "ansible/playbooks/ticket_inject.yml", "ansible/playbooks/ticket_verify.yml",
+                  "ansible/playbooks/ticket_restore.yml", "ansible/playbooks/tasks/ticket_device.yml",
+                  "ansible/playbooks/tasks/ticket_step.yml")
 VERIFY_VARS = "ansible/playbooks/vars/golden_expected.yml"
 STATES_VARS = "ansible/playbooks/vars/lab_states.yml"
+TICKETS_VARS = "ansible/playbooks/vars/tickets.yml"
 
 
 def verify_files(lab, wd):
@@ -334,6 +339,11 @@ def verify_files(lab, wd):
         _, meta = startstates.lab_files(lab, build.jinja_env(), ROOT)
         out.append(entry("ansible-control", STATES_VARS.rsplit("/", 1)[1], startstates.vars_text(lab, meta),
                          f"~/{wd}/{STATES_VARS.split('ansible/', 1)[1]}", repo_path=STATES_VARS))
+    if lab.data.get("tickets"):
+        import tickets
+        out.append(entry("ansible-control", TICKETS_VARS.rsplit("/", 1)[1],
+                         tickets.vars_text(lab, tickets.registry(lab, ROOT)),
+                         f"~/{wd}/{TICKETS_VARS.split('ansible/', 1)[1]}", repo_path=TICKETS_VARS))
     return out
 
 

@@ -1,0 +1,77 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** IT operations
+> **Subject:** Half the server farm is down?
+>
+> Since this morning's maintenance on the server switch, the monitoring pings from the core say WEB1, DHCP-EXT1
+> and the virtual machines on HV1 are down. Guest users get no address. Strangely DNS, mail, logins and the SFTP
+> backups all work, and ANSIBLE1, which sits in the same server VLAN, can still ping WEB1.
+
+## Scope
+
+- HQ server VLAN 50 (10.10.50.0/24): its gateway DCSW1 (Vlan50), the servers and the routed links from DCSW1 to
+  CORE1 and CORE2. One device holds the fault.
+- Out of scope: the access layer, the WAN and the providers. The servers themselves are configured as planned
+  (`design/ip-plan.csv`).
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from CORE1 and DCSW1 (SSH from ANSIBLE1) and the ANSIBLE1 shell.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+List the server addresses that work and those that fail (`design/ip-plan.csv`, VLAN 50). Then compare a ping
+from another subnet with a ping from inside VLAN 50.
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Every failing server has a higher address than every working one. The servers themselves have not changed. What
+on the gateway decides which addresses of VLAN 50 it delivers directly and which it routes elsewhere?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Compare the prefix length of DCSW1 Vlan50, and of the VLAN 50 route that CORE1 learns through OSPF, with the
+/24 of the plan. Which addresses does that prefix cover?
+
+</details>
+
+## Evidence to collect
+
+```console
+CORE1# ping 10.10.50.53 source Loopback0
+CORE1# ping 10.10.50.80 source Loopback0
+CORE1# show ip route 10.10.50.80
+DCSW1# show ip interface Vlan50
+DCSW1# show ip route connected
+labadmin@ANSIBLE1:~$ ping -c 3 10.10.50.80
+labadmin@ANSIBLE1:~$ ip route
+```
+
+Write down: which pings work from where, the prefix DCSW1 uses on Vlan50, the route CORE1 uses for WEB1, and why
+ANSIBLE1 is not affected.
+
+## Done when
+
+- WEB1, DHCP-EXT1 and the HV1 addresses answer pings from CORE1 Loopback0, and guest clients get addresses again.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

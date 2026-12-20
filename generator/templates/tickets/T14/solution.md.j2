@@ -1,0 +1,61 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The EDGE2 static route for Branch-2 (10.22.0.0/16) was changed to point to EDGE1 (10.255.90.1) instead of BR2-R1
+(10.255.5.1). EDGE1 routes Branch-2 to EDGE2 (10.255.90.2) by design, so packets for Branch-2 go back and forth
+between the two edge routers on VLAN 900 until their TTL expires. Branch-2 itself still sends to HQ through EDGE2,
+so its requests arrive, but no reply ever returns; the Internet works because Branch-2 uses its own ISP2 line.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T14-EDGE2-01') }}
+
+{{ tk.fault_evidence(c, 'BR2-PRN1-ping') }}
+
+On **CORE1**:
+
+```console
+CORE1# traceroute 10.22.10.1
+```
+
+SAMPLE (not captured from a device): EDGE1 (10.255.90.1) and EDGE2 (10.255.90.2) alternate.
+
+```text
+Type escape sequence to abort.
+Tracing the route to 10.22.10.1
+VRF info: (vrf in name/id, vrf out name/id)
+  1 10.255.90.1 1 msec 1 msec 0 msec
+  2 10.255.90.2 1 msec 1 msec 1 msec
+  3 10.255.90.1 1 msec 1 msec 1 msec
+  4 10.255.90.2 2 msec 1 msec 1 msec
+```
+
+`show ip route 10.22.0.0` on EDGE1 shows the design route via 10.255.90.2 (EDGE2); on EDGE2 it shows the faulty
+next hop 10.255.90.1 (EDGE1).
+
+## Fix
+
+{{ tk.fix(c, 'EDGE2') }}
+
+Remove the wrong route first: two static routes for the same prefix with the same AD would both be installed and
+share the traffic, so half of it would still loop.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+On **CORE1**:
+
+```console
+CORE1# traceroute 10.22.10.1
+```
+
+## Exam lesson
+
+- Repeating hops in a traceroute are a routing loop; ask each router on the loop for its route to the
+  destination (`show ip route <address>`) (leaves 2.4 and 3.1).
+- A static network route names the next hop toward the destination network (leaf 3.2.b); check it against the
+  topology, not against the other routes.
+- Equal static routes (same prefix, same AD) load-share: remove the wrong one, do not only add the right one.

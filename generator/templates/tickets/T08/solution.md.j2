@@ -1,0 +1,66 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The allowed VLAN list of the ACC3 trunk to AP2 (Ethernet0/3) was retyped without VLAN 70: someone entered
+`switchport trunk allowed vlan` with a full list, which replaces the existing list. AP2 bridges the GUEST-AP2 SSID
+to VLAN 70 and sends those frames tagged on its trunk; ACC3 drops them at Ethernet0/3. The client associates
+(802.11 and WPA2-PSK run between the client and the AP only), but its DHCP discover never reaches the VLAN 70
+gateway, so it gets no address. CORP-AP2 on VLAN 60 and the AP management on VLAN 99 still pass.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T08-ACC3-01') }}
+
+On **ACC3**:
+
+```console
+ACC3# show mac address-table dynamic vlan 70
+```
+
+SAMPLE (not captured from a device): no MAC address of a guest client is learned on Et0/3.
+
+```text
+          Mac Address Table
+-------------------------------------------
+
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+  70    aabb.cc00.0100    DYNAMIC     Et0/0
+Total Mac Addresses for this criterion: 1
+```
+
+On **WCL2**, at the console (best effort, CML wireless client):
+
+```console
+WCL2:~$ wpa_cli status
+WCL2:~$ ip -4 address
+```
+
+SAMPLE (not captured from a device): associated to GUEST-AP2, but no IPv4 address on the wireless interface.
+
+```text
+ssid=GUEST-AP2
+key_mgmt=WPA2-PSK
+wpa_state=COMPLETED
+```
+
+## Fix
+
+{{ tk.fix(c, 'ACC3') }}
+
+`add` changes only the VLAN named; retyping the whole list (`switchport trunk allowed vlan 60,70,99,999`) also
+works but is where the fault came from. The client gets its address at its next DHCP attempt (reconnect it to
+speed this up).
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- An SSID maps to a VLAN; a standalone (autonomous) AP needs a trunk that carries every SSID VLAN, tagged, plus its
+  management VLAN (leaf 2.2.b). Association success says nothing about the wired side.
+- `switchport trunk allowed vlan <list>` replaces the list; use `add`, `remove` or `except` for changes, and read
+  all three sections of `show interfaces trunk` (leaf 1.6 for the client view).

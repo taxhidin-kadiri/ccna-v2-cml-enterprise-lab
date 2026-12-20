@@ -1,0 +1,79 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+ISP2 excluded 192.0.2.10 to 192.0.2.14 from the BR2-WAN pool, in addition to the gateway 192.0.2.9 that the
+golden configuration excludes. A /29 has six usable addresses (.9 to .14), so the pool has nothing left to offer.
+When the BR2-R1 link restarted, its DHCP client lost its lease and now gets no offer: Ethernet0/1 stays without an
+address. The static default route `0.0.0.0/0 via 192.0.2.9` (AD 1) needs a connected route to its next hop; without
+an address on Ethernet0/1 it is unusable and leaves the routing table. The floating static default via EDGE2
+(10.255.5.0, AD 200) takes its place, so Branch-2 still reaches the Internet, through HQ and its PAT on EDGE2.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T10-BR2-R1-02') }}
+
+{{ tk.fault_evidence(c, 'T10-BR2-R1-01') }}
+
+{{ tk.fault_evidence(c, 'T10-ISP2-01') }}
+
+On **ISP2**:
+
+```console
+ISP2# show ip dhcp pool BR2-WAN
+```
+
+SAMPLE (not captured from a device): every address of the pool is excluded, none leased.
+
+```text
+Pool BR2-WAN :
+ Utilization mark (high/low)    : 100 / 0
+ Subnet size (first/next)       : 0 / 0
+ Total addresses                : 6
+ Leased addresses               : 0
+ Excluded addresses             : 6
+ Pending event                  : none
+ 1 subnet is currently in the pool :
+ Current index        IP address range                    Leased/Excluded/Total
+ 192.0.2.9            192.0.2.9        - 192.0.2.14        0     / 6     / 6
+```
+
+`show running-config | include excluded` on ISP2 lists the two exclusions: the gateway, and the new range
+192.0.2.10 to 192.0.2.14.
+
+## Fix
+
+{{ tk.fix(c, 'ISP2') }}
+
+The DHCP client of BR2-R1 keeps sending discovers and takes the next offer. To speed it up, restart the link:
+
+On **BR2-R1**, configuration:
+
+```ios
+configure terminal
+! The Internet link to ISP2
+interface Ethernet0/1
+ ! Stop the DHCP client
+ shutdown
+ ! Start it again: discover, offer, request, acknowledge
+ no shutdown
+end
+```
+
+Once Ethernet0/1 has its address, the static default route via 192.0.2.9 (AD 1) returns and replaces the floating
+one; PAT on Ethernet0/1 translates Branch-2 traffic again.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- `ip address dhcp` makes an IOS interface a DHCP client; `show dhcp lease` shows its state (leaf 1.7). On the
+  server, `ip dhcp excluded-address` removes addresses from every pool, and `show ip dhcp pool` shows what is
+  left.
+- A static route is installed only while its next hop resolves; a floating static route (higher AD) appears only
+  when the better route is gone (leaves 3.1, 3.2.a and 3.2.d). Read the AD in `show ip route 0.0.0.0`.
+- When traffic suddenly takes the backup path, look for the reason the primary route disappeared, not at the
+  backup.

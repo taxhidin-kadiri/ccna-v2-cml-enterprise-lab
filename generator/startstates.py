@@ -526,6 +526,7 @@ SINGLE_VALUE = [
     re.compile(r"^(dns-server) "),
     re.compile(r"^(domain-name) "),
     re.compile(r"^(lease) "),
+    re.compile(r"^(switchport trunk allowed vlan) (?!add |remove |except )"),   # S4-1: a retyped list replaces the old one
 ]
 
 
@@ -546,6 +547,43 @@ def _aaa_new_model(root):
 
 
 IMPLIED = {"aaa new-model": _aaa_new_model}
+
+# S4-1: `switchport trunk allowed vlan add|remove <list>` edits the allowed list IOS keeps on one line.
+ALLOWED_EDIT = re.compile(r"^switchport trunk allowed vlan (add|remove) (\S+)$")
+ALLOWED_LINE = "switchport trunk allowed vlan "
+
+
+def vlan_set(text):
+    out = set()
+    for part in text.split(","):
+        lo, _, hi = part.partition("-")
+        out.update(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def vlan_text(vlans):
+    """IOS list form: ascending, runs of three or more VLANs as a range (10-12), shorter runs as single IDs."""
+    vs, out, k = sorted(vlans), [], 0
+    while k < len(vs):
+        j = k
+        while j + 1 < len(vs) and vs[j + 1] == vs[j] + 1:
+            j += 1
+        out += [f"{vs[k]}-{vs[j]}"] if j - k >= 2 else [str(v) for v in vs[k:j + 1]]
+        k = j + 1
+    return ",".join(out)
+
+
+def _allowed_edit(level, line):
+    """Apply an add/remove to the allowed-list line of this level; False when the level has no list line
+    (all VLANs allowed: the edit is then kept as typed)."""
+    m = ALLOWED_EDIT.match(line)
+    for k, (ln, ch) in enumerate(level):
+        if ln.startswith(ALLOWED_LINE) and not ALLOWED_EDIT.match(ln):
+            vl = vlan_set(ln[len(ALLOWED_LINE):])
+            vl = vl | vlan_set(m.group(2)) if m.group(1) == "add" else vl - vlan_set(m.group(2))
+            level[k] = (ALLOWED_LINE + vlan_text(vl), ch)
+            return True
+    return False
 
 
 def simulate(golden_cfg, lines, replace=False):
@@ -575,6 +613,9 @@ def simulate(golden_cfg, lines, replace=False):
             continue
         if depth == 0 and line in IMPLIED:           # side effects IOS applies to other lines (S3-4, D-199)
             IMPLIED[line](level)
+        if ALLOWED_EDIT.match(line) and _allowed_edit(level, line):
+            ctx_stack.append((depth, []))
+            continue
         hit = next((n for n in level if n[0] == line), None)
         if hit is None and replace and _single_key(line):
             key = _single_key(line)
@@ -584,6 +625,15 @@ def simulate(golden_cfg, lines, replace=False):
             level.append(hit)
         ctx_stack.append((depth, hit[1]))
     return root
+
+
+def untree(t, depth=0):
+    """Tree -> configuration lines (one space per level), the inverse of tree() without comments (S4-1)."""
+    out = []
+    for ln, ch in t:
+        out.append(" " * depth + ln)
+        out += untree(ch, depth + 1)
+    return out
 
 
 def canon(t):

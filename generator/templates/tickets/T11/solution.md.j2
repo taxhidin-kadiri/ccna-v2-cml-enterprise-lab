@@ -1,0 +1,47 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The descriptions of the two ACC2 uplinks were swapped: Ethernet0/0, cabled to CORE1, says "Uplink to CORE2", and
+Ethernet0/1, cabled to CORE2, says "Uplink to CORE1". Descriptions are documentation only: the trunks work, but an
+operator who trusts them acts on the wrong port, as happened during the maintenance. CDP and LLDP report the real
+neighbour of each port.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T11-ACC2-01') }}
+
+On **ACC2**:
+
+```console
+ACC2# show cdp neighbors
+```
+
+SAMPLE (not captured from a device), the uplink lines: CORE1 on Ethernet0/0, CORE2 on Ethernet0/1.
+
+```text
+Device ID        Local Intrfce     Holdtme    Capability  Platform  Port ID
+CORE1.corp.example
+                 Eth 0/0           152             R S I  Linux Uni Eth 1/1
+CORE2.corp.example
+                 Eth 0/1           167             R S I  Linux Uni Eth 1/1
+```
+
+The neighbour table contradicts the descriptions; `show cdp neighbors` on CORE1 and CORE2 lists ACC2 on the
+downlinks their own descriptions name, so the ACC2 side is wrong.
+
+## Fix
+
+{{ tk.fix(c, 'ACC2') }}
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- CDP (Cisco, on by default) and LLDP (IEEE 802.1AB, `lldp run` on IOS) report the neighbour's name, platform,
+  capabilities and port ID: use them to check documentation and port descriptions (leaf 2.3).
+- Read both columns: "Local Intrfce" is your port, "Port ID" is the neighbour's port.
+- Fix the documentation where it is wrong, here the descriptions on ACC2, not the working cabling.

@@ -1,0 +1,77 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Network architecture
+> **Subject:** Routing audit finding on BR1-R1
+>
+> The monthly routing audit flags BR1-R1: its gateway of last resort is a static route, while the design says
+> Branch-1 follows the default route that the HQ edge routers advertise in OSPF and keeps a static default only
+> as a backup. During the last ISP1 failover drill the BR1-R1 users lost the Internet for the whole test while HQ
+> moved to ISP2 within seconds. Please bring BR1-R1 back to the design.
+
+## Scope
+
+- BR1-R1: its OSPF learned routes and its static routes (IPv4 and IPv6).
+- For comparison: BR1-R2 has the same design (a floating static default toward EDGE2).
+- Out of scope: the edge routers and their default-information settings, OSPF adjacencies (all FULL).
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from BR1-R1 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Read the gateway of last resort of BR1-R1 and the code in front of the default route. Is an OSPF default route
+available at all (`show ip ospf database`)?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+When two sources offer the same prefix, the router installs the one with the lowest administrative distance. What
+is the AD of OSPF, and what is the AD of the static default on BR1-R1?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+A floating static route is a static route configured with an AD higher than the routing protocol's, so it stays
+out of the table until the protocol route disappears. Compare the static default of BR1-R1 with the one on BR1-R2.
+
+</details>
+
+## Evidence to collect
+
+```console
+BR1-R1# show ip route 0.0.0.0
+BR1-R1# show ip route static
+BR1-R1# show running-config | include ip route
+BR1-R1# show ip ospf database
+BR1-R2# show running-config | include ip route
+BR1-R1# show ipv6 route static
+```
+
+Write down: which default route is installed and with which AD, which defaults OSPF offers, and how the static
+defaults of BR1-R1 and BR1-R2 differ.
+
+## Done when
+
+- BR1-R1 lists `O*E2 0.0.0.0/0` as its gateway of last resort and keeps its static default out of the routing
+  table until the OSPF default disappears.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

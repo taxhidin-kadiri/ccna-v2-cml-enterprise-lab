@@ -1,0 +1,76 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** NOC
+> **Subject:** Log noise from ACC3 and CORE1
+>
+> Since a configuration template was pushed to ACC3 this morning, SYSLOG1 receives a CDP warning from ACC3 and
+> from CORE1 about every minute, plus spanning-tree errors about an "inconsistent" VLAN on the ACC3 uplink. Users
+> on ACC3 (wireless, admin PC, NMS) report nothing wrong. Is it safe to ignore?
+
+## Scope
+
+- The 802.1Q trunk between ACC3 Ethernet0/0 and CORE1 Ethernet1/2, and its twin ACC3 Ethernet0/1 to CORE2
+  Ethernet1/2. The trunk design: VLANs 60, 70, 99 and 999 allowed, native VLAN 999 (unused), DTP off.
+- Out of scope: the access ports and the APs of ACC3, routing on the cores.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC3 and CORE1 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Read the full text of the CDP and spanning-tree messages on ACC3 (`show logging`): which interface do they name,
+and which two values do they compare?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+CDP reports the native VLAN of each end of a trunk. Compare the trunk settings of both ends with
+`show interfaces trunk` on ACC3 and on CORE1.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+The two ends of ACC3 Ethernet0/0 disagree on the VLAN that is sent untagged. Which end differs from the trunk
+design, and which interface command sets that VLAN?
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC3# show logging
+ACC3# show interfaces trunk
+CORE1# show interfaces trunk
+ACC3# show cdp neighbors Ethernet0/0 detail
+ACC3# show spanning-tree interface Ethernet0/0 detail
+ACC3# show interfaces Ethernet0/0 switchport
+```
+
+Write down: the messages and their severity, the native VLAN of each end, and the state spanning tree gives the
+port for the inconsistent VLANs.
+
+## Done when
+
+- Both ends of the ACC3 to CORE1 trunk use native VLAN 999 and no new CDP or spanning-tree message about it
+  appears for two minutes.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

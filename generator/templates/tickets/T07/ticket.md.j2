@@ -1,0 +1,73 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** HQ user at PC3
+> **Subject:** Intranet gone from my PC only
+>
+> Since I "fixed" my network settings following a forum post, my PC cannot open intranet.corp.example. My
+> neighbour's PC can. When the helpdesk asked me to ping 10.10.50.80 it worked.
+
+## Scope
+
+- One client: PC3 (Alpine Linux, VLAN 10 on ACC2, DHCP client), its console in CML.
+- Out of scope: the network devices, DNS1 and DNS2 and the DHCP server: other clients resolve names.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work at the PC3 console in CML.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+The address works and the name does not, on one client only. Which setting of the client turns a name into an
+address, and where does a Linux client keep it?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Ask the company name servers directly: `nslookup` accepts a server as its second argument. If they answer, the
+records are fine and the client asks the wrong server.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Compare the name servers in `/etc/resolv.conf` with the DNS servers the DHCP server hands out
+(`design/ip-plan.csv`, DNS1 and DNS2). The DHCP client can write the file again.
+
+</details>
+
+## Evidence to collect
+
+```console
+PC3:~$ ping -c 3 10.10.50.80
+PC3:~$ ping -c 3 intranet.corp.example
+PC3:~$ cat /etc/resolv.conf
+PC3:~$ nslookup intranet.corp.example
+PC3:~$ nslookup intranet.corp.example 10.10.50.53
+PC3:~$ ip -4 address show dev eth0
+```
+
+Write down: what each command answers, which server the client asks and what that server is.
+
+## Done when
+
+- `nslookup intranet.corp.example` on PC3 answers 10.10.50.80 through DNS1 or DNS2 and `ping -c 3
+  intranet.corp.example` works.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}
