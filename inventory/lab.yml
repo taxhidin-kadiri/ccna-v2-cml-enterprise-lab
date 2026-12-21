@@ -4535,8 +4535,8 @@ tickets:
       DNS1:
         via: ssh
         inject:
-          - "sed -i 's/^portal IN CNAME intranet.corp.example.$/portal IN CNAME intranet.corp.example/' /var/lib/bind/db.corp.example"
-          - "sed -i 's/^@ IN MX 10 mail.corp.example.$/@ IN MX 10 mail.corp.example/' /var/lib/bind/db.corp.example"
+          - "sed -i '/^portal IN CNAME /s/[.]$//' /var/lib/bind/db.corp.example"
+          - "sed -i '/^@ IN MX 10 /s/[.]$//' /var/lib/bind/db.corp.example"
           - "sed -i 's/2026121401 ; serial/2026121402 ; serial/' /var/lib/bind/db.corp.example"
           - "rndc reload corp.example"
         restore:

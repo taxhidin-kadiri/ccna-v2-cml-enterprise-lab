@@ -16645,7 +16645,7 @@ nodes:
                     ssh:
                       inject:
                       - host: DNS1
-                        text: sed -i 's/^portal IN CNAME intranet.corp.example.$/portal IN CNAME intranet.corp.example/' /var/lib/bind/db.corp.example
+                        text: sed -i '/^portal IN CNAME /s/[.]$//' /var/lib/bind/db.corp.example
                         argv:
                         - sshpass
                         - -p
@@ -16660,9 +16660,9 @@ nodes:
                         - -o
                         - LogLevel=ERROR
                         - labadmin@10.10.50.53
-                        - printf '%s\n' LabOnly-Admin-2027 | sudo -S -p '' sh -c 'sed -i '"'"'s/^portal IN CNAME intranet.corp.example.$/portal IN CNAME intranet.corp.example/'"'"' /var/lib/bind/db.corp.example'
+                        - printf '%s\n' LabOnly-Admin-2027 | sudo -S -p '' sh -c 'sed -i '"'"'/^portal IN CNAME /s/[.]$//'"'"' /var/lib/bind/db.corp.example'
                       - host: DNS1
-                        text: sed -i 's/^@ IN MX 10 mail.corp.example.$/@ IN MX 10 mail.corp.example/' /var/lib/bind/db.corp.example
+                        text: sed -i '/^@ IN MX 10 /s/[.]$//' /var/lib/bind/db.corp.example
                         argv:
                         - sshpass
                         - -p
@@ -16677,7 +16677,7 @@ nodes:
                         - -o
                         - LogLevel=ERROR
                         - labadmin@10.10.50.53
-                        - printf '%s\n' LabOnly-Admin-2027 | sudo -S -p '' sh -c 'sed -i '"'"'s/^@ IN MX 10 mail.corp.example.$/@ IN MX 10 mail.corp.example/'"'"' /var/lib/bind/db.corp.example'
+                        - printf '%s\n' LabOnly-Admin-2027 | sudo -S -p '' sh -c 'sed -i '"'"'/^@ IN MX 10 /s/[.]$//'"'"' /var/lib/bind/db.corp.example'
                       - host: DNS1
                         text: sed -i 's/2026121401 ; serial/2026121402 ; serial/' /var/lib/bind/db.corp.example
                         argv:

@@ -3023,7 +3023,7 @@ def g_tickets(lab):
             if startstates.canon(startstates.tree(faulted)) == gold:
                 probs.append(f"{tid}: the inject lines change nothing on {dev}")
             n_replay += 1
-            got = startstates.canon(startstates.simulate(faulted, tmod.lines_of(t["fix"][dev]), replace=True))
+            got = startstates.canon(tmod.fixed_tree(lab, {}, ROOT, t, dev, tmod.lines_of(t["fix"][dev])))
             if got != gold:
                 probs.append(f"{tid}: the fix lines do not turn the faulted {dev} back into golden")
             for line in tmod.lines_of(t["inject"][dev]) + tmod.lines_of(t["fix"][dev]):
@@ -3136,8 +3136,7 @@ def g_tickets(lab):
                 except tmod.TicketError as exc:
                     probs.append(f"{rel}: {exc}")
                     continue
-                start = tmod.faulted_text(lab, {}, ROOT, t, dev) if dev in t["inject"] else gtext
-                got = startstates.canon(startstates.simulate(start, body, replace=True))
+                got = startstates.canon(tmod.fixed_tree(lab, {}, ROOT, t, dev, body))
                 want = startstates.canon(startstates.tree(gtext))
                 if got != want:
                     missing = [ln for ln, _ in want if ln not in {x for x, _ in got}][:3]

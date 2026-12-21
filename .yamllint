@@ -19,3 +19,5 @@ ignore: |
   .git/
   venv/
   .venv/
+  ansible/state/
+  ansible/reports/

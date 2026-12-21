@@ -185,6 +185,14 @@ def faulted_text(lab, files, root, t, dev):
     return "\n".join(startstates.untree(tree)) + "\nend\n"
 
 
+def fixed_tree(lab, files, root, t, dev, fix_lines):
+    """The device after the fault and then the given fix lines, in one simulator run (S4-2, D-227): as on the
+    running device, the access-list sequence numbers the inject left behind stay valid for the fix (only a reload
+    numbers the entries 10, 20, ... again)."""
+    lines = (lines_of(t["inject"][dev]) if dev in t["inject"] else []) + list(fix_lines)
+    return startstates.simulate(golden_text(lab, files, root, dev), lines, replace=True)
+
+
 def blocks(lines):
     """Configuration lines -> ios_config calls [{parents, lines}] in typing order (one call per level run)."""
     out = []

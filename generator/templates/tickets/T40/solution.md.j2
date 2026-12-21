@@ -47,12 +47,12 @@ logs IN CNAME syslog.corp.example.
 
 {{ tk.fix(c, 'EDGE1') }}
 
-On **DNS1**, put the trailing dots back and raise the serial once more (2026121403), so that DNS2 sees a newer
-zone; check the zone before the reload:
+On **DNS1**, put the trailing dots back (`s/$/./` appends a dot to the end of the selected line) and raise the
+serial once more (2026121403), so that DNS2 sees a newer zone; check the zone before the reload:
 
 ```console
-labadmin@DNS1:~$ sudo sed -i 's/^portal IN CNAME intranet.corp.example$/portal IN CNAME intranet.corp.example./' /var/lib/bind/db.corp.example
-labadmin@DNS1:~$ sudo sed -i 's/^@ IN MX 10 mail.corp.example$/@ IN MX 10 mail.corp.example./' /var/lib/bind/db.corp.example
+labadmin@DNS1:~$ sudo sed -i '/^portal IN CNAME /s/$/./' /var/lib/bind/db.corp.example
+labadmin@DNS1:~$ sudo sed -i '/^@ IN MX 10 /s/$/./' /var/lib/bind/db.corp.example
 labadmin@DNS1:~$ sudo sed -i 's/2026121402 ; serial/2026121403 ; serial/' /var/lib/bind/db.corp.example
 labadmin@DNS1:~$ sudo named-checkzone corp.example /var/lib/bind/db.corp.example
 labadmin@DNS1:~$ sudo rndc reload corp.example

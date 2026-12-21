@@ -73,9 +73,9 @@ end
 - A lightweight AP in local mode sits on an access port in its management VLAN: its client traffic travels to
   the controller inside CAPWAP (UDP 5246 and 5247). A standalone or FlexConnect AP that bridges several WLANs
   locally needs a trunk (leaf 2.2.b).
-- AP discovery: broadcast in the local subnet, DHCP option 43, DNS (`CISCO-CAPWAP-CONTROLLER.<domain>`), then
-  controllers the AP remembers. Option 43 for Cisco APs is hex `f1`, the length (4 per controller), then the
-  controller addresses.
+- AP discovery methods: broadcast in the local subnet, controllers the AP remembers, DHCP option 43 and DNS
+  (`CISCO-CAPWAP-CONTROLLER.<domain>`); the AP joins one of the controllers that answer. Option 43 for Cisco APs
+  is hex `f1`, the length (4 per controller), then the controller addresses.
 - A controller uplink is a trunk with the management VLAN and the WLAN VLANs (leaf 2.2.e). Use
   `switchport trunk allowed vlan add|remove` to change one VLAN; the plain command replaces the list.
 - DHCP option 43 is set per pool, so the pool must match the VLAN the AP is in (leaf 1.7).

@@ -728,9 +728,33 @@ def untree(t, depth=0):
     return out
 
 
+ACL_NAMED = re.compile(r"^ip access-list (standard|extended) \S+$")
+ACL_NUMBERED = re.compile(r"^access-list (\d+) (.+)$")
+
+
+def _acl_key(lines):
+    """Comparable form of one access list (S4-2, D-227): the entries keep their order, because the first match
+    decides; remarks count as a set, because their place has no effect on the result."""
+    return [("entries", [x for x in lines if not x.startswith("remark ")]),
+            ("remarks", sorted(x for x in lines if x.startswith("remark ")))]
+
+
 def canon(t):
-    """Order-free form of a tree; lines that start with "no " are IOS default markers and are left out."""
-    return sorted((ln, canon(ch)) for ln, ch in t if not ln.startswith("no "))
+    """Order-free form of a tree, except the entries of each access list (named block or `access-list <n>` lines),
+    which keep their order; lines that start with "no " are IOS default markers and are left out."""
+    out, numbered = [], {}
+    for ln, ch in t:
+        if ln.startswith("no "):
+            continue
+        m = ACL_NUMBERED.match(ln)
+        if m:
+            numbered.setdefault(m.group(1), []).append(m.group(2))
+        elif ACL_NAMED.match(ln):
+            out.append((ln, _acl_key([c for c, _ in ch if not c.startswith("no ")])))
+        else:
+            out.append((ln, canon(ch)))
+    out += [(f"access-list {n}", _acl_key(v)) for n, v in numbered.items()]
+    return sorted(out)
 
 
 # ----------------------------------------------------------------------------- files
