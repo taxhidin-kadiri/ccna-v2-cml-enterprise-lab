@@ -1,0 +1,77 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Server team
+> **Subject:** Both test VMs on HV1 are unreachable
+>
+> After the cabling work at rack 3, the two virtual machines on the hypervisor HV1 (vm1 10.10.50.101 and vm2
+> 10.10.50.102) no longer answer, and they cannot reach their gateway. HV1 itself shows its bond up, but the
+> hypervisor dashboard says one of its two uplinks has no carrier.
+
+## Scope
+
+- DCSW1 Port-channel10 (LACP trunk to HV1, VLAN 50 for the VMs, native VLAN 999) and its members Ethernet1/0 and
+  Ethernet1/1.
+- HV1 (Ubuntu): bond0 (802.3ad) with the VLAN 50 subinterface bond0.50 and the bridge br50 that the two VM
+  namespaces use. You may read HV1 over SSH from ANSIBLE1; do not change it.
+- Out of scope: the server VLAN gateway (DCSW1 Vlan50) and the other servers on DCSW1.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from DCSW1 (SSH from ANSIBLE1) and HV1 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+The VMs reach the network through a trunk. Which VLANs does DCSW1 allow and forward on the trunk to HV1?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Compare the allowed VLAN list of Port-channel10 with the VLAN of the VMs. Then look at the bundle itself: how many
+members are bundled, and what state is the other one in?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+One change removed the VM VLAN from the trunk, the other took one member port out of service. Read the running
+configuration of Port-channel10 and of both members.
+
+</details>
+
+## Evidence to collect
+
+```console
+DCSW1# show interfaces trunk
+DCSW1# show etherchannel summary
+DCSW1# show interfaces Ethernet1/1
+DCSW1# show running-config interface Port-channel10
+DCSW1# show running-config interface Ethernet1/1
+labadmin@ANSIBLE1:~/lab$ ping -c 3 10.10.50.101
+labadmin@HV1:~$ cat /proc/net/bonding/bond0
+```
+
+Write down: the allowed and forwarding VLANs of Po10, the flags of each member, and what HV1 reports for each
+bond slave.
+
+## Done when
+
+- ANSIBLE1 pings vm1 and vm2, and Port-channel10 bundles both members with VLAN 50 allowed.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

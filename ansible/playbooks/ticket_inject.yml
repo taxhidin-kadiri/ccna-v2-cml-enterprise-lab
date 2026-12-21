@@ -3,15 +3,16 @@
 # Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/ticket_inject.yml -e ticket=T01
 # Solve it, check it: ansible-playbook playbooks/ticket_verify.yml -e ticket=T01
 # Back to golden:     ansible-playbook playbooks/ticket_restore.yml -e ticket=T01
-# How: the fault's configuration lines go to the Cisco devices with cisco.ios.ios_config (match none, nothing is
-# saved to startup-config), then the trigger steps run (for example `clear ip ospf process`); Ubuntu servers get
+# How: steps that must come first run (S4-2: for example a port shut down so that IOS accepts the change), the fault's
+# configuration lines go to the Cisco devices with cisco.ios.ios_config (match none, nothing is saved to
+# startup-config), then the trigger steps run (for example `clear ip ospf process`); Ubuntu servers get
 # their steps over SSH; console-only hosts (Alpine, Tiny Core) get a pointer to inject.cfg and a pause. The plays
 # then wait for the protocol timers and run ticket_verify.yml, whose ticket checks must now FAIL: the fault is in
 # place. The report hides which nodes changed (-e ticket_show=true shows every line). A ticket starts from golden:
 # the play refuses to run while ~/lab/state/lab-state.yml records a node outside golden (-e ticket_force=true).
 # Every step and the faults: tickets/<ticket>/inject.cfg (repository, SPOILER). The tickets: tickets/README.md.
 
-- name: Ticket inject 1/4 - plan and host steps
+- name: Ticket inject 1/5 - plan and host steps
   hosts: localhost
   connection: local
   gather_facts: false
@@ -61,6 +62,7 @@
         msg:
           - "ticket_inject {{ ticket }}: {{ tk.title }} (blueprint {{ tk.leaf_ids | join(', ') }})"
           - "{{ tk_intro if tk.mode == 'sample' else tk_hidden }} tickets/{{ tk.dir }}/ticket.md"
+          - "{{ ('Time box: ' ~ tk.timebox ~ ' minutes from the DONE line (exam style)') if tk.timebox else 'No time box' }}"
       vars:
         tk_intro: "A reading exercise with SAMPLE output: nothing to inject; open"
         tk_hidden: "Hands-on ticket: the fault stays hidden; read"
@@ -89,6 +91,13 @@
       failed_when: false
       no_log: "{{ not (ticket_show | bool) }}"
 
+    - name: Add the devices of the steps before the fault to their play
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: tk_pre
+      loop: "{{ tk.pre_triggers | list }}"
+      changed_when: false
+
     - name: Add the devices of the fault to the configuration play
       ansible.builtin.add_host:
         name: "{{ item }}"
@@ -103,7 +112,24 @@
       loop: "{{ tk.triggers | list }}"
       changed_when: false
 
-- name: Ticket inject 2/4 - configuration lines of the fault
+- name: Ticket inject 2/5 - steps before the fault
+  hosts: tk_pre
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  tasks:
+    - name: Reach the device and log in
+      ansible.builtin.import_tasks: tasks/lab_connect.yml
+
+    - name: Run the steps before the fault
+      ansible.builtin.include_tasks: tasks/ticket_step.yml
+      loop: "{{ hostvars['localhost']['tk'].pre_triggers[inventory_hostname] }}"
+      loop_control:
+        loop_var: tk_step
+        label: "{{ tk_step.text if ticket_show | default(false) | bool else tk_step.kind }}"
+
+- name: Ticket inject 3/5 - configuration lines of the fault
   hosts: tk_cfg
   gather_facts: false
   ignore_unreachable: true
@@ -116,7 +142,7 @@
     - name: Send the fault
       ansible.builtin.import_tasks: tasks/ticket_device.yml
 
-- name: Ticket inject 3/4 - trigger steps
+- name: Ticket inject 4/5 - trigger steps
   hosts: tk_trig
   gather_facts: false
   ignore_unreachable: true
@@ -133,7 +159,7 @@
         loop_var: tk_step
         label: "{{ tk_step.text if ticket_show | default(false) | bool else tk_step.kind }}"
 
-- name: Ticket inject 4/4 - record, report and wait for the timers
+- name: Ticket inject 5/5 - record, report and wait for the timers
   hosts: localhost
   connection: local
   gather_facts: false

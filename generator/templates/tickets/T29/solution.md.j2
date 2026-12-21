@@ -1,0 +1,56 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two storm-control settings were changed on both PC ports of ACC1. The broadcast threshold was lowered from 1.00 %
+to 0.01 % of the port bandwidth: on a 10 Mbit/s port that is 1 kbit/s, less than one DHCP discover (over 300
+bytes) per second. The action shutdown was added, so a single burst of broadcasts above the threshold err-disables
+the port instead of filtering the excess and sending a trap. PCs lose the network whenever they boot, renew a lease
+or send a few ARP requests. Storm control for the psecure-violation and bpduguard causes is recovered by a timer
+on ACC1, storm control is not, so the ports stay down.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T29-ACC1-01') }}
+
+{{ tk.fault_evidence(c, 'T29-ACC1-02') }}
+
+On **ACC1**:
+
+```console
+ACC1# show storm-control
+ACC1# show logging | include STORM
+```
+
+Counters and messages of a port that storm control err-disabled, in the Expected format (IOL-L2 may not measure
+the traffic, F44 and F148), SAMPLE (not captured from a device):
+
+```text
+Interface  Filter State   Upper        Lower        Current
+---------  -------------  -----------  -----------  ----------
+Et0/2      Link Down         0.01%        0.01%        0.00%
+Et0/3      Forwarding        0.01%        0.01%        0.00%
+Et1/0      Forwarding        1.00%        1.00%        0.00%
+
+%STORM_CONTROL-3-SHUTDOWN: A packet storm was detected on Et0/2. The interface has been disabled.
+%PM-4-ERR_DISABLE: storm-control error detected on Et0/2, putting Et0/2 in err-disable state
+```
+
+## Fix
+
+{{ tk.fix(c, 'ACC1') }}
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- Storm control measures broadcast (or multicast, unicast) traffic per port in 1-second intervals against a
+  level in percent of the bandwidth, bits per second or packets per second; above the level it filters, and
+  optionally sends a trap or err-disables the port (leaf 4.7.c).
+- Choose the threshold from the normal traffic of the port: DHCP and ARP are broadcasts, so a level near 0 blocks
+  them (leaf 1.7).
+- `show storm-control` shows the levels and the current rate; `show interfaces status err-disabled` and the log
+  give the reason.

@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 4, S4-2)
+- Tickets T21-T40 under `tickets/`: 14 level 2 tickets (T21-T34, two related faults each) and 6 level 3 tickets (T35-T40, three faults on several devices or hosts, exam-style with a time box of 25-35 minutes), each with `ticket.md`, `inject.cfg`, `restore.cfg` and `tickets/solutions/Txx.md`; T25 is the option-82 + DHCP snooping case (D-230, D-231).
+- Registry fields `pre_triggers` (steps before the fault) and `timebox` (L3), a fifth play in `ticket_inject.yml` and the time box in its report (D-228); five known commands and `chown` (D-229).
+- Five self-test faults for G47 (L3 without time box, access-list fix without its number in the registry and in a solution, unknown pre-trigger command, ticket without its time box line).
+
+### Changed (Stage 4, S4-2)
+- Configuration simulator: 14 more single-value lines (D-226) and access-list mode with sequence numbers; ticket fixes replay in the same run as their fault, and configuration comparisons keep the order of access-list entries (D-227).
+- Inventory 0.14.0; theme rows T21-T40 and coverage matrix (`ticket_themes`, `hands_on_task`) updated; `tickets/README.md` describes the three levels; feature support F146-F156 with sources S-ACLSEQ to S-OPT43; risks R36-R38; risk R24 sizes (ANSIBLE1 user-data about 456 KB, golden YAML about 874 KB).
+- yamllint (G30) ignores the run-time folders `ansible/state/` and `ansible/reports/` (D-238).
+
 ### Added (Stage 4, S4-1)
 - Tickets T01-T20 (L1, one fault each) under `tickets/`: `ticket.md` (symptom, scope, start point, three graded hints, evidence, done-when, restore), `inject.cfg` and `restore.cfg` for the console, `tickets/solutions/Txx.md` (root cause, evidence, fix, verification, exam lesson) and `tickets/README.md`; 19 hands-on tickets and one SAMPLE reading exercise (T02) (D-217, D-219, D-220, D-221, D-224).
 - `ansible/playbooks/ticket_inject.yml`, `ticket_verify.yml`, `ticket_restore.yml` (`-e ticket=Txx`), tasks `ticket_device.yml` and `ticket_step.yml`, ticket filters in `filter_plugins/labstate.py` and `vars/tickets.yml` (D-218).

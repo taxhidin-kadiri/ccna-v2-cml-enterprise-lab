@@ -1,0 +1,75 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Network monitoring
+> **Subject:** No standby gateway for the corporate WLAN
+>
+> The HSRP dashboard shows group 60 (WLAN-CORP, 10.10.60.0/24) with CORE1 active and no standby router since the
+> VLAN clean-up on CORE2 last night. CORE2 lists the group in state Init. Wireless users still work, but a failure
+> of CORE1 would now take the corporate WLAN down.
+
+## Scope
+
+- CORE2: VLAN 60 (WLAN-CORP), its SVI Vlan60 (10.10.60.3, HSRP group 60, priority 110, preempt) and the VLAN
+  database; CORE1 Vlan60 (10.10.60.2, priority 100) as the other HSRP router.
+- Out of scope: WLC1, the access points and the DHCP pool of VLAN 60: they work through CORE1.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from CORE2 and CORE1 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+HSRP in Init means the router does not take part in the group at all. What must be true of an interface before
+HSRP starts on it?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Read the status and protocol of Vlan60 on CORE2. An SVI is up only while it is enabled and its VLAN exists and is
+forwarding on at least one port. Check both conditions.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Look for VLAN 60 in `show vlan brief` on CORE2 and read the running configuration of Vlan60: two separate things
+keep the SVI down.
+
+</details>
+
+## Evidence to collect
+
+```console
+CORE2# show standby brief
+CORE2# show ip interface brief
+CORE2# show interfaces Vlan60
+CORE2# show vlan brief
+CORE2# show running-config interface Vlan60
+CORE1# show standby brief
+```
+
+Write down: the HSRP state on both routers, the status and protocol of Vlan60 on CORE2, and whether VLAN 60 is
+in the CORE2 VLAN database.
+
+## Done when
+
+- CORE2 is HSRP active for group 60 again (priority 110, preempt) and CORE1 is standby.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

@@ -1,0 +1,65 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Three faults, one on each path.
+
+1. The TACACS+ server entry of CORE2 points to 10.10.50.48, one below TACACS1 (10.10.50.49). No server answers
+   there, so every login waits for the TACACS+ timeout and IOS then uses the next method of the list, `local`. The
+   inventory login `netadmin` exists only on TACACS1, so the ad-hoc command and `scp` as `netadmin` are refused.
+   The lab playbooks retry with the local account (D-172), which is why they still work.
+2. `ip scp server enable` was removed from CORE2: the SSH login works, but CORE2 refuses the SCP transfer.
+3. On SFTP1 the backup directory `/srv/lab/backups` now belongs to root (mode 0755): the lab user, whom CORE2 uses
+   for the copy, can no longer create files in it, so SFTP1 refuses the backup. CORE2 is only the client here; its
+   own SCP server plays no part.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T35-CORE2-01') }}
+
+On **CORE2**:
+
+```console
+CORE2# test aaa group TACGRP netoper LabOnly-NetOper-2027 legacy
+```
+
+SAMPLE (not captured from a device, Expected format), after the TACACS+ timeout:
+
+```text
+Attempting authentication test to server-group TACGRP using tacacs+
+No authoritative response from any server.
+```
+
+`show running-config | include scp` prints nothing on CORE2 and `ip scp server enable` on CORE1.
+
+{{ tk.fault_evidence(c, 'T35-SFTP1-01') }}
+
+## Fix
+
+{{ tk.fix(c, 'CORE2') }}
+
+On **SFTP1**, give the backup directory back to the lab user, as its user-data creates it (owner and group
+`labadmin`, mode 0755):
+
+```console
+labadmin@SFTP1:~$ sudo chown labadmin:labadmin /srv/lab/backups
+```
+
+Then repeat the three tests of the start point; the ad-hoc command answers at once again.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- AAA method lists: with `group TACGRP local`, the local users are used only when no TACACS+ server answers. A
+  wrong server address makes every login slow, and the server-only accounts fail (leaf 4.1).
+- When the IOS device is the SCP server (a copy from ANSIBLE1), it needs SSH, AAA authorization and
+  `ip scp server enable`. When it is the client (`copy running-config scp:`), the remote server decides: the
+  remote user must be allowed to write the target directory (leaf 4.2).
+- SCP and SFTP run inside SSH (encrypted, authenticated); TFTP has no login and FTP sends the password in clear
+  text.
+- Ansible ad-hoc: `ansible <host> -m cisco.ios.ios_command -a "commands='<command>'"` logs in with the inventory
+  credentials, so it shows an AAA problem first (leaf 5.5).

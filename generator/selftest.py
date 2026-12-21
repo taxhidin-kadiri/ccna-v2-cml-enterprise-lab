@@ -85,6 +85,11 @@ def m_tkfix(d): _tk(d, "T09")["fix"]["CORE2"][1][0] = " ip helper-address 10.0.0
 def m_tkcheck(d): _tk(d, "T08")["checks"]["ACC3"][0]["want"][0]["re"] = r"(?m)^Et0/3\s+60,"
 def m_tknoop(d): _tk(d, "T12")["inject"]["DCSW1"][0][0] = "lldp run"
 def m_tkcmd(d): _tk(d, "T12")["checks"]["DCSW1"][0]["cmd"] = "show lldp neighbours"
+# Ticket registry faults (S4-2, G47): an L3 ticket without its time box, an access-list fix typed without its
+# sequence number (IOS appends it after the deny), a step before the fault that IOS does not have.
+def m_tkbox(d): del _tk(d, "T35")["timebox"]
+def m_tkseq(d): _tk(d, "T32")["fix"]["EDGE2"][4][0] = " permit 10.10.99.0 0.0.0.255"
+def m_tkpre(d): _tk(d, "T27")["pre_triggers"]["ACC1"][1]["exec"] = "clear port-security sticky Ethernet1/1"
 
 
 # Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
@@ -175,6 +180,10 @@ def f_tkspoil(dst): _edit(dst / "tickets/T12-dcsw1-lldp-off/ticket.md", "it can 
 def f_tklesson(dst): _edit(dst / "tickets/solutions/T12.md", "## Exam lesson", "## Lesson")
 def f_tksol(dst): _edit(dst / "tickets/solutions/T18.md", " no ip ospf hello-interval\n", " ip ospf hello-interval 10\n")
 def f_tkmatrix(dst): _edit(dst / "design/coverage-matrix.csv", "; tickets (S4-1): T19 restore HSRP preemption after a core reload", "")
+# Ticket document faults (S4-2, G47): an L3 ticket that no longer states its time box, a solution that types the
+# DNS reply entry without its number (it lands after the deny of ACL 120).
+def f_tkboxdoc(dst): _edit(dst / "tickets/T35-core2-backup-and-copy/ticket.md", "Time box: 30 minutes", "Time limit: 30 minutes")
+def f_tkacldoc(dst): _edit(dst / "tickets/solutions/T40.md", "\n 20 permit udp any eq domain any\n", "\n permit udp any eq domain any\n")
 
 
 def _edit(path, old, new):
@@ -199,7 +208,7 @@ FILE_CASES = [
     ("capsol", f_capsol, "G45"), ("capgfile", f_capgfile, "G46"), ("capverify", f_capverify, "G46"),
     ("capscore", f_capscore, "G46"), ("capwarn", f_capwarn, "G46"), ("capmatrix", f_capmatrix, "G31"),
     ("tkhint", f_tkhint, "G47"), ("tkspoil", f_tkspoil, "G47"), ("tklesson", f_tklesson, "G47"), ("tksol", f_tksol, "G47"),
-    ("tkmatrix", f_tkmatrix, "G47"),
+    ("tkmatrix", f_tkmatrix, "G47"), ("tkboxdoc", f_tkboxdoc, "G47"), ("tkacldoc", f_tkacldoc, "G47"),
 ]
 
 CASES = [
@@ -215,6 +224,7 @@ CASES = [
     ("stset", m_stset, "G44"), ("modcheck", m_modcheck, "G45"),
     ("cappoints", m_cappoints, "G46"), ("capselect", m_capselect, "G46"), ("capgiven", m_capgiven, "G46"),
     ("tkfix", m_tkfix, "G47"), ("tkcheck", m_tkcheck, "G47"), ("tknoop", m_tknoop, "G47"), ("tkcmd", m_tkcmd, "G47"),
+    ("tkbox", m_tkbox, "G47"), ("tkseq", m_tkseq, "G47"), ("tkpre", m_tkpre, "G47"),
 ]
 
 

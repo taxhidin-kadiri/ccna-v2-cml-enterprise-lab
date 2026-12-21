@@ -1,0 +1,62 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two changes on CORE2 stop the bundle. Ethernet0/2 runs LACP in passive mode; the DCSW1 members are passive by
+design (CORE2 is the active end), so neither side sends the first LACPDU and the port stays stand-alone.
+Ethernet0/3 is no longer a member of channel-group 2: it is a routed port without an address, while DCSW1
+Ethernet0/3 waits in the bundle for LACPDUs that never come. Port-channel2 has no bundled member, so it is down on
+both switches; the 10.255.4.0/30 link and its OSPF adjacency are gone and DCSW1 reaches CORE2 through CORE1.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T21-CORE2-01') }}
+
+{{ tk.fault_evidence(c, 'T21-DCSW1-01') }}
+
+On **CORE2**:
+
+```console
+CORE2# show running-config interface Ethernet0/2
+CORE2# show running-config interface Ethernet0/3
+```
+
+SAMPLE (not captured from a device), the two members side by side:
+
+```text
+interface Ethernet0/2
+ description Po2 member to DCSW1
+ no switchport
+ no ip address
+ channel-group 2 mode passive
+end
+
+interface Ethernet0/3
+ description Po2 member to DCSW1
+ no switchport
+ no ip address
+end
+```
+
+DCSW1 shows `channel-group 2 mode passive` on both members, as planned: a passive port answers LACPDUs but does
+not start the negotiation.
+
+## Fix
+
+{{ tk.fix(c, 'CORE2') }}
+
+LACP bundles both members within a few seconds; Port-channel2 comes up with its address and OSPF forms the
+adjacency again (point-to-point, no DR election).
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- LACP modes: active sends LACPDUs, passive only answers; active-active and active-passive bundle, passive-passive
+  never does. `on` forces a bundle without LACP and must match `on` at the other end (leaf 2.1.c).
+- Every member of a bundle needs the same channel-group and compatible settings; a port outside the group is just a
+  separate link (here a routed port without an address, leaf 2.1.a).
+- Read `show etherchannel summary`: R layer 3, S layer 2, U in use, D down, P bundled, I stand-alone, s suspended.

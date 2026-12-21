@@ -1,0 +1,57 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two faults keep the printer port down.
+
+1. The sticky address of the replaced printer (0000.5e00.53aa) is still configured on ACC1 Ethernet1/1. With a
+   maximum of 1 the port is full: the first frame of the new PRN1 is a port-security violation, and violation
+   mode shutdown err-disables the port.
+2. `errdisable recovery cause psecure-violation` was removed from ACC1, so the port is never retried after the
+   300-second interval. The recovery alone would not fix the printer (the old address is still there), but it is
+   part of the access switch standard and hides nothing once the address is right.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T27-ACC1-01') }}
+
+{{ tk.fault_evidence(c, 'T27-ACC1-03') }}
+
+{{ tk.fault_evidence(c, 'T27-ACC1-02') }}
+
+On **ACC1**:
+
+```console
+ACC1# show logging | include PSECURE
+```
+
+SAMPLE (not captured from a device), the violation and the err-disable that follows it:
+
+```text
+%PORT_SECURITY-2-PSECURE_VIOLATION: Security violation occurred, caused by MAC address 5254.0013.0a11 on port Ethernet1/1.
+%PM-4-ERR_DISABLE: psecure-violation error detected on Et1/1, putting Et1/1 in err-disable state
+```
+
+Read them as facility-severity-mnemonic: PORT_SECURITY at severity 2 (critical), PM (port manager) at severity 4
+(warning). The MAC address in the first message is the new printer's, not the sticky one.
+
+## Fix
+
+{{ tk.fix(c, 'ACC1') }}
+
+`clear port-security sticky interface Ethernet1/1` removes every sticky address of the port at once; here the
+`no` form removes exactly the stale one. After the shutdown and no shutdown, the new printer is learned as the
+sticky address and the port stays up.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- Port security with sticky learning writes the learned address into the running configuration; replacing the
+  device means removing that entry (leaves 4.7.e and 2.2.a).
+- Violation modes: protect (drop), restrict (drop, count, log), shutdown (err-disable). An err-disabled port needs
+  `shutdown`/`no shutdown` or `errdisable recovery cause psecure-violation` with its interval.
+- Syslog messages read as `%FACILITY-SEVERITY-MNEMONIC`: severity 2 critical, 4 warning (leaf 5.6).

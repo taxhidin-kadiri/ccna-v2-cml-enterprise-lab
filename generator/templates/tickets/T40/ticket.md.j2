@@ -1,0 +1,85 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Service desk
+> **Subject:** Three name problems at once
+>
+> Since the DNS and firewall changes of yesterday evening: the intranet shortcut portal.corp.example no longer
+> opens, partners report that their mail to corp.example bounces, and nobody can open Internet sites by name (by
+> address they still work).
+
+## Scope
+
+- DNS1 (10.10.50.53, primary of corp.example; it forwards all other names to PUB-DNS 203.0.113.53 on the lab
+  Internet) and DNS2 (10.10.50.54, secondary, gets the zone from DNS1 by zone transfer).
+- EDGE1: PAT for the inside hosts and the access list 120 inbound on Ethernet0/0 (ISP1).
+- PC1 and ANSIBLE1 as test clients.
+- Out of scope: PUB-DNS, MAIL1 and the web servers.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from PC1, ANSIBLE1, DNS1 and DNS2 (SSH from ANSIBLE1 as the lab user) and EDGE1:
+
+```console
+PC1:~$ nslookup portal.corp.example
+PC1:~$ nslookup web.example.net
+labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 corp.example MX
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Split the problem: names in our own zone (DNS1 and DNS2 answer them from the zone) and Internet names (DNS1 asks
+PUB-DNS on the Internet). Query each server directly with dig and read the complete names in the answers.
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+In a zone file a name without a trailing dot is relative: the zone name is appended. For the Internet names,
+follow a forwarded query: it leaves through EDGE1 PAT, and the reply has to come back in through access list 120.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Two records of corp.example lost their trailing dot on DNS1, and DNS2 copied them; access list 120 lost the entry
+for DNS replies.
+
+</details>
+
+## Evidence to collect
+
+```console
+labadmin@ANSIBLE1:~/lab$ dig +short @10.10.50.53 portal.corp.example CNAME
+labadmin@ANSIBLE1:~/lab$ dig +short @10.10.50.54 corp.example MX
+labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 web.example.net
+labadmin@ANSIBLE1:~/lab$ dig +short @10.10.50.54 corp.example SOA
+labadmin@DNS1:~$ grep -e "IN CNAME" -e "IN MX" -e serial /var/lib/bind/db.corp.example
+EDGE1# show access-lists 120
+EDGE1# show logging | include IPACCESSLOGP
+```
+
+Write down: the answers of each server, the CNAME and MX lines and the serial of the zone file, and the entry of
+ACL 120 that the DNS replies match.
+
+## Done when
+
+- Both servers answer portal.corp.example with `intranet.corp.example.` and corp.example MX with
+  `10 mail.corp.example.`, and DNS1 resolves web.example.net (203.0.113.80).
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

@@ -1,0 +1,36 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two changes on DCSW1. VLAN 50 was removed from the allowed list of Port-channel10, so only the native VLAN 999
+crosses the trunk to HV1: the VM frames tagged with VLAN 50 are dropped at DCSW1 and vm1 and vm2 lose their
+gateway. Ethernet1/1, the second member of the bundle, was also disabled, so Port-channel10 runs on one link and
+HV1 reports a slave without carrier. The second change alone would only cost redundancy; together the VMs are cut
+off and the bundle has no spare link.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T24-DCSW1-01') }}
+
+{{ tk.fault_evidence(c, 'T24-DCSW1-02') }}
+
+{{ tk.fault_evidence(c, 'HV1-vm1-ping') }}
+
+## Fix
+
+{{ tk.fix(c, 'DCSW1') }}
+
+The members take the allowed list from the port-channel. LACP bundles Ethernet1/1 again within a few seconds.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- A virtualised host connects like a switch: an 802.1Q trunk (often over a LACP bond) that carries the VM VLANs;
+  the switch must allow and forward every VM VLAN (leaves 2.2.d and 2.1.b).
+- `switchport trunk allowed vlan add|remove` edits the list; a bare `switchport trunk allowed vlan 50` replaces it.
+  Configure a bundle on the port-channel interface, not member by member.
+- `show interfaces trunk` has three lists: allowed, allowed and active, forwarding (not pruned or blocked by STP).

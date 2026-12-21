@@ -1,0 +1,87 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Monitoring team
+> **Subject:** NMS1 has lost the network
+>
+> Since the change window our SNMP manager NMS1 shows every device as down: the polls time out. Only ACC3 answers,
+> and only with an error about the user name. ANSIBLE1 reports NMS1 itself as down too (no answer to ping). We
+> need the polling of all devices back.
+
+## Scope
+
+- NMS1 (SNMP manager in VLAN 99 on ACC3 Ethernet1/1, console only): its address and default route, and the
+  Net-SNMP defaults in `/root/.snmp/snmp.conf` (SNMPv3 user `nmsadmin`, authPriv with SHA and AES).
+- The SNMP agents of the Cisco devices: community `RO 20`, group NETOPS (`v3 priv access 20`), user `nmsadmin`,
+  and access list 20 (SNMP managers); CORE1 and ACC3 in particular.
+- Out of scope: traps, MIB files and the SNMPv2c community string.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from the NMS1 console in CML and from the Cisco devices (SSH from ANSIBLE1). Poll three devices with
+the SNMPv3 defaults of NMS1:
+
+```console
+NMS1:/# snmpget 10.0.0.4 1.3.6.1.2.1.1.5.0
+NMS1:/# snmpget 10.0.0.3 1.3.6.1.2.1.1.5.0
+NMS1:/# snmpget 10.10.99.13 1.3.6.1.2.1.1.5.0
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+When every agent is silent, start with what all polls have in common: the manager. Is NMS1 where the agents
+expect it (their access lists, their trap destination, the name `nms1.corp.example` in DNS)?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+An agent stays silent when the access list of the community or of the group denies the manager, and answers with
+an error when it does not know the SNMPv3 user. Once most devices answer again, compare access list 20 and the
+SNMP users of the devices that still fail with a device that works.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Three faults: NMS1 runs with another address, the CORE1 access list for SNMP managers has two digits swapped, and
+the SNMPv3 user of NMS1 is missing on ACC3 (IOS does not show SNMPv3 users in the running configuration).
+
+</details>
+
+## Evidence to collect
+
+```console
+NMS1:/# ip -4 address show eth0
+NMS1:/# ip route
+NMS1:/# nslookup nms1.corp.example
+CORE2# show access-lists 20
+CORE1# show access-lists 20
+CORE1# show snmp group
+ACC3# show snmp user
+ACC3# show snmp group
+```
+
+Write down: the address and gateway of NMS1, the manager address each device permits, and which devices time out
+and which answer with an error.
+
+## Done when
+
+- NMS1 polls CORE1, ACC3 and CORE2 with SNMPv3, and ANSIBLE1 pings NMS1 (10.10.99.161).
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

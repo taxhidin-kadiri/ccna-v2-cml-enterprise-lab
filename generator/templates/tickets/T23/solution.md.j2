@@ -1,0 +1,53 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two settings of ACC2 Ethernet1/0 changed. The voice VLAN was removed, so the port is a plain access port in VLAN
+10: the phone's untagged frames still get a data address, but its frames tagged with VLAN 20 are dropped and the
+voice DHCP request never reaches the gateway. The port-security maximum was also lowered from 3 to 1: a phone
+port needs one address for the phone in the data VLAN, one in the voice VLAN and one for the PC behind it. With a
+maximum of 1, every further MAC address is a violation; in restrict mode the frames are dropped and counted, which
+is why the PC works only some of the time.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T23-ACC2-01') }}
+
+{{ tk.fault_evidence(c, 'T23-ACC2-02') }}
+
+On **ACC2**:
+
+```console
+ACC2# show logging | include PSECURE
+```
+
+SAMPLE (not captured from a device), restrict mode logs each dropped address (Expected format, F147):
+
+```text
+%PORT_SECURITY-2-PSECURE_VIOLATION: Security violation occurred, caused by MAC address 5254.0021.4c11 on port Ethernet1/0.
+```
+
+## Fix
+
+{{ tk.fix(c, 'ACC2') }}
+
+Then ask for the voice address again at the phone:
+
+```console
+PHONE2:~$ sudo udhcpc -i eth0.20 -n -q
+PHONE2:~$ ip address show
+```
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- A phone port is an access port with a voice VLAN: data untagged in the access VLAN, voice tagged in the voice
+  VLAN (802.1Q), CDP/LLDP tell the phone which VLAN to use (leaf 2.2.c).
+- Port security on a phone port must allow every address the port sees: phone in both VLANs plus the PC. Modes:
+  protect drops silently, restrict drops and counts, shutdown err-disables (leaf 4.7.e).
+- `show interfaces <port> switchport` shows "Access Mode VLAN" and "Voice VLAN"; `show port-security interface`
+  shows the maximum, the total and the violation count.

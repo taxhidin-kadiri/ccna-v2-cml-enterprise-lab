@@ -1,0 +1,87 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Network operations
+> **Subject:** Nobody can manage EDGE2
+>
+> Since yesterday's change on EDGE2 none of us gets in. From ADMIN1 the SSH connection to EDGE2 is refused at
+> once. From ANSIBLE1 we reach a password prompt, but our personal TACACS+ accounts are refused, although they work
+> on EDGE1 and on the cores; only the local emergency account still logs in. Please give us our access back
+> without opening EDGE2 to more hosts than before.
+
+## Scope
+
+- EDGE2 management access: the login method list (`aaa authentication login default group TACGRP local`), the
+  TACACS+ server entry TACACS1 (10.10.50.49) and the VTY lines with access list 10.
+- TACACS1 (read only: it serves EDGE1, CORE1 and CORE2 without problems), ADMIN1 (10.10.99.10) and ANSIBLE1
+  (10.10.50.30).
+- Out of scope: the local account and the SSH server settings.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ANSIBLE1 (SSH to EDGE2 with the local lab account of `docs/IMPORT-AND-BOOT.md`) or from the EDGE2
+console in CML. Reproduce from ADMIN1 and from ANSIBLE1:
+
+```console
+ADMIN1:~$ ssh netadmin@10.0.0.2
+labadmin@ANSIBLE1:~/lab$ ssh netadmin@10.0.0.2
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Two separate checks stand between an admin and the EDGE2 prompt: which hosts may open a VTY session, and who
+checks the password. Test them one at a time: which hosts get a password prompt at all, and which accounts are
+accepted?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+`show access-lists 10` shows each entry as IOS stores it, with its match counters: read the entry for the
+management VLAN closely. For the accounts, test a TACACS+ user from the EDGE2 prompt and compare the TACACS+
+counters of EDGE2 with those of EDGE1.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+The VTY entry for 10.10.99.0/24 now matches a single address. And EDGE2 and TACACS1 no longer share the same
+secret: TACACS1 cannot read the requests, IOS gets no valid answer and tries the next method, the local users.
+
+</details>
+
+## Evidence to collect
+
+```console
+EDGE2# show access-lists 10
+EDGE2# show running-config | include access-class
+EDGE2# show logging | include IPACCESSLOGS
+EDGE2# test aaa group TACGRP netoper LabOnly-NetOper-2027 legacy
+EDGE2# show tacacs
+EDGE1# show tacacs
+```
+
+Write down: the entries of access list 10 with their counters, the result of the TACACS+ test, and how the
+TACACS+ counters of EDGE2 differ from those of EDGE1.
+
+## Done when
+
+- ADMIN1 logs in to EDGE2 as `netadmin` and gets the prompt `EDGE2#`; `netoper` gets `EDGE2>`; ANSIBLE1 still
+  logs in, and no other host was added to access list 10.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

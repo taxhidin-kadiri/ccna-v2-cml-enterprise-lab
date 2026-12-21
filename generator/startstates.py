@@ -527,6 +527,21 @@ SINGLE_VALUE = [
     re.compile(r"^(domain-name) "),
     re.compile(r"^(lease) "),
     re.compile(r"^(switchport trunk allowed vlan) (?!add |remove |except )"),   # S4-1: a retyped list replaces the old one
+    # S4-2 (D-226): the single-value lines the faults and fixes of T21-T40 retype
+    re.compile(r"^(channel-group \d+ mode) "),
+    re.compile(r"^(device-role) "),
+    re.compile(r"^(ipv6 nd raguard attach-policy) "),
+    re.compile(r"^(router-id) "),
+    re.compile(r"^(key) "),
+    re.compile(r"^(address ipv4) "),
+    re.compile(r"^(snmp-server user \S+) "),
+    re.compile(r"^(option 43) "),
+    re.compile(r"^(ip ospf priority) "),
+    re.compile(r"^(ip ospf network) "),
+    re.compile(r"^(storm-control broadcast level) "),
+    re.compile(r"^(switchport port-security maximum) (?=\d+$)"),
+    re.compile(r"^(logging trap) "),
+    re.compile(r"^(logging facility) "),
 ]
 
 
@@ -586,19 +601,96 @@ def _allowed_edit(level, line):
     return False
 
 
+# S4-2 (D-227): access-list configuration mode with sequence numbers. IOS numbers the entries of a list 10, 20, ...
+# (remarks have no number; a numbered list shows its entries as `access-list <n> ...` lines in the configuration);
+# in `ip access-list standard|extended <name or number>` mode `<seq> <entry>` inserts, `no <seq>` and `no <entry>`
+# delete one entry and `<entry>` appends it (Cisco IOS XE Security Configuration Guide, "IP Access List Entry
+# Sequence Numbering").
+ACL_MODE = re.compile(r"^ip access-list (standard|extended) (\S+)$")
+ACL_SEQ = re.compile(r"^(\d+) (.+)$")
+
+
+def _acl_edit(root, kind, name, body, seqs):
+    """Apply the lines typed in `ip access-list <kind> <name>` mode; seqs keeps the sequence numbers of each list
+    for one simulate() call (a fresh call numbers the entries of the text 10, 20, ... again)."""
+    if name.isdigit():
+        container, prefix = root, f"access-list {name} "
+    else:
+        head = f"ip access-list {kind} {name}"
+        blk = next((n for n in root if n[0] == head), None)
+        if blk is None:
+            blk = (head, [])
+            root.append(blk)
+        container, prefix = blk[1], ""
+
+    def entries():
+        return [n for n in container if n[0].startswith(prefix) and not n[0][len(prefix):].startswith("remark ")]
+
+    if name not in seqs:
+        seqs[name] = {n[0][len(prefix):]: 10 * (k + 1) for k, n in enumerate(entries())}
+    smap = seqs[name]
+    for line in body:
+        if line.startswith("no "):
+            arg = line[3:]
+            text = next((t for t, s in smap.items() if s == int(arg)), None) if arg.isdigit() else arg
+            if text is not None:
+                container[:] = [n for n in container if n[0] != prefix + text]
+                smap.pop(text, None)
+            continue
+        m = ACL_SEQ.match(line)
+        seq, text = (int(m.group(1)), m.group(2)) if m else (None, line)
+        if any(n[0] == prefix + text for n in container):
+            continue                                   # the entry exists: IOS changes nothing
+        remark = text.startswith("remark ")
+        if seq is None and not remark:
+            seq = max(smap.values(), default=0) + 10
+        pos = None
+        if seq is not None:
+            later = [n for n in entries() if smap.get(n[0][len(prefix):], 0) > seq]
+            if later:
+                pos = next(k for k, n in enumerate(container) if n is later[0])
+                back = pos
+                while back > 0 and container[back - 1][0].startswith(prefix + "remark "):
+                    back -= 1                          # the remarks of the next entry stay with it ...
+                if any(n[0].startswith(prefix) for n in container[:back]):
+                    pos = back                         # ... unless they head the whole list
+        if pos is None:
+            own = [k for k, n in enumerate(container) if n[0].startswith(prefix)]
+            pos = own[-1] + 1 if own else len(container)
+        container.insert(pos, (prefix + text, []))
+        if not remark:
+            smap[text] = seq
+
+
 def simulate(golden_cfg, lines, replace=False):
     """Apply configlet lines to the golden tree with the semantics configlet() assumes:
     `no X` removes the line X or every line that starts with 'X ' at that level (with its children);
     any other line is added (or entered, when it exists). Returns the resulting tree.
     replace=True also applies SINGLE_VALUE: a single-value command replaces the line with its key
     (a solution typed by hand never negates the old address before entering the new one).
+    `ip access-list ...` blocks follow the access-list mode semantics of _acl_edit (S4-2).
     Lines that start with '!' are comments and are skipped."""
     root = tree(golden_cfg)
     lines = [ln for ln in lines if not ln.lstrip().startswith("!") and ln.strip()]
     ctx_stack = [(-1, root)]
-    for raw in lines:
+    acl_seqs = {}
+    k = 0
+    while k < len(lines):
+        raw = lines[k]
+        k += 1
         depth = len(raw) - len(raw.lstrip(" "))
         line = raw.strip()
+        am = ACL_MODE.match(line) if depth == 0 else None
+        if am:
+            body = []
+            while k < len(lines) and lines[k].startswith(" "):
+                body.append(lines[k].strip())
+                k += 1
+            _acl_edit(root, am.group(1), am.group(2), body, acl_seqs)
+            ctx_stack = [(-1, root)]
+            continue
+        if depth == 0 and line.startswith(("no access-list ", "no ip access-list ")):
+            acl_seqs.pop(line.split()[-1] if line.startswith("no ip ") else line.split()[2], None)
         while ctx_stack[-1][0] >= depth:
             ctx_stack.pop()
         level = ctx_stack[-1][1]
@@ -636,9 +728,33 @@ def untree(t, depth=0):
     return out
 
 
+ACL_NAMED = re.compile(r"^ip access-list (standard|extended) \S+$")
+ACL_NUMBERED = re.compile(r"^access-list (\d+) (.+)$")
+
+
+def _acl_key(lines):
+    """Comparable form of one access list (S4-2, D-227): the entries keep their order, because the first match
+    decides; remarks count as a set, because their place has no effect on the result."""
+    return [("entries", [x for x in lines if not x.startswith("remark ")]),
+            ("remarks", sorted(x for x in lines if x.startswith("remark ")))]
+
+
 def canon(t):
-    """Order-free form of a tree; lines that start with "no " are IOS default markers and are left out."""
-    return sorted((ln, canon(ch)) for ln, ch in t if not ln.startswith("no "))
+    """Order-free form of a tree, except the entries of each access list (named block or `access-list <n>` lines),
+    which keep their order; lines that start with "no " are IOS default markers and are left out."""
+    out, numbered = [], {}
+    for ln, ch in t:
+        if ln.startswith("no "):
+            continue
+        m = ACL_NUMBERED.match(ln)
+        if m:
+            numbered.setdefault(m.group(1), []).append(m.group(2))
+        elif ACL_NAMED.match(ln):
+            out.append((ln, _acl_key([c for c, _ in ch if not c.startswith("no ")])))
+        else:
+            out.append((ln, canon(ch)))
+    out += [(f"access-list {n}", _acl_key(v)) for n, v in numbered.items()]
+    return sorted(out)
 
 
 # ----------------------------------------------------------------------------- files

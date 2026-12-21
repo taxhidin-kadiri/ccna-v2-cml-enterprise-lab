@@ -1,0 +1,82 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** IPv6 pilot team
+> **Subject:** V6HOST1 lost its global IPv6 address
+>
+> After the RA guard review on ACC2 yesterday, our test host V6HOST1 keeps only its fe80:: address after a link
+> restart, and it has no IPv6 default router. IPv4 works. The IPv6 hosts on ACC1 are fine.
+
+## Scope
+
+- ACC2 RA guard: the policies HOST-PORTS (for access ports) and ROUTER-UPLINKS (for the uplinks to the cores), the
+  uplinks Ethernet0/0 (CORE1, root of VLAN 10) and Ethernet0/1 (CORE2), and the V6HOST1 port Ethernet1/2.
+- V6HOST1 (Alpine, SLAAC with modified EUI-64). The cores send the router advertisements of VLAN 10 (HSRP IPv6
+  group 1010, FE80::1).
+- Out of scope: the core configuration and the IPv6 prefixes.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC2 (SSH from ANSIBLE1) and the V6HOST1 console in CML. Restart the host link to see the symptom:
+
+```console
+V6HOST1:~$ sudo ip link set dev eth0 down
+V6HOST1:~$ sudo ip link set dev eth0 up
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+SLAAC and the IPv6 default route both come from router advertisements. Do they reach V6HOST1, and where can a
+switch drop them?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+RA guard drops router advertisements that arrive on a port whose policy says a host sits there. Read both
+policies of ACC2: the role of each, and the ports each one is applied to.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Compare the uplink policy with the plan (the cores are routers) and check which policy each uplink uses: the RAs
+of VLAN 10 arrive on Ethernet0/0.
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC2# show ipv6 nd raguard policy ROUTER-UPLINKS
+ACC2# show ipv6 nd raguard policy HOST-PORTS
+ACC2# show running-config interface Ethernet0/0
+CORE1# show ipv6 interface Vlan10
+V6HOST1:~$ ip -6 address show dev eth0
+V6HOST1:~$ ip -6 route
+```
+
+Write down: the role of each policy, the ports in each target list, and the IPv6 addresses and routes of V6HOST1
+after the link restart.
+
+## Done when
+
+- After a link restart V6HOST1 has a global 2001:db8:10:10::/64 address and a default route via fe80::1, and both
+  ACC2 uplinks use the router policy.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

@@ -1,0 +1,65 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two related priority changes on VLAN 900, followed by OSPF restarts.
+
+1. CORE1 Vlan900 got OSPF priority 0: CORE1 may no longer be DR or BDR on the segment.
+2. EDGE2 Ethernet0/1 got priority 255, the highest value, although the plan keeps the edge routers at 0.
+
+The priority change alone moves nothing, because the DR/BDR election is not preemptive. The maintenance then
+restarted OSPF on CORE1 (CORE2, the BDR, took over as DR and EDGE2 was elected BDR) and on CORE2 (EDGE2 became DR
+and CORE2 came back as BDR). CORE1 is now DROTHER. OSPF works with any DR, so traffic still flows; but an edge
+router now originates the network LSA of the transit VLAN and holds an adjacency with every router on it, which
+the design gives to the core switches.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T31-CORE1-01') }}
+
+{{ tk.fault_evidence(c, 'T31-EDGE2-01') }}
+
+On **CORE2**:
+
+```console
+CORE2# show ip ospf neighbor
+```
+
+SAMPLE (not captured from a device), the VLAN 900 lines with the fault in place:
+
+```text
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+10.0.0.1          0   FULL/DROTHER    00:00:35    10.255.90.1     Vlan900
+10.0.0.2        255   FULL/DR         00:00:33    10.255.90.2     Vlan900
+10.0.0.3          0   FULL/DROTHER    00:00:38    10.255.90.3     Vlan900
+```
+
+## Fix
+
+{{ tk.fix(c, 'CORE1') }}
+
+{{ tk.fix(c, 'EDGE2') }}
+
+The new priorities take effect at the next election. Restart OSPF first on EDGE2, the DR: CORE2 (the BDR) becomes
+DR and CORE1 (255) is elected BDR. Then restart it on CORE2: CORE1 becomes DR and CORE2 comes back as BDR. Answer
+`yes` to each confirmation, and wait until `show ip ospf neighbor` on CORE1 shows FULL again before the second
+restart (each restart interrupts routing over VLAN 900 for a few seconds):
+
+```console
+EDGE2# clear ip ospf process
+CORE2# clear ip ospf process
+```
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- On broadcast segments OSPF elects a DR and a BDR: highest interface priority first (0-255, default 1), then
+  highest router ID. Priority 0 means never DR or BDR (leaf 3.3.c).
+- The election is not preemptive: a router with a higher priority that joins later does not take over. The DR
+  changes only when the DR fails or its OSPF process restarts, and then the BDR is promoted.
+- DROTHERs are FULL only with the DR and the BDR and stay 2WAY with each other: `show ip ospf neighbor` shows
+  `FULL/DR`, `FULL/BDR`, `2WAY/DROTHER`. Point-to-point links elect no DR at all (leaf 3.3.b).

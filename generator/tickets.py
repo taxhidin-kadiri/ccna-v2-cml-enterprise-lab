@@ -18,6 +18,9 @@ block of the solution) turn it back into golden. Ticket checks must PASS on thei
 their fault SAMPLE, so ticket_inject.yml can tell that the fault is in place and ticket_verify.yml that it is
 gone. Restore: configure replace to the replace-safe golden file on the managed devices (module_start.yml
 -e module=golden, F23), the fix lines on the provider devices, the host steps on the servers.
+
+S4-2 (D-228): `pre_triggers` are steps that run before the fault lines (a port shut down so that IOS accepts a lower
+port-security maximum, a sticky address cleared); `timebox` (minutes) is the exam-style time limit of an L3 ticket.
 """
 from __future__ import annotations
 
@@ -98,7 +101,8 @@ def registry(lab, root):
         fix = {d: _pairs(tid, d, ls, "fix") for d, ls in (t.get("fix") or {}).items()}
         triggers = {d: _steps(tid, d, st, "trigger") for d, st in (t.get("triggers") or {}).items()}
         rtriggers = {d: _steps(tid, d, st, "restore trigger") for d, st in (t.get("restore_triggers") or {}).items()}
-        for d in list(inject) + list(triggers) + list(rtriggers):
+        ptriggers = {d: _steps(tid, d, st, "pre-trigger") for d, st in (t.get("pre_triggers") or {}).items()}
+        for d in list(inject) + list(triggers) + list(rtriggers) + list(ptriggers):
             if d not in hosts:
                 raise TicketError(f"{tid}: {d} is not a Cisco device of the Ansible inventory")
         if set(fix) != set(inject):
@@ -153,6 +157,7 @@ def registry(lab, root):
                     "level": row["level"], "faults": int(row["faults"]), "leaf_ids": row["leaf_ids"].split(), "devices": row["devices"].split(),
                     "practice": row["practice_mode"], "fault_summary": row["fault"], "symptom_summary": row["symptom"],
                     "mode": mode, "inject": inject, "fix": fix, "triggers": triggers, "restore_triggers": rtriggers,
+                    "pre_triggers": ptriggers, "timebox": t.get("timebox"),
                     "hosts": host_steps, "reproduce": dict(t.get("reproduce") or {}),
                     "settle": int(t.get("settle", DEFAULT_SETTLE)), "verify": ver, "checks": checks, "probes": probes,
                     "managed": [d for d in inject if d in managed], "providers": [d for d in inject if d not in managed]})
@@ -178,6 +183,14 @@ def faulted_text(lab, files, root, t, dev):
     """The device configuration with the fault in place (golden + inject lines, IOS single-value semantics)."""
     tree = startstates.simulate(golden_text(lab, files, root, dev), lines_of(t["inject"][dev]), replace=True)
     return "\n".join(startstates.untree(tree)) + "\nend\n"
+
+
+def fixed_tree(lab, files, root, t, dev, fix_lines):
+    """The device after the fault and then the given fix lines, in one simulator run (S4-2, D-227): as on the
+    running device, the access-list sequence numbers the inject left behind stay valid for the fix (only a reload
+    numbers the entries 10, 20, ... again)."""
+    lines = (lines_of(t["inject"][dev]) if dev in t["inject"] else []) + list(fix_lines)
+    return startstates.simulate(golden_text(lab, files, root, dev), lines, replace=True)
 
 
 def blocks(lines):
@@ -252,7 +265,7 @@ def vars_data(lab, reg):
                     console[phase][name] = list(h[phase])
         tickets[t["id"]] = {
             "title": t["title"], "dir": t["dir"], "leaf_ids": t["leaf_ids"], "status": t["status"], "mode": t["mode"],
-            "settle": t["settle"],
+            "settle": t["settle"], "timebox": t["timebox"],
             "devices": {d: {} for d in t["verify"]["devices"]},
             "areas": [golden.AREAS[a] for a in t["verify"]["areas"]],
             "config_diff": False,
@@ -262,6 +275,7 @@ def vars_data(lab, reg):
             "inject": {d: blocks(lines_of(ls)) for d, ls in t["inject"].items()},
             "managed": t["managed"],
             "restore_lines": {d: blocks(lines_of(t["fix"][d])) for d in t["providers"]},
+            "pre_triggers": {d: [step_vars(s) for s in st] for d, st in t["pre_triggers"].items()},
             "triggers": {d: [step_vars(s) for s in st] for d, st in t["triggers"].items()},
             "restore_triggers": {d: [step_vars(s) for s in st] for d, st in t["restore_triggers"].items()},
             "ssh": ssh,
@@ -370,8 +384,26 @@ def restore_cfg(lab, t):
     return "\n".join(head + _sections(t, "restore")) + "\n"
 
 
+def _steps_text(d, st, when):
+    out = ["!", f"! ===== {d}: {when} ====="]
+    for s in st:
+        out.append(f"! {s['why']}")
+        if s["kind"] == "exec":
+            out.append(s["exec"])
+            if s.get("prompt"):
+                out.append(f"! answer the prompt with: {s.get('answer', '')}")
+        elif s["kind"] == "config":
+            out += ["configure terminal"] + list(s["config"]) + ["end"]
+        else:
+            out.append(f"! wait {s['wait']} seconds")
+    return out
+
+
 def _sections(t, phase):
     out = []
+    if phase == "inject":   # S4-2: steps that must run before the fault lines (a port shut so IOS accepts them)
+        for d, st in t["pre_triggers"].items():
+            out += _steps_text(d, st, "first")
     for d in t["inject"]:
         out += ["!", f"! ===== {d} ====="]
         if phase == "inject":
@@ -389,17 +421,7 @@ def _sections(t, phase):
     steps = t["triggers"] if phase == "inject" else t["restore_triggers"]
     trig = []
     for d, st in steps.items():
-        trig += ["!", f"! ===== {d}: {'then' if phase == 'inject' else 'after the restore'} ====="]
-        for s in st:
-            trig.append(f"! {s['why']}")
-            if s["kind"] == "exec":
-                trig.append(s["exec"])
-                if s.get("prompt"):
-                    trig.append(f"! answer the prompt with: {s.get('answer', '')}")
-            elif s["kind"] == "config":
-                trig += ["configure terminal"] + list(s["config"]) + ["end"]
-            else:
-                trig.append(f"! wait {s['wait']} seconds")
+        trig += _steps_text(d, st, "then" if phase == "inject" else "after the restore")
     # restore: the hosts first (a host may still send what the trigger clears, T15), as ticket_restore.yml does
     return out + (trig + hosts if phase == "inject" else hosts + trig)
 

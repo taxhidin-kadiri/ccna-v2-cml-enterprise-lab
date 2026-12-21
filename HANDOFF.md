@@ -2,6 +2,39 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S4-2 Tickets T21-T40 (L2 and L3) — 2026-12-21
+
+**Status**: done; pull request open, not merged. Gates 47 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`), self-test 88/88, yamllint and ansible-lint (production, in G29) clean, two builds byte-identical. The Stage 2 CML test and the Stage 3 gate test are still pending: every device output in the tickets is SAMPLE and every ticket behaviour is Expected (F146-F156, R36-R38). With S4-2 all 40 tickets of the brief are `ready`.
+
+**Done**
+- 20 tickets under `tickets/` (`T21-core2-dcsw1-port-channel` ... `T40-dns-names-fail`), generated like S4-1 (D-217) from `inventory/lab.yml` (`tickets:`), `design/ticket-themes.csv` and the templates in `generator/templates/tickets/T21` ... `T40`; same `ticket.md`, `solutions/Txx.md`, `inject.cfg` and `restore.cfg` layout; `tickets/README.md` now explains the three levels.
+- 14 L2 tickets, two related faults on one path (D-230): T21 port channel CORE2-DCSW1 (LACP passive on both ends, one member out of the bundle), T22 HSRP VLAN 60 in INIT on CORE2, T23 PHONE2 voice (voice VLAN and port-security maximum), T24 HV1 trunk (VLAN 50 and a port-channel member), T25 option 82 + DHCP snooping on the VLAN 20 phones (relay trust on both cores, snooping trust on the ACC1 uplink to CORE2; D-231), T26 DAI on ACC2 plus a static PC4 address (D-236), T27 printer swap (sticky address, err-disable recovery; first use of `pre_triggers`), T28 RA guard policies on ACC2, T29 storm control on ACC1, T30 OSPFv3 router ID on DCSW1 (D-232), T31 DR of VLAN 900 moved to EDGE2 (D-233), T32 EDGE2 admin login (TACACS+ key, VTY ACL 10 entry), T33 HQ PAT (inside interface, NAT-INSIDE entry), T34 www from the Internet (ACL 120 entries, DMZ-IN reply entry).
+- 6 L3 exam-style tickets, three faults on several devices or hosts and a `Time box: N minutes` line (25-35 minutes, D-228, D-230): T35 CORE2 backups and copies (TACACS+ server address, SCP server, SFTP1 directory owner; D-237), T36 NMS1 polling (CORE1 ACL 20, ACC3 SNMPv3 user, NMS1 address; D-234), T37 syslog (CORE1 trap level and facility, ACC1 logging host), T38 AP1 join (CORE1 trunk VLAN 99, option 43 address, AP1 port VLAN), T39 Branch-1 (OSPF network type, snooping trust on BR1-SW1, BR1-R2 pool gateway; D-233), T40 names (ACL 120 DNS reply entry, CNAME and MX targets without the trailing dot on DNS1, DNS2 refresh; D-235).
+- Faults on 13 Cisco devices (ACC1, ACC2, ACC3, BR1-R1, BR1-R2, BR1-SW1, CORE1, CORE2, DCSW1, EDGE1, EDGE2 and, for the evidence only, the others of each path) and host steps on PC4 and NMS1 (console, pause) and SFTP1, DNS1, DNS2 (SSH with `sudo -S`, D-224). No fault cuts ANSIBLE1's privileged login to a ticket device: AAA faults fall back to the local account, VTY ACL faults keep the ANSIBLE1 entry (D-225).
+- Framework (D-226 ... D-229): simulator single-value lines for 14 more keys; access lists edited by sequence number (`10 permit ...`, `no 20`), order-aware configuration comparison, and each fix replayed in the same simulator run as its fault (`tickets.fixed_tree`); registry keys `pre_triggers` (play 2/5 of `ticket_inject.yml`) and `timebox` (L3 only, 10-60 minutes, in ticket.md and the inject report); new known commands (`clear port-security sticky interface`, `show ip arp inspection interfaces`, `clear ipv6 ospf process`, `show ipv6 ospf neighbor detail`, `show ip dhcp snooping statistics`, `chown`).
+- Gate G47 now covers 40 tickets: 85 ticket checks and probes PASS on their SAMPLE and FAIL on the fault SAMPLE and on empty output, 92 fix replays (registry and solution `ios` blocks) turn the faulted configuration into golden, 42 host steps, 80 documents (401 device and 305 host commands, 564 address references, 202 SAMPLE blocks), no inject line in any ticket.md. Self-test +5 faults (88 cases: missing L3 time box, ACL fix without a sequence number, missing pre-trigger, time box line renamed, solution ACL entry without its number).
+- Sandbox dry runs without devices (`HOME` in a temporary folder, 5-second timeouts): `ticket_inject.yml -e ticket=T27` ran all five plays including "steps before the fault" and ended `TICKET-INJECT T27 FAIL: 0 of 1 node(s) took the inject steps from ANSIBLE1` as designed for an unreachable node; `-e ticket=T35` printed `Time box: 30 minutes from the DONE line (exam style)` and ended `TICKET-INJECT T35 FAIL: 0 of 2 node(s) ...` (CORE2 unreachable, SFTP1 SSH step exit 2), with the same restore hint.
+- Inventory 0.14.0; `design/coverage-matrix.csv` rows of the T21-T40 leaves updated (every `ticket_min2` objective has at least two tickets); feature support F146-F156 with sources S-ACLSEQ, S-ACLORDER, S-OPT82, S-DUPRID, S-RFC2328, S-USM, S-OPT43; risks R36-R38 and R24 (ANSIBLE1 user-data about 456 KB, golden YAML about 874 KB).
+
+**Decisions**: D-225 … D-238 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML: every L2/L3 symptom, SAMPLE output and settle time (R37, R34), the ACL sequence numbers and the display order of the entries on IOL (R36), the AAA fallback to the local account (F152), the console host steps on PC4 and NMS1.
+- T29 (storm control) and T38 (AP join) are "CML + SAMPLE": the fault and the checks run in CML, the storm counters and the AP join messages are SAMPLE (F44, F58).
+- The L3 time boxes are estimates (R38); no run is recorded.
+- T36's theme title changed to "NMS1 cannot poll the network devices" (D-234).
+
+**Exact next steps**
+1. Owner: review and merge the S4-2 pull request.
+2. S4-3 and S4-4 (Ansible: ad-hoc examples, evidence collection, backups to SFTP1; may extend the ticket playbooks), then the AI-Ops package of Stage 4.
+3. Owner: the Stage 2 CML test and the Stage 3 gate test are still open; the Stage 4 gate test needs the golden lab to pass first.
+
+**How the owner tests this in CML** (Stage 4 gate: 5 tickets, after `verify_golden.yml` passes on the golden lab)
+1. On ANSIBLE1 (`cd ~/lab`), for each of T25, T27, T32, T35 and T40 (three devices on one DHCP path, steps before the fault plus restore triggers, an AAA fault with the local fallback and ACL sequence numbers, an L3 ticket with an SSH host step, an L3 ticket with DNS host steps and a zone retransfer): `ansible-playbook playbooks/ticket_inject.yml -e ticket=Txx`; expect `TICKET-INJECT Txx DONE` (L3 tickets print their time box).
+2. Solve from `tickets/<Txx-slug>/ticket.md` against the time box (or apply the solution), then `ansible-playbook playbooks/ticket_verify.yml -e ticket=Txx`; expect `TICKET-VERIFY Txx PASS`.
+3. `ansible-playbook playbooks/ticket_restore.yml -e ticket=Txx`, then `ansible-playbook playbooks/verify_golden.yml`; expect `VERIFY-GOLDEN PASS`.
+4. Send back the reports `~/lab/reports/ticket_*-Txx-<run>.txt` and `verify_golden-<run>.txt`, the time you needed for each L3 ticket, every line a device rejected, every output line that differs from a SAMPLE block, and every symptom that did not show within the settle time.
+
 ## S4-1 Tickets T01-T20 (L1, one fault each) — 2026-12-19
 
 **Status**: done; pull request open, not merged. Gates 47 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new gate G47), self-test 83/83, yamllint and ansible-lint (production, in G29) clean, two builds byte-identical. The Stage 2 CML test and the Stage 3 gate test are still pending: every device output in the tickets is SAMPLE and every ticket behaviour is Expected (F137-F145, R34, R35).

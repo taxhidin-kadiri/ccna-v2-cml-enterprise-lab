@@ -5,7 +5,8 @@
 {{ c.notice }}
 
 Each ticket is a fault injected into the running golden lab (spec §7, `01_STAGE_BRIEFS.md` Stage 4). Level 1
-tickets (T01-T20) hold one fault each; levels 2 and 3 (T21-T40) follow in later work packages.
+tickets (T01-T20) hold one fault each, level 2 tickets (T21-T34) two related faults. Level 3 tickets (T35-T40) are
+exam-style scenarios with three faults on several devices and a time box of 25 to 35 minutes.
 `design/ticket-themes.csv` lists all forty themes and `design/coverage-matrix.csv` maps them to the blueprint.
 
 ## How to work a ticket
@@ -22,7 +23,7 @@ labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml
 
 1. **Inject.** `ticket_inject.yml` sends the fault's configuration lines to the Cisco devices (cisco.ios.ios_config,
    nothing saved to startup-config), runs the trigger steps that make the symptom show (for example an OSPF process
-   restart), runs host steps over SSH on the Ubuntu servers and pauses for console steps on the Alpine and Tiny Core
+   restart; a few tickets also prepare the device before the fault), runs host steps over SSH on the Ubuntu servers and pauses for console steps on the Alpine and Tiny Core
    hosts. It waits for the protocol timers and runs the ticket checks, which must FAIL now:
    `TICKET-INJECT <id> DONE` (`FAIL` when a node did not take its steps). The report names no device
    (`-e ticket_show=true` prints everything). It refuses to start while `~/lab/state/lab-state.yml` records a node
