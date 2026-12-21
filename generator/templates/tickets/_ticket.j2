@@ -14,6 +14,12 @@ documented IOS XE or Linux format and are Expected until the CML test (`design/f
 | Ticket | Level | Faults | Practice | Solution |
 | --- | --- | --- | --- | --- |
 | {{ c.t.id }} | {{ c.t.level }} | {{ c.t.faults }} | {{ c.t.practice }} | [`tickets/solutions/{{ c.t.id }}.md`](../solutions/{{ c.t.id }}.md) (read it after the fix) |
+{% if c.t.timebox %}
+
+Time box: {{ c.t.timebox }} minutes from the `TICKET-INJECT {{ c.t.id }} DONE` line, as in the exam. Several faults
+add up to the symptom: write down each one with its evidence as you find it. When the time is up, stop, run the
+verify play and compare your notes with the solution.
+{% endif %}
 {% endmacro %}
 
 {% macro blueprint(c) %}

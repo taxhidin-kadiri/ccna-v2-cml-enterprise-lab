@@ -1,0 +1,49 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two related changes in the OSPFv3 process of DCSW1.
+
+1. The router ID was set to 10.0.0.4, the router ID of CORE2, instead of 10.0.0.5 (the DCSW1 Loopback0 address)
+   and the process was restarted. OSPFv3 routers with the same router ID do not form an adjacency, so Port-channel2
+   has no OSPFv3 neighbour. DCSW1 still peers with CORE1, and in area 0 two routers now originate router LSAs with
+   the same advertising router: each one sees the other's LSA as an old copy of its own and floods a newer one, so
+   the IPv6 routes keep changing. Cisco TAC document 23862 describes this flooding for OSPFv2 router IDs.
+2. Loopback0 was taken out of OSPFv3, so 2001:db8:0:1::5/128 is no longer advertised even when the adjacency is
+   stable.
+
+OSPFv2 keeps its own router ID (10.0.0.5), which is why IPv4 is not affected.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T30-DCSW1-01') }}
+
+{{ tk.fault_evidence(c, 'T30-CORE2-01') }}
+
+{{ tk.fault_evidence(c, 'T30-DCSW1-02') }}
+
+## Fix
+
+{{ tk.fix(c, 'DCSW1') }}
+
+A new OSPFv3 router ID takes effect only after the process restarts. On **DCSW1**, answer `yes` to the
+confirmation:
+
+```console
+DCSW1# clear ipv6 ospf process
+```
+
+The adjacencies of DCSW1 come up again with router ID 10.0.0.5 within the dead interval.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- The OSPF router ID is chosen in this order: `router-id` in the process, the highest IPv4 address of an up
+  loopback, the highest IPv4 address of an up interface. OSPFv3 uses the same 32-bit, IPv4-style ID (leaf 3.3.d).
+- A changed router ID needs `clear ip ospf process` (OSPFv2) or `clear ipv6 ospf process` (OSPFv3) or a reload.
+- Neighbours must have different router IDs, matching area, timers and network compatibility; a duplicate ID
+  anywhere in the area causes route flaps (leaf 3.3.a).

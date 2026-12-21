@@ -2325,7 +2325,8 @@ LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", 
                   "scp", "sftp", "ls", "arping", "named-checkzone", "rndc",   # S3-4 (D-200)
                   "ansible", "ansible-inventory", "ansible-doc", "tail", "grep", "snmpget", "snmpwalk",
                   "tshark",   # S3-5 (D-205)
-                  "route", "sed", "tcpdump"}   # S4-1 (D-222)
+                  "route", "sed", "tcpdump",   # S4-1 (D-222)
+                  "chown"}   # S4-2 (D-229): T35 gives the SFTP1 backup directory back to the lab user
 # S4-1 (D-224): host steps of the ticket injections and restores may also run these (never shown as console lines)
 HOST_STEP_COMMANDS = LINUX_COMMANDS | {"sh", "echo", "install"}
 TICKET_SECTIONS = ("## Blueprint", "## Symptom", "## Scope", "## Start point", "## Hints", "## Evidence to collect",

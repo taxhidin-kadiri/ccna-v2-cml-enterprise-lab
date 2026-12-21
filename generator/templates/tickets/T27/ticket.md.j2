@@ -1,0 +1,79 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Facilities
+> **Subject:** New copy-room printer is offline
+>
+> We replaced the broken printer PRN1 with a new unit yesterday (same address 10.10.30.10). The new printer says
+> "no network". The switch port light came on for a second when we plugged it in, then went dark and stays dark.
+> IT told us that ports reset themselves after five minutes, but this one never comes back.
+
+## Scope
+
+- ACC1 Ethernet1/1, the PRN1 port: VLAN 30, port security (maximum 1, violation shutdown, sticky learning),
+  PortFast and BPDU guard; the err-disable recovery settings of ACC1.
+- PRN1 (Alpine host that plays the printer, console only).
+- Out of scope: the VLAN 30 gateway on the cores and the other ACC1 ports.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC1 (SSH from ANSIBLE1) and the PRN1 console in CML.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+A port that goes dark right after the link comes up is usually err-disabled. Which reason does ACC1 give, and
+which address caused it?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Port security can remember addresses in the running configuration (sticky learning). Which secure address does
+Ethernet1/1 hold, and whose is it? Then ask why the port does not come back by itself like other access ports.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Compare the secure address of Ethernet1/1 with the MAC address of the new PRN1, and compare `show errdisable
+recovery` on ACC1 with ACC2.
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC1# show interfaces status err-disabled
+ACC1# show interfaces Ethernet1/1
+ACC1# show port-security interface Ethernet1/1
+ACC1# show port-security address
+ACC1# show errdisable recovery
+ACC1# show logging | include PSECURE
+ACC2# show errdisable recovery
+PRN1:~$ ip link show eth0
+```
+
+Write down: the err-disable reason, the log messages with their severity, the secure address on Ethernet1/1, the
+MAC address of PRN1, and which recovery causes are enabled on each switch.
+
+## Done when
+
+- ACC1 Ethernet1/1 is up with the new printer as its only secure address, ANSIBLE1 pings PRN1, and ACC1 recovers
+  port-security err-disables again like the other access switches.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

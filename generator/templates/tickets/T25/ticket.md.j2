@@ -1,0 +1,86 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Security team
+> **Subject:** New phones get no address since the DHCP hardening
+>
+> Last night we "hardened DHCP" on the HQ core and access switches. Since then, phones that restart in office 1
+> stay without a voice address (VLAN 20). Phones that did not restart still work, and the PCs in VLAN 10 get
+> addresses as usual. Please find what the hardening broke, without turning DHCP snooping off.
+
+## Scope
+
+- ACC1 (DHCP snooping on VLANs 10, 20 and 30 with option 82 insertion, uplinks Ethernet0/0 to CORE1 and Ethernet0/1
+  to CORE2) and the phone PHONE1 on Ethernet1/0.
+- CORE1 and CORE2 Vlan20 (VOICE gateway, VRRP 20 with CORE2 as master, DHCP relay to EDGE1 10.0.0.1); the DHCP
+  server EDGE1 and its pool HQ-VOICE.
+- Out of scope: the phone itself and the EDGE1 pool, which still serve PHONE2 on ACC2.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC1, CORE1 and CORE2 (SSH from ANSIBLE1) and the PHONE1 console in CML. Ask for a voice address
+from PHONE1:
+
+```console
+PHONE1:~$ sudo udhcpc -i eth0.20 -n -q
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Follow one DHCP exchange: discover from the phone to ACC1, relayed by the VLAN 20 gateway to EDGE1, offer back
+the same way. Which device sees the discover, and which sees an offer?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+ACC1 adds option 82 to the requests and leaves giaddr at 0. A relay agent drops such packets unless the interface
+trusts the relay information. Then look at the way back: on which ACC1 port do the offers for VLAN 20 arrive, and
+does ACC1 accept server messages there?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Compare the Vlan20 configuration of both cores with Vlan10, and the DHCP snooping trust of both ACC1 uplinks.
+VLAN 20 has its spanning-tree root on CORE2, so its traffic uses the uplink to CORE2.
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC1# show ip dhcp snooping
+ACC1# show ip dhcp snooping statistics
+ACC1# show ip dhcp snooping binding
+ACC1# show spanning-tree vlan 20
+CORE1# show running-config interface Vlan20
+CORE1# show running-config interface Vlan10
+CORE2# show running-config interface Vlan20
+CORE2# show vrrp brief
+EDGE1# show ip dhcp pool HQ-VOICE
+```
+
+Write down: the trusted ports of ACC1, the dropped-packet counters, the root port of VLAN 20 on ACC1, and how the
+relay settings of Vlan20 differ from Vlan10 on each core.
+
+## Done when
+
+- PHONE1 gets a VLAN 20 address when it asks again, and ACC1 shows a new binding for it in VLAN 20.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

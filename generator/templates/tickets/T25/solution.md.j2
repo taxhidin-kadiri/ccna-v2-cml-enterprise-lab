@@ -1,0 +1,69 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+The "hardening" made two related changes on the DHCP path of VLAN 20.
+
+1. Both cores lost `ip dhcp relay information trusted` on Vlan20. ACC1 runs DHCP snooping with option 82
+   insertion: it adds the relay agent information option to each request and leaves giaddr at 0. By default an IOS
+   relay agent drops a request that carries option 82 with giaddr 0 on an interface that does not trust the relay
+   information, so neither core relays the phone's discover to EDGE1. With `debug ip dhcp server packet` IOS names
+   the drop "inconsistent relay information" (Cisco TAC document 225929).
+2. ACC1 Ethernet0/1, the uplink to CORE2, is no longer trusted for DHCP snooping. CORE2 is the VRRP master and
+   spanning-tree root of VLAN 20, so the offers and acks for VLAN 20 arrive on Ethernet0/1; DHCP snooping drops
+   server messages that arrive on an untrusted port.
+
+Phones that kept their lease still work, and VLAN 10 is fine: its relay trust is intact and its root port is the
+trusted uplink to CORE1. Fixing only one side is not enough: the relays drop the discover, ACC1 drops the offer.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T25-CORE1-01') }}
+
+{{ tk.fault_evidence(c, 'T25-CORE2-01') }}
+
+{{ tk.fault_evidence(c, 'T25-ACC1-01') }}
+
+On **ACC1**:
+
+```console
+ACC1# show ip dhcp snooping statistics
+```
+
+SAMPLE (not captured from a device), the drop counter grows with each attempt of the phone:
+
+```text
+ Packets Forwarded                                     = 412
+ Packets Dropped                                       = 6
+ Packets Dropped From untrusted ports                  = 6
+```
+
+## Fix
+
+{{ tk.fix(c, 'CORE1') }}
+
+{{ tk.fix(c, 'CORE2') }}
+
+{{ tk.fix(c, 'ACC1') }}
+
+Then ask for the voice address again:
+
+```console
+PHONE1:~$ sudo udhcpc -i eth0.20 -n -q
+```
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- DHCP snooping trusts the ports toward DHCP servers and relays and drops server messages (offer, ack) on
+  untrusted ports; the binding table it builds feeds DAI (leaf 4.7.a). Trust every uplink a reply can arrive on:
+  spanning tree decides which one that is per VLAN.
+- Option 82 (relay agent information) is inserted by the snooping switch with giaddr 0. The relay must trust it
+  (`ip dhcp relay information trusted` on the interface, or `ip dhcp relay information trust-all`), or the switch
+  must not insert it (`no ip dhcp snooping information option`, as on BR1-SW1).
+- An IOS relay (`ip helper-address`) sets giaddr to its interface address and unicasts the request to the server;
+  the server picks the pool from giaddr (leaf 1.7).

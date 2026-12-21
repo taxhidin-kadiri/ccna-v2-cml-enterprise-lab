@@ -1,0 +1,83 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Service desk
+> **Subject:** PCs in office 1 drop off at random
+>
+> Since someone "tuned" the PC ports on ACC1, PC1 and PC2 lose the network at random moments, often right after
+> they boot or renew their address. Their switch port then stays dark until IT resets it. PHONE1 and the printer
+> on the same switch are not affected.
+
+## Scope
+
+- ACC1 Ethernet0/2 (PC1) and Ethernet0/3 (PC2): storm control, port security, PortFast; the err-disable recovery
+  settings of ACC1. The access switch standard is a broadcast threshold of 1 % with a trap, not a port shutdown.
+- PC1 and PC2 (Alpine, console only).
+- Out of scope: DHCP itself (other ports get leases) and the uplinks.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC1 (SSH from ANSIBLE1) and the PC1 console in CML. Make PC1 send a few broadcasts:
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+```
+
+IOL-L2 may accept storm control without measuring the traffic (Expected, not proven): if the port stays up in CML,
+work from the configuration and read the SAMPLE output in the solution.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+A port that goes dark after a burst of broadcasts (DHCP discover, ARP request) points to a feature that measures
+broadcast traffic per port. Which ports are err-disabled, and for which reason?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Read the storm-control settings of the PC ports and compare them with the PHONE1 port Ethernet1/0 and with the
+access switch standard.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Two storm-control settings differ on both PC ports: the threshold, and what the switch does when the traffic goes
+above it.
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC1# show interfaces status err-disabled
+ACC1# show storm-control
+ACC1# show running-config interface Ethernet0/2
+ACC1# show running-config interface Ethernet1/0
+ACC1# show errdisable recovery
+ACC1# show logging | include STORM
+```
+
+Write down: the threshold and the action on each PC port and on the phone port, what 0.01 % of the port bandwidth
+means in bits per second, and the err-disable reason.
+
+## Done when
+
+- Both PC ports have the standard threshold and trap action, are up, and PC1 gets a DHCP lease.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

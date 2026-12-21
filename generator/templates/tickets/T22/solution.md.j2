@@ -1,0 +1,51 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two changes on CORE2 keep Vlan60 down. VLAN 60 was deleted from the VLAN database during the clean-up, and the SVI
+Vlan60 was also administratively shut down. An SVI is up only while it is enabled and its VLAN exists and forwards
+on at least one port; with the interface down, HSRP group 60 on CORE2 stays in Init. CORE1 (priority 100) is
+active alone, so the corporate WLAN has no standby gateway. Recreating the VLAN alone is not enough: the SVI stays
+administratively down.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T22-CORE2-01') }}
+
+{{ tk.fault_evidence(c, 'T22-CORE2-02') }}
+
+On **CORE2**:
+
+```console
+CORE2# show ip interface brief
+```
+
+SAMPLE (not captured from a device), the SVI line:
+
+```text
+Interface              IP-Address      OK? Method Status                Protocol
+Vlan60                 10.10.60.3      YES NVRAM  administratively down down
+```
+
+{{ tk.fault_evidence(c, 'T22-CORE1-01') }}
+
+## Fix
+
+{{ tk.fix(c, 'CORE2') }}
+
+Vlan60 comes up once VLAN 60 forwards on the trunks again; HSRP on CORE2 leaves Init, listens, and with priority
+110 and preempt takes the active role from CORE1, which becomes standby.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- An SVI is up/up only when the VLAN exists, is active on at least one forwarding port, and the SVI is not shut
+  down (leaf 2.1.d). `show ip interface brief` tells administratively down from down.
+- HSRP states: Init (interface down or not configured), Listen, Speak, Standby, Active; `show standby brief` names
+  the active and standby routers and the virtual IP (leaf 3.4).
+- Priority and preempt decide which router becomes active once both are up; a single active router with "unknown"
+  standby is a warning sign, not a working redundant design.

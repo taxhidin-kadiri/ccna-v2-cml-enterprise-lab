@@ -1,0 +1,79 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Data center operations
+> **Subject:** Server farm traffic to CORE2 goes the long way
+>
+> Since the cable check in the server room this morning, the monitoring shows the routed bundle between CORE2 and
+> DCSW1 as down. The servers still answer, but traffic between the server farm and CORE2 now crosses CORE1. The
+> technician says both cables are plugged in and both link lights are on.
+
+## Scope
+
+- CORE2 Ethernet0/2 and Ethernet0/3 and Port-channel2 (routed LACP bundle to DCSW1, 10.255.4.0/30, OSPF
+  point-to-point), and the same three interfaces on DCSW1.
+- Out of scope: Port-channel1 between DCSW1 and CORE1, the HV1 trunk (Port-channel10) and the HQ
+  VLANs: they work.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from CORE2 and DCSW1 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Compare both ends of the bundle: which member ports are bundled, which are stand-alone, and which protocol runs
+on each port?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+LACP builds a bundle only when at least one end sends LACPDUs on its own. Read the mode of every member on both
+switches, and check that each cable is a member of the channel at both ends.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+On CORE2, compare the running configuration of Ethernet0/2 with Ethernet0/3, and both with the DCSW1 members:
+one CORE2 member waits for the other end like DCSW1 does, the other is not in the bundle at all.
+
+</details>
+
+## Evidence to collect
+
+```console
+CORE2# show etherchannel summary
+CORE2# show lacp neighbor
+CORE2# show interfaces Ethernet0/3 etherchannel
+CORE2# show running-config interface Ethernet0/2
+CORE2# show running-config interface Ethernet0/3
+DCSW1# show etherchannel summary
+DCSW1# show running-config interface Ethernet0/2
+CORE2# show ip ospf neighbor
+```
+
+Write down: the flags of Port-channel2 and of each member on both switches, the LACP mode of each member, and
+whether CORE2 still has an OSPF neighbour on Port-channel2.
+
+## Done when
+
+- Port-channel2 is a layer 3 bundle in use on both switches with Ethernet0/2 and Ethernet0/3 bundled, and CORE2
+  and DCSW1 are OSPF neighbours on it again.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

@@ -1,0 +1,81 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Service desk
+> **Subject:** Office 2 users cannot reach anything outside their PCs
+>
+> Since a technician "fixed the address" of PC4 this morning, PC4 cannot even ping its gateway 10.10.10.1. Around
+> the same time other VLAN 10 users on ACC2 started to lose the network one after the other, while users on ACC1
+> are fine. A colleague also changed something on the ACC2 uplinks for the security audit.
+
+## Scope
+
+- ACC2: dynamic ARP inspection and DHCP snooping on VLANs 10, 20 and 40, the uplinks Ethernet0/0 (CORE1, root of
+  VLAN 10) and Ethernet0/1 (CORE2), and the PC4 port Ethernet0/3.
+- PC4 (Alpine, console only): its address and routes. The plan gives every VLAN 10 PC its address by DHCP.
+- Out of scope: the cores and the DHCP server EDGE1.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC2 (SSH from ANSIBLE1) and the PC4 console in CML:
+
+```console
+PC4:~$ ping -c 3 10.10.10.1
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Ping fails before any IP packet leaves: look at ARP. ACC2 inspects ARP in VLAN 10; what does it check an ARP
+packet against, and on which ports does it skip the check?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Read the DAI trust state and the drop statistics of ACC2. ARP from the gateways arrives on the uplink to CORE1;
+can there be a DHCP binding for a router address? Then look at PC4: does ACC2 have a binding for its address?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Two separate things: one uplink lost a setting that the other uplink still has, and PC4 no longer uses DHCP, so
+DAI has no binding that matches its ARP packets.
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC2# show ip arp inspection interfaces
+ACC2# show ip arp inspection statistics
+ACC2# show ip dhcp snooping binding
+ACC2# show logging | include DAI
+PC4:~$ ip address show dev eth0
+PC4:~$ ip route
+PC4:~$ cat /proc/net/arp
+```
+
+Write down: the trust state of each uplink, which drop counter grows, which bindings exist on Ethernet0/3, and how
+PC4 got its address.
+
+## Done when
+
+- PC4 pings 10.10.10.1 with an address from DHCP, and the other VLAN 10 users on ACC2 reach their gateway.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

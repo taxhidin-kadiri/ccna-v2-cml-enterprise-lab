@@ -1,0 +1,71 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two related faults break ARP in VLAN 10 on ACC2.
+
+1. ACC2 Ethernet0/0, the uplink to CORE1 and the root port of VLAN 10, is no longer trusted for dynamic ARP
+   inspection. DAI now checks the ARP packets of the gateways (10.10.10.1, 10.10.10.2) against the DHCP snooping
+   binding table; routers have no bindings, so their ARP requests and replies are dropped and the VLAN 10 users on
+   ACC2 lose their gateway as their ARP entries expire.
+2. PC4 was given a static address (10.10.10.50) and its DHCP client was stopped. DAI drops ARP from PC4 on the
+   untrusted access port Ethernet0/3 because no binding matches it; even with the uplink fixed, PC4 stays cut off.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T26-ACC2-01') }}
+
+{{ tk.fault_evidence(c, 'T26-ACC2-02') }}
+
+On **ACC2**:
+
+```console
+ACC2# show logging | include DAI
+```
+
+SAMPLE (not captured from a device), DAI drops the ARP request of PC4 (Expected format, as in M22):
+
+```text
+%SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on Et0/3, vlan 10.([5254.0021.4c03/10.10.10.50/0000.0000.0000/10.10.10.1/09:41:07 UTC Dec 21 2026])
+```
+
+On **PC4**, at the console:
+
+```console
+PC4:~$ ip address show dev eth0
+```
+
+SAMPLE (not captured from a device): a static address, no DHCP lease.
+
+```text
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast qlen 1000
+    link/ether 52:54:00:21:4c:03 brd ff:ff:ff:ff:ff:ff
+    inet 10.10.10.50/24 scope global eth0
+```
+
+## Fix
+
+{{ tk.fix(c, 'ACC2') }}
+
+On **PC4**, at the console: drop the static address and use DHCP again, as the plan says for VLAN 10 PCs. The
+lease creates the binding that DAI needs.
+
+```console
+PC4:~$ sudo ip -4 address flush dev eth0
+PC4:~$ sudo udhcpc -b -i eth0
+PC4:~$ ping -c 3 10.10.10.1
+```
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- DAI checks ARP on untrusted ports against the DHCP snooping bindings (IP and MAC per port and VLAN) and drops
+  what does not match; trust the uplinks toward routers and other switches (leaf 4.7.b).
+- A host with a static address passes DAI only through an ARP ACL applied with `ip arp inspection filter`; in this
+  lab the rule is DHCP for every PC, so the lease and its binding are the fix.
+- When ping to the gateway fails, check ARP first (`cat /proc/net/arp`, `show ip arp`), then the switch counters
+  and logs (leaf 2.4).
