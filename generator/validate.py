@@ -2312,6 +2312,12 @@ MODULE_COMMANDS = [
     (r"^show dhcp lease$", r"^ ip address dhcp$"),
     (r"^show lldp$", r"^lldp run$"),
     (r"^show mac address-table address \S+$", r"^ switchport "),
+    # S4-2 tickets (D-229): evidence commands and the steps before and after the T21-T40 faults
+    (r"^clear port-security sticky interface \S+$", r"^ switchport port-security mac-address sticky$"),
+    (r"^show ip arp inspection interfaces( \S+)?$", r"^ip arp inspection vlan "),
+    (r"^clear ipv6 ospf process$", r"^ipv6 router ospf "),
+    (r"^show ipv6 ospf neighbor detail$", r"^ipv6 router ospf "),
+    (r"^show ip dhcp snooping statistics$", r"^ip dhcp snooping$"),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",
@@ -3023,7 +3029,13 @@ def g_tickets(lab):
                 for im in IFNAME_RE.finditer(line):
                     if im.group(1) not in cfg_ifnames(gtext):
                         probs.append(f"{tid}: {dev} has no interface {im.group(1)}")
-        for kind, steps in (("trigger", t["triggers"]), ("restore trigger", t["restore_triggers"])):
+        # --- S4-2: an L3 ticket is time-boxed (brief S4), the others are not
+        if (t["level"] == "L3") != (t["timebox"] is not None):
+            probs.append(f"{tid}: timebox (minutes) is required for L3 tickets and only for them (level {t['level']})")
+        elif t["timebox"] is not None and not (isinstance(t["timebox"], int) and 10 <= t["timebox"] <= 60):
+            probs.append(f"{tid}: timebox must be 10-60 minutes, got {t['timebox']!r}")
+        for kind, steps in (("pre-trigger", t["pre_triggers"]), ("trigger", t["triggers"]),
+                            ("restore trigger", t["restore_triggers"])):
             for dev, sts in steps.items():
                 for st in sts:
                     if st["kind"] == "exec":
@@ -3090,6 +3102,8 @@ def g_tickets(lab):
             probs.append(f"{rels['ticket']}: a reading exercise must say in its Symptom that the output is SAMPLE")
         if "```ios" in tk:
             probs.append(f"{rels['ticket']}: configuration blocks belong in the solution, not in the ticket")
+        if t["timebox"] and f"Time box: {t['timebox']} minutes" not in tk:
+            probs.append(f"{rels['ticket']}: an L3 ticket states its time box (Time box: {t['timebox']} minutes)")
         # no spoiler: no inject line of the fault and no host inject command in the ticket
         spoilers = [x for d in t["inject"] for x in leaf_lines(tmod.lines_of(t["inject"][d]))]
         spoilers += [c.split(" ", 1)[1] if c.startswith("sudo ") else c for h in t["hosts"].values() for c in h["inject"]]
