@@ -1,0 +1,81 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Three faults on three devices; each one alone keeps AP1 away from WLC1.
+
+1. ACC3 Ethernet0/2, the AP1 port, was moved to VLAN 60 (WLAN-CORP). AP1 gets an address from pool HQ-WLAN-CORP,
+   which sends no option 43.
+2. Option 43 of pool HQ-AP-MGMT is `f104.0a0a.6350`: type f1, length 04 (one controller), address 0a.0a.63.50 =
+   10.10.99.80 (hex 50 is 80) instead of 0a.0a.63.05 = 10.10.99.5. An AP in VLAN 99 would look for a controller
+   where there is none.
+3. VLAN 99 was removed from the allowed list of the CORE1 trunk to WLC1 (Ethernet2/0). The management interface of
+   WLC1 is cut from the network: no AP can reach 10.10.99.5 and ADMIN1 cannot manage the controller. VLANs 60 and
+   70 still reach it.
+
+With only the trunk fixed, AP1 in VLAN 60 may still find WLC1 through DNS (`cisco-capwap-controller.corp.example`
+is 10.10.99.5 and HQ-WLAN-CORP sends the domain corp.example) and join from the wrong VLAN. The ticket is solved
+only when AP1 is back in VLAN 99 with a correct option 43.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T38-ACC3-01') }}
+
+{{ tk.fault_evidence(c, 'T38-EDGE1-01') }}
+
+{{ tk.fault_evidence(c, 'T38-CORE1-01') }}
+
+On the **WLC1** console:
+
+```console
+WLC1# show ap summary
+```
+
+SAMPLE (not captured from a device), key line:
+
+```text
+Number of APs: 0
+```
+
+## Fix
+
+{{ tk.fix(c, 'ACC3') }}
+
+{{ tk.fix(c, 'EDGE1') }}
+
+{{ tk.fix(c, 'CORE1') }}
+
+`switchport trunk allowed vlan add 99` adds the VLAN to the list; `switchport trunk allowed vlan 99` would replace
+the whole list and cut VLANs 60 and 70 from WLC1.
+
+Then restart the AP1 link, so that AP1 asks for a new lease in VLAN 99 and gets option 43:
+
+On **ACC3**, configuration:
+
+```ios
+configure terminal
+! Enter the AP1 port
+interface Ethernet0/2
+ ! Take the link down, AP1 drops its lease from VLAN 60
+ shutdown
+ ! Bring it up: AP1 starts DHCP and the controller discovery again
+ no shutdown
+end
+```
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- A lightweight AP in local mode sits on an access port in its management VLAN: its client traffic travels to
+  the controller inside CAPWAP (UDP 5246 and 5247). A standalone or FlexConnect AP that bridges several WLANs
+  locally needs a trunk (leaf 2.2.b).
+- AP discovery: broadcast in the local subnet, DHCP option 43, DNS (`CISCO-CAPWAP-CONTROLLER.<domain>`), then
+  controllers the AP remembers. Option 43 for Cisco APs is hex `f1`, the length (4 per controller), then the
+  controller addresses.
+- A controller uplink is a trunk with the management VLAN and the WLAN VLANs (leaf 2.2.e). Use
+  `switchport trunk allowed vlan add|remove` to change one VLAN; the plain command replaces the list.
+- DHCP option 43 is set per pool, so the pool must match the VLAN the AP is in (leaf 1.7).

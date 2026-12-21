@@ -1,0 +1,69 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Three faults in Branch-1: two on the DHCP path of the PCs, one on the WAN.
+
+1. BR1-SW1 Ethernet0/0, the trunk to BR1-R1, is no longer trusted for DHCP snooping. BR1-SW1 drops the offers and
+   acks of BR1-R1 (scope .100-.199), so every PC that renews gets its lease from BR1-R2 (.200-.254). PCs that keep
+   their lease are not affected.
+2. BR1-R2 pool BR1-USERS-B gives the gateway 10.21.10.10 instead of the VRRP address 10.21.10.1. Nothing answers
+   at .10, so the PCs with a BR1-R2 lease reach only their own subnet. Fault 1 makes this lease the only one.
+3. BR1-R1 Ethernet0/0 runs OSPF network type broadcast, EDGE1 Ethernet0/2 point-to-point. Both types use the same
+   hello and dead timers (10 and 40 seconds), so the adjacency still reaches FULL; but EDGE1 describes the link
+   in its router LSA as a point-to-point link to BR1-R1, while BR1-R1 elects itself DR and describes it as a transit
+   network. SPF uses a link only when both ends describe it the same way, so neither router uses it: Branch-1
+   reaches HQ through BR1-R2, EDGE2 and the delay of WAN-EMU1.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T39-BR1-SW1-01') }}
+
+{{ tk.fault_evidence(c, 'T39-BR1-R2-01') }}
+
+On the **BR1-PC2** console after the renewal:
+
+```console
+BR1-PC2:~$ ip route
+```
+
+SAMPLE (not captured from a device), a lease of BR1-R2 with the wrong gateway:
+
+```text
+default via 10.21.10.10 dev eth0
+10.21.10.0/24 dev eth0 scope link  src 10.21.10.200
+```
+
+{{ tk.fault_evidence(c, 'T39-BR1-R1-01') }}
+
+{{ tk.fault_evidence(c, 'T39-BR1-R1-02') }}
+
+## Fix
+
+{{ tk.fix(c, 'BR1-R1') }}
+
+{{ tk.fix(c, 'BR1-SW1') }}
+
+{{ tk.fix(c, 'BR1-R2') }}
+
+Then renew BR1-PC2 again and test:
+
+```console
+BR1-PC2:~$ sudo udhcpc -i eth0 -n -q
+BR1-PC2:~$ ping -c 3 10.10.50.53
+```
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- OSPF network types: broadcast elects a DR and a BDR, point-to-point does not. A mismatch can still show FULL, but
+  the routes over the link are missing; compare `show ip ospf interface` at both ends (leaf 3.3.b).
+- Read the routing table: protocol, prefix and mask, administrative distance (110 for OSPF), metric, next hop and
+  interface; a higher metric through an unexpected interface shows the path in use (leaf 3.1).
+- DHCP snooping trusts only the ports towards legitimate DHCP servers; offers on untrusted ports are dropped
+  (leaf 4.7.a).
+- A DHCP pool's `default-router` must be the gateway the hosts can reach, here the VRRP virtual address (leaf 1.7).

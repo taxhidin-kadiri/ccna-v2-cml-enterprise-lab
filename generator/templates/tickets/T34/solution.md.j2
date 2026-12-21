@@ -1,0 +1,53 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two access list mistakes on EDGE1, one in each direction of the web session.
+
+1. ACL 120 (inbound on Ethernet0/0): the www and 443 entries were rewritten for the inside local address
+   10.10.100.80. On the outside interface IOS checks the inbound access list before NAT translates the destination,
+   so the customers' packets still carry the inside global address 198.51.100.80 and fall through to
+   `deny ip any any log`. Ping works because entry 80 (echo to 198.51.100.80) was left alone.
+2. DMZ-IN (inbound on Ethernet0/3): the entry for the web replies was replaced by one with port 80 on the
+   destination side (`any eq www`), and, typed without a number, it went after `deny ip any any log`. A reply of
+   WEB-DMZ leaves from port 80 towards the client's port, so it never matches that entry and hits the deny. This
+   breaks the replies to every client, which is why the health check from HQ fails too.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T34-EDGE1-01') }}
+
+{{ tk.fault_evidence(c, 'T34-EDGE1-02') }}
+
+The log of EDGE1 shows both drops: the request of REMOTE1 (from the PAT address of SOHO1) on ACL 120, and the
+reply to PC1 on DMZ-IN, SAMPLE (not captured from a device):
+
+```text
+%SEC-6-IPACCESSLOGP: list 120 denied tcp 203.0.113.98(1024) -> 198.51.100.80(80), 1 packet
+%SEC-6-IPACCESSLOGP: list DMZ-IN denied tcp 10.10.100.80(80) -> 10.10.10.100(41532), 1 packet
+```
+
+{{ tk.fault_evidence(c, 'WEB-DMZ-health') }}
+
+## Fix
+
+{{ tk.fix(c, 'EDGE1') }}
+
+Numbered extended access lists are edited by sequence number under `ip access-list extended 120`: the new entries
+keep numbers 60 and 70, and the DMZ-IN entry gets number 5, ahead of the deny. Then test again from REMOTE1 and
+PC1.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- In an extended entry each port follows the address it belongs to: `permit tcp <source> [port] <destination>
+  [port]`. A server's reply has the service port as source port (leaf 4.6).
+- `established` matches TCP segments with the ACK or RST bit, that is, replies of an open session.
+- Entries are checked from the lowest sequence number up, the first match wins, and an entry without a number is
+  appended after the last one; the implicit (here explicit) deny catches the rest.
+- NAT and access lists: an inbound list on the outside interface sees the inside global address, an inbound list
+  on the inside interface sees the inside local address (leaf 4.3).

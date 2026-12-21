@@ -1,0 +1,69 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Three faults on the SNMP path, layered so that each fix shows the next one.
+
+1. NMS1 runs with 10.10.99.162 instead of 10.10.99.161 (its default route is still 10.10.99.1). Every device
+   permits only 10.10.99.161 in access list 20, which filters the community (`RO 20`) and the group NETOPS
+   (`access 20`), so the agents drop the polls without an answer; the traps to 10.10.99.161 are lost, and
+   ANSIBLE1's ping to 10.10.99.161 fails.
+2. CORE1 access list 20 permits 10.10.99.116, two digits swapped. CORE1 still times out after NMS1 is fixed.
+3. The SNMPv3 user `nmsadmin` was deleted on ACC3. The user is checked before the group and its access list, so
+   ACC3 answers every SNMPv3 request with an "unknown user name" report, whatever the address of NMS1.
+
+## Evidence
+
+On **NMS1**:
+
+```console
+NMS1:/# ip -4 address show eth0
+NMS1:/# snmpget 10.0.0.4 1.3.6.1.2.1.1.5.0
+NMS1:/# snmpget 10.10.99.13 1.3.6.1.2.1.1.5.0
+```
+
+SAMPLE (not captured from a device; Net-SNMP client format), the address line and the answers of CORE2 and ACC3:
+
+```text
+    inet 10.10.99.162/24 scope global eth0
+Timeout: No Response from 10.0.0.4.
+snmpget: Unknown user name
+```
+
+{{ tk.fault_evidence(c, 'T36-CORE1-01') }}
+
+On **ACC3** `show snmp user` prints nothing, while CORE2 lists `nmsadmin` in group NETOPS.
+
+{{ tk.fault_evidence(c, 'NMS1-ping') }}
+
+## Fix
+
+On the **NMS1** console, back to the address of the plan (the address change removes the default route through
+eth0, so it is set again):
+
+```console
+NMS1:/# ip address del 10.10.99.162/24 dev eth0
+NMS1:/# ip address add 10.10.99.161/24 dev eth0
+NMS1:/# ip route replace default via 10.10.99.1
+```
+
+{{ tk.fix(c, 'CORE1') }}
+
+{{ tk.fix(c, 'ACC3') }}
+
+Then poll the three devices again from NMS1.
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- SNMP: the manager polls the agents (UDP 161) and receives traps (UDP 162). SNMPv2c authenticates with a
+  community string in clear text; SNMPv3 has users with authentication and privacy (authPriv: SHA and AES) (leaf
+  5.4).
+- Agents filter managers with access lists on the community and on the group: a denied manager gets no answer,
+  which looks like a network fault. An unknown SNMPv3 user gets an error report instead.
+- IOS keeps SNMPv3 users out of the running configuration: use `show snmp user` and `show snmp group`.
+- On a Linux host, check the address and the default route first (`ip address`, `ip route`) (leaf 1.6).

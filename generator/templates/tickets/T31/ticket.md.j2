@@ -1,0 +1,76 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Network monitoring
+> **Subject:** EDGE2 is now the designated router of the HQ transit VLAN
+>
+> After last night's maintenance on CORE1 and EDGE2, our OSPF monitor reports EDGE2 as designated router on
+> VLAN 900, the OSPF transit between the cores and the edge routers. The design makes CORE1 the DR and CORE2 the
+> BDR, and keeps both edge routers out of the election. Traffic still flows, but the change board wants the
+> design back before the next maintenance window.
+
+## Scope
+
+- VLAN 900 (10.255.90.0/29, OSPF area 0): EDGE1 Ethernet0/1 (.1), EDGE2 Ethernet0/1 (.2), CORE1 Vlan900 (.3) and
+  CORE2 Vlan900 (.4).
+- The OSPF settings of these four interfaces.
+- Out of scope: router IDs, costs and the other OSPF links.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from CORE1, CORE2, EDGE1 and EDGE2 (SSH from ANSIBLE1).
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+On a broadcast segment the routers elect a DR and a BDR from the values in their hellos. Which value decides
+first, and which value keeps a router out of the election?
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Read the priority, the state and the DR/BDR of all four VLAN 900 interfaces and compare them with the plan: CORE1
+highest, CORE2 second, the edge routers never.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Two interfaces have the wrong priority. The election is not preemptive: after the fix the current DR and BDR
+keep their roles until they lose their adjacencies, so plan in which order the OSPF processes restart.
+
+</details>
+
+## Evidence to collect
+
+```console
+CORE1# show ip ospf interface Vlan900
+CORE2# show ip ospf interface Vlan900
+EDGE1# show ip ospf interface Ethernet0/1
+EDGE2# show ip ospf interface Ethernet0/1
+CORE2# show ip ospf neighbor
+CORE1# show logging | include OSPF
+```
+
+Write down for each interface: priority, state, the DR and the BDR it sees.
+
+## Done when
+
+- CORE1 is DR and CORE2 BDR on VLAN 900; EDGE1 and EDGE2 are DROTHER and can never be elected.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

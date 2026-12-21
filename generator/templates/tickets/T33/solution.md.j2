@@ -1,0 +1,62 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, 'solution') }}
+
+## Root cause
+
+Two changes on EDGE1 that each stop PAT for headquarters.
+
+1. Ethernet0/1, the VLAN 900 link through which all HQ traffic reaches EDGE1, is no longer an inside interface.
+   A packet from HQ does not enter on an inside interface, so the PAT rule does not apply: it leaves Ethernet0/0
+   with its private source address, and no reply comes back (the providers do not route 10.0.0.0/8).
+2. The NAT-INSIDE entry for HQ (10.10.0.0/16) was removed. With only the interface fixed, HQ packets would still not
+   match the rule.
+
+Branch-1 traffic enters on Ethernet0/2 (still inside) and matches 10.21.0.0/16, and the static NAT of WEB-DMZ does
+not use the PAT access list: both keep working, which points at the HQ part of the PAT configuration.
+
+## Evidence
+
+{{ tk.fault_evidence(c, 'T33-EDGE1-01') }}
+
+{{ tk.fault_evidence(c, 'T33-EDGE1-02') }}
+
+On **EDGE1**:
+
+```console
+EDGE1# show ip nat translations
+```
+
+SAMPLE (not captured from a device), while PC1 and BR1-PC1 ping: only the Branch-1 PC and the static entry appear:
+
+```text
+Pro  Inside global         Inside local          Outside local         Outside global
+icmp 198.51.100.2:3        10.21.10.101:3        203.0.113.254:3       203.0.113.254:3
+---  198.51.100.80         10.10.100.80          ---                   ---
+```
+
+{{ tk.fault_evidence(c, 'internet-ping') }}
+
+## Fix
+
+{{ tk.fix(c, 'EDGE1') }}
+
+The HQ entry gets its number 10 back, so the list keeps its order. Then test again from PC1:
+
+```console
+PC1:~$ ping -c 3 203.0.113.254
+EDGE1# show ip nat translations
+```
+
+## Verification
+
+{{ tk.checks(c) }}
+
+## Exam lesson
+
+- NAT terms: inside local (the private source), inside global (the address the Internet sees), outside global and
+  outside local (leaf 4.3).
+- PAT (`overload`) needs `ip nat inside` on the interface where the packet enters, `ip nat outside` where it
+  leaves, and a match in the access list of the rule. Static NAT is a separate rule and does not use that list.
+- `show ip nat statistics` lists the inside and outside interfaces, `show ip nat translations` the active
+  translations; `clear ip nat translation *` removes the dynamic entries.
+- Inside to outside, IOS routes first and then translates; outside to inside, it translates first and then routes.

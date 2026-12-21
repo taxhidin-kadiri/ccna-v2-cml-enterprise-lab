@@ -1,0 +1,85 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Wireless team
+> **Subject:** AP1 does not join the controller
+>
+> After the switch and DHCP work in the management rack, AP1 never shows up on WLC1 and the corporate SSID is off
+> the air. ADMIN1 cannot reach the WLC1 management address 10.10.99.5 either, although the WLC1 console in CML
+> shows the controller running. The standalone AP2 is fine.
+
+## Scope
+
+- AP1 on ACC3 Ethernet0/2 (access port in the management VLAN 99) and its DHCP lease from EDGE1, pool HQ-AP-MGMT;
+  that pool tells the APs the controller address in DHCP option 43.
+- WLC1 (management 10.10.99.5 in VLAN 99) on the CORE1 trunk Ethernet2/0 (VLANs 60, 70, 99, native 999).
+- Out of scope: the WLANs, the RF settings and AP2.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from ACC3, CORE1 and EDGE1 (SSH from ANSIBLE1), the WLC1 console in CML and ADMIN1:
+
+```console
+ADMIN1:~$ ping -c 3 10.10.99.5
+WLC1# show ap summary
+```
+
+The join itself depends on the CML wireless AP image: the AP and controller output in the solution is SAMPLE.
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+A lightweight AP needs three things before it can join: an address in its VLAN, the controller's address (DHCP
+option 43 or DNS), and a path to that address. Check each one for AP1.
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+Find AP1's lease on ACC3 and EDGE1: which VLAN and which pool gave it? Decode option 43 of the management pool
+(type f1, length, then each controller address in hex) and check that the controller's VLAN reaches WLC1.
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+Three faults on three devices: AP1's switch port, the option 43 value of the management pool, and the list of
+VLANs on the trunk to WLC1.
+
+</details>
+
+## Evidence to collect
+
+```console
+ACC3# show interfaces Ethernet0/2 switchport
+ACC3# show ip dhcp snooping binding
+EDGE1# show ip dhcp binding
+EDGE1# show ip dhcp pool HQ-AP-MGMT
+EDGE1# show running-config | include option 43
+CORE1# show interfaces trunk
+CORE1# ping 10.10.99.5
+WLC1# show ap summary
+```
+
+Write down: AP1's VLAN and address, the controller address in option 43 (decoded), and the VLANs on the trunk to
+WLC1.
+
+## Done when
+
+- AP1 is listed on WLC1 with an address in 10.10.99.0/24, and ADMIN1 pings 10.10.99.5.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}

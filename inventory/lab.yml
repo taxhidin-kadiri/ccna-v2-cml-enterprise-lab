@@ -4234,7 +4234,7 @@ tickets:
             Group-name: NETOPS
           fault_sample: ""
     probes:
-      - {golden: NMS1-ping, fault_sample: "3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2044ms"}
+      - {golden: NMS1-ping, fault_sample: "3 packets transmitted, 0 received, 100% packet loss, time 2044ms"}
   - id: T37
     dir: T37-syslog-missing-events
     status: ready

@@ -1,0 +1,80 @@
+{% import 'tickets/_ticket.j2' as tk %}
+{{ tk.header(c, '') }}
+
+{{ tk.facts(c) }}
+
+## Blueprint
+
+{{ tk.blueprint(c) }}
+
+## Symptom
+
+> **From:** Web team
+> **Subject:** www.corp.example is down for customers
+>
+> Customers report that www.corp.example (198.51.100.80) times out since last night's access list clean-up on
+> EDGE1. Ping to that address still works. Our own health check from headquarters
+> (http://10.10.100.80/health) fails as well, yet WEB-DMZ is up and its web service runs.
+
+## Scope
+
+- EDGE1: the access list 120 inbound on Ethernet0/0 (ISP1), the access list DMZ-IN inbound on Ethernet0/3 (DMZ),
+  the static NAT 10.10.100.80 to 198.51.100.80.
+- REMOTE1 (a teleworker on the Internet, behind SOHO1) and WEB-DMZ (read only).
+- Out of scope: PAT for the inside users and the web server itself.
+
+## Start point
+
+{{ tk.start(c) }}
+
+Then work from EDGE1 (SSH from ANSIBLE1). Test from REMOTE1 and from PC1:
+
+```console
+REMOTE1:~$ wget -q -O - http://198.51.100.80/health
+PC1:~$ wget -q -O - http://10.10.100.80/health
+```
+
+## Hints
+
+<details><summary>Hint 1 (where to look)</summary>
+
+Two access lists lie on the path of a web session: one for the requests from the Internet, one for the replies of
+WEB-DMZ. Read their match counters before and after a test.
+
+</details>
+
+<details><summary>Hint 2 (narrow it down)</summary>
+
+On the outside interface the inbound access list is checked before NAT translates the destination: which
+destination address do the customers' packets carry when ACL 120 sees them? For DMZ-IN: on which side of a reply
+is port 80, and where does the reply entry sit in relation to the deny?
+
+</details>
+
+<details><summary>Hint 3 (almost the answer)</summary>
+
+ACL 120 permits web traffic to the wrong address. DMZ-IN has its entry for the web replies with the port on the
+wrong side, and in a place where no packet ever reaches it.
+
+</details>
+
+## Evidence to collect
+
+```console
+EDGE1# show access-lists 120
+EDGE1# show access-lists DMZ-IN
+EDGE1# show ip nat translations
+EDGE1# show logging | include IPACCESSLOGP
+```
+
+Write down: which entry each test packet matches (counters before and after a test), and the addresses and ports
+in each entry.
+
+## Done when
+
+- REMOTE1 and PC1 both get `OK WEB-DMZ` from the health page.
+{{ tk.done(c) }}
+
+## Restore
+
+{{ tk.restore(c) }}
