@@ -3180,9 +3180,9 @@ def g_tickets(lab):
 CAPTURE_README_SECTIONS = ("## Blueprint", "## Capture points", "## Before you start", "## Steps", "## Questions",
                            "## Restore", "## Success criteria")
 CAPTURE_ANSWER_SECTIONS = ("## Answers", "## Device evidence", "## Exam lesson")
-# Well-known groups the decodes show (OSPF AllSPFRouters/AllDRouters, VRRP, HSRPv2); every other IPv4 address follows
-# the plan rules of G45.
-CAPTURE_MULTICAST = {"224.0.0.5", "224.0.0.6", "224.0.0.18", "224.0.0.102"}
+# Well-known groups the capture documents name (all routers = HSRP version 1, OSPF AllSPFRouters and AllDRouters, VRRP,
+# HSRP version 2); every other IPv4 address follows the plan rules of G45.
+CAPTURE_MULTICAST = {"224.0.0.2", "224.0.0.5", "224.0.0.6", "224.0.0.18", "224.0.0.102"}
 TSHARK_DOC_VERSION = "4.2.2"        # the version the SAMPLE decodes name (Ubuntu 24.04 package, CI runner)
 TSHARK_PREFS = {"tacplus.key"}      # the only preference an answer may set (C06 decodes TACACS+ with the lab key)
 WORKSTATION_COMMANDS = {"tshark"}

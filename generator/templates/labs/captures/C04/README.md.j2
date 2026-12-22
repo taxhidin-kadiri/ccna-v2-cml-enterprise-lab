@@ -1,0 +1,51 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set p = c.point(1) %}
+{% set vlans = c.allowed(p.node, p.slot) %}
+{% set rows = c.hsrp_rows(vlans) %}
+{{ cap.header(c, None) }}
+
+CORE1 and CORE2 share the gateway of every user VLAN: HSRP version 2 in VLANs 10, 30 and 99 (CORE1 active), VRRP
+version 3 in VLAN 20 (CORE2 master), plus an HSRP IPv6 group in VLAN 10. Their hellos and advertisements are
+multicast frames in each VLAN, so the trunk from CORE1 to ACC1 carries all of them, each with its 802.1Q tag. You
+capture 30 s of them and read the roles, priorities, timers and virtual addresses straight from the wire.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- The capture filter matches the destination MAC addresses of HSRP version 2 (IPv4 01:00:5e:00:00:66, IPv6
+  33:33:00:00:00:66) and VRRP (01:00:5e:00:00:12). It sits before the 802.1Q tag, so tagged frames are kept.
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. **Wait.** Let the capture run its 30 s: HSRP sends a hello every 3 s, VRRP an advertisement every second.
+3. {{ cap.stop(c) }}
+
+## Questions
+
+1. To which IP and MAC address are the HSRP hellos sent, with which UDP port and TTL? Why not 224.0.0.2?
+2. In each VLAN, which router is active and which is standby? Compare the source MAC addresses and the state and
+   priority fields of the two routers' hellos.
+3. Derive the virtual MAC address of every HSRP group from its group number, for IPv4 and for IPv6.
+4. Who sends VRRP advertisements in VLAN 20? Read the source MAC and IP address, the destination, the protocol number,
+   the TTL, the priority and the interval.
+5. Which hello and hold times do the HSRP hellos carry, and what does the identifier field hold?
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+
+## Success criteria
+
+- HSRP version 2 is recognised from 224.0.0.102, UDP 1985 (IPv4) and ff02::66, UDP 2029 (IPv6).
+- The active router of every HSRP group and the VRRP master of VLAN 20 are identified from the capture alone.
+- The virtual MAC addresses are calculated and match the source MAC addresses of the active and master routers.
+- The timers are read in milliseconds and centiseconds and matched with the IOS defaults.

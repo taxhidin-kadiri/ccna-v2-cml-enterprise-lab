@@ -55,6 +55,10 @@ ID_RE = re.compile(r"^C\d{2}$")
 WORKSTATION = "you@workstation:~/captures$"
 SAMPLE_LABEL = "SAMPLE (tshark 4.2.2 decode of frames built from the lab design, not captured in CML):"
 T0 = 1800000000            # 2027-01-15 08:00:00 UTC: timestamp of the first synthetic frame
+# C06: (client port, session ID, packet type, packets) of the TACACS+ exchanges of one login: authentication,
+# authorization, EXEC accounting, command accounting; and the privileged command the learner runs.
+TAC_SESSIONS = ((11001, 0x5a17a001, 1, 4), (11002, 0x5a17a002, 2, 2), (11003, 0x5a17a003, 3, 2), (11004, 0x5a17a004, 3, 2))
+TAC_COMMAND = "show running-config | include hostname"
 
 
 class CaptureError(Exception):
@@ -206,6 +210,11 @@ class CaptureContext(modules.ModuleContext):
         iid = int("".join(f"{int(w, 16):04x}" for w in self.eui64(mac).split(":")), 16)
         return str(ipaddress.ip_address(int(net.network_address) + iid))
 
+    @staticmethod
+    def reverse(addr):
+        """Reverse-zone owner name of an address (10.10.50.80 -> 80.50.10.10.in-addr.arpa)."""
+        return ipaddress.ip_address(addr).reverse_pointer
+
     def link_local(self, mac):
         return self.slaac("fe80::/64", mac)
 
@@ -276,13 +285,32 @@ class CaptureContext(modules.ModuleContext):
     def allowed(self, name, slot):
         return self.lab.iface(self.lab.node[name], slot).get("allowed_vlans") or []
 
+    def rid_list(self, names):
+        """Router IDs of nodes joined by commas (how tshark prints a repeated field such as the hello neighbors)."""
+        return ",".join(self.rid(n) for n in names)
+
+    def segment_of(self, n):
+        """OSPF segment (ModuleContext.ospf_segments) that capture point n sees: the one with the capture interface or
+        its peer among the members."""
+        p = self.point(n)
+        ends = {(p["node"], p["ifname"]), (p["peer"], p["peer_if"])}
+        for seg in self.ospf_segments():
+            if any((m["node"], m["ifname"]) in ends for m in seg["members"]):
+                return seg
+        raise KeyError(f"capture point {n}: no OSPF segment on {p['node']} {p['ifname']}")
+
     def hsrp_rows(self, vlans):
         return [r for r in self.fhrp(["CORE1", "CORE2"]) if int(r["ifname"].replace("Vlan", "")) in vlans]
 
     def tacacs(self):
+        """TACACS+ facts of C06: server, key, users, and the SAMPLE values of the exchange (line, client port and session
+        ID of each exchange, accounting arguments) that the frames and the answer key share."""
         node = self.lab.node["TACACS1"]
+        cmd = TAC_COMMAND
         return {"server": self.ip(node["interfaces"][0]["ipv4"]), "key": self.cred["tacacs_key"],
-                "users": self.cred["aaa_users"]}
+                "users": self.cred["aaa_users"], "line": "tty2", "command": cmd, "sessions": TAC_SESSIONS,
+                "acct_exec": ["task_id=41", "timezone=UTC", "service=shell"],
+                "acct_cmd": ["task_id=42", "timezone=UTC", "service=shell", "priv-lvl=15", f"cmd={cmd} <cr>"]}
 
     def nat(self, name="EDGE1"):
         """PAT outside interface and static entries of a router: {outside_if, outside_ip, statics: [{inside, outside}]}."""
@@ -471,9 +499,7 @@ def _b_c03(c):
     CORE1 and CORE2, and the point-to-point hellos on EDGE1 - BR1-R1."""
     from scapy.all import IP, IPv6, Ether
     from scapy.contrib.ospf import OSPF_Hdr, OSPF_Hello, OSPFv3_Hdr, OSPFv3_Hello
-    pt = c.point(1)
-    seg = next(s for s in c.ospf_segments() if s["type"] == "broadcast" and
-               any(m["node"] == pt["peer"] and m["ifname"] == pt["peer_if"] for m in s["members"]))
+    seg = c.segment_of(1)
     mem = {m["node"]: m for m in seg["members"]}
     dr = next(m["ip4"] for m in seg["members"] if m["role"] == "DR")
     bdr = next(m["ip4"] for m in seg["members"] if m["role"] == "BDR")
@@ -507,11 +533,11 @@ def _b_c03(c):
                   OSPFv3_Hdr(src=c.rid(n), area="0.0.0.0") /
                   OSPFv3_Hello(intid=node_index(c.lab, n), prio=m["prio"], router=d6, backup=b6, options=0x13,
                                neighbors=[c.rid(x) for x in order if x != n and mem[x]["v6"]]))
-    p2p = next(s for s in c.ospf_segments(["BR1-R1"]) if s["type"] == "point-to-point" and
-               {m["node"] for m in s["members"]} == {"EDGE1", "BR1-R1"})
+    p2p = c.segment_of(2)
     pm = p2p["members"]
     pmask = str(ipaddress.ip_network(p2p["net4"]).netmask)
-    p2 = [Ether(src=c.mac(m["node"], 2 if m["node"] == "EDGE1" else 0), dst="01:00:5e:00:00:05") /
+    pt2 = c.point(2)
+    p2 = [Ether(src=c.mac(m["node"], pt2["slot"] if m["node"] == pt2["node"] else pt2["peer_slot"]), dst="01:00:5e:00:00:05") /
           IP(src=m["ip4"], dst="224.0.0.5", ttl=1, tos=0xc0) / OSPF_Hdr(src=c.rid(m["node"]), area="0.0.0.0") /
           OSPF_Hello(mask=pmask, prio=1, router="0.0.0.0", backup="0.0.0.0", options=0x12,
                      neighbors=[c.rid(x["node"]) for x in pm if x is not m]) for m in pm]
@@ -592,6 +618,10 @@ def _b_c05(c):
     f5 = q(name, "A", 0x7f05, src=ns1, dst=fwd, smac="DNS1", dmac="DCSW1")
     pk += [q5, f5, r(f5, [DNSRR(rrname=name, type="A", rdata=pub[name]["a"])], aa=1, ra=1, smac="DCSW1", dmac="DNS1"),
            r(q5, [DNSRR(rrname=name, type="A", rdata=pub[name]["a"])], aa=0, ra=1)]
+    q6 = q(name, "AAAA", 0x1a06)            # BusyBox nslookup asks for A and AAAA
+    f6 = q(name, "AAAA", 0x7f06, src=ns1, dst=fwd, smac="DNS1", dmac="DCSW1")
+    pk += [q6, f6, r(f6, [DNSRR(rrname=name, type="AAAA", rdata=pub[name]["aaaa"])], aa=1, ra=1, smac="DCSW1", dmac="DNS1"),
+           r(q6, [DNSRR(rrname=name, type="AAAA", rdata=pub[name]["aaaa"])], aa=0, ra=1)]
     bind = c.lab.data["services"]["bind"]
     ttl = int(bind["ttl"])
     soa = DNSRRSOA(rrname=zone, ttl=ttl, mname=f"ns1.{zone}", rname=f"{bind['contact']}.{zone}", serial=d["serial"],
@@ -624,7 +654,7 @@ def _b_c06(c):
     key = t["key"]
     user = next(u for u in t["users"] if u["privilege"] == 15)
     nas = c.lab.node["CORE1"]["loopback0"]["ipv4"].split("/")[0]
-    port, rem = "tty2", c.addr("ADMIN1")
+    port, rem = t["line"], c.addr("ADMIN1")
     pk, seqs = [], {}
 
     def tcp(src, dst, sport, dport, payload, sid):
@@ -639,7 +669,8 @@ def _b_c06(c):
             seqs[sid][1] += len(payload)
         return p
 
-    def sess(sport, sid, steps):
+    def sess(n, steps):
+        sport, sid, _, _ = t["sessions"][n]
         for who, ptype, seq, body in steps:
             raw = tacacs_packet(ptype, seq, sid, body, key)
             if who == "nas":
@@ -647,24 +678,22 @@ def _b_c06(c):
             else:
                 pk.append(tcp(t["server"], nas, 49, sport, raw, sid))
 
-    sess(11001, 0x5a17a001, [
+    sess(0, [
         ("nas", 1, 1, tac_authen_start(user["username"], port, rem)),
         ("srv", 1, 2, tac_authen_reply(5, "Password: ", noecho=True)),
         ("nas", 1, 3, tac_authen_continue(user["password"])),
         ("srv", 1, 4, tac_authen_reply(1)),
     ])
-    sess(11002, 0x5a17a002, [
+    sess(1, [
         ("nas", 2, 1, tac_author_request(user["username"], port, rem, ["service=shell", "cmd*"])),
         ("srv", 2, 2, tac_author_reply(1, [f"priv-lvl={user['privilege']}"])),
     ])
-    sess(11003, 0x5a17a003, [
-        ("nas", 3, 1, tac_acct_request(0x02, user["username"], port, rem, ["task_id=41", "timezone=UTC", "service=shell"])),
+    sess(2, [
+        ("nas", 3, 1, tac_acct_request(0x02, user["username"], port, rem, t["acct_exec"])),
         ("srv", 3, 2, tac_acct_reply()),
     ])
-    sess(11004, 0x5a17a004, [
-        ("nas", 3, 1, tac_acct_request(0x04, user["username"], port, rem,
-                                       ["task_id=42", "timezone=UTC", "service=shell", "priv-lvl=15",
-                                        "cmd=show running-config | include hostname <cr>"])),
+    sess(3, [
+        ("nas", 3, 1, tac_acct_request(0x04, user["username"], port, rem, t["acct_cmd"])),
         ("srv", 3, 2, tac_acct_reply()),
     ])
     return {c.file(1): _t(pk, 0, 0.1)}

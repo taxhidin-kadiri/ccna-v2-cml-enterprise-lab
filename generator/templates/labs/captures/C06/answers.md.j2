@@ -1,0 +1,107 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set t = c.tacacs() %}
+{% set user = t.users | selectattr("privilege", "equalto", 15) | first %}
+{% set nas = c.ip(c.lab.node.CORE1.loopback0.ipv4) %}
+{% set rem = c.addr("ADMIN1") %}
+{% set key = "-o tacplus.key:" ~ t.key %}
+{% set f1 = c.file(1) %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. Transport and addresses
+
+TACACS+ runs over TCP port 49. CORE1 opens a new TCP connection for every exchange (no `single-connection`), so the
+SAMPLE shows four client ports; the display filter hides the TCP handshakes. CORE1 sources the packets from
+Loopback0 ({{ nas }}) because of `ip tacacs source-interface Loopback0`: the address does not depend on the path, and it
+is the one the server knows the client by. Packet type 1 is authentication, 2 authorization, 3 accounting.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y tacplus -T fields -E header=y -e ip.src -e ip.dst -e tcp.dstport -e tacplus.type -e tacplus.seqno -e tacplus.flags.unencrypted -e tacplus.session_id") %}
+{% for port, sid, ty, n in t.sessions %}
+{% for seq in range(1, n + 1) %}
+{% if seq is odd %}
+{{ c.row(nas, t.server, 49, ty, seq, False, sid) }}
+{% else %}
+{{ c.row(t.server, nas, port, ty, seq, False, sid) }}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% endcall %}
+
+### 2. Without the key
+
+The 12-byte header is clear: version, packet type, sequence number (odd from the client, even from the server), flags,
+session ID and length. The body is not: the unencrypted flag is clear, and the body is XORed with an MD5-based pad made
+of the session ID, the shared key, the version and the sequence number (RFC 8907 section 4.5). Without the key the user
+name, the password and the commands are unreadable. RFC 8907 calls this obfuscation, not encryption: it protects
+nothing once the key is known.
+
+### 3. Authentication with the key
+
+With the key, the four packets are: START from CORE1 with the user name, the line (port) and the client address
+{{ rem }} (ADMIN1), authentication type 1 (ASCII login); REPLY with status 0x05 (GETPASS), the NOECHO flag and the
+prompt "Password:"; CONTINUE with the password the user typed, readable here; REPLY with status 0x01 (PASS). Anybody
+who holds the key and a capture reads the password, so the key is as secret as the passwords it protects.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " " ~ key ~ " -Y \"tacplus.type == 1 && tacplus.seqno == 1\" -T fields -E header=y -e tacplus.user -e tacplus.port -e tacplus.remote_address -e tacplus.privilege_level -e tacplus.authentication_type") %}
+{{ c.row(user.username, t.line, rem, 1, 1) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " " ~ key ~ " -Y tacplus.body_authen_rep.status -T fields -E header=y -e tacplus.seqno -e tacplus.body_authen_rep.status -e tacplus.body_authen_rep.flags -e tacplus.body_authen_rep.server_msg") %}
+{{ c.row(2, "0x05", "0x01", "Password:") }}
+{{ c.row(4, "0x01", "0x00") }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " " ~ key ~ " -Y tacplus.body_authen_req_cont.user -T fields -E header=y -e tacplus.seqno -e tacplus.body_authen_req_cont.user") %}
+{{ c.row(3, user.password) }}
+{% endcall %}
+
+### 4. Authorization
+
+`aaa authorization exec default group TACGRP local if-authenticated` makes CORE1 ask whether {{ user.username }} may start
+an EXEC shell (arguments `service=shell` and `cmd*`). TACACS1 answers status 0x01 (PASS_ADD) and adds
+`priv-lvl={{ user.privilege }}`, so the session starts in privileged EXEC without `enable`. A user with privilege 1 (the
+operator account) would land in user EXEC.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " " ~ key ~ " -Y \"tacplus.type == 2\" -T fields -E header=y -e tacplus.seqno -e tacplus.user -e tacplus.body_author_req.arg_count -e tacplus.body_author_rep.auth_status -e tacplus.arg_value") %}
+{{ c.row(1, user.username, 2, "", "service=shell,cmd*") }}
+{{ c.row(2, "", "", "0x01", "priv-lvl=" ~ user.privilege) }}
+{% endcall %}
+
+### 5. Accounting
+
+The first record is a START (flags 0x02) of the EXEC session, from `aaa accounting exec default start-stop group TACGRP`.
+The second is the record of the privileged command (flags 0x04, stop) with the full command line, from
+`aaa accounting commands 15 default start-stop group TACGRP`. TACACS1 confirms each with status 0x01 (SUCCESS). Leaving
+the session with `exit` sends the STOP record of the EXEC session, which is not in the SAMPLE.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " " ~ key ~ " -Y \"tacplus.type == 3 && tacplus.seqno == 1\" -T fields -E header=y -e tacplus.acct.flags -e tacplus.acct.flags.start -e tacplus.acct.flags.stop -e tacplus.user -e tacplus.privilege_level -e tacplus.arg_value") %}
+{{ c.row("0x02", True, False, user.username, user.privilege, t.acct_exec | join(",")) }}
+{{ c.row("0x04", False, True, user.username, user.privilege, t.acct_cmd | join(",")) }}
+{% endcall %}
+
+### 6. TACACS+ and RADIUS
+
+- Transport: TACACS+ uses TCP port 49; RADIUS uses UDP ports 1812 (authentication) and 1813 (accounting).
+- Services: TACACS+ keeps authentication, authorization and accounting apart (three packet types above), so every
+  command can be authorized and accounted; RADIUS returns the authorization with the Access-Accept.
+- Protection: TACACS+ obfuscates the whole body; RADIUS hides only the password attribute, so user names and the other
+  attributes travel in clear.
+
+## Device evidence
+
+On **CORE1**, the server state, its counters and the sessions:
+
+```console
+CORE1# show tacacs
+CORE1# show aaa servers
+CORE1# show users
+```
+
+## Exam lesson
+
+- TACACS+: TCP 49, separate authentication, authorization and accounting, whole body obfuscated with the shared key;
+  typical for device administration. RADIUS: UDP 1812/1813, password attribute hidden; typical for network access.
+- `ip tacacs source-interface Loopback0` fixes the client address the server expects.
+- A capture plus the key reveals passwords: keep keys long, unique and out of documents outside the lab.
+- Display filter `tacplus`; Wireshark decodes the body after the key is set (TACACS+ protocol preferences).

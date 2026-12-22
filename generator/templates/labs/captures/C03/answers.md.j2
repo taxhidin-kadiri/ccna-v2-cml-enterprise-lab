@@ -1,0 +1,113 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set seg = c.segment_of(1) %}
+{% set p2p = c.segment_of(2) %}
+{% set dr = seg.members | selectattr("role", "equalto", "DR") | first %}
+{% set bdr = seg.members | selectattr("role", "equalto", "BDR") | first %}
+{% set mask = c.mask(dr.ip4 ~ "/" ~ seg.net4.split("/")[1]) %}
+{% set f1, f2 = c.file(1), c.file(2) %}
+{% set ns = namespace(n=0) %}
+{% macro nbrs(skip) -%}
+{{ c.rid_list(seg.members | rejectattr("node", "in", skip) | map(attribute="node")) }}
+{%- endmacro %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. A hello of {{ dr.node }}
+
+Hellos go to 224.0.0.5 (AllSPFRouters) with TTL 1: they never leave the segment. {{ dr.node }} signs them with its router
+ID {{ c.rid(dr.node) }} (the `router-id`, the Loopback0 address), area 0, the mask {{ mask }} of {{ seg.net4 }} and the
+timers 10 s / 40 s. Two routers become neighbours only when the area, the hello and dead intervals, the mask (on a
+broadcast network), the authentication and the stub flag agree; the router IDs must differ.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"ospf.msg.hello && ip.src == " ~ dr.ip4 ~ "\" -T fields -E header=y -e ip.dst -e ip.ttl -e ospf.srcrouter -e ospf.area_id -e ospf.hello.network_mask -e ospf.hello.hello_interval -e ospf.hello.router_dead_interval") %}
+{% for k in range(3) %}
+{{ c.row("224.0.0.5", 1, c.rid(dr.node), "0.0.0.0", mask, 10, 40) }}
+{% endfor %}
+{% endcall %}
+
+### 2. Priorities, DR and BDR
+
+Frames 1 to {{ seg.members | length }} are the steady state: {% for m in seg.members %}{{ m.node }} {{ m.prio }}{% if not loop.last %}, {% endif %}{% endfor %}.
+Every router names {{ dr.ip4 }} ({{ dr.node }}, highest priority) as DR and {{ bdr.ip4 }} ({{ bdr.node }}) as BDR, and lists
+the router IDs of the other three in its neighbor field. Priority 0 makes a router ineligible: EDGE1 and EDGE2 form
+adjacencies with the DR and BDR but never take either role.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"ospf.msg.hello && ip\" -T fields -E header=y -e frame.number -e ip.src -e ospf.hello.router_priority -e ospf.hello.designated_router -e ospf.hello.backup_designated_router -e ospf.hello.active_neighbor") %}
+{% for m in seg.members %}
+{% set ns.n = ns.n + 1 %}
+{{ c.row(ns.n, m.ip4, m.prio, dr.ip4, bdr.ip4, nbrs([m.node])) }}
+{% endfor %}
+{% for m in seg.members if m.node != bdr.node %}
+{% set ns.n = ns.n + 1 %}
+{{ c.row(ns.n, m.ip4, m.prio, dr.ip4, "0.0.0.0", nbrs([m.node, bdr.node])) }}
+{% endfor %}
+{% set ns.n = ns.n + 1 %}
+{{ c.row(ns.n, bdr.ip4, bdr.prio, "0.0.0.0", "0.0.0.0") }}
+{% for m in seg.members %}
+{% set ns.n = ns.n + 1 %}
+{{ c.row(ns.n, m.ip4, m.prio, dr.ip4, bdr.ip4, nbrs([m.node])) }}
+{% endfor %}
+{% endcall %}
+
+### 3. The BDR goes away
+
+Nothing changes for 40 s: {{ bdr.node }} sends no goodbye, and the others wait for the dead interval. Then frames
+{{ seg.members | length + 1 }} to {{ (seg.members | length) * 2 - 1 }} show the new state: {{ c.rid(bdr.node) }} is gone from every
+neighbor list and the BDR field is 0.0.0.0. The DR stays; a new BDR would have to be an eligible router, and the only
+routers left besides the DR have priority 0.
+
+### 4. The BDR comes back
+
+{{ bdr.node }}'s first hello (frame {{ (seg.members | length) * 2 }}) carries DR 0.0.0.0, BDR 0.0.0.0 and no neighbor: it has heard
+nobody yet and is in the Waiting state. The next hello of {{ dr.node }} declares itself DR with BDR 0.0.0.0, which
+ends the wait at once (event BackupSeen, RFC 2328 section 10.5), and {{ bdr.node }} elects itself BDR. {{ dr.node }}
+keeps the DR role: the election is not preemptive, a router with a higher priority would not take it over either.
+
+### 5. OSPFv3 on the same segment
+
+OSPFv3 hellos come from the interface's link-local address and go to ff02::5 with hop limit 1. Their DR and BDR fields
+hold router IDs ({{ c.rid(dr.node) }} and {{ c.rid(bdr.node) }}), not interface addresses (RFC 5340), and the router IDs are the
+same as in OSPFv2. The link-local addresses in the SAMPLE come from the placeholder MAC addresses.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"ospf.msg.hello && ipv6\" -T fields -E header=y -e ipv6.src -e ipv6.dst -e ospf.srcrouter -e ospf.hello.router_priority -e ospf.hello.designated_router -e ospf.hello.backup_designated_router") %}
+{% for m in seg.members if m.v6 %}
+{{ c.row(c.link_local(c.mac(m.node, 1)), "ff02::5", c.rid(m.node), m.prio, c.rid(dr.node), c.rid(bdr.node)) }}
+{% endfor %}
+{% endcall %}
+
+### 6. The point-to-point link
+
+Both routers send DR and BDR 0.0.0.0 with the /30 mask {{ c.mask(p2p.members[0].ip4 ~ "/" ~ p2p.net4.split("/")[1]) }}: on network type
+point-to-point there is exactly one neighbour, so OSPF elects no DR and goes straight to a full adjacency.
+
+{% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y ospf.msg.hello -T fields -E header=y -e ip.src -e ospf.srcrouter -e ospf.hello.network_mask -e ospf.hello.designated_router -e ospf.hello.backup_designated_router -e ospf.hello.active_neighbor") %}
+{% for m in p2p.members %}
+{{ c.row(m.ip4, c.rid(m.node), c.mask(m.ip4 ~ "/" ~ p2p.net4.split("/")[1]), "0.0.0.0", "0.0.0.0", c.rid_list(p2p.members | rejectattr("node", "equalto", m.node) | map(attribute="node"))) }}
+{% endfor %}
+{% endcall %}
+
+## Device evidence
+
+On **{{ dr.node }}**, the neighbours with their roles and the interface's DR, BDR and timers:
+
+```console
+{{ dr.node }}# show ip ospf neighbor
+{{ dr.node }}# show ip ospf interface {{ dr.ifname }}
+```
+
+On **EDGE1**, the network types of its OSPF interfaces and the OSPFv3 neighbours:
+
+```console
+EDGE1# show ip ospf interface brief
+EDGE1# show ipv6 ospf neighbor
+```
+
+## Exam lesson
+
+- Hellos: 224.0.0.5, TTL 1, every 10 s, dead 40 s on broadcast and point-to-point networks. Area, timers, mask
+  (broadcast), authentication and stub flag must match; router IDs must be unique.
+- DR election: highest priority, then highest router ID; priority 0 never becomes DR or BDR; no preemption.
+- A router that loses its neighbour keeps it until the dead interval expires, unless the interface goes down.
+- OSPFv3: link-local source, ff02::5, DR and BDR named by router ID.
+- Display filter `ospf.msg.hello`; capture filter `ip proto 89` (OSPFv2) and `ip6 proto 89` (OSPFv3).
