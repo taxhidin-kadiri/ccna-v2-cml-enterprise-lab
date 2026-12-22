@@ -27,6 +27,7 @@ import re
 import struct
 
 import modules
+import services
 
 TEMPLATE_DIR = "labs/captures"
 OUT_DIR = "labs/captures"
@@ -156,6 +157,23 @@ class CaptureContext(modules.ModuleContext):
     def point(self, n):
         return self.points[n - 1]
 
+    # ---------------------------------------------------------------- SAMPLE rows of `tshark -T fields`
+    @staticmethod
+    def row(*vals):
+        """One line of `tshark -T fields` output: the values joined by tabs (tshark's default separator)."""
+        return "\t".join("" if v is None else str(v) for v in vals)
+
+    @staticmethod
+    def header_row(cmd):
+        """First line of `tshark -T fields -E header=y` output: the -e field names of the command."""
+        return "\t".join(re.findall(r"(?:^|\s)-e (\S+)", cmd))
+
+    @staticmethod
+    def colon(mac):
+        """0000.0c9f.f00a -> 00:00:0c:9f:f0:0a (Wireshark notation of an IOS MAC address)."""
+        h = mac.replace(".", "").replace(":", "").lower()
+        return ":".join(h[i:i + 2] for i in range(0, 12, 2))
+
     def file(self, n):
         return self.points[n - 1]["file"]
 
@@ -282,20 +300,16 @@ def capture_docs(lab, env, root, files):
     out = {}
     for cap in reg:
         tdir = f"{TEMPLATE_DIR}/{cap['id']}"
-        if cap["status"] != "ready":
-            continue
+        if cap["status"] != "ready" or not (root / "generator" / "templates" / tdir / "README.md.j2").is_file():
+            continue            # gate G48 reports a ready exercise without templates
         c = CaptureContext(lab, cap, files, root, reg)
         for doc in DOCS:
             text = env.get_template(f"{tdir}/{doc}.j2").render(c=c)
-            out[f"{OUT_DIR}/{cap['dir']}/{doc}"] = tidy(text)
+            out[f"{OUT_DIR}/{cap['dir']}/{doc}"] = modules.tidy_md(text)
     c = CaptureContext(lab, reg[0], files, root, reg) if reg else None
     if c:
-        out[INDEX] = tidy(env.get_template(f"{TEMPLATE_DIR}/README.md.j2").render(c=c, reg=reg, topics=TOPICS))
+        out[INDEX] = modules.tidy_md(env.get_template(f"{TEMPLATE_DIR}/README.md.j2").render(c=c, reg=reg, topics=TOPICS))
     return out
-
-
-def tidy(text):
-    return "\n".join(line.rstrip() for line in text.strip("\n").splitlines()) + "\n"
 
 
 # --------------------------------------------------------------------- synthetic frames (gate G48 only)
@@ -384,8 +398,9 @@ def _b_c01(c):
     relays = c.relays(vlan)
     helper = relays[0]["helper"]
     lease_s = int(pool.get("lease_days", 1)) * 86400
-    opt82 = (b"\x01\x06\x00\x04" + vlan.to_bytes(2, "big") + b"\x00\x02"
-             + b"\x02\x08\x00\x06" + bytes.fromhex(c.mac("ACC1").replace(":", "")))
+    slot = c.point(1)["slot"]       # circuit ID: VLAN, module, port of the access port (Cisco default format)
+    opt82 = (b"\x01\x06\x00\x04" + vlan.to_bytes(2, "big") + bytes([slot // 4, slot % 4])
+             + b"\x02\x08\x00\x06" + bytes.fromhex(c.mac(c.point(1)["node"]).replace(":", "")))
 
     def opts(mtype, server=True, req=False, o82=False):
         o = [("message-type", mtype)]
@@ -413,7 +428,7 @@ def _b_c01(c):
 
     def answer(mtype, relay):
         return (Ether(src=c.mac("EDGE1", 1), dst=c.mac(relay["node"])) / IP(src=helper, dst=relay["ip"]) /
-                UDP(sport=67, dport=67) / BOOTP(op=2, chaddr=chaddr, xid=xid, yiaddr=yi, giaddr=relay["ip"], hops=1) /
+                UDP(sport=67, dport=67) / BOOTP(op=2, chaddr=chaddr, xid=xid, yiaddr=yi, giaddr=relay["ip"], hops=0) /
                 DHCP(options=opts(mtype, o82=True)))
 
     r1, r2 = relays[0], relays[1]
@@ -425,7 +440,8 @@ def _b_c01(c):
 
 
 def _b_c02(c):
-    """ARP of PC1 for its gateway (HSRP virtual MAC), for CORE1's own SVI address and the echo to WEB1."""
+    """ARP of PC1 for its gateway (HSRP virtual MAC) and for CORE1's own SVI address, with the echoes to both and
+    to WEB1 in the server VLAN."""
     from scapy.all import ARP, ICMP, IP, Ether
     pc = "PC1"
     me = c.lease("10.10.10.0/24")
@@ -442,8 +458,10 @@ def _b_c02(c):
         Ether(src=vmac, dst=c.mac(pc)) / IP(src=vip, dst=me, ttl=255) / ICMP(type=0, id=0x0b01, seq=0),
         Ether(src=c.mac(pc), dst=bcast) / ARP(op=1, hwsrc=c.mac(pc), psrc=me, pdst=core1),
         Ether(src=c.mac("CORE1"), dst=c.mac(pc)) / ARP(op=2, hwsrc=c.mac("CORE1"), psrc=core1, hwdst=c.mac(pc), pdst=me),
-        Ether(src=c.mac(pc), dst=vmac) / IP(src=me, dst=web, ttl=64) / ICMP(type=8, id=0x0b02, seq=0),
-        Ether(src=vmac, dst=c.mac(pc)) / IP(src=web, dst=me, ttl=62) / ICMP(type=0, id=0x0b02, seq=0),
+        Ether(src=c.mac(pc), dst=c.mac("CORE1")) / IP(src=me, dst=core1, ttl=64) / ICMP(type=8, id=0x0b02, seq=0),
+        Ether(src=c.mac("CORE1"), dst=c.mac(pc)) / IP(src=core1, dst=me, ttl=255) / ICMP(type=0, id=0x0b02, seq=0),
+        Ether(src=c.mac(pc), dst=vmac) / IP(src=me, dst=web, ttl=64) / ICMP(type=8, id=0x0b03, seq=0),
+        Ether(src=vmac, dst=c.mac(pc)) / IP(src=web, dst=me, ttl=62) / ICMP(type=0, id=0x0b03, seq=0),
     ]
     return {c.file(1): _t(pk, 0, 0.2)}
 
@@ -474,7 +492,7 @@ def _b_c03(c):
 
     steady = [hello(n, dr, bdr, [r for r in rids() if r != c.rid(n)]) for n in order]
     down = [hello(n, dr, "0.0.0.0", [r for r in rids((bdr_node,)) if r != c.rid(n)]) for n in order if n != bdr_node]
-    back = [hello(bdr_node, "0.0.0.0", "0.0.0.0", [r for r in rids((bdr_node,))])]
+    back = [hello(bdr_node, "0.0.0.0", "0.0.0.0", [])]     # first hello after no shutdown: nothing heard yet
     after = [hello(n, dr, bdr, [r for r in rids() if r != c.rid(n)]) for n in order]
     v3 = []
     for n in order:
@@ -550,11 +568,11 @@ def _b_c05(c):
     web = c.addr("WEB1")
     sport = iter(range(40001, 40100))
 
-    def q(name, qtype, rid, src=pc, dst=ns1, smac="CORE1", dmac="DNS1", rd=1):
+    def q(name, qtype, rid, src=pc, dst=ns1, smac="DCSW1", dmac="DNS1", rd=1):
         return (Ether(src=c.mac(smac), dst=c.mac(dmac)) / IP(src=src, dst=dst) / UDP(sport=next(sport), dport=53) /
                 DNS(id=rid, rd=rd, qd=DNSQR(qname=name, qtype=qtype)))
 
-    def r(qp, an, aa=1, ra=1, smac="DNS1", dmac="CORE1"):
+    def r(qp, an, aa=1, ra=1, smac="DNS1", dmac="DCSW1"):
         ip, udp, dns = qp[IP], qp[UDP], qp[DNS]
         return (Ether(src=c.mac(smac), dst=c.mac(dmac)) / IP(src=ip.dst, dst=ip.src) / UDP(sport=53, dport=udp.sport) /
                 DNS(id=dns.id, qr=1, aa=aa, rd=dns.rd, ra=ra, qd=dns.qd, an=an))
@@ -574,13 +592,23 @@ def _b_c05(c):
     f5 = q(name, "A", 0x7f05, src=ns1, dst=fwd, smac="DNS1", dmac="DCSW1")
     pk += [q5, f5, r(f5, [DNSRR(rrname=name, type="A", rdata=pub[name]["a"])], aa=1, ra=1, smac="DCSW1", dmac="DNS1"),
            r(q5, [DNSRR(rrname=name, type="A", rdata=pub[name]["a"])], aa=0, ra=1)]
-    soa = DNSRRSOA(rrname=zone, mname=f"ns1.{zone}", rname=f"hostmaster.{zone}", serial=d["serial"],
-                   refresh=3600, retry=900, expire=604800, minimum=300)
+    bind = c.lab.data["services"]["bind"]
+    ttl = int(bind["ttl"])
+    soa = DNSRRSOA(rrname=zone, ttl=ttl, mname=f"ns1.{zone}", rname=f"{bind['contact']}.{zone}", serial=d["serial"],
+                   refresh=bind["soa"]["refresh"], retry=bind["soa"]["retry"], expire=bind["soa"]["expire"],
+                   minimum=bind["soa"]["negative_ttl"])
     s1 = q(zone, "SOA", 0x2b01, src=ns2, smac="DNS2", rd=0)
     pk += [s1, r(s1, [soa], ra=1, dmac="DNS2")]
     ax = (Ether(src=c.mac("DNS2"), dst=c.mac("DNS1")) / IP(src=ns2, dst=ns1) /
           TCP(sport=41003, dport=53, flags="PA", seq=1000, ack=5000) / DNS(id=0x2b02, rd=0, qd=DNSQR(qname=zone, qtype="AXFR")))
-    recs = [DNSRR(rrname=zone, type="NS", rdata=f"ns1.{zone}"), DNSRR(rrname=zone, type="NS", rdata=f"ns2.{zone}")]
+    recs = []       # every record of the zone file, in file order (services.zone_data)
+    for owner, rtype, data in services.zone_data(c.lab)[0]["records"]:
+        name = zone if owner == "@" else f"{owner}.{zone}"
+        if rtype == "MX":
+            pref, host = data.split()
+            recs.append(DNSRRMX(rrname=name, ttl=ttl, preference=int(pref), exchange=host.rstrip(".")))
+        else:
+            recs.append(DNSRR(rrname=name, ttl=ttl, type=rtype, rdata=data.rstrip(".")))
     ans = (Ether(src=c.mac("DNS1"), dst=c.mac("DNS2")) / IP(src=ns1, dst=ns2) /
            TCP(sport=53, dport=41003, flags="PA", seq=5000, ack=1000 + len(ax[TCP].payload)) /
            DNS(id=0x2b02, qr=1, aa=1, qd=DNSQR(qname=zone, qtype="AXFR"), an=[soa] + recs + [soa]))

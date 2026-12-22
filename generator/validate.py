@@ -30,6 +30,7 @@ import os
 import platform
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -2526,7 +2527,7 @@ def doc_problems(lab, rel, text, env, replay=None):
     configuration with a reason per line). ios bodies go into replay {device: lines} when replay is given.
     Returns (problems, counts)."""
     probs = []
-    cnt = {"addr": 0, "sample": 0, "cmd": 0, "lin": 0, "adhoc": 0}
+    cnt = {"addr": 0, "sample": 0, "cmd": 0, "lin": 0, "adhoc": 0, "ws": 0}
     p2, cnt["addr"] = module_address_problems(rel, text, env["known"], env["prefixes"], env["subnets4"])
     probs += p2
     for mm in env["rx_node"].finditer(text):
@@ -2560,6 +2561,13 @@ def doc_problems(lab, rel, text, env, replay=None):
                             probs.append(f"{rel}: SAMPLE output of {current} names {im.group(1)}, not an interface of {current}")
         elif lang == "console":
             for line in lines:
+                ws = env.get("workstation")     # S4-3 (D-242): the learner's own computer that reads the capture files
+                if ws and line.startswith(ws + " "):
+                    cnt["ws"] += 1
+                    word = line[len(ws) + 1:].split()[0]
+                    if word not in WORKSTATION_COMMANDS:
+                        probs.append(f"{rel}: `{line[len(ws) + 1:][:60]}` on the workstation: only {', '.join(sorted(WORKSTATION_COMMANDS))}")
+                    continue
                 pm, lm = PROMPT_RE.match(line), LINUX_PROMPT.match(line)
                 if pm and pm["dev"] in lab.node and lab.is_cisco(lab.node[pm["dev"]]):
                     cnt["cmd"] += 1
@@ -3168,6 +3176,286 @@ def g_tickets(lab):
 
 
 # =========================================================================== report
+# =========================================================================== S4-3 packet capture exercises
+CAPTURE_README_SECTIONS = ("## Blueprint", "## Capture points", "## Before you start", "## Steps", "## Questions",
+                           "## Restore", "## Success criteria")
+CAPTURE_ANSWER_SECTIONS = ("## Answers", "## Device evidence", "## Exam lesson")
+# Well-known groups the decodes show (OSPF AllSPFRouters/AllDRouters, VRRP, HSRPv2); every other IPv4 address follows
+# the plan rules of G45.
+CAPTURE_MULTICAST = {"224.0.0.5", "224.0.0.6", "224.0.0.18", "224.0.0.102"}
+TSHARK_DOC_VERSION = "4.2.2"        # the version the SAMPLE decodes name (Ubuntu 24.04 package, CI runner)
+TSHARK_PREFS = {"tacplus.key"}      # the only preference an answer may set (C06 decodes TACACS+ with the lab key)
+WORKSTATION_COMMANDS = {"tshark"}
+
+
+def tool_env(home):
+    env = dict(os.environ)
+    env.update({"HOME": str(home), "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8"})
+    return env
+
+
+def tshark_version():
+    path = shutil.which("tshark")
+    if not path:
+        return None
+    out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=60).stdout
+    m = re.search(r"TShark \(Wireshark\) (\d+\.\d+\.\d+)", out)
+    return m.group(1) if m else "?"
+
+
+def md_section(text, head):
+    """Body of a `## ` section of a Markdown document ('' when the heading is missing)."""
+    if head + "\n" not in text:
+        return ""
+    return text.split(head + "\n", 1)[1].split("\n## ", 1)[0]
+
+
+def tshark_args_problem(args, files):
+    """None, or why a documented tshark command breaks the answer-key rules of G48."""
+    if not args or args[0] != "tshark":
+        return "not a tshark command"
+    reads, i = [], 1
+    while i < len(args):
+        opt = args[i]
+        if opt not in ("-r", "-Y", "-T", "-E", "-e", "-o") or i + 1 >= len(args):
+            return f"option {opt!r} is not allowed (only -r, -Y, -T fields, -E header=y, -e, -o)"
+        val = args[i + 1]
+        if opt == "-r":
+            reads.append(val)
+        elif opt == "-T" and val != "fields":
+            return "-T must be fields"
+        elif opt == "-E" and val != "header=y":
+            return "-E must be header=y"
+        elif opt == "-o" and val.split(":", 1)[0] not in TSHARK_PREFS:
+            return f"preference {val.split(':', 1)[0]} is not allowed (only {', '.join(sorted(TSHARK_PREFS))})"
+        i += 2
+    if len(reads) != 1 or reads[0] not in files:
+        return f"must read exactly one capture file of the exercise ({', '.join(sorted(files))})"
+    if "-T" not in args or "-e" not in args:
+        return "must print fields (-T fields -e ...)"
+    return None
+
+
+def run_tshark(tshark, args, cwd, home):
+    """(output lines without trailing blanks, error) of a documented tshark command run on the synthetic frames."""
+    try:
+        cp = subprocess.run([tshark] + args[1:], cwd=str(cwd), capture_output=True, text=True, timeout=120,
+                            env=tool_env(home))
+    except subprocess.TimeoutExpired:
+        return [], "timeout"
+    if cp.returncode != 0:
+        return [], " ".join(cp.stderr.split())[:240] or f"exit {cp.returncode}"
+    lines = [x.rstrip() for x in cp.stdout.splitlines()]
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines, None
+
+
+def bpf_count(tcpdump, path, bpf, home):
+    """(frames a BPF capture filter keeps, error), with the filter compiled and applied offline by tcpdump."""
+    try:
+        cp = subprocess.run([tcpdump, "--count", "-r", str(path), bpf], capture_output=True, text=True, timeout=60,
+                            env=tool_env(home))
+    except subprocess.TimeoutExpired:
+        return 0, "timeout"
+    m = re.search(r"^(\d+) packets?$", cp.stdout, re.M)
+    if cp.returncode != 0 or not m:
+        return 0, (cp.stderr.strip().splitlines() or [f"exit {cp.returncode}"])[-1]
+    return int(m.group(1)), None
+
+
+def pcap_frames(path):
+    from scapy.utils import PcapReader
+    with PcapReader(str(path)) as rd:
+        return sum(1 for _ in rd)
+
+
+def link_problems(rel, text):
+    """Relative Markdown links of a generated document that point to no file."""
+    probs, base = [], (ROOT / rel).parent
+    for m in re.finditer(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", text):
+        target = m.group(1)
+        if re.match(r"^[a-z]+:", target):
+            continue
+        if not (base / target).exists():
+            probs.append(f"{rel}: link {target} points to no file")
+    return probs
+
+
+def shut_interfaces(text, word):
+    """{(device, interface)} of the ios blocks of a text that contain `word` (shutdown / no shutdown) under it."""
+    out, dev = set(), None
+    for lang, body, before in md_blocks(text):
+        on = re.findall(r"On \*\*([A-Z0-9-]+)\*\*", before)
+        if on:
+            dev = on[-1]
+        if lang != "ios":
+            continue
+        itf = None
+        for line in body:
+            m = re.match(r"^interface (\S+)$", line.strip())
+            if m:
+                itf = m.group(1)
+            elif line.strip() == word and itf:
+                out.add((dev, itf))
+    return out
+
+
+@gate("G48", "Docs", "Capture exercises: registry valid; README and answers complete; every tshark command runs on frames "
+                     "built from the design and prints its SAMPLE; every BPF compiles and keeps those frames")
+def g_captures(lab):
+    import captures
+    try:
+        reg = captures.registry(lab)
+    except captures.CaptureError as exc:
+        return result([f"inventory captures: {exc}"])
+    if not reg:
+        return result([], na=True, info=["no capture exercise in the inventory yet"])
+    probs = []
+    ready = [x for x in reg if x["status"] == "ready"]
+    if not captures.MIN_EXERCISES <= len(ready) <= captures.MAX_EXERCISES:
+        probs.append(f"{len(ready)} ready capture exercises: the S4-3 brief asks for "
+                     f"{captures.MIN_EXERCISES}-{captures.MAX_EXERCISES}")
+    have = {x["topic"] for x in ready}
+    for topic, title in captures.BRIEF_TOPICS.items():
+        if topic not in have:
+            probs.append(f"no ready capture exercise for the S4-3 brief topic {title!r}")
+    tools = {t: shutil.which(t) for t in ("tshark", "tcpdump")}
+    missing = [t for t, p in tools.items() if not p]
+    try:
+        import scapy  # noqa: F401
+    except ImportError:
+        missing.append("scapy")
+    if missing:
+        return result(probs + [f"{', '.join(missing)} missing: run make deps and make service-tools"])
+    version = tshark_version()
+    denv = doc_env(lab, [m["id"] for m in startstates.registry(lab, ROOT)], ticket_ids(lab))
+    denv["known"] = set(denv["known"]) | CAPTURE_MULTICAST
+    denv["workstation"] = captures.WORKSTATION
+    matrix = {m["leaf_id"]: m for m in read_csv("coverage-matrix.csv") or []}
+    idx = ROOT / captures.INDEX
+    index = idx.read_text(encoding="utf-8") if idx.is_file() else ""
+    if not index:
+        probs.append(f"{captures.INDEX} missing: run make build")
+    else:
+        probs += doc_problems(lab, captures.INDEX, index, denv)[0] + link_problems(captures.INDEX, index)
+    n_cmd = n_rows = n_bpf = n_frames = n_q = 0
+    with tempfile.TemporaryDirectory(prefix="g48-") as tmpdir:
+        tmp = Path(tmpdir)
+        for cap in ready:
+            cid = cap["id"]
+            base = f"{captures.OUT_DIR}/{cap['dir']}"
+            if index and f"]({cap['dir']}/README.md)" not in index:
+                probs.append(f"{captures.INDEX}: no link to {base}/README.md")
+            tdir = ROOT / "generator" / "templates" / captures.TEMPLATE_DIR / cid
+            if not (tdir / "README.md.j2").is_file():
+                probs.append(f"{cid} is ready but has no templates in generator/templates/{captures.TEMPLATE_DIR}/{cid}/")
+                continue
+            docs = {}
+            for d in captures.DOCS:
+                p = ROOT / base / d
+                docs[d] = p.read_text(encoding="utf-8") if p.is_file() else ""
+                if not docs[d]:
+                    probs.append(f"{base}/{d} missing: run make build")
+            if not all(docs.values()):
+                continue
+            readme, answers = docs["README.md"], docs["answers.md"]
+            for d, secs in (("README.md", CAPTURE_README_SECTIONS), ("answers.md", CAPTURE_ANSWER_SECTIONS)):
+                pos = [docs[d].find(h + "\n") for h in secs]
+                if -1 in pos or pos != sorted(pos):
+                    probs.append(f"{base}/{d}: sections must be, in order: {', '.join(secs)}")
+            bp = md_section(readme, "## Blueprint")
+            for leaf in cap["leaves"]:
+                if not re.search(rf"^\| {re.escape(leaf)} \|", bp, re.M):
+                    probs.append(f"{base}/README.md: leaf {leaf} missing from the Blueprint section")
+            table = md_section(readme, "## Capture points")
+            for p in cap["points"]:
+                if (f"| {p['n']} | {p['id']} | {p['node']} {p['ifname']} |" not in table or f"`{p['bpf']}`" not in table
+                        or f"`{p['file']}`" not in table):
+                    probs.append(f"{base}/README.md: capture point {p['n']} ({p['node']} {p['ifname']}) is not in the "
+                                 "Capture points table")
+            questions = re.findall(r"(?m)^(\d+)\. ", md_section(readme, "## Questions"))
+            answered = re.findall(r"(?m)^### (\d+)\. ", md_section(answers, "## Answers"))
+            n_q += len(questions)
+            if not questions or questions != [str(i) for i in range(1, len(questions) + 1)] or answered != questions:
+                probs.append(f"{base}: questions {', '.join(questions) or 'none'} but answers {', '.join(answered) or 'none'} "
+                             "(one `### N.` answer per question, in order)")
+            for d, text in docs.items():
+                probs += doc_problems(lab, f"{base}/{d}", text, denv)[0] + link_problems(f"{base}/{d}", text)
+            for dev, itf in sorted(shut_interfaces(md_section(readme, "## Steps"), "shutdown")
+                                   - shut_interfaces(md_section(readme, "## Restore"), "no shutdown")):
+                probs.append(f"{base}/README.md: the Steps shut {dev} {itf} but the Restore section does not re-enable it")
+            for leaf in cap["leaves"]:
+                row = matrix.get(leaf)
+                if row is None or f"{cid} " not in row.get("hands_on_task", ""):
+                    probs.append(f"{cid}: coverage-matrix.csv row {leaf} must name {cid} in hands_on_task")
+            # --- synthetic frames: every capture filter keeps them, every answer command prints its SAMPLE
+            out = tmp / cid
+            out.mkdir()
+            try:
+                paths = {p.name: p for p in captures.write_pcaps(lab, {}, ROOT, cid, out)}
+            except Exception as exc:  # a builder that crashes is a failing exercise
+                probs.append(f"{cid}: synthetic frames: {type(exc).__name__}: {exc}")
+                continue
+            files = {p["file"] for p in cap["points"]}
+            if set(paths) != files:
+                probs.append(f"{cid}: frames built for {', '.join(sorted(paths))} but the capture points save "
+                             f"{', '.join(sorted(files))}")
+            for p in cap["points"]:
+                if p["file"] not in paths:
+                    continue
+                total = pcap_frames(paths[p["file"]])
+                kept, err = bpf_count(tools["tcpdump"], paths[p["file"]], p["bpf"], tmp)
+                n_bpf += 1
+                n_frames += total
+                if err:
+                    probs.append(f"{cid} point {p['n']}: BPF `{p['bpf']}` does not compile: {err}")
+                elif kept != total:
+                    probs.append(f"{cid} point {p['n']}: BPF `{p['bpf']}` keeps {kept} of the {total} frames the answers read")
+            blocks = md_blocks(answers)
+            mine = 0
+            for i, (lang, body, _) in enumerate(blocks):
+                lines = [x for x in body if x.strip()]
+                if lang != "console" or not any(x.startswith(captures.WORKSTATION + " ") for x in lines):
+                    continue
+                if len(lines) != 1:
+                    probs.append(f"{base}/answers.md: a workstation block holds one tshark command, followed by its SAMPLE")
+                    continue
+                cmd = lines[0][len(captures.WORKSTATION) + 1:]
+                short = cmd if len(cmd) <= 70 else cmd[:67] + "..."
+                mine += 1
+                try:
+                    args = shlex.split(cmd)
+                except ValueError as exc:
+                    probs.append(f"{base}/answers.md: `{short}`: {exc}")
+                    continue
+                prob = tshark_args_problem(args, files)
+                if prob:
+                    probs.append(f"{base}/answers.md: `{short}`: {prob}")
+                    continue
+                nxt = blocks[i + 1] if i + 1 < len(blocks) else None
+                if nxt is None or nxt[0] != "text":
+                    probs.append(f"{base}/answers.md: `{short}` is not followed by its SAMPLE output block")
+                    continue
+                want = [x.rstrip() for x in nxt[1]]
+                got, err = run_tshark(tools["tshark"], args, out, tmp)
+                if err:
+                    probs.append(f"{base}/answers.md: `{short}`: tshark failed: {err}")
+                    continue
+                n_cmd += 1
+                n_rows += len(want)
+                if got != want:
+                    k = next(j for j in range(max(len(got), len(want))) if j >= len(got) or j >= len(want) or got[j] != want[j])
+                    probs.append(f"{base}/answers.md: `{short}`: tshark prints {len(got)} lines, the SAMPLE has {len(want)}; "
+                                 f"line {k + 1}: tshark {got[k] if k < len(got) else '(none)'!r}, SAMPLE "
+                                 f"{want[k] if k < len(want) else '(none)'!r}"
+                                 + (f" (tshark {version}; the answers show {TSHARK_DOC_VERSION})" if version != TSHARK_DOC_VERSION else ""))
+            if not mine:
+                probs.append(f"{base}/answers.md: no tshark command")
+    return result(probs, info=[f"{len(ready)} exercises, {n_q} questions; {n_cmd} tshark commands print their SAMPLE "
+                               f"({n_rows} lines, tshark {version}); {n_bpf} capture filters keep all {n_frames} synthetic frames"])
+
+
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
      "G01 G02 G03 G04 G05 G06 G07 G08 G09 G40"),
@@ -3179,7 +3467,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 
@@ -3199,6 +3487,7 @@ def versions():
         ("ansible-core", pkg("ansible-core")),
         ("ansible-lint", pkg("ansible-lint")),
         ("ansible (bundles cisco.ios)", pkg("ansible")),
+        ("scapy (G48 synthetic frames)", pkg("scapy")),
     ] + servicecheck.tool_versions()
 
 
@@ -3249,7 +3538,7 @@ def write_report(path, stage, lab, results):
             lines.append("")
     lines += ["## Tool versions", "", "| Tool | Version |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in versions()]
-    lines += ["", "## Commands", "", "```text", "make deps", "make service-tools   # Ubuntu packages for gate G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan)", "make build", "make lint", "make determinism",
+    lines += ["", "## Commands", "", "```text", "make deps", "make service-tools   # Ubuntu packages for gates G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan) and G48 (tshark, tcpdump)", "make build", "make lint", "make determinism",
               "make selftest   # injects known faults into a scratch copy; each must make its gate FAIL",
               f"make validate   # python generator/validate.py --stage {stage} --report {path}", "```", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8", newline="\n")

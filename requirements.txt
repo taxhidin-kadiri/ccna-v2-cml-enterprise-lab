@@ -9,3 +9,5 @@ ansible-lint==26.11.1
 # ansible.utils 6.1.1. Used because Ansible Galaxy is unreachable from the
 # cloud sandbox (DECISIONS.md D-005).
 ansible==15.1.0
+# Packet crafting for gate G48: builds the frames the capture answer keys read (S4-3, DECISIONS.md D-240).
+scapy==2.8.0
