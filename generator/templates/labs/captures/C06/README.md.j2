@@ -1,0 +1,65 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set t = c.tacacs() %}
+{% set user = t.users | selectattr("privilege", "equalto", 15) | first %}
+{% set nas = c.ip(c.lab.node.CORE1.loopback0.ipv4) %}
+{{ cap.header(c, None) }}
+
+CORE1 sends every SSH login to TACACS1 ({{ t.server }}, TCP port 49) for authentication, authorization and accounting
+(server group TACGRP, `ip tacacs source-interface Loopback0`). You capture on TACACS1's access port while
+{{ user.username }} logs in from ADMIN1 and runs one privileged command, and you read the exchange twice: as anybody on
+the path sees it, and decoded with the shared key of the lab.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- TACACS1 must answer (`show tacacs` on CORE1 shows the server with a connection count); without it CORE1 falls back to
+  its local users and sends nothing.
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. **Log in.** On the ADMIN1 console, open an SSH session to CORE1's Loopback0 and log in with the
+   {{ user.username }} password of the lab credential set:
+
+```console
+ADMIN1:~$ ssh {{ user.username }}@{{ nas }}
+```
+
+3. **Run one privileged command,** then leave the session with `exit`:
+
+```console
+CORE1# {{ t.command }}
+```
+
+4. {{ cap.stop(c) }}
+
+## Questions
+
+1. Which transport, port and addresses does the exchange use? Why is CORE1's source address {{ nas }}?
+2. Without the key: what can anybody on the path read in these packets, and what not?
+3. With the key: what does each of the four authentication packets carry?
+4. What does CORE1 ask in the authorization exchange, and how does the answer put {{ user.username }} straight into
+   privileged EXEC?
+5. Which two accounting records does CORE1 send, and what does each one record?
+6. Name three differences between this exchange and a RADIUS login for the same user.
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+
+## Success criteria
+
+- The three TACACS+ services are told apart by their packet type, each in its own TCP connection to port 49.
+- The obfuscated body is recognised without the key, and the user, password prompt, authorization arguments and
+  accounting records are read with it.
+- The risk is stated: anybody who has the key and a capture reads the password.
+- The privilege level 15 and the command accounting are traced to the `aaa authorization exec` and
+  `aaa accounting commands 15` lines of CORE1.

@@ -90,6 +90,12 @@ def m_tkcmd(d): _tk(d, "T12")["checks"]["DCSW1"][0]["cmd"] = "show lldp neighbou
 def m_tkbox(d): del _tk(d, "T35")["timebox"]
 def m_tkseq(d): _tk(d, "T32")["fix"]["EDGE2"][4][0] = " permit 10.10.99.0 0.0.0.255"
 def m_tkpre(d): _tk(d, "T27")["pre_triggers"]["ACC1"][1]["exec"] = "clear port-security sticky Ethernet1/1"
+# Capture registry faults (S4-3, G48): a trunk filter on the UDP port that drops the 802.1Q-tagged hellos, a capture
+# point on an interface that has no cable, a brief topic (STP BPDUs) left without an exercise.
+def _cap(d, cid): return next(c for c in d["captures"] if c["id"] == cid)
+def m_capbpf(d): _cap(d, "C04")["points"][0]["bpf"] = "udp port 1985"
+def m_capif(d): _cap(d, "C02")["points"][0]["interface"] = "Ethernet9/0"
+def m_captopic(d): d["captures"].remove(_cap(d, "C08"))
 
 
 # Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
@@ -184,6 +190,14 @@ def f_tkmatrix(dst): _edit(dst / "design/coverage-matrix.csv", "; tickets (S4-1)
 # DNS reply entry without its number (it lands after the deny of ACL 120).
 def f_tkboxdoc(dst): _edit(dst / "tickets/T35-core2-backup-and-copy/ticket.md", "Time box: 30 minutes", "Time limit: 30 minutes")
 def f_tkacldoc(dst): _edit(dst / "tickets/solutions/T40.md", "\n 20 permit udp any eq domain any\n", "\n permit udp any eq domain any\n")
+# Capture document faults (S4-3, G48): a SAMPLE row that tshark does not print (TTL 63 instead of 62), a tshark field
+# name that does not exist, a Restore that forgets the `no shutdown` of the LACP member, a coverage row that no longer
+# names its capture exercise.
+def f_capsample(dst): _edit(dst / "labs/captures/C02-arp-gateway/answers.md", "\t10.10.10.100\t62\t0\n", "\t10.10.10.100\t63\t0\n")
+def f_capfield(dst): _edit(dst / "labs/captures/C01-dhcp-dora-relay/answers.md", " -e dhcp.hops", " -e dhcp.hop_count")
+def f_caprestore(dst): _edit(dst / "labs/captures/C07-lacp/README.md", "! back into the bundle (golden state)\n no shutdown\n", "")
+def f_capcover(dst): _edit(dst / "design/coverage-matrix.csv",
+                           "; captures (S4-3): C06 decode TACACS+ authentication, authorization and accounting with the lab key", "")
 
 
 def _edit(path, old, new):
@@ -209,6 +223,8 @@ FILE_CASES = [
     ("capscore", f_capscore, "G46"), ("capwarn", f_capwarn, "G46"), ("capmatrix", f_capmatrix, "G31"),
     ("tkhint", f_tkhint, "G47"), ("tkspoil", f_tkspoil, "G47"), ("tklesson", f_tklesson, "G47"), ("tksol", f_tksol, "G47"),
     ("tkmatrix", f_tkmatrix, "G47"), ("tkboxdoc", f_tkboxdoc, "G47"), ("tkacldoc", f_tkacldoc, "G47"),
+    ("capsample", f_capsample, "G48"), ("capfield", f_capfield, "G48"), ("caprestore", f_caprestore, "G48"),
+    ("capcover", f_capcover, "G48"),
 ]
 
 CASES = [
@@ -225,6 +241,7 @@ CASES = [
     ("cappoints", m_cappoints, "G46"), ("capselect", m_capselect, "G46"), ("capgiven", m_capgiven, "G46"),
     ("tkfix", m_tkfix, "G47"), ("tkcheck", m_tkcheck, "G47"), ("tknoop", m_tknoop, "G47"), ("tkcmd", m_tkcmd, "G47"),
     ("tkbox", m_tkbox, "G47"), ("tkseq", m_tkseq, "G47"), ("tkpre", m_tkpre, "G47"),
+    ("capbpf", m_capbpf, "G48"), ("capif", m_capif, "G48"), ("captopic", m_captopic, "G48"),
 ]
 
 

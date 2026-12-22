@@ -1,0 +1,119 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set d = c.dns() %}
+{% set zone = d.zone %}
+{% set fwd = c.lab.data.dns.internal.forwarders[0] %}
+{% set ns1, ns2 = c.addr("DNS1"), c.addr("DNS2") %}
+{% set pc = c.lease("10.10.10.0/24") %}
+{% set web = c.addr("WEB1") %}
+{% set cn = c.lab.data.dns.internal.zones[0].cnames | selectattr("name", "equalto", "portal") | first %}
+{% set tgt = cn.target ~ "." ~ zone %}
+{% set mx = c.lab.data.dns.internal.zones[0].mx[0] %}
+{% set pub = c.lab.data.dns.public.records | selectattr("name", "equalto", "web.example.net") | first %}
+{% set rev = c.reverse(web) %}
+{% set f1 = c.file(1) %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. Queries
+
+Every query is UDP to port 53. PC1 ({{ pc }}) asks DNS1 ({{ ns1 }}); DNS1 asks the forwarder {{ fwd }} for the name it is
+not authoritative for; DNS2 ({{ ns2 }}) asks DNS1 for the SOA of the zone. Each query carries a 16-bit transaction ID that
+its response repeats, which is how the client matches them (the IDs are random in a real capture). Client queries ask
+for recursion (RD set); the SOA check of the secondary does not.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"udp && dns.flags.response == 0\" -T fields -E header=y -e ip.src -e ip.dst -e udp.dstport -e dns.id -e dns.qry.name -e dns.qry.type -e dns.flags.recdesired") %}
+{{ c.row(pc, ns1, 53, "0x1a01", "portal." ~ zone, 1, True) }}
+{{ c.row(pc, ns1, 53, "0x1a02", "portal." ~ zone, 28, True) }}
+{{ c.row(pc, ns1, 53, "0x1a03", zone, 15, True) }}
+{{ c.row(pc, ns1, 53, "0x1a04", rev, 12, True) }}
+{{ c.row(pc, ns1, 53, "0x1a05", "web.example.net", 1, True) }}
+{{ c.row(ns1, fwd, 53, "0x7f05", "web.example.net", 1, True) }}
+{{ c.row(pc, ns1, 53, "0x1a06", "web.example.net", 28, True) }}
+{{ c.row(ns1, fwd, 53, "0x7f06", "web.example.net", 28, True) }}
+{{ c.row(ns2, ns1, 53, "0x2b01", zone, 6, False) }}
+{% endcall %}
+
+The type numbers: 1 A, 28 AAAA, 15 MX, 12 PTR, 6 SOA, 5 CNAME, 2 NS, 252 AXFR.
+
+### 2. A CNAME and its target
+
+portal is a CNAME for {{ tgt }}, so both answers hold two records: the CNAME, then the A record
+{{ d.rec(cn.target, "A")[0] }} or the AAAA record {{ d.rec(cn.target, "AAAA")[0] }} of the target. DNS1 sets AA (authoritative
+answer) because it is the primary server of {{ zone }} and answers from its own zone file.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dns.qry.name == portal." ~ zone ~ " && dns.flags.response == 1\" -T fields -E header=y -e dns.id -e dns.qry.type -e dns.flags.authoritative -e dns.count.answers -e dns.cname -e dns.a -e dns.aaaa") %}
+{{ c.row("0x1a01", 1, True, 2, tgt, d.rec(cn.target, "A")[0]) }}
+{{ c.row("0x1a02", 28, True, 2, tgt, "", d.rec(cn.target, "AAAA")[0]) }}
+{% endcall %}
+
+### 3. MX and PTR
+
+Mail for {{ zone }} goes to {{ mx.host }}.{{ zone }} with preference {{ mx.preference }} (the lowest preference wins when there
+are several). The PTR record of {{ web }} lives in the reverse zone under {{ rev }} and names {{ d.ptr(web).rstrip(".") }}.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dns.qry.type == 15 && dns.flags.response == 1\" -T fields -E header=y -e dns.qry.name -e dns.mx.preference -e dns.mx.mail_exchange") %}
+{{ c.row(zone, mx.preference, mx.host ~ "." ~ zone) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dns.qry.type == 12 && dns.flags.response == 1\" -T fields -E header=y -e dns.qry.name -e dns.ptr.domain_name") %}
+{{ c.row(rev, d.ptr(web).rstrip(".")) }}
+{% endcall %}
+
+### 4. A forwarded name
+
+DNS1 is not authoritative for example.net, so it sends the same question to its forwarder {{ fwd }} (with RD set,
+`forward only`) and passes the answer {{ pub.a }} to PC1. That answer has AA clear: DNS1 did not answer from its own zone,
+it answers from the forwarder (and keeps the record in its cache for the TTL). A second lookup within the TTL is
+answered from the cache without a forwarded query.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dns.qry.name == web.example.net && dns.qry.type == 1 && ip.src != " ~ fwd ~ "\" -T fields -E header=y -e ip.src -e ip.dst -e dns.flags.response -e dns.flags.recdesired -e dns.flags.authoritative -e dns.a") %}
+{{ c.row(pc, ns1, False, True) }}
+{{ c.row(ns1, fwd, False, True) }}
+{{ c.row(ns1, pc, True, True, False, pub.a) }}
+{% endcall %}
+
+### 5. The zone transfer
+
+DNS2 first asks for the SOA record over UDP (no recursion) to compare the serial; `rndc retransfer` then forces a full
+transfer whatever the serial. The AXFR runs over TCP port 53 because the answer is far larger than one UDP message. It
+holds {{ d.axfr }} records: the SOA (serial {{ d.serial }}) first, every record of the zone, and the SOA again as the end
+marker, which is why the serial appears twice.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dns.qry.type == 6\" -T fields -E header=y -e ip.src -e ip.dst -e dns.flags.response -e dns.flags.recdesired -e dns.soa.serial_number -e dns.soa.mname") %}
+{{ c.row(ns2, ns1, False, False) }}
+{{ c.row(ns1, ns2, True, False, d.serial, "ns1." ~ zone) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dns.qry.type == 252\" -T fields -E header=y -e ip.src -e ip.dst -e tcp.dstport -e dns.flags.response -e dns.count.answers -e dns.soa.serial_number") %}
+{{ c.row(ns2, ns1, 53, False, 0) }}
+{{ c.row(ns1, ns2, 41003, True, d.axfr, d.serial ~ "," ~ d.serial) }}
+{% endcall %}
+
+## Device evidence
+
+On **DNS2**, the serial and the time of the last transfer of the zone:
+
+```console
+DNS2:~$ sudo rndc zonestatus {{ zone }}
+```
+
+On **PC1**, the resolvers it asks, in order:
+
+```console
+PC1:~$ cat /etc/resolv.conf
+```
+
+On **DCSW1**, DNS1's MAC address on the captured port:
+
+```console
+DCSW1# show mac address-table interface {{ c.point(1).ifname }}
+```
+
+## Exam lesson
+
+- DNS queries use UDP port 53; zone transfers (and answers too large for UDP) use TCP port 53.
+- A maps a name to IPv4, AAAA to IPv6, CNAME to another name, MX to a mail server with a preference, PTR an address
+  back to a name, NS to the zone's servers, SOA holds the serial the secondary compares.
+- AA set: the answer comes from an authoritative server; RD: the client asks for recursion; RA: the server offers it.
+- Display filter `dns`; `dns.flags.rcode != 0` finds failed lookups (NXDOMAIN is rcode 3).

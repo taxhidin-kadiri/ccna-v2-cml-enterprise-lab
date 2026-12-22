@@ -1,0 +1,96 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set p = c.point(1) %}
+{% set vlans = c.allowed(p.node, p.slot) %}
+{% set native = c.lab.port_profiles[c.lab.iface(c.lab.node[p.node], p.slot).profile].native_vlan %}
+{% set f1 = c.file(1) %}
+{% set port_id = "0x%04x" | format(32768 + p.slot + 1) %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. Destination and VLAN
+
+Rapid PVST+ sends its per-VLAN BPDUs to the Cisco SSTP address 01:00:0c:cc:cc:cd in an LLC/SNAP frame (DSAP 0xaa).
+Every BPDU names its VLAN twice: in the 802.1Q tag and in the PVID TLV at its end (originating VLAN). The BPDU of the
+native VLAN {{ native }} has no tag, like every frame of the native VLAN; its PVID TLV still says {{ native }}, which is how a
+switch detects a native VLAN mismatch. VLAN 1 is not allowed on this trunk, so the SAMPLE has no BPDU to the IEEE
+address 01:80:c2:00:00:00 (the common spanning tree); if your capture shows one, note it in the test report.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -T fields -E header=y -e eth.dst -e vlan.id -e llc.dsap -e stp.pvst.origvlan -e stp.version -e stp.flags") %}
+{% for v in vlans %}
+{{ c.row("01:00:0c:cc:cc:cd", "" if v == native else v, "0xaa", v, 2, "0x3c") }}
+{% endfor %}
+{% endcall %}
+
+### 2. Root bridge per VLAN
+
+The bridge ID is the priority (a multiple of 4096) plus the extended system ID (the VLAN number) plus the MAC address.
+Both cores configure the priorities per VLAN, so the root is the bridge with the lower configured priority:
+{% for v in vlans %}{{ c.stp_root(v) }} in VLAN {{ v }} ({{ c.stp_priority(c.stp_root(v), v) }} + {{ v }}){% if not loop.last %}, {% endif %}{% endfor %}.
+In VLAN 20 the root bridge ID is CORE2's while the bridge ID is CORE1's: CORE1 is not the root there and relays
+CORE2's information. The MAC addresses in the SAMPLE are placeholders.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -T fields -E header=y -e stp.pvst.origvlan -e stp.root.prio -e stp.root.ext -e stp.root.hw -e stp.root.cost -e stp.bridge.prio -e stp.bridge.ext -e stp.bridge.hw -e stp.port") %}
+{% for v in vlans %}
+{% set root = c.stp_root(v) %}
+{{ c.row(v, c.stp_priority(root, v), v, c.mac(root), 0 if root == p.node else 56, c.stp_priority(p.node, v), v, c.mac(p.node), port_id) }}
+{% endfor %}
+{% endcall %}
+
+### 3. Cost and message age in VLAN 20
+
+The root path cost is the sum of the port costs from the sender to the root. CORE1 is the root of every other VLAN, so
+it announces cost 0. In VLAN 20 it reaches the root CORE2 over Port-channel1 and announces that path's cost (56 in the
+SAMPLE is a placeholder: your capture shows the cost that `show spanning-tree vlan 20` on CORE1 lists for its root
+port), and the message age is 1 because the information has crossed one bridge since the root sent it. ACC1 adds its
+own port cost to choose its root port per VLAN. Port ID {{ port_id }} is port priority 128 (0x80) and port number
+{{ p.slot + 1 }} ({{ p.ifname }} in the SAMPLE; the Prio.Nbr column of `show spanning-tree vlan 10` gives the real one).
+
+### 4. Role, states and version
+
+Version 2 is RSTP (Rapid PVST+). The flags 0x3c decode to port role 3 (designated) with learning and forwarding set,
+and no proposal, agreement or topology change: CORE1's port is a designated port in the forwarding state in every VLAN.
+ACC1's ports send no BPDUs in steady state (root and alternate ports only listen), so the capture shows CORE1's side
+only.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -T fields -E header=y -e stp.pvst.origvlan -e stp.flags.port_role -e stp.flags.proposal -e stp.flags.learning -e stp.flags.forwarding -e stp.flags.agreement -e stp.flags.tc") %}
+{% for v in vlans %}
+{{ c.row(v, 3, False, True, True, False, False) }}
+{% endfor %}
+{% endcall %}
+
+### 5. Timers
+
+Every BPDU carries the root's timers: hello 2 s, max age 20 s, forward delay 15 s. Rapid PVST+ uses the hello time
+(a neighbour that misses three hellos, 6 s, is considered gone) and converges with the proposal and agreement handshake
+instead of waiting for the forward delay; max age and forward delay matter only towards a legacy 802.1D neighbour.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -T fields -E header=y -e stp.pvst.origvlan -e stp.msg_age -e stp.max_age -e stp.hello -e stp.forward") %}
+{% for v in vlans %}
+{{ c.row(v, 0 if c.stp_root(v) == p.node else 1, 20, 2, 15) }}
+{% endfor %}
+{% endcall %}
+
+## Device evidence
+
+On **CORE1**, the root bridge, the cost and the port roles of a VLAN it owns and of one it does not:
+
+```console
+CORE1# show spanning-tree vlan 10
+CORE1# show spanning-tree vlan 20
+```
+
+On **ACC1**, the root port and the alternate port of the uplinks:
+
+```console
+ACC1# show spanning-tree vlan 20
+ACC1# show spanning-tree interface {{ p.peer_if }} detail
+```
+
+## Exam lesson
+
+- Bridge ID = priority (multiple of 4096) + VLAN (extended system ID) + MAC address; the lowest bridge ID is the root.
+- Rapid PVST+ BPDUs: SSTP address 01:00:0c:cc:cc:cd per VLAN, tagged except on the native VLAN; the IEEE address
+  01:80:c2:00:00:00 carries the common spanning tree.
+- Port roles: root, designated, alternate, backup; states: discarding, learning, forwarding.
+- Display filter `stp`; capture filter on the destination MAC address, which works on tagged and untagged frames.

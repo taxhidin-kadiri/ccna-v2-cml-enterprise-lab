@@ -1,0 +1,87 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set p1, p2 = c.point(1), c.point(2) %}
+{% set po1, ppo1 = c.lacp_pair(1) %}
+{% set po2, ppo2 = c.lacp_pair(2) %}
+{% set f1, f2 = c.file(1), c.file(2) %}
+{# state byte of a member in sync: activity (active mode), aggregation, synchronization, collecting, distributing #}
+{% macro st(mode) %}{{ "0x3d" if mode == "active" else "0x3c" }}{% endmacro %}
+{% macro st_str(mode) %}{{ "**DCSG*A" if mode == "active" else "**DCSG**" }}{% endmacro %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. Slow Protocols frames
+
+LACPDUs go to 01:80:c2:00:00:02, the Slow Protocols multicast address, with EtherType 0x8809 and subtype 1 (LACP;
+subtype 2 is the marker protocol). Addresses 01:80:c2:00:00:00 to 0f are reserved for link-local protocols: a switch
+processes such a frame itself and never forwards it, so each LACPDU describes exactly one link.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -T fields -E header=y -e eth.src -e eth.dst -e eth.type -e slow.subtype") %}
+{{ c.row(c.mac(p1.node, p1.slot), "01:80:c2:00:00:02", "0x8809", "0x01") }}
+{{ c.row(c.mac(p1.peer, p1.peer_slot), "01:80:c2:00:00:02", "0x8809", "0x01") }}
+{% endcall %}
+
+### 2. Port-channel{{ po1.id }}, active and active
+
+Each side describes itself as actor and its neighbour as partner: system priority 32768 and system MAC address
+(the system ID), the key and the port number. On IOS the key is the port-channel number of the member's
+`channel-group`, so members with the same key on both sides end up in the same bundle; the keys of the two ends need
+not be equal. Both ends run `mode active`, so both set the Activity flag (bit 0) and send LACPDUs on their own. State
+0x3d is Activity, Aggregation, Synchronization, Collecting and Distributing, with the long timeout.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y lacp -T fields -E header=y -e lacp.actor.sys_priority -e lacp.actor.sysid -e lacp.actor.key -e lacp.actor.port -e lacp.actor.state -e lacp.partner.sysid -e lacp.partner.key -e lacp.partner.port -e lacp.partner.state") %}
+{{ c.row(32768, c.mac(p1.node), po1.id, p1.slot + 1, st(po1.lacp), c.mac(p1.peer), ppo1.id, p1.peer_slot + 1, st(ppo1.lacp)) }}
+{{ c.row(32768, c.mac(p1.peer), ppo1.id, p1.peer_slot + 1, st(ppo1.lacp), c.mac(p1.node), po1.id, p1.slot + 1, st(po1.lacp)) }}
+{% endcall %}
+
+### 3. Port-channel{{ po2.id }} after the restart
+
+tshark writes the eight flags as letters (E expired, F defaulted, D distributing, C collecting, S synchronization,
+G aggregation, T short timeout, A activity; `*` = clear). Frame 1: {{ p2.node }} comes back with no partner information
+(F, Defaulted, partner all zero) and announces itself as active and aggregatable. Frame 2: {{ p2.peer }} answers with its
+own state and copies what it learned. Frames 3 and 4: both sides are synchronised (S: the member is attached to the
+right aggregator) and set C and D, collecting and distributing. Only from that point on does the member carry traffic.
+The keys differ ({{ po2.id }} on {{ p2.node }}, {{ ppo2.id }} on {{ p2.peer }}) because they are local port-channel numbers.
+
+{% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y lacp -T fields -E header=y -e frame.number -e eth.src -e lacp.actor.key -e lacp.actor.state_str -e lacp.partner.state_str") %}
+{{ c.row(1, c.mac(p2.node, p2.slot), po2.id, "*F***G*A", "********") }}
+{{ c.row(2, c.mac(p2.peer, p2.peer_slot), ppo2.id, "****SG**", "*****G*A") }}
+{{ c.row(3, c.mac(p2.node, p2.slot), po2.id, st_str(po2.lacp), st_str(ppo2.lacp)) }}
+{{ c.row(4, c.mac(p2.peer, p2.peer_slot), ppo2.id, st_str(ppo2.lacp), st_str(po2.lacp)) }}
+{% endcall %}
+
+### 4. Passive mode
+
+{{ p2.peer }} runs `channel-group {{ ppo2.id }} mode passive`: it never starts a negotiation and only answers LACPDUs, so
+its Activity flag stays clear (no A in frames 2 and 4). Active with passive forms a bundle; passive with passive
+forms none, because nobody sends the first LACPDU. Active with active (Port-channel{{ po1.id }}) works too.
+
+### 5. Timers
+
+Without `lacp rate fast`, each member sends an LACPDU every 30 s and a partner is declared gone after three missed
+LACPDUs (90 s, long timeout, T flag clear). With the fast rate it is 1 s and 3 s. A link that goes down removes the
+member at once; the timers matter when the link stays up but the LACPDUs stop.
+
+## Device evidence
+
+On **{{ p2.node }}**, the bundles with their member flags, the LACP neighbours and the state of Port-channel{{ po2.id }}:
+
+```console
+{{ p2.node }}# show etherchannel summary
+{{ p2.node }}# show lacp neighbor
+{{ p2.node }}# show interfaces Port-channel{{ po2.id }} etherchannel
+```
+
+On **{{ p2.peer }}**, the passive side:
+
+```console
+{{ p2.peer }}# show lacp neighbor
+```
+
+## Exam lesson
+
+- LACP (IEEE 802.3ad, now 802.1AX): `mode active` starts the negotiation, `mode passive` only answers; PAgP uses
+  desirable and auto; `mode on` sends no protocol at all.
+- LACPDUs go to 01:80:c2:00:00:02, EtherType 0x8809; slow rate 30 s (timeout 90 s), fast rate 1 s (timeout 3 s).
+- A member carries traffic only when both sides are synchronised, collecting and distributing.
+- Display filter `lacp`; capture filter `ether proto 0x8809`.

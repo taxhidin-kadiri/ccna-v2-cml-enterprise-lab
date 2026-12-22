@@ -1,0 +1,68 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set svi = c.svi("CORE1", 10) %}
+{% set vip = svi.fhrp.vip %}
+{% set core1 = c.ip(svi.ipv4) %}
+{% set web = c.addr("WEB1") %}
+{{ cap.header(c, None) }}
+
+PC1 resolves its default gateway {{ vip }} (the HSRP virtual address of VLAN 10), then CORE1's own SVI address
+{{ core1 }}, and pings WEB1 ({{ web }}) in the server VLAN. On the access link you read who asks, who answers, which MAC
+address the answer carries and which MAC address the frames to another subnet are sent to. ACC1 inspects every ARP
+packet of VLAN 10 (dynamic ARP inspection against the DHCP snooping bindings), so PC1 must hold its DHCP lease.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- PC1 must have its DHCP lease (dynamic ARP inspection drops ARP from an address without a snooping binding); renew it
+  with `sudo udhcpc -i eth0 -n -q` if `ip -4 address show eth0` shows none.
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. **Empty the ARP cache and resolve the gateway.** On the PC1 console:
+
+```console
+PC1:~$ sudo ip neigh flush dev eth0
+PC1:~$ ping -c 1 {{ vip }}
+```
+
+3. **Resolve CORE1's own address, then reach another subnet.** On the PC1 console:
+
+```console
+PC1:~$ ping -c 1 {{ core1 }}
+PC1:~$ ping -c 1 {{ web }}
+PC1:~$ ip neigh
+```
+
+4. {{ cap.stop(c) }}
+
+## Questions
+
+1. Which address does PC1 resolve first, to which destination MAC address does it send the request, and which MAC
+   address answers? Name the ARP opcodes.
+2. Why is the answer for {{ vip }} the MAC address 0000.0c9f.f00a, and which router sends it?
+3. Which MAC address answers for {{ core1 }}? Why should hosts use {{ vip }}, not {{ core1 }}, as their gateway?
+4. For the ping to WEB1 ({{ web }}): which destination MAC and IP address does the echo request carry, and why is there
+   no ARP request for {{ web }}?
+5. What TTL do the echo replies of {{ vip }} and of WEB1 carry when they reach PC1, and what does the difference tell
+   you about the path?
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+PC1 refills its ARP cache by itself.
+
+## Success criteria
+
+- The two ARP exchanges are read with opcode, sender and target addresses, broadcast request and unicast reply.
+- The virtual MAC address is explained from the HSRP version 2 group number and traced to the active router CORE1.
+- The echo request to WEB1 is shown to go to the gateway's virtual MAC address with WEB1's IP address.
+- The TTL values are explained with the number of routed hops.

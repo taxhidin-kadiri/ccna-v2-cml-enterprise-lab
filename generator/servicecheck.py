@@ -455,7 +455,8 @@ def tool_versions():
                        ("dnsmasq", ["dnsmasq", "--version"]), ("nginx", ["nginx", "-v"]),
                        ("FreeRADIUS", ["freeradius", "-v"]), ("OpenSSH", ["ssh", "-V"]),
                        ("cloud-init", ["cloud-init", "--version"]),
-                       ("netplan.io", ["dpkg-query", "-W", "-f", "${Version}", "netplan.io"])):
+                       ("netplan.io", ["dpkg-query", "-W", "-f", "${Version}", "netplan.io"]),
+                       ("tshark (G48)", ["tshark", "--version"]), ("tcpdump (G48)", ["tcpdump", "--version"])):
         path = which(cmd[0])
         if not path:
             out.append((label, "not installed"))

@@ -1,0 +1,91 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set seg = c.segment_of(1) %}
+{% set p2p = c.segment_of(2) %}
+{% set dr = seg.members | selectattr("role", "equalto", "DR") | first %}
+{% set bdr = seg.members | selectattr("role", "equalto", "BDR") | first %}
+{{ cap.header(c, None) }}
+
+The VLAN 900 transit segment {{ seg.net4 }} joins {{ seg.members | map(attribute="node") | join(", ") }}: an OSPF
+broadcast network with a DR election ({{ dr.node }} priority {{ dr.prio }} is the DR, {{ bdr.node }} priority
+{{ bdr.prio }} the BDR, the edge routers have priority 0). The WAN link {{ p2p.members | map(attribute="node") | join(" - ") }}
+({{ p2p.net4 }}) is point-to-point. You capture the hellos of both, take the BDR off the segment and watch the
+neighbours notice it and the election when it comes back.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- Point 1 runs about four minutes; start point 2 at the same time (it stops by itself after {{ c.point(2).stop }}).
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. {{ cap.start(c, 2) }}
+3. **Steady state.** Wait 30 s: every router sends a hello every 10 s.
+4. **Take the BDR away.** On **{{ bdr.node }}**, configuration, then wait 50 s (the dead interval is 40 s):
+
+```ios
+configure terminal
+! the SVI of the VLAN 900 transit segment
+interface {{ bdr.ifname }}
+! take {{ bdr.node }} (the BDR) off the segment; the neighbours notice it when the dead interval expires
+ shutdown
+end
+```
+
+5. **Bring it back.** On **{{ bdr.node }}**, configuration, then wait 30 s:
+
+```ios
+configure terminal
+! the SVI of the VLAN 900 transit segment
+interface {{ bdr.ifname }}
+! back on the segment: {{ bdr.node }} starts in the Waiting state and joins the election
+ no shutdown
+end
+```
+
+6. {{ cap.stop(c) }}
+
+## Questions
+
+1. Read the hellos of {{ dr.node }} on VLAN 900: destination address, TTL, router ID, area, network mask, hello and dead
+   intervals. Which of these values must match before two routers become neighbours?
+2. Which priority does each router advertise, and which routers are DR and BDR? Why can the edge routers never become
+   DR or BDR?
+3. After {{ bdr.node }}'s {{ bdr.ifname }} goes down, what changes in the hellos of the other routers, and why is no new
+   BDR elected?
+4. What does {{ bdr.node }}'s first hello after `no shutdown` carry in the DR, BDR and neighbor fields? Which role does
+   it take, and does {{ dr.node }} lose the DR role?
+5. OSPFv3 runs on the same segment. Which source and destination addresses do its hellos use, and what is written in
+   their DR and BDR fields?
+6. On the point-to-point link: what do the DR and BDR fields and the mask show, and why is there no election?
+
+## Restore
+
+If you skipped step 5, re-enable the SVI. On **{{ bdr.node }}**, configuration:
+
+```ios
+configure terminal
+! the SVI of the VLAN 900 transit segment
+interface {{ bdr.ifname }}
+! back on the segment as BDR (golden state)
+ no shutdown
+end
+```
+
+{{ dr.node }} must list {{ bdr.node }} as `FULL/BDR` again (`show ip ospf neighbor`); otherwise run `module_start.yml -e module=golden`.
+
+## Success criteria
+
+- The hello parameters that must match (area, hello and dead intervals, mask on a broadcast network, authentication,
+  stub flag) are named from the decode.
+- Priorities, DR and BDR are read from the hellos and explained, including priority 0 on the edge routers.
+- The loss and return of the BDR is traced in the hellos, with the non-preemptive DR role explained.
+- The OSPFv3 and point-to-point hellos are compared with the VLAN 900 OSPFv2 hellos.

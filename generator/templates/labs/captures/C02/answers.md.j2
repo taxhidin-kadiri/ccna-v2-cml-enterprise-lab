@@ -1,0 +1,86 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set svi = c.svi("CORE1", 10) %}
+{% set vip = svi.fhrp.vip %}
+{% set core1 = c.ip(svi.ipv4) %}
+{% set web = c.addr("WEB1") %}
+{% set row = c.fhrp(["CORE1"])[0] %}
+{% set vmac = c.colon(row.vmac) %}
+{% set pc = c.mac("PC1") %}
+{% set me = c.lease("10.10.10.0/24") %}
+{% set bc = "ff:ff:ff:ff:ff:ff" %}
+{% set f1 = c.file(1) %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. The first ARP exchange
+
+PC1 ({{ me }}) asks for its gateway {{ vip }} with an ARP request (opcode 1) to the broadcast address
+{{ bc }}, because it does not know the MAC address yet. The reply (opcode 2) is a unicast to PC1 and carries the
+sender MAC address {{ vmac }}.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y arp -T fields -E header=y -e frame.number -e eth.dst -e arp.opcode -e arp.src.proto_ipv4 -e arp.dst.proto_ipv4 -e arp.src.hw_mac") %}
+{{ c.row(1, bc, 1, me, vip, pc) }}
+{{ c.row(2, pc, 2, vip, me, vmac) }}
+{{ c.row(5, bc, 1, me, core1, pc) }}
+{{ c.row(6, pc, 2, core1, me, c.mac("CORE1")) }}
+{% endcall %}
+
+### 2. The HSRP virtual MAC address
+
+CORE1 is the active router of HSRP group {{ row.group }} (priority {{ row.prio }}, `standby version 2`), so it answers
+for the virtual address. HSRP version 2 builds the virtual MAC address 0000.0c9f.fxxx from the group number in the
+last 12 bits: group {{ row.group }} = 0x{{ "%03x" | format(row.group) }}, hence {{ row.vmac }} ({{ vmac }} in Wireshark).
+The standby router CORE2 stays silent. Version 1 would use 0000.0c07.acxx.
+
+### 3. CORE1's own address
+
+The reply for {{ core1 }} carries CORE1's own interface MAC address ({{ c.mac("CORE1") }} in the SAMPLE), not the
+virtual one. A host that used {{ core1 }} as its gateway would lose it when CORE1 fails; {{ vip }} and its virtual MAC
+address move to CORE2 without any change on the hosts (the new active router sends gratuitous ARP for it).
+
+### 4. A destination in another subnet
+
+The echo request to WEB1 carries WEB1's IP address {{ web }} but the gateway's virtual MAC address {{ vmac }}: PC1 sends
+every packet for another subnet to its default gateway. The gateway's MAC address is already in PC1's ARP cache from
+question 1, so there is no new ARP request; PC1 never asks for the MAC address of {{ web }}.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y icmp -T fields -E header=y -e frame.number -e eth.src -e eth.dst -e ip.src -e ip.dst -e ip.ttl -e icmp.type") %}
+{{ c.row(3, pc, vmac, me, vip, 64, 8) }}
+{{ c.row(4, vmac, pc, vip, me, 255, 0) }}
+{{ c.row(7, pc, c.mac("CORE1"), me, core1, 64, 8) }}
+{{ c.row(8, c.mac("CORE1"), pc, core1, me, 255, 0) }}
+{{ c.row(9, pc, vmac, me, web, 64, 8) }}
+{{ c.row(10, vmac, pc, web, me, 62, 0) }}
+{% endcall %}
+
+### 5. TTL
+
+IOS answers an echo request with TTL 255, so the replies of {{ vip }} and {{ core1 }} arrive with 255: they did not
+cross a router. WEB1 (Linux) starts at 64 and its reply arrives with 62: two routers decremented it (DCSW1, the server
+VLAN gateway, and a core router). The reply comes from the gateway's virtual MAC address in the SAMPLE; in CML it can
+also come from CORE2's MAC address when CORE2 routes the return traffic (equal-cost paths from DCSW1).
+
+## Device evidence
+
+On **CORE1**, the HSRP role and the ARP entry of PC1:
+
+```console
+CORE1# show standby brief
+CORE1# show ip arp
+```
+
+On **ACC1**, where PC1's MAC address and the gateway's virtual MAC address are learned, and the ARP inspection counters:
+
+```console
+ACC1# show mac address-table dynamic vlan 10
+ACC1# show ip arp inspection vlan 10
+```
+
+## Exam lesson
+
+- ARP request: broadcast, opcode 1; ARP reply: unicast, opcode 2. Only the owner of the target address answers.
+- A host ARPs for its gateway, never for a destination in another subnet; the frame carries the gateway's MAC address
+  and the final destination's IP address.
+- HSRP version 1 virtual MAC 0000.0c07.acXX (group in 8 bits), version 2 0000.0c9f.fXXX (12 bits), VRRP 0000.5e00.01XX.
+- Display filters `arp` and `icmp`; `arp.duplicate-address-detected` finds two hosts with one address.

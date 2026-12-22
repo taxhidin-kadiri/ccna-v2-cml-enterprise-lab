@@ -1,0 +1,64 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set d = c.dns() %}
+{% set fwd = c.lab.data.dns.internal.forwarders[0] %}
+{{ cap.header(c, None) }}
+
+DNS1 ({{ c.addr("DNS1") }}) is the primary server of the internal zone {{ d.zone }}: it answers PC1 for that zone with
+authority and forwards every other name to {{ fwd }} (PUB-DNS). DNS2 ({{ c.addr("DNS2") }}) is the secondary and copies
+the zone from DNS1. All of it crosses DNS1's access port on DCSW1, where you capture A, AAAA, CNAME, MX and PTR
+answers, a forwarded query and a zone transfer.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- PC1 uses DNS1 first because its DHCP lease lists {{ c.addr("DNS1") }} as the first DNS server (C01).
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. **Ask for records.** On the PC1 console:
+
+```console
+PC1:~$ nslookup portal.{{ d.zone }}
+PC1:~$ nslookup -type=mx {{ d.zone }}
+PC1:~$ nslookup {{ c.addr("WEB1") }}
+PC1:~$ nslookup web.example.net
+```
+
+3. **Copy the zone again.** On the DNS2 console as the lab user:
+
+```console
+DNS2:~$ sudo rndc retransfer {{ d.zone }}
+```
+
+4. {{ cap.stop(c) }}
+
+## Questions
+
+1. Which transport and port do the queries use, who asks whom, and what links a response to its query?
+2. Which records come back for the A and the AAAA query of portal.{{ d.zone }}, and why is the AA flag set?
+3. Read the MX answer for {{ d.zone }} and the PTR answer for {{ c.addr("WEB1") }}.
+4. Follow web.example.net: which server does DNS1 ask, which flags does the answer to PC1 carry, and why is it not
+   authoritative?
+5. The zone transfer: what does DNS2 ask first and why, which transport carries the transfer, how many records come
+   back, and which record opens and closes it?
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+DNS2 holds the same zone serial as before the transfer.
+
+## Success criteria
+
+- Queries and responses are matched by transaction ID, with UDP port 53 for queries and TCP port 53 for the transfer.
+- CNAME, A, AAAA, MX and PTR answers are read from the decode and matched with the zone records.
+- The forwarded query to {{ fwd }} is found, and the AA and RA flags of the two kinds of answers are explained.
+- The SOA serial {{ d.serial }} and the {{ d.axfr }} records of the transfer are read from the capture.

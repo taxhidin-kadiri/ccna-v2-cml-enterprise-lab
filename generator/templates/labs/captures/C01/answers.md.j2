@@ -1,0 +1,140 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set pool = c.pool("10.10.10.0/24") %}
+{% set rl = c.relays(10) %}
+{% set r1, r2 = rl[0], rl[1] %}
+{% set yi = c.lease(pool.network) %}
+{% set lease_s = pool.lease_days * 86400 %}
+{% set helper = r1.helper %}
+{% set f1, f2 = c.file(1), c.file(2) %}
+{% set acc = c.point(1) %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. DORA on the access link
+
+DISCOVER (type 1) and REQUEST (type 3) come from 0.0.0.0 to 255.255.255.255: PC1 has no address it may use yet and
+does not know the server, so it broadcasts. The OFFERs (type 2) and ACKs (type 5) come from the relays' VLAN 10
+addresses ({{ r1.ip }} and {{ r2.ip }}), each with the offered address {{ yi }} in `yiaddr` and the relay in `giaddr`.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y dhcp -T fields -E header=y -e frame.number -e ip.src -e ip.dst -e dhcp.option.dhcp -e dhcp.ip.your -e dhcp.ip.relay") %}
+{{ c.row(1, "0.0.0.0", "255.255.255.255", 1, "0.0.0.0", "0.0.0.0") }}
+{{ c.row(2, r1.ip, yi, 2, yi, r1.ip) }}
+{{ c.row(3, r2.ip, yi, 2, yi, r2.ip) }}
+{{ c.row(4, "0.0.0.0", "255.255.255.255", 3, "0.0.0.0", "0.0.0.0") }}
+{{ c.row(5, r1.ip, yi, 5, yi, r1.ip) }}
+{{ c.row(6, r2.ip, yi, 5, yi, r2.ip) }}
+{% endcall %}
+
+### 2. Two OFFERs
+
+Both cores have `ip helper-address {{ helper }}` on Vlan10, so both relay PC1's broadcast. {{ pool.server }} answers each
+relayed copy, and each relay delivers its OFFER: one from {{ r1.node }} ({{ r1.ip }}), one from {{ r2.node }} ({{ r2.ip }}).
+They carry the same transaction, the same address and the same server identifier, so PC1 takes the first one and
+names that server in its REQUEST; the second OFFER and ACK change nothing. {{ pool.server }} keeps one binding for PC1.
+If your capture holds one OFFER only, the server answered one relayed copy: note it in the CML test report.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dhcp.option.dhcp == 2\" -T fields -E header=y -e frame.number -e eth.src -e eth.dst -e ip.src -e ip.dst -e dhcp.option.dhcp_server_id") %}
+{{ c.row(2, c.mac(r1.node), c.mac("PC1"), r1.ip, yi, helper) }}
+{{ c.row(3, c.mac(r2.node), c.mac("PC1"), r2.ip, yi, helper) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dhcp.option.dhcp == 3\" -T fields -E header=y -e frame.number -e dhcp.option.requested_ip_address -e dhcp.option.dhcp_server_id") %}
+{{ c.row(4, yi, helper) }}
+{% endcall %}
+
+### 3. The relayed messages
+
+The relays turn the broadcast into a unicast to the helper address {{ helper }}, from UDP port 67 to port 67 (server
+to server port), write their VLAN 10 address into `giaddr` and raise `hops` from 0 to 1. `giaddr` selects the pool
+({{ pool.network }}) and is the address the server sends its answer to (RFC 2131 section 4.1), which is why every OFFER
+and ACK goes back to the relay that forwarded the request. The relay then sends it to PC1 on UDP port 68.
+
+{% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y dhcp -T fields -E header=y -e frame.number -e ip.dst -e udp.srcport -e udp.dstport -e dhcp.option.dhcp -e dhcp.ip.relay -e dhcp.hops") %}
+{{ c.row(1, helper, 67, 67, 1, r1.ip, 1) }}
+{{ c.row(2, helper, 67, 67, 1, r2.ip, 1) }}
+{{ c.row(3, r1.ip, 67, 67, 2, r1.ip, 0) }}
+{{ c.row(4, r2.ip, 67, 67, 2, r2.ip, 0) }}
+{{ c.row(5, helper, 67, 67, 3, r1.ip, 1) }}
+{{ c.row(6, helper, 67, 67, 3, r2.ip, 1) }}
+{{ c.row(7, r1.ip, 67, 67, 5, r1.ip, 0) }}
+{{ c.row(8, r2.ip, 67, 67, 5, r2.ip, 0) }}
+{% endcall %}
+
+### 4. Option 82
+
+Every message on the relay link carries option 82; the server echoes it in its answers (RFC 3046). ACC1 inserts it
+(DHCP snooping on VLAN 10). The default circuit ID names the port the request came in on as VLAN, module and port:
+type and length `0004`, VLAN 10 `000a`, then one byte module and one byte port. `{{ "%02x%02x" | format(acc.slot // 4, acc.slot % 4) }}` in the SAMPLE
+stands for {{ acc.node }} {{ acc.ifname }}, but the numbering is the platform's own (a Catalyst 2960 starts its port numbers
+at 3), so read the real bytes from your capture. The default remote ID is the switch's MAC address: ACC1's, after the
+type and length bytes `0006`. PC1 never sends option 82, so the access link has none; the cores accept it with
+`ip dhcp relay information trusted` because a request with option 82 and `giaddr` 0.0.0.0 is dropped otherwise.
+
+{% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y \"dhcp.option.type == 82\" -T fields -E header=y -e frame.number -e dhcp.option.dhcp -e dhcp.option.agent_information_option.agent_circuit_id -e dhcp.option.agent_information_option.agent_remote_id") %}
+{% set cid = "0004" ~ ("%04x" | format(10)) ~ ("%02x%02x" | format(acc.slot // 4, acc.slot % 4)) %}
+{% set rid = "0006" ~ c.mac(acc.node).replace(":", "") %}
+{% for t in [1, 1, 2, 2, 3, 3, 5, 5] %}
+{{ c.row(loop.index, t, cid, rid) }}
+{% endfor %}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dhcp && !(dhcp.option.type == 82)\" -T fields -E header=y -e frame.number -e dhcp.option.dhcp") %}
+{% for t in [1, 2, 2, 3, 5, 5] %}
+{{ c.row(loop.index, t) }}
+{% endfor %}
+{% endcall %}
+
+### 5. The options PC1 uses
+
+The ACK carries the default router {{ pool.default_router }} (the HSRP virtual address), the DNS servers
+{{ pool.dns | join(" and ") }}, the domain {{ pool.domain }} and the lease time {{ lease_s }} s ({{ pool.lease_days }} day),
+exactly the `default-router`, `dns-server`, `domain-name` and `lease` lines of pool {{ pool.name }}.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dhcp.option.dhcp == 5\" -T fields -E header=y -e ip.src -e dhcp.option.router -e dhcp.option.domain_name_server -e dhcp.option.domain_name -e dhcp.option.ip_address_lease_time") %}
+{% for r in rl %}
+{{ c.row(r.ip, pool.default_router, pool.dns | join(","), pool.domain, lease_s) }}
+{% endfor %}
+{% endcall %}
+
+### 6. The broadcast flag
+
+PC1 (BusyBox udhcpc without `-B`) leaves the broadcast flag clear, so it can receive unicast before it has an address:
+the relays send the OFFER and the ACK to PC1's MAC address and to {{ yi }} (question 2). With the flag set they would
+broadcast them to 255.255.255.255 instead (RFC 2131 section 4.1).
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dhcp.type == 1\" -T fields -E header=y -e frame.number -e eth.dst -e dhcp.option.dhcp -e dhcp.flags.bc") %}
+{{ c.row(1, "ff:ff:ff:ff:ff:ff", 1, False) }}
+{{ c.row(4, "ff:ff:ff:ff:ff:ff", 3, False) }}
+{% endcall %}
+
+## Device evidence
+
+On **{{ pool.server }}**, one binding for PC1's MAC address with {{ yi }}, and the pool counters:
+
+```console
+{{ pool.server }}# show ip dhcp binding
+{{ pool.server }}# show ip dhcp pool {{ pool.name }}
+```
+
+On **ACC1**, the snooping binding of PC1 (VLAN 10, {{ acc.ifname }}) and the counters of forwarded and dropped messages:
+
+```console
+ACC1# show ip dhcp snooping binding
+ACC1# show ip dhcp snooping statistics
+```
+
+On **{{ r1.node }}**, the relay lines of the SVI:
+
+```console
+{{ r1.node }}# show running-config interface Vlan10
+```
+
+## Exam lesson
+
+- DORA is DISCOVER, OFFER, REQUEST, ACK. The client broadcasts until it has an address; `ip helper-address` turns the
+  broadcast into a unicast to the server and fills `giaddr`, which selects the pool and the way back.
+- Two relays for one VLAN (an HSRP or VRRP pair) mean duplicate OFFERs and ACKs; they are harmless.
+- DHCP snooping on the access switch inserts option 82 with `giaddr` 0.0.0.0; the relay must trust it
+  (`ip dhcp relay information trusted`) or it drops the request.
+- Capture filter `udp port 67 or udp port 68`, display filter `dhcp` (named `bootp` before Wireshark 3.0).

@@ -1,0 +1,61 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set pool = c.pool("10.10.10.0/24") %}
+{% set rl = c.relays(10) %}
+{{ cap.header(c, None) }}
+
+PC1 asks for an address in VLAN 10. The request crosses the access switch ACC1 (DHCP snooping adds option 82), is
+relayed by both HSRP routers {{ rl[0].node }} and {{ rl[1].node }} (`ip helper-address {{ rl[0].helper }}`) and is
+answered by the IOS DHCP server on {{ pool.server }} (pool {{ pool.name }}). You capture the conversation twice: on
+PC1's access link and on the VLAN 900 link that carries the relayed unicast messages to {{ pool.server }}.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- Run both captures at the same time: start point 1 and point 2 before you trigger the renewal.
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. {{ cap.start(c, 2) }}
+3. **Ask for a new lease.** On the PC1 console, run a full DHCP exchange and check the address:
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+PC1:~$ ip -4 address show eth0
+```
+
+4. {{ cap.stop(c) }}
+
+## Questions
+
+1. List the DHCP messages on the access link in order, with their source and destination IP addresses. Why does PC1
+   send from 0.0.0.0 to 255.255.255.255?
+2. PC1 receives two OFFERs. From which MAC and IP addresses do they come, and do they offer the same address from the
+   same server?
+3. Compare a relayed DISCOVER on the VLAN 900 link with PC1's DISCOVER: destination address, UDP ports, giaddr and
+   hops. How does the server's answer find its way back to the right relay?
+4. Which messages carry option 82 (relay agent information), and what do its circuit ID and remote ID identify? Why is
+   there no option 82 on the access link?
+5. Which options of the ACK configure PC1? Compare them with pool {{ pool.name }} on {{ pool.server }}.
+6. Is the broadcast flag set in PC1's messages? What does that decide for the OFFER and the ACK?
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+PC1 keeps the lease it just took, which is the golden state.
+
+## Success criteria
+
+- The four DORA messages are named in order on both links, with addresses, giaddr and hops explained.
+- The duplicate OFFER and ACK are traced to the two relays, and {{ pool.server }} shows one binding for PC1.
+- Option 82 is found on the relay link only, and its circuit ID is decoded to VLAN 10 and the access port of PC1.
+- The ACK options match the pool: default router {{ pool.default_router }}, DNS servers {{ pool.dns | join(' and ') }},
+  domain {{ pool.domain }}, lease {{ pool.lease_days }} day.
