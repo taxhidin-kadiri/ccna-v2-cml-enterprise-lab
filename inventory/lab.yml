@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.14.0"
-  stage: S4-2
+  inventory_version: "0.15.0"
+  stage: S4-3
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -4582,6 +4582,132 @@ tickets:
       - {golden: DNS1-MX-corp.example, fault_sample: "10 mail.corp.example.corp.example."}
       - {golden: DNS2-MX-corp.example, fault_sample: "10 mail.corp.example.corp.example."}
       - {golden: DNS1-forward-web.example.net, fault_sample: ";; connection timed out; no servers could be reached"}
+
+
+# Packet capture exercises (S4-3, D-239): CML link packet captures on the running golden lab, one entry per
+# labs/captures/<dir>/ (README.md work orders, answers.md answer key), rendered by generator/captures.py from the
+# templates in generator/templates/labs/captures/<ID>/. topic: the capture list of the brief (gate G48 wants every
+# one); points: the link to capture, named by one of its ends (node and interface, as in design/cabling.csv), the
+# file name the learner saves the CML download as, the BPF capture filter and the CML stop limits (max_packets
+# and/or max_seconds: CML 2.11 needs at least one); sees: what crosses the link (README table).
+captures:
+  - id: C01
+    dir: C01-dhcp-dora-relay
+    status: ready
+    topic: dhcp-relay
+    title: "DHCP DORA through two relays"
+    leaves: ["1.7", "4.7.a", "2.4"]
+    devices: [ACC1, CORE1, CORE2, EDGE1]
+    hosts: [PC1]
+    points:
+      - {node: ACC1, interface: Ethernet0/2, file: C01-access.pcap, bpf: "udp port 67 or udp port 68", max_packets: 50, max_seconds: 120,
+         sees: "PC1 untagged in VLAN 10 (access port)"}
+      - {node: CORE1, interface: Ethernet1/3, file: C01-relay.pcap, bpf: "udp port 67 or udp port 68", max_packets: 50, max_seconds: 120,
+         sees: "VLAN 900 to EDGE1: the relayed unicast DHCP of both cores"}
+  - id: C02
+    dir: C02-arp-gateway
+    status: ready
+    topic: arp
+    title: "ARP for the gateway and the HSRP virtual MAC"
+    leaves: ["2.4", "4.7.b"]
+    devices: [ACC1, CORE1]
+    hosts: [PC1]
+    points:
+      - {node: ACC1, interface: Ethernet0/2, file: C02-arp.pcap, bpf: "arp or icmp", max_packets: 50, max_seconds: 60,
+         sees: "PC1 untagged in VLAN 10 (access port)"}
+  - id: C03
+    dir: C03-ospf-hello-dr
+    status: ready
+    topic: ospf
+    title: "OSPF hellos and the DR election on VLAN 900"
+    leaves: ["3.3.a", "3.3.b", "3.3.c", "3.3.d", "2.4"]
+    devices: [EDGE1, EDGE2, CORE1, CORE2, BR1-R1]
+    points:
+      - {node: CORE1, interface: Ethernet1/3, file: C03-vlan900.pcap, bpf: "ip proto 89 or ip6 proto 89", max_packets: 300, max_seconds: 240,
+         sees: "VLAN 900 broadcast segment: the hellos of all four routers"}
+      - {node: EDGE1, interface: Ethernet0/2, file: C03-p2p.pcap, bpf: "ip proto 89", max_packets: 20, max_seconds: 40,
+         sees: "point-to-point WAN link EDGE1 - BR1-R1"}
+  - id: C04
+    dir: C04-hsrp-vrrp
+    status: ready
+    topic: fhrp
+    title: "HSRP and VRRP on the wire"
+    leaves: ["3.4", "2.4"]
+    devices: [CORE1, CORE2, ACC1]
+    points:
+      - {node: CORE1, interface: Ethernet1/0, file: C04-fhrp.pcap,
+         bpf: "ether dst 01:00:5e:00:00:66 or ether dst 01:00:5e:00:00:12 or ether dst 33:33:00:00:00:66",
+         max_packets: 200, max_seconds: 30, sees: "802.1Q trunk CORE1 - ACC1 (VLANs 10, 20, 30, 99)"}
+  - id: C05
+    dir: C05-dns-records
+    status: ready
+    topic: dns
+    title: "DNS queries, records and the zone transfer"
+    leaves: ["4.4", "2.4"]
+    devices: [DCSW1]
+    hosts: [PC1, DNS1, DNS2]
+    points:
+      - {node: DCSW1, interface: Ethernet1/2, file: C05-dns.pcap, bpf: "port 53", max_packets: 100, max_seconds: 180,
+         sees: "DNS1 in the server VLAN 50 (access port)"}
+  - id: C06
+    dir: C06-tacacs-aaa
+    status: ready
+    topic: tacacs
+    title: "TACACS+ authentication, authorization and accounting"
+    leaves: ["4.1", "2.4"]
+    devices: [CORE1, DCSW1]
+    hosts: [ADMIN1, TACACS1]
+    points:
+      - {node: DCSW1, interface: Ethernet2/0, file: C06-tacacs.pcap, bpf: "tcp port 49", max_packets: 100, max_seconds: 180,
+         sees: "TACACS1 in the server VLAN 50 (access port)"}
+  - id: C07
+    dir: C07-lacp
+    status: ready
+    topic: lacp
+    title: "LACP negotiation on two port channels"
+    leaves: ["2.1.c", "2.4"]
+    devices: [CORE1, CORE2, DCSW1]
+    points:
+      - {node: CORE1, interface: Ethernet0/0, file: C07-po1.pcap, bpf: "ether proto 0x8809", max_packets: 10, max_seconds: 70,
+         sees: "member of the L2 Port-channel1 CORE1 - CORE2 (LACP active - active)"}
+      - {node: CORE1, interface: Ethernet0/2, file: C07-po2.pcap, bpf: "ether proto 0x8809", max_packets: 20, max_seconds: 120,
+         sees: "member of the L3 Port-channel2 CORE1 - DCSW1 (LACP active - passive)"}
+  - id: C08
+    dir: C08-rapid-pvst-bpdus
+    status: ready
+    topic: stp
+    title: "Rapid PVST+ BPDUs on an access trunk"
+    leaves: ["2.5.a", "2.5.b", "2.4"]
+    devices: [CORE1, CORE2, ACC1]
+    points:
+      - {node: CORE1, interface: Ethernet1/0, file: C08-bpdu.pcap, bpf: "ether dst 01:00:0c:cc:cc:cd or ether dst 01:80:c2:00:00:00",
+         max_packets: 50, max_seconds: 10, sees: "802.1Q trunk CORE1 - ACC1 (VLANs 10, 20, 30, 99, native 999)"}
+  - id: C09
+    dir: C09-ipv6-ra-slaac
+    status: ready
+    topic: ipv6-ra
+    title: "IPv6 router advertisements and SLAAC"
+    leaves: ["1.4", "4.7.d", "2.4"]
+    devices: [ACC2, CORE1, CORE2]
+    hosts: [V6HOST1]
+    points:
+      - {node: ACC2, interface: Ethernet1/2, file: C09-ra.pcap, bpf: "icmp6", max_packets: 50, max_seconds: 300,
+         sees: "V6HOST1 untagged in VLAN 10 (access port, RA guard host policy)"}
+  - id: C10
+    dir: C10-nat-pat
+    status: ready
+    topic: nat
+    title: "PAT and static NAT on both sides of EDGE1"
+    leaves: ["4.3", "2.4"]
+    devices: [EDGE1, CORE1, ISP1]
+    hosts: [PC1, REMOTE1, WEB-DMZ, PUB-WEB]
+    points:
+      - {node: CORE1, interface: Ethernet1/3, file: C10-inside.pcap, bpf: "icmp or tcp port 80", max_packets: 50, max_seconds: 120,
+         sees: "inside: VLAN 900 to EDGE1 Ethernet0/1 (ip nat inside)"}
+      - {node: EDGE1, interface: Ethernet0/0, file: C10-outside.pcap, bpf: "icmp or tcp port 80", max_packets: 50, max_seconds: 120,
+         sees: "outside: EDGE1 Ethernet0/0 to ISP1 (ip nat outside)"}
+      - {node: EDGE1, interface: Ethernet0/3, file: C10-dmz.pcap, bpf: "tcp port 80", max_packets: 50, max_seconds: 120,
+         sees: "DMZ: WEB-DMZ behind the static NAT"}
 
 
 nodes:
