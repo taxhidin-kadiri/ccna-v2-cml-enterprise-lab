@@ -1,0 +1,91 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set n = c.nat() %}
+{% set st = n.statics[0] %}
+{% set ns = c.nat_sample %}
+{% set pub = c.addr("PUB-WEB") %}
+{% set pc = c.lease("10.10.10.0/24") %}
+{% set remote = c.nat("SOHO1").outside_ip %}
+{% set f1, f2, f3 = c.file(1), c.file(2), c.file(3) %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. Inside and outside
+
+On the inside link the echo request goes from {{ pc }} (PC1) to {{ pub }}; on the outside link it goes from
+{{ n.outside_ip }} to {{ pub }}. EDGE1 replaces the source address and leaves the destination alone, and it reverses the
+translation for the reply. Inside local: {{ pc }} (the host's real address); inside global: {{ n.outside_ip }} (the
+address that represents it outside); outside global: {{ pub }} (the server). The outside local address equals the
+outside global one, because nothing translates the outside hosts.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y icmp -T fields -E header=y -e ip.src -e ip.dst -e ip.ttl -e icmp.type -e icmp.ident") %}
+{{ c.row(pc, pub, 63, 8, ns.icmp_id) }}
+{{ c.row(pub, pc, 61, 0, ns.icmp_id) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y icmp -T fields -E header=y -e ip.src -e ip.dst -e ip.ttl -e icmp.type -e icmp.ident") %}
+{{ c.row(n.outside_ip, pub, 62, 8, ns.icmp_id) }}
+{{ c.row(pub, n.outside_ip, 62, 0, ns.icmp_id) }}
+{% endcall %}
+
+### 2. The PAT key
+
+Every inside host shares {{ n.outside_ip }}, so PAT tells the flows apart by the TCP or UDP source port, or the ICMP
+identifier for a ping ({{ ns.icmp_id }} here). IOS keeps the original value when it is free and picks another one when
+two inside hosts collide; the reply's destination port or identifier finds the translation entry. In the SAMPLE the
+values stay the same on both sides: identifier {{ ns.icmp_id }}, TCP source port {{ ns.pc_port }}.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"tcp.flags.syn == 1 && tcp.flags.ack == 0\" -T fields -E header=y -e ip.src -e ip.dst -e tcp.srcport -e tcp.dstport") %}
+{{ c.row(pc, pub, ns.pc_port, 80) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y \"tcp.flags.syn == 1 && ip.src == " ~ n.outside_ip ~ "\" -T fields -E header=y -e ip.src -e ip.dst -e tcp.srcport -e tcp.dstport") %}
+{{ c.row(n.outside_ip, pub, ns.pc_port, 80) }}
+{% endcall %}
+
+### 3. TTL
+
+PC1 starts at 64; CORE1 routes it (63 on the inside link) and EDGE1 routes it again (62 on the outside link). NAT does
+not count as a hop of its own: the decrement comes from routing. The reply of PUB-WEB arrives with 62 after INET and
+ISP1 and leaves EDGE1 towards the inside with 61.
+
+### 4. The static NAT for REMOTE1
+
+REMOTE1's SYN arrives on the outside link for {{ st.outside }} and leaves on the DMZ link for {{ st.inside }}: the static
+entry `ip nat inside source static {{ st.inside }} {{ st.outside }}` rewrites the destination of incoming packets. The
+source stays {{ remote }}: that is SOHO1's outside address, because SOHO1 translates REMOTE1 with its own PAT, and EDGE1
+does not translate outside sources. WEB-DMZ therefore sees the teleworker as {{ remote }}.
+
+{% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y \"ip.addr == " ~ st.outside ~ "\" -T fields -E header=y -e ip.src -e ip.dst -e ip.ttl -e tcp.srcport -e tcp.dstport -e tcp.flags.syn -e tcp.flags.ack") %}
+{{ c.row(remote, st.outside, 61, ns.remote_port, 80, True, False) }}
+{{ c.row(st.outside, remote, 63, 80, ns.remote_port, True, True) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f3 ~ " -T fields -E header=y -e ip.src -e ip.dst -e ip.ttl -e tcp.srcport -e tcp.dstport -e tcp.flags.syn -e tcp.flags.ack") %}
+{{ c.row(remote, st.inside, 60, ns.remote_port, 80, True, False) }}
+{{ c.row(st.inside, remote, 64, 80, ns.remote_port, True, True) }}
+{% endcall %}
+
+### 5. The reply of WEB-DMZ
+
+WEB-DMZ answers from {{ st.inside }} (SYN-ACK on the DMZ link, TTL 64). EDGE1 rewrites the source to {{ st.outside }}
+before the reply leaves {{ n.outside_if }} (TTL 63 after one routed hop), so REMOTE1 gets its answer from the address it
+asked for; the destination {{ remote }} is not changed.
+
+## Device evidence
+
+On **EDGE1**, the translation table (inside local, inside global, outside local, outside global) and the counters:
+
+```console
+EDGE1# show ip nat translations
+EDGE1# show ip nat statistics
+```
+
+## Exam lesson
+
+- Inside local = the host's real address, inside global = what represents it outside, outside global = the remote
+  host's real address, outside local = how the inside sees the remote host (equal unless outside NAT is configured).
+- PAT (overload) shares one inside global address by port or ICMP identifier; static NAT maps one inside local address to
+  one inside global address in both directions.
+- NAT changes addresses and ports, routing changes the TTL; a capture on both sides shows each.
+- Capture filter `icmp or tcp port 80`; display filter `ip.addr == <address>` follows one host through both captures.

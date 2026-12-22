@@ -8,7 +8,9 @@ open the downloaded capture with Wireshark or tshark. How to start, stop and dow
 The decodes in this exercise were not captured in CML. Each one is labelled SAMPLE: it is the tshark 4.2.2 output for
 frames that the generator builds from the lab design, and gate G48 runs every command shown on those frames. MAC
 addresses in a SAMPLE are placeholders (`aa:bb:cc:00:...` on IOL nodes, `52:54:00:...` on the other nodes) because CML
-assigns the real ones when the lab is imported. Capture behaviour is Expected until the CML test (`design/feature-support.md`).
+assigns the real ones when the lab is imported. Your capture holds more frames than a SAMPLE (repeated hellos, TCP
+handshakes, other hosts' broadcasts); the SAMPLE rows must be among them. Capture behaviour is Expected until the CML
+test (`design/feature-support.md`).
 
 DNS1 (10.10.50.53) is the primary server of the internal zone corp.example: it answers PC1 for that zone with
 authority and forwards every other name to 203.0.113.53 (PUB-DNS). DNS2 (10.10.50.54) is the secondary and copies

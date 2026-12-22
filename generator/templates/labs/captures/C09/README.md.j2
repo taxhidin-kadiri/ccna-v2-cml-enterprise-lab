@@ -1,0 +1,67 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set svi = c.svi("CORE1", 10) %}
+{% set row = c.fhrp(["CORE1", "CORE2"]) | selectattr("af", "equalto", "IPv6") | selectattr("role", "equalto", "Active") | first %}
+{% set prefix = c.net(svi.ipv6) %}
+{% set p = c.point(1) %}
+{{ cap.header(c, None) }}
+
+V6HOST1 sits in VLAN 10 on {{ p.node }} and configures its IPv6 address with SLAAC (modified EUI-64). The router
+advertisements come from HSRP IPv6 group {{ row.group }} of CORE1 and CORE2: the active router advertises the virtual
+link-local address {{ row.vip }}. {{ p.node }} filters RAs with RA guard: policy HOST-PORTS on V6HOST1's port drops any RA
+that arrives from a host, policy ROUTER-UPLINKS on the uplinks lets the routers' RAs in. You restart V6HOST1's link
+and capture what it does to get an address: duplicate address detection, the router solicitation and the RA.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- The capture filter `icmp6` keeps all ICMPv6 (neighbor discovery and MLD); periodic RAs come every 200 s, so the
+  solicited RA after the link restart is the one to read.
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. **Restart the link.** On the V6HOST1 console, take eth0 down and up, wait 5 s, then show the address and the
+   default route:
+
+```console
+V6HOST1:~$ sudo ip link set dev eth0 down
+V6HOST1:~$ sudo ip link set dev eth0 up
+V6HOST1:~$ ip -6 address show eth0
+V6HOST1:~$ ip -6 route show default
+```
+
+3. {{ cap.stop(c) }}
+
+## Questions
+
+1. In which order do the neighbor discovery messages appear after the restart (type, source and destination)? Why
+   does the first one come from `::`?
+2. To which IPv6 and MAC address is a duplicate address detection message sent, and how are both derived from the
+   address being tested?
+3. Which router answers the router solicitation, and from which IPv6 and MAC address? Why not from CORE1's own
+   link-local address?
+4. Read the RA: hop limit, M and O flags, router lifetime, MTU and the prefix option (prefix, length, L and A flags,
+   lifetimes). What does each value tell V6HOST1?
+5. Build V6HOST1's SLAAC address from the prefix and its MAC address and check it against the capture and
+   `ip -6 address show eth0`.
+6. Why does the routers' RA reach V6HOST1 through RA guard, and what would happen to an RA that V6HOST1 sends?
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+V6HOST1's link is up again after step 2 and keeps its SLAAC address ({{ prefix }}).
+
+## Success criteria
+
+- DAD, RS and RA are named in order with their addresses, and the solicited-node multicast mapping is explained.
+- The RA source is traced to the HSRP IPv6 active router (virtual link-local address and virtual MAC address).
+- Every RA field is explained, and the SLAAC address is calculated with modified EUI-64.
+- RA guard is explained by the direction it filters (RAs that enter a host port).

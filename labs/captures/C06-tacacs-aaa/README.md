@@ -8,7 +8,9 @@ open the downloaded capture with Wireshark or tshark. How to start, stop and dow
 The decodes in this exercise were not captured in CML. Each one is labelled SAMPLE: it is the tshark 4.2.2 output for
 frames that the generator builds from the lab design, and gate G48 runs every command shown on those frames. MAC
 addresses in a SAMPLE are placeholders (`aa:bb:cc:00:...` on IOL nodes, `52:54:00:...` on the other nodes) because CML
-assigns the real ones when the lab is imported. Capture behaviour is Expected until the CML test (`design/feature-support.md`).
+assigns the real ones when the lab is imported. Your capture holds more frames than a SAMPLE (repeated hellos, TCP
+handshakes, other hosts' broadcasts); the SAMPLE rows must be among them. Capture behaviour is Expected until the CML
+test (`design/feature-support.md`).
 
 CORE1 sends every SSH login to TACACS1 (10.10.50.49, TCP port 49) for authentication, authorization and accounting
 (server group TACGRP, `ip tacacs source-interface Loopback0`). You capture on TACACS1's access port while

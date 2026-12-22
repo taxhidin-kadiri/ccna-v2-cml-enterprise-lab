@@ -4681,7 +4681,7 @@ captures:
     devices: [CORE1, CORE2, ACC1]
     points:
       - {node: CORE1, interface: Ethernet1/0, file: C08-bpdu.pcap, bpf: "ether dst 01:00:0c:cc:cc:cd or ether dst 01:80:c2:00:00:00",
-         max_packets: 50, max_seconds: 10, sees: "802.1Q trunk CORE1 - ACC1 (VLANs 10, 20, 30, 99, native 999)"}
+         max_packets: 5, max_seconds: 10, sees: "802.1Q trunk CORE1 - ACC1 (VLANs 10, 20, 30, 99, native 999)"}
   - id: C09
     dir: C09-ipv6-ra-slaac
     status: ready

@@ -1,0 +1,101 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set svi = c.svi("CORE1", 10) %}
+{% set row = c.fhrp(["CORE1", "CORE2"]) | selectattr("af", "equalto", "IPv6") | selectattr("role", "equalto", "Active") | first %}
+{% set vmac = c.colon(row.vmac) %}
+{% set net = c.net(svi.ipv6) %}
+{% set hmac = c.mac("V6HOST1") %}
+{% set ll = c.link_local(hmac) %}
+{% set gua = c.slaac(net, hmac) %}
+{% set p = c.point(1) %}
+{% set f1 = c.file(1) %}
+{% set snm_ll, snm_gua = c.solicited_node(ll), c.solicited_node(gua) %}
+{% set mac_ll = c.mcast_mac(snm_ll) %}
+{{ cap.header(c, "answers") }}
+
+## Answers
+
+### 1. The order of events
+
+V6HOST1 first tests its new link-local address {{ ll }} with a neighbor solicitation (type 135) sent from the unspecified
+address `::`, because an address under duplicate address detection is tentative and may not be used yet. Then it sends
+a router solicitation (type 133) to all routers (ff02::2) from that link-local address, the router answers with an RA
+(type 134) to all nodes (ff02::1), and V6HOST1 tests its new SLAAC address with a second neighbor solicitation.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -T fields -E header=y -e frame.number -e eth.src -e eth.dst -e ipv6.src -e ipv6.dst -e icmpv6.type") %}
+{{ c.row(1, hmac, mac_ll, "::", snm_ll, 135) }}
+{{ c.row(2, hmac, "33:33:00:00:00:02", ll, "ff02::2", 133) }}
+{{ c.row(3, vmac, "33:33:00:00:00:01", row.vip, "ff02::1", 134) }}
+{{ c.row(4, hmac, mac_ll, "::", snm_gua, 135) }}
+{% endcall %}
+
+### 2. Solicited-node multicast
+
+A DAD message goes to the solicited-node multicast address of the tested address: ff02::1:ff plus the last 24 bits of
+the address ({{ snm_ll }} for both addresses here, because they share the interface ID). The destination MAC address
+is 33:33 plus the last 32 bits of the IPv6 multicast address ({{ mac_ll }}). Only a host whose address ends in those 24
+bits listens there, so a duplicate would answer and nobody else is disturbed.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"icmpv6.type == 135\" -T fields -E header=y -e ipv6.src -e ipv6.dst -e eth.dst -e icmpv6.nd.ns.target_address") %}
+{{ c.row("::", snm_ll, mac_ll, ll) }}
+{{ c.row("::", snm_gua, mac_ll, gua) }}
+{% endcall %}
+
+### 3. Who sends the RA
+
+The RA comes from {{ row.vip }} and from the virtual MAC address {{ row.vmac }} of HSRP IPv6 group {{ row.group }}: the
+active router ({{ row.node }}, priority {{ row.prio }}) advertises the virtual link-local address, and while an HSRP IPv6
+group is configured the interface's own periodic RAs stop (Cisco IPv6 first hop redundancy guide). V6HOST1 therefore
+installs {{ row.vip }} as its default router, and a failover to the other core changes nothing on the host.
+
+### 4. The RA fields
+
+Hop limit 255 in the IPv6 header: a receiver accepts neighbor discovery only with 255, which proves the sender is on
+the link. Current hop limit 64 is the value hosts should use; M and O clear mean no DHCPv6 for addresses or other
+information, so V6HOST1 uses SLAAC only; router lifetime 1800 s makes the sender a default router for 30 minutes; MTU
+1500. The prefix option announces {{ net }} with L (on-link) and A (use it for autonomous configuration) set, valid for
+2592000 s (30 days) and preferred for 604800 s (7 days), the IOS defaults.
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"icmpv6.type == 134\" -T fields -E header=y -e eth.src -e ipv6.src -e ipv6.dst -e ipv6.hlim -e icmpv6.nd.ra.cur_hop_limit -e icmpv6.nd.ra.flag.m -e icmpv6.nd.ra.flag.o -e icmpv6.nd.ra.router_lifetime -e icmpv6.opt.mtu -e icmpv6.opt.linkaddr") %}
+{{ c.row(vmac, row.vip, "ff02::1", 255, 64, False, False, 1800, 1500, vmac) }}
+{% endcall %}
+
+{% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"icmpv6.type == 134\" -T fields -E header=y -e icmpv6.opt.prefix -e icmpv6.opt.prefix.length -e icmpv6.opt.prefix.flag.l -e icmpv6.opt.prefix.flag.a -e icmpv6.opt.prefix.valid_lifetime -e icmpv6.opt.prefix.preferred_lifetime") %}
+{{ c.row(net.split("/")[0], 64, True, True, 2592000, 604800) }}
+{% endcall %}
+
+### 5. The SLAAC address
+
+Modified EUI-64 (RFC 4291 appendix A): split the MAC address {{ hmac }} in two halves, insert ff:fe in the middle and
+invert the universal/local bit (bit 7 of the first byte): {{ hmac.split(":")[0] }} becomes {{ c.ul_flipped(hmac) }}, so
+the interface ID is {{ c.eui64(hmac) }}. With the prefix it gives {{ gua }}, the target of the second DAD message; the
+link-local address {{ ll }} uses the same interface ID. In CML the MAC address differs, so recalculate with the one
+`ip -6 address show eth0` prints (link/ether).
+
+### 6. RA guard
+
+RA guard filters what enters a port. On {{ p.node }} the policy HOST-PORTS (device role host) on {{ p.ifname }} drops every
+RA that V6HOST1 or a rogue host would send into the switch. The routers' RAs enter on the uplinks, whose policy
+ROUTER-UPLINKS (device role router) accepts them, and {{ p.node }} then forwards them to all ports of VLAN 10,
+V6HOST1's included.
+
+## Device evidence
+
+On **{{ row.node }}**, the IPv6 settings of Vlan10 (RA interval and lifetime) and the HSRP IPv6 group:
+
+```console
+{{ row.node }}# show ipv6 interface Vlan10
+{{ row.node }}# show standby Vlan10
+```
+
+On **{{ p.node }}**, the RA guard policy of the host ports:
+
+```console
+{{ p.node }}# show ipv6 nd raguard policy HOST-PORTS
+```
+
+## Exam lesson
+
+- SLAAC: RS to ff02::2, RA to ff02::1 with the prefix (A flag), modified EUI-64 or random interface ID, DAD before use.
+- M flag: addresses from DHCPv6 (stateful); O flag: other information from DHCPv6 (stateless DHCPv6).
+- Solicited-node multicast ff02::1:ffXX:XXXX, MAC 33:33:XX:XX:XX:XX; neighbor discovery requires hop limit 255.
+- RA guard drops RAs that enter host ports; display filter `icmpv6.type == 134`, capture filter `icmp6`.

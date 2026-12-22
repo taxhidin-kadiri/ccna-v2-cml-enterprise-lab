@@ -1,0 +1,65 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set n = c.nat() %}
+{% set st = n.statics[0] %}
+{% set pub = c.addr("PUB-WEB") %}
+{{ cap.header(c, None) }}
+
+EDGE1 translates the inside addresses of HQ to its outside address {{ n.outside_ip }} ({{ n.outside_if }}) with PAT
+(`ip nat inside source list NAT-INSIDE interface {{ n.outside_if }} overload`) and publishes WEB-DMZ ({{ st.inside }}) as
+{{ st.outside }} with a static NAT. You capture on the inside, the outside and the DMZ link of EDGE1 while PC1 reaches
+PUB-WEB ({{ pub }}) on the Internet and REMOTE1, a teleworker behind SOHO1, opens the published web server.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- Run the three captures at the same time: start points 1, 2 and 3 before step 4.
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. {{ cap.start(c, 2) }}
+3. {{ cap.start(c, 3) }}
+4. **Go out with PAT.** On the PC1 console:
+
+```console
+PC1:~$ ping -c 1 {{ pub }}
+PC1:~$ wget -q -O - http://{{ pub }}/
+```
+
+5. **Come in through the static NAT.** On the REMOTE1 console:
+
+```console
+REMOTE1:~$ wget -q -O - http://{{ st.outside }}/
+```
+
+6. {{ cap.stop(c) }}
+
+## Questions
+
+1. Compare PC1's echo request on the inside and on the outside link. Which addresses change and which stay? Name the
+   inside local, inside global and outside global address.
+2. Which value lets PAT tell flows apart, and how does it appear in the echo and in the TCP SYN on both sides?
+3. How does the TTL change across EDGE1, and what does it tell you?
+4. REMOTE1 opens {{ st.outside }}: which destination does the SYN carry on the outside link and on the DMZ link? Which
+   source does WEB-DMZ see, and why?
+5. What does EDGE1 change in WEB-DMZ's reply before it leaves {{ n.outside_if }}?
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+The translations time out by themselves; `clear ip nat translation *` on EDGE1 removes them at once.
+
+## Success criteria
+
+- The four NAT address terms are matched with the addresses of the capture.
+- The PAT key (ICMP identifier, TCP source port) is followed across EDGE1.
+- The static NAT is shown to change the destination of incoming and the source of outgoing packets only.
+- The TTL values are explained with the routed hops.

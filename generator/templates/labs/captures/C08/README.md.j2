@@ -1,0 +1,51 @@
+{% import "labs/captures/_capture.j2" as cap %}
+{% set p = c.point(1) %}
+{% set vlans = c.allowed(p.node, p.slot) %}
+{% set ns = namespace(mine=[], other=[]) %}
+{% for v in vlans %}
+{% if c.stp_root(v) == p.node %}{% set ns.mine = ns.mine + [v] %}{% else %}{% set ns.other = ns.other + [v] %}{% endif %}
+{% endfor %}
+{{ cap.header(c, None) }}
+
+Rapid PVST+ runs one spanning tree per VLAN. On this trunk {{ p.node }} is the root bridge of VLANs {{ ns.mine | join(", ") }} and
+CORE2 of VLAN {{ ns.other | join(", ") }} (the roots follow the HSRP active and VRRP master routers). On the trunk to ACC1,
+CORE1's port is designated in every VLAN, so it sends a BPDU per VLAN every 2 s. You capture one round of them and read
+the root bridge, the bridge ID, the path cost, the port role and the timers of each VLAN.
+
+## Blueprint
+
+{{ cap.blueprint(c) }}
+
+## Capture points
+
+{{ cap.points(c) }}
+
+## Before you start
+
+{{ cap.before(c) }}
+- With Max Packets {{ p.max_packets }} the capture holds one BPDU per VLAN of the trunk ({{ vlans | join(", ") }}): one hello round.
+
+## Steps
+
+1. {{ cap.start(c, 1) }}
+2. **Wait.** The capture stops by itself after one round of BPDUs.
+3. {{ cap.stop(c) }}
+
+## Questions
+
+1. To which MAC address are the BPDUs sent, and how does each BPDU tell its VLAN? Which BPDU has no 802.1Q tag, and why?
+2. Which bridge is the root of each VLAN? Split the root bridge ID into priority, extended system ID and MAC address.
+3. Why does the BPDU of VLAN 20 carry a root path cost and a message age that the others do not?
+4. Which port role and which states do the flags of CORE1's BPDUs show, and which protocol version do they announce?
+5. Which timers does every BPDU carry, and which of them does Rapid PVST+ still use?
+
+## Restore
+
+{{ cap.nothing_to_restore(c) }}
+
+## Success criteria
+
+- The SSTP destination address and the VLAN of every BPDU (tag and PVID TLV) are explained, including the untagged
+  native VLAN.
+- The root bridge of every VLAN is read from the BPDUs and matches the spanning-tree priorities of the cores.
+- Root path cost, message age, port role, learning and forwarding flags and the timers are read and explained.

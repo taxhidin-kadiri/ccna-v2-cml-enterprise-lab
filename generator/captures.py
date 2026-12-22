@@ -59,6 +59,9 @@ T0 = 1800000000            # 2027-01-15 08:00:00 UTC: timestamp of the first syn
 # authorization, EXEC accounting, command accounting; and the privileged command the learner runs.
 TAC_SESSIONS = ((11001, 0x5a17a001, 1, 4), (11002, 0x5a17a002, 2, 2), (11003, 0x5a17a003, 3, 2), (11004, 0x5a17a004, 3, 2))
 TAC_COMMAND = "show running-config | include hostname"
+# C10: ICMP identifier of PC1's ping and the TCP source ports of PC1's and REMOTE1's web requests (PAT keeps them
+# when they are free, so the same values appear on both sides of EDGE1 in the SAMPLE).
+NAT_SAMPLE = {"icmp_id": 0x0c01, "pc_port": 40312, "remote_port": 51544}
 
 
 class CaptureError(Exception):
@@ -156,6 +159,7 @@ class CaptureContext(modules.ModuleContext):
         self.ws = WORKSTATION
         self.sample_label = SAMPLE_LABEL
         self.cred = lab.data["credentials"]
+        self.nat_sample = NAT_SAMPLE
 
     # ---------------------------------------------------------------- capture points
     def point(self, n):
@@ -219,6 +223,16 @@ class CaptureContext(modules.ModuleContext):
         return self.slaac("fe80::/64", mac)
 
     @staticmethod
+    def mcast_mac(addr):
+        """Ethernet address of an IPv6 multicast address: 33:33 plus its last 32 bits (RFC 2464 section 7)."""
+        return "33:33:" + ":".join(f"{b:02x}" for b in ipaddress.ip_address(addr).packed[-4:])
+
+    @staticmethod
+    def ul_flipped(mac):
+        """First byte of a MAC address with the universal/local bit inverted (modified EUI-64), as two hex digits."""
+        return f"{int(mac[:2], 16) ^ 0x02:02x}"
+
+    @staticmethod
     def solicited_node(addr):
         a = ipaddress.ip_address(addr).packed
         return str(ipaddress.ip_address(b"\xff\x02" + b"\x00" * 9 + b"\x01\xff" + a[-3:]))
@@ -255,6 +269,10 @@ class CaptureContext(modules.ModuleContext):
     def mask(self, value):
         return str(ipaddress.ip_interface(value).netmask)
 
+    def net(self, value):
+        """Prefix of an inventory value with a prefix length (2001:db8:10:10::2/64 -> 2001:db8:10:10::/64)."""
+        return str(ipaddress.ip_interface(value).network)
+
     def relays(self, vlan):
         """SVIs that relay DHCP for a VLAN: [{node, ip, helper}] in inventory order."""
         out = []
@@ -281,6 +299,13 @@ class CaptureContext(modules.ModuleContext):
     def port_channel(self, name, pc_id):
         pc = next(p for p in self.lab.node[name]["port_channels"] if p["id"] == pc_id)
         return {**pc, "ifnames": [self.lab.label(self.lab.node[name], s) for s in pc["members"]]}
+
+    def lacp_pair(self, n):
+        """Port channels at both ends of capture point n: (the capture node's, the peer's), inventory dicts."""
+        p = self.point(n)
+        mine = next(pc for pc in self.lab.node[p["node"]]["port_channels"] if p["slot"] in pc["members"])
+        peer = next(pc for pc in self.lab.node[p["peer"]]["port_channels"] if p["peer_slot"] in pc["members"])
+        return mine, peer
 
     def allowed(self, name, slot):
         return self.lab.iface(self.lab.node[name], slot).get("allowed_vlans") or []
@@ -717,30 +742,22 @@ def _b_c07(c):
     def state(active, sync=True, defaulted=False):
         return (0x01 if active else 0) | 0x04 | ((0x08 | 0x10 | 0x20) if sync else 0) | (0x40 if defaulted else 0)
 
-    a1 = c.lab.node["CORE1"]
-    p1 = c.point(1)
-    po1 = next(p for p in a1["port_channels"] if p1["slot"] in p["members"])
-    peer1 = c.lab.node[p1["peer"]]
-    ppo1 = next(p for p in peer1["port_channels"] if p1["peer_slot"] in p["members"])
-    act1 = po1["lacp"] == "active"
-    pact1 = ppo1["lacp"] == "active"
+    p1, p2 = c.point(1), c.point(2)
+    po1, ppo1 = c.lacp_pair(1)
+    act1, pact1 = po1["lacp"] == "active", ppo1["lacp"] == "active"
     po1_frames = [
-        lacpdu("CORE1", p1["slot"], po1["id"], p1["peer"], p1["peer_slot"], ppo1["id"], state(act1), state(pact1)),
-        lacpdu(p1["peer"], p1["peer_slot"], ppo1["id"], "CORE1", p1["slot"], po1["id"], state(pact1), state(act1)),
+        lacpdu(p1["node"], p1["slot"], po1["id"], p1["peer"], p1["peer_slot"], ppo1["id"], state(act1), state(pact1)),
+        lacpdu(p1["peer"], p1["peer_slot"], ppo1["id"], p1["node"], p1["slot"], po1["id"], state(pact1), state(act1)),
     ]
-    p2 = c.point(2)
-    po2 = next(p for p in a1["port_channels"] if p2["slot"] in p["members"])
-    peer2 = c.lab.node[p2["peer"]]
-    ppo2 = next(p for p in peer2["port_channels"] if p2["peer_slot"] in p["members"])
-    act2 = po2["lacp"] == "active"
-    pact2 = ppo2["lacp"] == "active"
-    po2_frames = [
-        lacpdu("CORE1", p2["slot"], po2["id"], p2["peer"], p2["peer_slot"], ppo2["id"],
+    po2, ppo2 = c.lacp_pair(2)
+    act2, pact2 = po2["lacp"] == "active", ppo2["lacp"] == "active"
+    po2_frames = [      # member restart: the active end starts with no partner (defaulted), the passive end answers
+        lacpdu(p2["node"], p2["slot"], po2["id"], p2["peer"], p2["peer_slot"], ppo2["id"],
                state(act2, sync=False, defaulted=True), 0, partner=False),
-        lacpdu(p2["peer"], p2["peer_slot"], ppo2["id"], "CORE1", p2["slot"], po2["id"], 0x04 | 0x08,
+        lacpdu(p2["peer"], p2["peer_slot"], ppo2["id"], p2["node"], p2["slot"], po2["id"], 0x04 | 0x08,
                state(act2, sync=False)),
-        lacpdu("CORE1", p2["slot"], po2["id"], p2["peer"], p2["peer_slot"], ppo2["id"], state(act2), state(pact2)),
-        lacpdu(p2["peer"], p2["peer_slot"], ppo2["id"], "CORE1", p2["slot"], po2["id"], state(pact2), state(act2)),
+        lacpdu(p2["node"], p2["slot"], po2["id"], p2["peer"], p2["peer_slot"], ppo2["id"], state(act2), state(pact2)),
+        lacpdu(p2["peer"], p2["peer_slot"], ppo2["id"], p2["node"], p2["slot"], po2["id"], state(pact2), state(act2)),
     ]
     return {c.file(1): _t(po1_frames, 0, 0.5), c.file(2): _t(po2_frames, 0, 0.5)}
 
@@ -788,8 +805,7 @@ def _b_c09(c):
 
     def ns(target):
         snm = c.solicited_node(target)
-        dst = "33:33:" + ":".join(f"{b:02x}" for b in ipaddress.ip_address(snm).packed[-4:])
-        return Ether(src=hmac, dst=dst) / IPv6(src="::", dst=snm, hlim=255) / ICMPv6ND_NS(tgt=target)
+        return Ether(src=hmac, dst=c.mcast_mac(snm)) / IPv6(src="::", dst=snm, hlim=255) / ICMPv6ND_NS(tgt=target)
 
     pk = [
         ns(ll),
@@ -809,27 +825,32 @@ def _b_c10(c):
     """PAT of PC1 on EDGE1 (inside VLAN 900 link, outside link to ISP1) and the static NAT of WEB-DMZ for REMOTE1."""
     from scapy.all import ICMP, IP, TCP, Ether
     n = c.nat()
+    ns = c.nat_sample
     pc = c.lease("10.10.10.0/24")
     pub = c.addr("PUB-WEB")
     web_in = c.addr("WEB-DMZ")
     st = n["statics"][0]["outside"]
     remote = c.nat("SOHO1")["outside_ip"]
+    p1, p2, p3 = c.point(1), c.point(2), c.point(3)
+    e_in, e_out, e_dmz = c.mac(p1["peer"], p1["peer_slot"]), c.mac(p2["node"], p2["slot"]), c.mac(p3["node"], p3["slot"])
+    core, isp, dmz = c.mac(p1["node"]), c.mac(p2["peer"], p2["peer_slot"]), c.mac(p3["peer"])
     inside = [
-        Ether(src=c.mac("CORE1"), dst=c.mac("EDGE1", 1)) / IP(src=pc, dst=pub, ttl=63) / ICMP(type=8, id=0x0c01, seq=1),
-        Ether(src=c.mac("EDGE1", 1), dst=c.mac("CORE1")) / IP(src=pub, dst=pc, ttl=61) / ICMP(type=0, id=0x0c01, seq=1),
-        Ether(src=c.mac("CORE1"), dst=c.mac("EDGE1", 1)) / IP(src=pc, dst=pub, ttl=63) / TCP(sport=40312, dport=80, flags="S"),
+        Ether(src=core, dst=e_in) / IP(src=pc, dst=pub, ttl=63) / ICMP(type=8, id=ns["icmp_id"], seq=1),
+        Ether(src=e_in, dst=core) / IP(src=pub, dst=pc, ttl=61) / ICMP(type=0, id=ns["icmp_id"], seq=1),
+        Ether(src=core, dst=e_in) / IP(src=pc, dst=pub, ttl=63) / TCP(sport=ns["pc_port"], dport=80, flags="S"),
     ]
     outside = [
-        Ether(src=c.mac("EDGE1", 0), dst=c.mac("ISP1", 0)) / IP(src=n["outside_ip"], dst=pub, ttl=62) / ICMP(type=8, id=0x0c01, seq=1),
-        Ether(src=c.mac("ISP1", 0), dst=c.mac("EDGE1", 0)) / IP(src=pub, dst=n["outside_ip"], ttl=62) / ICMP(type=0, id=0x0c01, seq=1),
-        Ether(src=c.mac("EDGE1", 0), dst=c.mac("ISP1", 0)) / IP(src=n["outside_ip"], dst=pub, ttl=62) / TCP(sport=40312, dport=80, flags="S"),
-        Ether(src=c.mac("ISP1", 0), dst=c.mac("EDGE1", 0)) / IP(src=remote, dst=st, ttl=61) / TCP(sport=51544, dport=80, flags="S"),
+        Ether(src=e_out, dst=isp) / IP(src=n["outside_ip"], dst=pub, ttl=62) / ICMP(type=8, id=ns["icmp_id"], seq=1),
+        Ether(src=isp, dst=e_out) / IP(src=pub, dst=n["outside_ip"], ttl=62) / ICMP(type=0, id=ns["icmp_id"], seq=1),
+        Ether(src=e_out, dst=isp) / IP(src=n["outside_ip"], dst=pub, ttl=62) / TCP(sport=ns["pc_port"], dport=80, flags="S"),
+        Ether(src=isp, dst=e_out) / IP(src=remote, dst=st, ttl=61) / TCP(sport=ns["remote_port"], dport=80, flags="S"),
+        Ether(src=e_out, dst=isp) / IP(src=st, dst=remote, ttl=63) / TCP(sport=80, dport=ns["remote_port"], flags="SA"),
     ]
-    dmz = [
-        Ether(src=c.mac("EDGE1", 3), dst=c.mac("WEB-DMZ")) / IP(src=remote, dst=web_in, ttl=60) / TCP(sport=51544, dport=80, flags="S"),
-        Ether(src=c.mac("WEB-DMZ"), dst=c.mac("EDGE1", 3)) / IP(src=web_in, dst=remote, ttl=64) / TCP(sport=80, dport=51544, flags="SA"),
+    dmz_frames = [
+        Ether(src=e_dmz, dst=dmz) / IP(src=remote, dst=web_in, ttl=60) / TCP(sport=ns["remote_port"], dport=80, flags="S"),
+        Ether(src=dmz, dst=e_dmz) / IP(src=web_in, dst=remote, ttl=64) / TCP(sport=80, dport=ns["remote_port"], flags="SA"),
     ]
-    return {c.file(1): _t(inside, 0, 0.2), c.file(2): _t(outside, 0.05, 0.2), c.file(3): _t(dmz, 0.6, 0.1)}
+    return {c.file(1): _t(inside, 0, 0.2), c.file(2): _t(outside, 0.05, 0.2), c.file(3): _t(dmz_frames, 0.6, 0.1)}
 
 
 BUILDERS = {"C01": _b_c01, "C02": _b_c02, "C03": _b_c03, "C04": _b_c04, "C05": _b_c05, "C06": _b_c06, "C07": _b_c07,
