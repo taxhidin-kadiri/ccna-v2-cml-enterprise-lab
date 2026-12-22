@@ -98,9 +98,11 @@ frame.number	ip.dst	udp.srcport	udp.dstport	dhcp.option.dhcp	dhcp.ip.relay	dhcp.
 ### 4. Option 82
 
 Every message on the relay link carries option 82; the server echoes it in its answers (RFC 3046). ACC1 inserts it
-(DHCP snooping on VLAN 10): the circuit ID `0004 000a 0002` is VLAN 10,
-module 0, port 2 (ACC1 Ethernet0/2), the remote ID is ACC1's MAC address
-after the type and length bytes `0006`. PC1 never sends it, so the access link has none; the cores accept it with
+(DHCP snooping on VLAN 10). The default circuit ID names the port the request came in on as VLAN, module and port:
+type and length `0004`, VLAN 10 `000a`, then one byte module and one byte port. `0002` in the SAMPLE
+stands for ACC1 Ethernet0/2, but the numbering is the platform's own (a Catalyst 2960 starts its port numbers
+at 3), so read the real bytes from your capture. The default remote ID is the switch's MAC address: ACC1's, after the
+type and length bytes `0006`. PC1 never sends option 82, so the access link has none; the cores accept it with
 `ip dhcp relay information trusted` because a request with option 82 and `giaddr` 0.0.0.0 is dropped otherwise.
 
 ```console

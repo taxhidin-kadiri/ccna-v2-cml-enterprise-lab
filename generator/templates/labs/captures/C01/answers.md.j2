@@ -64,9 +64,11 @@ and ACK goes back to the relay that forwarded the request. The relay then sends 
 ### 4. Option 82
 
 Every message on the relay link carries option 82; the server echoes it in its answers (RFC 3046). ACC1 inserts it
-(DHCP snooping on VLAN 10): the circuit ID `0004 000a {{ "%02x%02x" | format(acc.slot // 4, acc.slot % 4) }}` is VLAN 10,
-module {{ acc.slot // 4 }}, port {{ acc.slot % 4 }} ({{ acc.node }} {{ acc.ifname }}), the remote ID is ACC1's MAC address
-after the type and length bytes `0006`. PC1 never sends it, so the access link has none; the cores accept it with
+(DHCP snooping on VLAN 10). The default circuit ID names the port the request came in on as VLAN, module and port:
+type and length `0004`, VLAN 10 `000a`, then one byte module and one byte port. `{{ "%02x%02x" | format(acc.slot // 4, acc.slot % 4) }}` in the SAMPLE
+stands for {{ acc.node }} {{ acc.ifname }}, but the numbering is the platform's own (a Catalyst 2960 starts its port numbers
+at 3), so read the real bytes from your capture. The default remote ID is the switch's MAC address: ACC1's, after the
+type and length bytes `0006`. PC1 never sends option 82, so the access link has none; the cores accept it with
 `ip dhcp relay information trusted` because a request with option 82 and `giaddr` 0.0.0.0 is dropped otherwise.
 
 {% call cap.ts(c, "tshark -r " ~ f2 ~ " -Y \"dhcp.option.type == 82\" -T fields -E header=y -e frame.number -e dhcp.option.dhcp -e dhcp.option.agent_information_option.agent_circuit_id -e dhcp.option.agent_information_option.agent_remote_id") %}
