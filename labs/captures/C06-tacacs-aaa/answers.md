@@ -9,8 +9,11 @@ The decodes in this exercise were not captured in CML. Each one is labelled SAMP
 frames that the generator builds from the lab design, and gate G48 runs every command shown on those frames. MAC
 addresses in a SAMPLE are placeholders (`aa:bb:cc:00:...` on IOL nodes, `52:54:00:...` on the other nodes) because CML
 assigns the real ones when the lab is imported. Your capture holds more frames than a SAMPLE (repeated hellos, TCP
-handshakes, other hosts' broadcasts); the SAMPLE rows must be among them. Capture behaviour is Expected until the CML
-test (`design/feature-support.md`).
+handshakes, other hosts' broadcasts), and values that a device or host picks at run time differ: MAC addresses and
+the IDs built from them, transaction and session IDs, client ports, sequence numbers and the placeholders an answer
+names. The fields the answers explain (addresses from the IP plan, message types, flags, timers, priorities, records)
+must match; record any difference in the CML test report. Capture behaviour is Expected until the CML test
+(`design/feature-support.md`).
 
 ## Answers
 
@@ -51,8 +54,9 @@ nothing once the key is known.
 
 ### 3. Authentication with the key
 
-With the key, the four packets are: START from CORE1 with the user name, the line (port) and the client address
-10.10.99.10 (ADMIN1), authentication type 1 (ASCII login); REPLY with status 0x05 (GETPASS), the NOECHO flag and the
+With the key, the four packets are: START from CORE1 with the user name, the line (port; `tty2` in the SAMPLE is a
+placeholder for the VTY line that `show users` on CORE1 lists) and the client address 10.10.99.10 (ADMIN1),
+authentication type 1 (ASCII login); REPLY with status 0x05 (GETPASS), the NOECHO flag and the
 prompt "Password:"; CONTINUE with the password the user typed, readable here; REPLY with status 0x01 (PASS). Anybody
 who holds the key and a capture reads the password, so the key is as secret as the passwords it protects.
 

@@ -9,8 +9,11 @@ The decodes in this exercise were not captured in CML. Each one is labelled SAMP
 frames that the generator builds from the lab design, and gate G48 runs every command shown on those frames. MAC
 addresses in a SAMPLE are placeholders (`aa:bb:cc:00:...` on IOL nodes, `52:54:00:...` on the other nodes) because CML
 assigns the real ones when the lab is imported. Your capture holds more frames than a SAMPLE (repeated hellos, TCP
-handshakes, other hosts' broadcasts); the SAMPLE rows must be among them. Capture behaviour is Expected until the CML
-test (`design/feature-support.md`).
+handshakes, other hosts' broadcasts), and values that a device or host picks at run time differ: MAC addresses and
+the IDs built from them, transaction and session IDs, client ports, sequence numbers and the placeholders an answer
+names. The fields the answers explain (addresses from the IP plan, message types, flags, timers, priorities, records)
+must match; record any difference in the CML test report. Capture behaviour is Expected until the CML test
+(`design/feature-support.md`).
 
 EDGE1 translates the inside addresses of HQ to its outside address 198.51.100.2 (Ethernet0/0) with PAT
 (`ip nat inside source list NAT-INSIDE interface Ethernet0/0 overload`) and publishes WEB-DMZ (10.10.100.80) as

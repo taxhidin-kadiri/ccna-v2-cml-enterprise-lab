@@ -38,8 +38,9 @@ nothing once the key is known.
 
 ### 3. Authentication with the key
 
-With the key, the four packets are: START from CORE1 with the user name, the line (port) and the client address
-{{ rem }} (ADMIN1), authentication type 1 (ASCII login); REPLY with status 0x05 (GETPASS), the NOECHO flag and the
+With the key, the four packets are: START from CORE1 with the user name, the line (port; `{{ t.line }}` in the SAMPLE is a
+placeholder for the VTY line that `show users` on CORE1 lists) and the client address {{ rem }} (ADMIN1),
+authentication type 1 (ASCII login); REPLY with status 0x05 (GETPASS), the NOECHO flag and the
 prompt "Password:"; CONTINUE with the password the user typed, readable here; REPLY with status 0x01 (PASS). Anybody
 who holds the key and a capture reads the password, so the key is as secret as the passwords it protects.
 

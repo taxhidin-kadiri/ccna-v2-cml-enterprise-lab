@@ -9,8 +9,11 @@ The decodes in this exercise were not captured in CML. Each one is labelled SAMP
 frames that the generator builds from the lab design, and gate G48 runs every command shown on those frames. MAC
 addresses in a SAMPLE are placeholders (`aa:bb:cc:00:...` on IOL nodes, `52:54:00:...` on the other nodes) because CML
 assigns the real ones when the lab is imported. Your capture holds more frames than a SAMPLE (repeated hellos, TCP
-handshakes, other hosts' broadcasts); the SAMPLE rows must be among them. Capture behaviour is Expected until the CML
-test (`design/feature-support.md`).
+handshakes, other hosts' broadcasts), and values that a device or host picks at run time differ: MAC addresses and
+the IDs built from them, transaction and session IDs, client ports, sequence numbers and the placeholders an answer
+names. The fields the answers explain (addresses from the IP plan, message types, flags, timers, priorities, records)
+must match; record any difference in the CML test report. Capture behaviour is Expected until the CML test
+(`design/feature-support.md`).
 
 CORE1 bundles its links to CORE2 into Port-channel1 (layer 2 trunk, LACP active on
 CORE1, active on CORE2) and its links to DCSW1 into Port-channel2 (layer 3, LACP

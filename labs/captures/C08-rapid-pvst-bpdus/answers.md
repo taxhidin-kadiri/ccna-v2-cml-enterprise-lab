@@ -9,8 +9,11 @@ The decodes in this exercise were not captured in CML. Each one is labelled SAMP
 frames that the generator builds from the lab design, and gate G48 runs every command shown on those frames. MAC
 addresses in a SAMPLE are placeholders (`aa:bb:cc:00:...` on IOL nodes, `52:54:00:...` on the other nodes) because CML
 assigns the real ones when the lab is imported. Your capture holds more frames than a SAMPLE (repeated hellos, TCP
-handshakes, other hosts' broadcasts); the SAMPLE rows must be among them. Capture behaviour is Expected until the CML
-test (`design/feature-support.md`).
+handshakes, other hosts' broadcasts), and values that a device or host picks at run time differ: MAC addresses and
+the IDs built from them, transaction and session IDs, client ports, sequence numbers and the placeholders an answer
+names. The fields the answers explain (addresses from the IP plan, message types, flags, timers, priorities, records)
+must match; record any difference in the CML test report. Capture behaviour is Expected until the CML test
+(`design/feature-support.md`).
 
 ## Answers
 
@@ -64,9 +67,10 @@ stp.pvst.origvlan	stp.root.prio	stp.root.ext	stp.root.hw	stp.root.cost	stp.bridg
 
 The root path cost is the sum of the port costs from the sender to the root. CORE1 is the root of every other VLAN, so
 it announces cost 0. In VLAN 20 it reaches the root CORE2 over Port-channel1 and announces that path's cost (56 in the
-SAMPLE, the short-method cost of the bundle), and the message age is 1 because the information has crossed one bridge
-since the root sent it. ACC1 adds its own port cost to choose its root port per VLAN. Port ID 0x8005 is port priority
-128 (0x80) and port number 5 (Ethernet1/0).
+SAMPLE is a placeholder: your capture shows the cost that `show spanning-tree vlan 20` on CORE1 lists for its root
+port), and the message age is 1 because the information has crossed one bridge since the root sent it. ACC1 adds its
+own port cost to choose its root port per VLAN. Port ID 0x8005 is port priority 128 (0x80) and port number
+5 (Ethernet1/0 in the SAMPLE; the Prio.Nbr column of `show spanning-tree vlan 10` gives the real one).
 
 ### 4. Role, states and version
 

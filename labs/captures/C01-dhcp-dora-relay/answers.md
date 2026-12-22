@@ -9,8 +9,11 @@ The decodes in this exercise were not captured in CML. Each one is labelled SAMP
 frames that the generator builds from the lab design, and gate G48 runs every command shown on those frames. MAC
 addresses in a SAMPLE are placeholders (`aa:bb:cc:00:...` on IOL nodes, `52:54:00:...` on the other nodes) because CML
 assigns the real ones when the lab is imported. Your capture holds more frames than a SAMPLE (repeated hellos, TCP
-handshakes, other hosts' broadcasts); the SAMPLE rows must be among them. Capture behaviour is Expected until the CML
-test (`design/feature-support.md`).
+handshakes, other hosts' broadcasts), and values that a device or host picks at run time differ: MAC addresses and
+the IDs built from them, transaction and session IDs, client ports, sequence numbers and the placeholders an answer
+names. The fields the answers explain (addresses from the IP plan, message types, flags, timers, priorities, records)
+must match; record any difference in the CML test report. Capture behaviour is Expected until the CML test
+(`design/feature-support.md`).
 
 ## Answers
 
@@ -42,6 +45,7 @@ Both cores have `ip helper-address 10.0.0.1` on Vlan10, so both relay PC1's broa
 relayed copy, and each relay delivers its OFFER: one from CORE1 (10.10.10.2), one from CORE2 (10.10.10.3).
 They carry the same transaction, the same address and the same server identifier, so PC1 takes the first one and
 names that server in its REQUEST; the second OFFER and ACK change nothing. EDGE1 keeps one binding for PC1.
+If your capture holds one OFFER only, the server answered one relayed copy: note it in the CML test report.
 
 ```console
 you@workstation:~/captures$ tshark -r C01-access.pcap -Y "dhcp.option.dhcp == 2" -T fields -E header=y -e frame.number -e eth.src -e eth.dst -e ip.src -e ip.dst -e dhcp.option.dhcp_server_id

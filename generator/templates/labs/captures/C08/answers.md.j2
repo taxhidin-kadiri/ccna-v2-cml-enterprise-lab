@@ -41,9 +41,10 @@ CORE2's information. The MAC addresses in the SAMPLE are placeholders.
 
 The root path cost is the sum of the port costs from the sender to the root. CORE1 is the root of every other VLAN, so
 it announces cost 0. In VLAN 20 it reaches the root CORE2 over Port-channel1 and announces that path's cost (56 in the
-SAMPLE, the short-method cost of the bundle), and the message age is 1 because the information has crossed one bridge
-since the root sent it. ACC1 adds its own port cost to choose its root port per VLAN. Port ID {{ port_id }} is port priority
-128 (0x80) and port number {{ p.slot + 1 }} ({{ p.ifname }}).
+SAMPLE is a placeholder: your capture shows the cost that `show spanning-tree vlan 20` on CORE1 lists for its root
+port), and the message age is 1 because the information has crossed one bridge since the root sent it. ACC1 adds its
+own port cost to choose its root port per VLAN. Port ID {{ port_id }} is port priority 128 (0x80) and port number
+{{ p.slot + 1 }} ({{ p.ifname }} in the SAMPLE; the Prio.Nbr column of `show spanning-tree vlan 10` gives the real one).
 
 ### 4. Role, states and version
 

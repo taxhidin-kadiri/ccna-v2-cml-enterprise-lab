@@ -32,6 +32,7 @@ Both cores have `ip helper-address {{ helper }}` on Vlan10, so both relay PC1's 
 relayed copy, and each relay delivers its OFFER: one from {{ r1.node }} ({{ r1.ip }}), one from {{ r2.node }} ({{ r2.ip }}).
 They carry the same transaction, the same address and the same server identifier, so PC1 takes the first one and
 names that server in its REQUEST; the second OFFER and ACK change nothing. {{ pool.server }} keeps one binding for PC1.
+If your capture holds one OFFER only, the server answered one relayed copy: note it in the CML test report.
 
 {% call cap.ts(c, "tshark -r " ~ f1 ~ " -Y \"dhcp.option.dhcp == 2\" -T fields -E header=y -e frame.number -e eth.src -e eth.dst -e ip.src -e ip.dst -e dhcp.option.dhcp_server_id") %}
 {{ c.row(2, c.mac(r1.node), c.mac("PC1"), r1.ip, yi, helper) }}

@@ -3244,7 +3244,9 @@ def run_tshark(tshark, args, cwd, home):
     except subprocess.TimeoutExpired:
         return [], "timeout"
     if cp.returncode != 0:
-        return [], " ".join(cp.stderr.split())[:240] or f"exit {cp.returncode}"
+        # Drop the root-user warning (CI and the sandbox run as root) so the message shows the real error.
+        err = [x for x in cp.stderr.splitlines() if x.strip() and not x.startswith("Running as user")]
+        return [], " ".join(" ".join(err).split())[:240] or f"exit {cp.returncode}"
     lines = [x.rstrip() for x in cp.stdout.splitlines()]
     while lines and not lines[-1]:
         lines.pop()
