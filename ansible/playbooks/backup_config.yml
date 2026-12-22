@@ -1,0 +1,239 @@
+---
+# backup_config.yml - back up running configurations to SFTP1 over SCP or SFTP and prove each copy (S4-4, blueprint 4.2).
+# Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/backup_config.yml
+# Targets: every company device (the devices module_start.yml manages), or -e backup_target=<pattern>.
+# -e backup_via=device    (default) each device sends its own file: copy running-config scp://.../backups/<run>/<device>.cfg
+# -e backup_via=ansible1  ANSIBLE1 reads the configuration over the CLI and uploads the files itself. The provider
+#                         routers (INET, ISP1, ISP2) have no route to SFTP1, so their files always go this way.
+# -e backup_protocol=scp  (default) or sftp, for the device copy and for the upload from ANSIBLE1.
+# -e backup_label=<name>  adds a name to the run (letters, digits, hyphens).
+# Files, with one UTC run marker <run>:
+#   SFTP1     ~/backups/<run>/<device>.cfg and SHA256SUMS (check them there with sha256sum -c SHA256SUMS)
+#   ANSIBLE1  ~/lab/backup/<run>/<device>.cfg         the configuration as ANSIBLE1 read it from the device
+#             ~/lab/backup/<run>/sftp1/<device>.cfg   the file read back from SFTP1
+#             ~/lab/reports/backup_config-<run>.txt   the report
+# A backup counts only when the file read back from SFTP1 holds the same configuration lines as the device: the last
+# line is BACKUP-CONFIG PASS or FAIL. Nothing is configured on the devices and nothing is saved to startup-config.
+# The files hold password hashes and the lab-only keys: SFTP1 keeps them in the lab user's directory.
+
+- name: Backup to SFTP1 1/3 - plan and target directory
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    backup_via: device
+    backup_protocol: scp
+    backup_label: ""
+    backup_target: "{{ lab_states_managed | join(',') }}"
+    backup_dir: "{{ playbook_dir | dirname }}/backup"
+  tasks:
+    - name: Check the options
+      ansible.builtin.assert:
+        that:
+          - backup_via in ['device', 'ansible1']
+          - backup_protocol in ['scp', 'sftp']
+          - backup_label is match('^[A-Za-z0-9-]*$')
+        fail_msg: "Use -e backup_via=device|ansible1, -e backup_protocol=scp|sftp and a backup_label of letters, digits and hyphens"
+        quiet: true
+
+    - name: Choose the devices and the sender of each file
+      ansible.builtin.set_fact:
+        bk_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}{{ '-' ~ backup_label if backup_label else '' }}"
+        bk_plan: "{{ query('ansible.builtin.inventory_hostnames', backup_target) | backup_plan(lab_states_managed, backup_via) }}"
+        bk_protocol: "{{ backup_protocol }}"
+
+    - name: Check that the target names a device
+      ansible.builtin.assert:
+        that: bk_plan | length > 0
+        fail_msg: "{{ backup_target }} matches no device of inventory/hosts.yml"
+        quiet: true
+
+    - name: Create the backup directories on ANSIBLE1
+      ansible.builtin.file:
+        path: "{{ backup_dir }}/{{ bk_run }}/sftp1"
+        state: directory
+        mode: "0750"
+
+    - name: Create the directory of this run on SFTP1
+      ansible.builtin.command:
+        argv: "{{ ['sshpass', '-e', 'ssh'] + sftp1_options + [sftp1_login, 'mkdir -p backups/' ~ bk_run] }}"
+      environment:
+        SSHPASS: "{{ lab_states_sftp.password }}"
+      vars:
+        sftp1_login: "{{ lab_states_sftp.user }}@{{ lab_states_sftp.host }}"
+        sftp1_options: ['-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=8']
+      changed_when: true
+
+    - name: Add the devices to the backup play
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: bk_hosts
+      loop: "{{ bk_plan | list }}"
+      changed_when: false
+
+- name: Backup to SFTP1 2/3 - read and copy the running configuration
+  hosts: bk_hosts
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    bk_run: "{{ hostvars['localhost']['bk_run'] }}"
+    bk_sender: "{{ hostvars['localhost']['bk_plan'][inventory_hostname] }}"
+    # IOS asks for the remote host, the username and the file name, with the values of the URL as defaults: Enter keeps them.
+    bk_question: '(remote host|Destination username|Destination filename) \[[^\]]*\]\? ?\Z'
+    bk_url: "{{ hostvars['localhost']['bk_protocol'] }}://{{ lab_states_sftp.user }}:{{ lab_states_sftp.password }}@{{ lab_states_sftp.host }}"
+  tasks:
+    - name: Reach the device and log in
+      ansible.builtin.import_tasks: tasks/lab_connect.yml
+
+    - name: Read the running configuration over the CLI
+      cisco.ios.ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ playbook_dir | dirname }}/backup/{{ bk_run }}"
+          filename: "{{ inventory_hostname }}.cfg"
+      register: bk_read
+      failed_when: false
+      when: lab_conn == 'ok'
+
+    - name: Copy the running configuration to SFTP1 (the device is the client)
+      cisco.ios.ios_command:
+        commands:
+          - command: "copy running-config {{ bk_url }}/backups/{{ bk_run }}/{{ inventory_hostname }}.cfg"
+            check_all: true
+            prompt: "{{ [bk_question] * 3 }}"
+            answer: ["", "", ""]
+      vars:
+        ansible_command_timeout: "{{ lab_states_command_timeout }}"
+      register: bk_copy
+      failed_when: false
+      when: lab_conn == 'ok' and bk_sender == 'device'
+
+    - name: Record the result
+      ansible.builtin.set_fact:
+        bk_done: "{{ inventory_hostname | backup_result(bk_sender, lab_conn, bk_read, bk_copy) }}"
+
+- name: Backup to SFTP1 3/3 - upload, read back, compare and report
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/lab_states.yml
+    - vars/netops.yml
+  vars:
+    bk_local: "{{ playbook_dir | dirname }}/backup/{{ bk_run }}"
+    lab_report_dir: "{{ playbook_dir }}/../reports"
+    lab_fail_on_error: true
+    sftp1_login: "{{ lab_states_sftp.user }}@{{ lab_states_sftp.host }}"
+    sftp1_options: ['-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=8']
+  environment:
+    SSHPASS: "{{ lab_states_sftp.password }}"
+  tasks:
+    - name: Collect the results of the devices
+      ansible.builtin.set_fact:
+        bk_results: "{{ groups['bk_hosts'] | map('extract', hostvars) | map(attribute='bk_done', default=none) | select | list }}"
+
+    - name: List the files ANSIBLE1 uploads itself
+      ansible.builtin.set_fact:
+        bk_upload: "{{ bk_results | selectattr('ok') | selectattr('sender', 'eq', 'ansible1') | map(attribute='host') | list }}"
+
+    - name: Upload with SCP
+      ansible.builtin.command:
+        argv: "{{ ['sshpass', '-e', 'scp', '-q'] + sftp1_options + files + [sftp1_login ~ ':backups/' ~ bk_run ~ '/'] }}"
+      vars:
+        files: "{{ bk_upload | map('regex_replace', '^(.*)$', bk_local ~ '/\\1.cfg') | list }}"
+      register: bk_scp
+      when: bk_upload | length > 0 and bk_protocol == 'scp'
+      changed_when: true
+      failed_when: false
+
+    - name: Upload with SFTP (batch commands on standard input)
+      ansible.builtin.command:
+        argv: "{{ ['sshpass', '-e', 'sftp', '-q', '-o', 'BatchMode=no', '-b', '-'] + sftp1_options + [sftp1_login] }}"
+        stdin: "{{ (['cd backups/' ~ bk_run, 'lcd ' ~ bk_local] + (bk_upload | map('regex_replace', '^(.*)$', 'put \\1.cfg') | list)) | join('\n') }}"
+      register: bk_sftp
+      when: bk_upload | length > 0 and bk_protocol == 'sftp'
+      changed_when: true
+      failed_when: false
+
+    - name: Read every file back from SFTP1
+      ansible.builtin.command:
+        argv: "{{ ['sshpass', '-e', 'scp', '-q', '-r'] + sftp1_options + [sftp1_login ~ ':backups/' ~ bk_run ~ '/.', bk_local ~ '/sftp1/'] }}"
+      register: bk_readback
+      changed_when: true
+      failed_when: false
+
+    - name: Load the configurations ANSIBLE1 read from the devices
+      ansible.builtin.slurp:
+        src: "{{ bk_local }}/{{ item }}.cfg"
+      loop: "{{ bk_plan | list }}"
+      register: bk_from_device
+      failed_when: false
+
+    - name: Load the files read back from SFTP1
+      ansible.builtin.slurp:
+        src: "{{ bk_local }}/sftp1/{{ item }}.cfg"
+      loop: "{{ bk_plan | list }}"
+      register: bk_from_sftp1
+      failed_when: false
+
+    - name: Compare each file with the running configuration
+      ansible.builtin.set_fact:
+        bk_checked: "{{ bk_results | backup_verify(bk_from_device | slurped, bk_from_sftp1 | slurped) }}"
+
+    - name: Compute the checksums of the files read back
+      ansible.builtin.stat:
+        path: "{{ bk_local }}/sftp1/{{ item }}.cfg"
+        checksum_algorithm: sha256
+      loop: "{{ bk_checked | selectattr('ok') | map(attribute='host') | list }}"
+      register: bk_sums
+
+    - name: Write the checksum list
+      ansible.builtin.copy:
+        content: "{% for r in bk_sums.results %}{{ r.stat.checksum }}  {{ r.item }}.cfg\n{% endfor %}"
+        dest: "{{ bk_local }}/SHA256SUMS"
+        mode: "0640"
+
+    - name: Store the checksum list next to the files on SFTP1
+      ansible.builtin.command:
+        argv: "{{ ['sshpass', '-e', 'scp', '-q'] + sftp1_options + [bk_local ~ '/SHA256SUMS', sftp1_login ~ ':backups/' ~ bk_run ~ '/'] }}"
+      register: bk_sums_sent
+      when: bk_sums.results | length > 0
+      changed_when: true
+      failed_when: false
+
+    - name: Build the report
+      ansible.builtin.set_fact:
+        bk_lines: "{{ bk_plan | backup_report(bk_checked, bk_run, bk_protocol, sftp1_dir, netops_best_effort, transfers) }}"
+      vars:
+        sftp1_dir: "SFTP1 {{ lab_states_sftp.host }}:backups/{{ bk_run }}/"
+        transfers:
+          upload: "{{ bk_scp if bk_protocol == 'scp' else bk_sftp }}"
+          read back: "{{ bk_readback }}"
+          SHA256SUMS: "{{ bk_sums_sent }}"
+
+    - name: Create the report directory
+      ansible.builtin.file:
+        path: "{{ lab_report_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write the report file
+      ansible.builtin.copy:
+        content: "{{ bk_lines | join('\n') }}\n"
+        dest: "{{ lab_report_dir }}/backup_config-{{ bk_run }}.txt"
+        mode: "0644"
+
+    - name: Print the report
+      ansible.builtin.debug:
+        msg: "{{ bk_lines }}"
+
+    - name: Verdict
+      ansible.builtin.assert:
+        that: bk_lines[-1] is search('^BACKUP-CONFIG PASS')
+        success_msg: "{{ bk_lines[-1] }}"
+        fail_msg: "{{ bk_lines[-1] }} - see the FAIL lines above and the file on SFTP1"
+      when: lab_fail_on_error | bool

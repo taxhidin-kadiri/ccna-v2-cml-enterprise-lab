@@ -1,0 +1,8 @@
+---
+netops_sets:
+  ospf:
+    text: OSPF
+    devices:
+      CORE1: [show ip ospf neighbor, show ipv6 ospf neighbor]
+      EDGE1: [show ip ospf neighbor]
+netops_best_effort: [WLC1]
