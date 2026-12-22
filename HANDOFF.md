@@ -2,9 +2,39 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S4-3 Packet capture exercises (C01-C10) — 2026-12-22
+
+**Status**: done; pull request open. Gates 48 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G48), self-test 95/95, yamllint clean, two builds byte-identical. No capture was taken in CML: every decode is SAMPLE (tshark 4.2.2 output for frames built from the design) and CML capture behaviour is Expected (F157-F169).
+
+**Done**
+- `labs/captures/`: an index (how a CML 2.11 link capture works, capture versus display filters, analysis workstation, exercise table, what the SAMPLE decodes are, restore) and 10 exercises, each with `README.md` (Blueprint, Capture points, Before you start, Steps, Questions, Restore, Success criteria) and `answers.md` (one tshark command and its SAMPLE per answer, device evidence commands, exam lesson): C01 DHCP DORA through two relays (access link and VLAN 900, giaddr, hops, option 82, broadcast flag), C02 ARP for the HSRP gateway, C03 OSPF hellos and the DR election on VLAN 900 plus the EDGE1 - BR1-R1 point-to-point link, C04 HSRP version 2 / HSRP IPv6 / VRRPv3 on the CORE1 - ACC1 trunk, C05 DNS records, a forwarded query and the AXFR to DNS2, C06 TACACS+ decoded with the lab key, C07 LACP on Po1 and a restarted Po2 member, C08 Rapid PVST+ BPDUs per VLAN, C09 IPv6 RA from the HSRP virtual link-local address and SLAAC with DAD, C10 PAT and static NAT on the inside, outside and DMZ links of EDGE1. 54 questions; leaf 2.4 on every exercise (D-246).
+- Generated like modules and tickets (D-239): registry `captures:` in `inventory/lab.yml` (0.15.0), `generator/captures.py`, templates in `generator/templates/labs/captures/`. The registry names each capture point by node and interface; the link, peer, file name, BPF filter and stop limits in the documents come from it.
+- Gate G48 (D-243): registry, document sections and tables, G45 document rules, shutdown/no shutdown pairing, coverage rows, and the proof of every answer key: scapy builds the frames from the inventory in a temporary folder, the real tshark runs each documented command (47 commands, 208 SAMPLE lines must match), and tcpdump checks that each of the 15 BPF filters keeps all 106 frames of its point. Nothing synthetic or captured is committed (D-241). Self-test +7 faults (wrong SAMPLE row, unknown tshark field, missing `no shutdown` in Restore, coverage row without its exercise, trunk filter on a UDP port, point on an uncabled interface, brief topic without an exercise).
+- Toolchain (D-240): `scapy==2.8.0` in `requirements.txt`; `make service-tools` installs `tshark` and `tcpdump` (CI runs it before the gates).
+- Placeholders are named in the documents (D-245): MAC addresses, IDs, client ports, option 82 module/port bytes, STP cost and port number, the TACACS+ line name; each answer gives the show command for the real value. Facts no source documents are not asserted (D-247).
+- `design/coverage-matrix.csv` rows of 17 leaves name the exercises; feature support F157-F169 with sources S-CMLPCAP, S-PCAPFILTER, S-RFC2131, S-RFC3046, S-UDHCPC, S-OPT82FMT, S-HSRPFAQ, S-HSRP6NX, S-IP6FHRP, S-RFC5798, S-RFC4861, S-RFC4291, S-RFC2464, S-RFC5340, S-8021AX, S-RFC8907. G39 accepts the protocol multicast groups in design documents.
+
+**Decisions**: D-239 … D-247 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML: the capture pane, BPF filters on IOL-L2 trunks (F159), several captures at the same time (F158, fallback: repeat the trigger per capture point), and every on-the-wire detail of F160-F169.
+- The project Context held no .pcapng file, so no exercise was checked against an earlier real capture (D-241).
+- IOL-L2 numbering in option 82, LACP and STP BPDUs is unknown (placeholders in the SAMPLE).
+
+**Exact next steps**
+1. Owner: review and merge the S4-3 pull request.
+2. S4-4 Ansible (ad-hoc examples, evidence collection, backups to SFTP1), then the AI-Ops package of Stage 4.
+3. Owner: the Stage 2 CML test and the Stage 3 gate test are still open; the Stage 4 gate test (5 tickets) needs the golden lab to pass first.
+
+**How the owner tests this in CML** (with the golden lab running and `verify_golden.yml` passing)
+1. Run C01, C04, C07 and C09 from `labs/captures/` (two capture points at once, a trunk filter on MAC addresses, an LACP member restart, the HSRP IPv6 RA): start each capture point as its Steps say, trigger the traffic, download the PCAP files under the names given.
+2. On your computer run the tshark commands of `answers.md` (or the same display filters in Wireshark) and compare with the SAMPLE blocks: the fields the answers explain must match; MAC addresses, IDs and ports differ by design.
+3. Do the Restore section of each exercise, then `ansible-playbook playbooks/verify_golden.yml` on ANSIBLE1; expect `VERIFY-GOLDEN PASS`.
+4. Send back: whether two captures ran at the same time, every SAMPLE field that differs (with the tshark output), whether C08's trunk showed an IEEE BPDU, whether C01 showed one or two OFFERs, and the PCAP files if you want them checked here (they stay out of the repository).
+
 ## S4-2 Tickets T21-T40 (L2 and L3) — 2026-12-21
 
-**Status**: done; pull request open, not merged. Gates 47 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`), self-test 88/88, yamllint and ansible-lint (production, in G29) clean, two builds byte-identical. The Stage 2 CML test and the Stage 3 gate test are still pending: every device output in the tickets is SAMPLE and every ticket behaviour is Expected (F146-F156, R36-R38). With S4-2 all 40 tickets of the brief are `ready`.
+**Status**: done; merged (978bc8e). Gates 47 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`), self-test 88/88, yamllint and ansible-lint (production, in G29) clean, two builds byte-identical. The Stage 2 CML test and the Stage 3 gate test are still pending: every device output in the tickets is SAMPLE and every ticket behaviour is Expected (F146-F156, R36-R38). With S4-2 all 40 tickets of the brief are `ready`.
 
 **Done**
 - 20 tickets under `tickets/` (`T21-core2-dcsw1-port-channel` ... `T40-dns-names-fail`), generated like S4-1 (D-217) from `inventory/lab.yml` (`tickets:`), `design/ticket-themes.csv` and the templates in `generator/templates/tickets/T21` ... `T40`; same `ticket.md`, `solutions/Txx.md`, `inject.cfg` and `restore.cfg` layout; `tickets/README.md` now explains the three levels.

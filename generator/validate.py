@@ -1966,6 +1966,7 @@ def address_problems(rel, text, known, prefixes):
 def g_docs(lab):
     probs = []
     known, prefixes = plan_refs(lab)
+    known = set(known) | CAPTURE_MULTICAST     # protocol groups the capture rows of feature-support.md name (D-247)
     rx = node_regex(lab)
     docs = [p for p in sorted((ROOT / "design").glob("*.md"))] + [ROOT / "HANDOFF.md"]
     nref = 0
