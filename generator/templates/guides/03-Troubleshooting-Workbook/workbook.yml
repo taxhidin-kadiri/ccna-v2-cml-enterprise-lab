@@ -1,0 +1,117 @@
+# Texts of the Troubleshooting Workbook that a person has to write (generator/workbook.py, S5-3). Facts of the lab come
+# from the inventory: {{ ... }} is Jinja (w = Workbook, c = ModuleContext), [[key]] becomes the section number of an entry
+# of the Command Reference. Every command needs a syntax row there; gate G55 repeats that check on the finished document.
+---
+# Suggested minutes per level. Level 3 has a time box in the inventory (tickets[].timebox) instead.
+minutes: {L1: 15, L2: 25}
+
+levels:
+  L1:
+    title: "Level 1 tickets: one fault"
+    intro: >-
+      Each ticket of this chapter has exactly one fault. Practise the method here, not the speed: write one sentence about the
+      cause before you change anything. You can solve the tickets in any order. The last column helps you to choose a topic.
+  L2:
+    title: "Level 2 tickets: two related faults"
+    intro: >-
+      Each ticket of this chapter has two faults that work together. When you repair the first one, the symptom often stays or
+      changes. Do not undo a correct repair because of that. Go back to the evidence and look for the second fault.
+  L3:
+    title: "Level 3 tickets: three faults and a time box"
+    intro: >-
+      Each ticket of this chapter has three faults and a time box, to practise under the time pressure of an exam. The clock
+      starts at the line `TICKET-INJECT` ... `DONE`. When the time is up, stop, run the verify play and compare your notes with
+      document 04. One fault that you can prove is worth more than three guesses.
+
+# The worksheet of a ticket: [text, blank lines]. {cause} becomes one row per fault.
+worksheet:
+- ["Test that fails (command and result)", 3]
+- ["Tests that work, and what they rule out", 4]
+- ["{cause}", 3]
+- ["Repair: device and lines, with the old lines", 5]
+- ["Result of the verify play; minutes; hints used", 1]
+
+process:
+- ["1. Define the problem", "Who is affected? What fails, and what still works? Since when?", "Turn the mail into one test that fails, and run it from the host of the user."]
+- ["2. Gather information", "What do the devices report?", "Use `show` commands, the log and `ping`. Change nothing yet."]
+- ["3. Analyse", "Where does the network differ from the design?", "Compare with the *Lab Guide*: cabling in section {{ w.lg('Cabling') }}, addresses in chapter {{ w.lg('Addressing') }}."]
+- ["4. Eliminate", "What can no longer be the cause?", "A ping that works clears every device, link and route on its way, in both directions."]
+- ["5. Propose a cause", "Which single fault explains all the evidence?", "Write one sentence: device, interface or service, wrong value, right value."]
+- ["6. Test the cause", "Does one small change remove the symptom?", "Change one thing. If the symptom stays, undo the change and go back to step 2."]
+- ["7. Solve and document", "Is the user satisfied, and does everything else still work?", "Repeat the test of step 1, then run the verify play. Write down the cause and the repair."]
+
+approaches:
+- ["Bottom-up", "At the cable and the port of the affected host", "One host has no connection at all, or someone touched cables or ports", "Slow when the fault sits far away or high in the stack"]
+- ["Top-down", "At the application on the host of the user", "One application fails and others work", "You need access to the host, and you must know how the application behaves"]
+- ["Divide and conquer", "At the network layer, with a ping", "You know little and the path is long", "A filter that drops ping can mislead you"]
+- ["Follow the path", "At the first device, then hop by hop", "You know the layer, but not the device", "Many logins, and the way back is easy to forget"]
+- ["Compare configurations", "At a twin device or an older backup", "It worked before a change, or it works on the twin", "It shows a difference, not the reason for it"]
+
+layers:
+- ["Port and cable", "Is the port up? Do errors grow? Is it err-disabled?", ["show interfaces status", "show interfaces <interface>", "show interfaces status err-disabled"], [if-state, errdisable]]
+- ["VLAN and trunk", "Is the port in the right VLAN? Does the trunk carry it?", ["show vlan brief", "show interfaces trunk", "show etherchannel summary"], [vlans, trunks, etherchannel]]
+- ["Switching path", "Where does the switch see the address? Which port blocks?", ["show mac address-table address <mac>", "show spanning-tree vlan <vlan>"], [mac-table, stp-roles]]
+- ["Address of the host", "Does it have an address, a gateway and a name server?", ["ip -4 address show dev <dev>", "ip route", "show ip dhcp binding"], [client-check, dhcp-server]]
+- ["Gateway", "Does the gateway answer? Which router is active?", ["show ip interface brief", "show ip arp <ip>", "show standby brief", "show vrrp brief"], [svi, ping, hsrp, vrrp]]
+- ["Route", "Is there a route there, and a route back?", ["show ip route <ip>", "show ip ospf neighbor", "traceroute <ip>"], [rib, ospf-adj, ping]]
+- ["Filter and NAT", "Which entry counts packets? Is there a translation?", ["show access-lists", "show ip nat translations"], [acl-ext, pat]]
+- ["Layer 2 security", "Does a security feature drop the frames?", ["show port-security", "show ip dhcp snooping", "show ip arp inspection statistics"], [portsec, snooping, dai]]
+- ["Name and service", "Does the name resolve? Does the service answer?", ["nslookup <host>", "wget -q -O - <url>"], [dns-query, client-check]]
+- ["Management", "Do login, log and SNMP work?", ["show tacacs", "show logging", "show snmp"], [tacacs, log, snmp]]
+
+ping:
+- ["`!`", "A reply arrived", "The path works in both directions for this source address"]
+- ["`.`", "No reply within the timeout (2 seconds)", "Check the route there and the route back, then ARP on the last router"]
+- ["`U`", "A router reports the destination as unreachable", "Find that router with `traceroute`. It has no route, or a filter rejects the packet"]
+- ["`M`", "A packet is too large and must not be fragmented", "Compare the MTU of the links on the path"]
+- ["`&`", "The packet lived too long (TTL expired)", "Look for a routing loop with `traceroute`"]
+
+trace:
+- ["The same two addresses again and again", "A routing loop between two routers", "Read the route on both routers with `show ip route`"]
+- ["`*`", "No answer within the timeout", "The hop does not answer, or its answer has no way back. The next lines show whether the path goes on"]
+- ["`H` or `N`", "Host or network unreachable", "The hop that reports it has no route, or no ARP answer on the last link"]
+- ["`A`", "Administratively prohibited", "An access list on this hop drops the packet"]
+
+habits:
+- "**Change one thing at a time.** Two changes at once hide which one helped."
+- "**Write the old line down before you change it.** The way back is then one paste."
+- "**Do not save the configuration.** The lab returns to its known state because nobody writes to the startup configuration."
+- "**Test like the user.** Use the host of the user as the source. A ping from the router beside the fault proves less."
+- "**Look at both ends and both directions.** A trunk, an OSPF adjacency and a tunnel need two correct sides. Every ping needs a way back."
+- "**Ask what changed.** The mail often says it. The log confirms it with `%SYS-5-CONFIG_I`."
+- "**Stop when the evidence is complete.** If one sentence explains every result, test it. If a result does not fit, there is a second fault or a wrong idea."
+
+# Severity: [meaning, example in the lab]. The level and the names come from generator/modules.py and RFC 5424.
+severity:
+- ["The system is unusable", "no example in this lab"]
+- ["Someone must act immediately", "no example in this lab"]
+- ["Critical condition", "`%SPANTREE-2-BLOCK_BPDUGUARD`: a switch port got a BPDU it must not get"]
+- ["Error condition", "`%LINK-3-UPDOWN`: an interface went up or down"]
+- ["Warning condition", "`%PM-4-ERR_DISABLE`: a port was closed by a protection feature"]
+- ["Normal, but significant", "`%OSPF-5-ADJCHG`: a neighbour was lost or found"]
+- ["Information only", "`%SEC-6-IPACCESSLOGP`: an access list entry with `log` matched"]
+- ["Messages for debugging", "output of `debug` commands"]
+
+# [message, what it tells you, [first commands], [entries of the Command Reference]]; the table is sorted by severity.
+messages:
+- ["PORT_SECURITY-2-PSECURE_VIOLATION", "A port saw a MAC address that it does not allow", ["show port-security interface <interface>"], [portsec]]
+- ["SPANTREE-2-BLOCK_BPDUGUARD", "An edge port received a BPDU from a switch or a bridge", ["show interfaces status err-disabled"], [stp-guards, errdisable]]
+- ["SPANTREE-2-ROOTGUARD_BLOCK", "A switch behind this port tries to become the root bridge", ["show spanning-tree interface <interface> detail"], [stp-guards]]
+- ["SPANTREE-2-LOOPGUARD_BLOCK", "BPDUs stopped on a port that needs them, so the port blocks", ["show spanning-tree interface <interface> detail"], [stp-guards]]
+- ["SPANTREE-2-RECV_PVID_ERR", "The native VLANs at the two ends of the trunk differ", ["show interfaces trunk"], [trunks]]
+- ["LINK-3-UPDOWN", "The physical state of an interface changed", ["show interfaces <interface>"], [if-state]]
+- ["STORM_CONTROL-3-SHUTDOWN", "Too much broadcast traffic: storm control closed the port", ["show storm-control"], [storm, errdisable]]
+- ["PM-4-ERR_DISABLE", "A protection feature closed the port; the text names the reason", ["show interfaces status err-disabled", "show errdisable recovery"], [errdisable]]
+- ["CDP-4-NATIVE_VLAN_MISMATCH", "The neighbour on this trunk uses another native VLAN", ["show interfaces trunk", "show cdp neighbors <interface> detail"], [trunks, cdp-lldp]]
+- ["SW_DAI-4-DHCP_SNOOPING_DENY", "ARP inspection dropped a packet: no DHCP binding matches it", ["show ip dhcp snooping binding", "show ip arp inspection statistics"], [dai, snooping]]
+- ["IP-4-DUPADDR", "Another device uses the same address; the text gives its MAC", ["show ip arp <ip>", "show mac address-table address <mac>"], [ipv4-addr, mac-table]]
+- ["OSPF-4-DUP_RTRID1", "Two routers of the area have the same router ID", ["show ip ospf", "show ip ospf database"], [ospf-rid]]
+- ["LINK-5-CHANGED", "Someone typed `shutdown` on an interface", ["show logging | include CONFIG_I"], [log]]
+- ["LINEPROTO-5-UPDOWN", "The line protocol of an interface went up or down", ["show interfaces <interface>"], [if-state]]
+- ["OSPF-5-ADJCHG", "An adjacency reached FULL or was lost; the text says why", ["show ip ospf neighbor", "show ip ospf interface <interface>"], [ospf-adj]]
+- ["HSRP-5-STATECHANGE", "This router took over a gateway address or gave it up", ["show standby brief"], [hsrp]]
+- ["SEC_LOGIN-5-LOGIN_SUCCESS", "A login worked; the text gives the user and the source", ["show logging | include SEC_LOGIN"], [log]]
+- ["SYS-5-CONFIG_I", "Someone changed the configuration; the text says who", ["show logging | include CONFIG_I"], [log]]
+- ["SEC-6-IPACCESSLOGP", "An extended ACL entry with `log` matched a TCP or UDP packet", ["show access-lists"], [acl-ext]]
+- ["SEC-6-IPACCESSLOGS", "A standard ACL entry with `log` matched, often a refused login", ["show access-lists <acl>"], [acl-std]]
+- ["DHCP-6-ADDRESS_ASSIGN", "An interface of this router got its address by DHCP", ["show ip interface brief"], [dhcp-client]]

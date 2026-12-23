@@ -293,9 +293,9 @@ def f_wordedit(r):
 CMDREF = "docs/src/02-Command-Reference"
 
 
-def _row(r, name, start):
+def _row(r, name, start, base=CMDREF):
     """Delete the table row that starts with this text."""
-    path = r / CMDREF / name
+    path = r / base / name
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     keep = [x for x in lines if not x.startswith(start)]
     if len(keep) != len(lines) - 1:
@@ -313,6 +313,26 @@ def f_refsymptom(r): _edit(r / CMDREF / "5-4.md", "#### Troubleshoot", "#### Not
 def f_reflink(r): _edit(r / CMDREF / "00-about.md", "[2.5.5](#", "[2.5.4](#")
 def f_refindex(r): _row(r, "7-index.md", "| `ntp master <number>` |")
 def f_refnew(r): _edit(r / "configs/golden/CORE1.cfg", "\nip routing\n", "\nip routing\nip multicast-routing\n")
+
+
+# Troubleshooting Workbook faults (S5-3): the line of a fault on a ticket page, a sentence of a solution, a hint lost, a symptom
+# reworded, a command on another device, a wrong section of the Lab Guide, a link to the wrong section, a log row lost, a
+# logging level that changed in the golden configuration, a cable that does not exist, a message name IOS does not have.
+WBOOK = "docs/src/03-Troubleshooting-Workbook"
+
+
+def f_wbspoil(r): _edit(r / WBOOK / "04-T01.md", "When the problem is gone, run", "When `ip mtu 1400` is gone, run")
+def f_wbsol(r): _edit(r / WBOOK / "02-method.md", "## Habits that save time\n",
+                       "## Habits that save time\n\nThe allowed VLAN list of the ACC3 trunk to AP2 (Ethernet0/3) was retyped without VLAN 70: that was T08.\n")
+def f_wbhint(r): _edit(r / WBOOK / "07-hints.md", "| [T27](#t27", "| [T72](#t27")
+def f_wbword(r): _edit(r / WBOOK / "04-T10.md", "Since about 09:00", "Since about 10:00")
+def f_wbcmd(r): _edit(r / WBOOK / "04-T10.md", "ISP2# show ip dhcp binding", "ISP1# show ip dhcp binding")
+def f_wbsec(r): _edit(r / WBOOK / "04-T03.md", "| 6.3 (M03)", "| 6.4 (M03)")
+def f_wblink(r): _edit(r / WBOOK / "04-T03.md", "[1.3](#", "[1.4](#")
+def f_wblog(r): _edit(r / WBOOK / "08-progress.md", " | L2 | 25 |  |  |  |  |  |\n| [T22](", " | L1 | 25 |  |  |  |  |  |\n| [T22](")
+def f_wbtrap(r): _edit(r / "configs/golden/CORE2.cfg", "\nlogging trap informational\n", "\nlogging trap errors\n")
+def f_wbpath(r): _edit(r / WBOOK / "02-method.md", "| ACC1 | Et0/2 | Et0/0 |", "| ACC1 | Et0/2 | Et0/1 |")
+def f_wbmsg(r): _edit(r / WBOOK / "03-syslog.md", "`%OSPF-4-DUP_RTRID1`", "`%OSPF-4-DUP_RID`")
 
 
 FILE_CASES = [
@@ -344,6 +364,9 @@ FILE_CASES = [
     ("refrow", f_refrow, "G54"), ("refmode", f_refmode, "G54"), ("refexample", f_refexample, "G54"), ("refcount", f_refcount, "G54"),
     ("refblock", f_refblock, "G54"), ("refleaf", f_refleaf, "G54"), ("refsymptom", f_refsymptom, "G54"), ("reflink", f_reflink, "G54"),
     ("refindex", f_refindex, "G54"), ("refnew", f_refnew, "G54"),
+    ("wbspoil", f_wbspoil, "G55"), ("wbsol", f_wbsol, "G55"), ("wbhint", f_wbhint, "G55"), ("wbword", f_wbword, "G55"),
+    ("wbcmd", f_wbcmd, "G55"), ("wbsec", f_wbsec, "G55"), ("wblink", f_wblink, "G55"), ("wblog", f_wblog, "G55"),
+    ("wbtrap", f_wbtrap, "G55"), ("wbpath", f_wbpath, "G55"), ("wbmsg", f_wbmsg, "G55"),
     ("wordstale", f_wordstale, "G53"), ("wordpage", f_wordpage, "G53"), ("wordedit", f_wordedit, "G53"),
 ]
 

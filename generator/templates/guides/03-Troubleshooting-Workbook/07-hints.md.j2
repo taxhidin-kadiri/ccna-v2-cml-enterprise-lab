@@ -1,0 +1,13 @@
+# Hints
+
+Take one hint at a time, and go back to the ticket after each one. Each section holds one hint for every ticket. The rows are sorted by the last digit of the ticket number, so that the row below is never the next ticket.
+
+{% for name in ['First hints: where to look', 'Second hints: narrow it down', 'Third hints: almost the answer'] %}
+{% if not loop.first %}
+<!-- pagebreak -->
+{% endif %}
+## {{ name }}
+
+{{ table(["Ticket", "Hint"], w.hint_rows(loop.index0)) }}
+
+{% endfor %}

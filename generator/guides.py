@@ -17,11 +17,13 @@ import golden
 import mddoc
 import modules
 import startstates
+import workbook
+from mddoc import sections
 
 SRC = "docs/src"
 LAB_GUIDE = "01-Lab-Guide"
 TEMPLATE_DIR = "guides"
-SRC_DIRS = (f"{SRC}/{LAB_GUIDE}", cmdref.BASE)          # stale generated files here are deleted by make build (the .png figures stay)
+SRC_DIRS = (f"{SRC}/{LAB_GUIDE}", cmdref.BASE, workbook.BASE)          # stale generated files here are deleted by make build (the .png figures stay)
 MODULE_SECTIONS = ("Goal", "Devices and links", "Start state", "Tasks", "Success criteria", "Configuration walkthrough",
                    "Verification", "Common mistakes")
 
@@ -31,23 +33,6 @@ class GuideSourceError(ValueError):
 
 
 # ------------------------------------------------------------------ reading the module documents
-def sections(text):
-    """{level-2 heading: body} of a module document, without its title, notice and GENERATED comment."""
-    out, name, body, fence = {}, None, [], False
-    for line in text.splitlines():
-        if line.startswith("```"):
-            fence = not fence
-        if not fence and line.startswith("## "):
-            if name:
-                out[name] = "\n".join(body).strip("\n")
-            name, body = line[3:].strip(), []
-        elif name:
-            body.append(line)
-    if name:
-        out[name] = "\n".join(body).strip("\n")
-    return out
-
-
 def table(head, rows):
     out = ["| " + " | ".join(head) + " |", "|" + " --- |" * len(head)]
     return "\n".join(out + ["| " + " | ".join(r) + " |" for r in rows])
@@ -472,5 +457,10 @@ def lab_guide(lab, env, root, files, meta, lld):
 
 
 def guide_docs(lab, env, root, files, meta, lld):
-    """{repo path: text} of every guide source; the S5-3 to S5-5 guides join here."""
-    return {**lab_guide(lab, env, root, files, meta, lld), **cmdref.sources(lab, env, root, files, meta)}
+    """{repo path: text} of every guide source; the S5-4 and S5-5 guides join here."""
+    out = lab_guide(lab, env, root, files, meta, lld)
+    ref = cmdref.reference(lab, env, root, files, meta)
+    if ref:
+        out.update(cmdref.sources(ref))
+        out.update(workbook.sources(ref, out))
+    return out
