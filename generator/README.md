@@ -6,7 +6,7 @@ Every published file is generated. Change `inventory/lab.yml`, a template in `ge
 
 | Step | File | Result |
 | --- | --- | --- |
-| 1 | `generator/guides.py` (Lab Guide), `generator/cmdref.py` (Command Reference), `generator/workbook.py` (Troubleshooting Workbook) | Markdown sources and `guide.yml` in `docs/src/<guide>/` |
+| 1 | `generator/guides.py` (Lab Guide), `generator/cmdref.py` (Command Reference), `generator/workbook.py` (Troubleshooting Workbook), `generator/solutions.py` (Troubleshooting Solutions) | Markdown sources and `guide.yml` in `docs/src/<guide>/` |
 | 2 | `generator/mddoc.py` | document model; the docstring lists the Markdown subset, and anything else stops the render |
 | 3 | `generator/word/render.js`, `generator/docs.py` | `docs/dist/<guide>.docx`, `.pdf` and one entry in `docs/dist/manifest.json` |
 
@@ -15,6 +15,7 @@ Every published file is generated. Change `inventory/lab.yml`, a template in `ge
 - `contents_levels` in `guide.yml.j2`: heading levels in the table of contents (default 2; the Command Reference uses 3).
 - `<!-- unnumbered -->` before a `#` heading: the chapter carries no number. The Command Reference uses it for its first chapter, so that section 3.3 is exam objective 3.3.
 - `<br>` in a table cell: a line break.
+- `<!-- mark 2 5 -->` directly before a code fence: lines 2 and 5 of the block are bold on a yellow ground.
 - `<!-- widths 26 74 -->` before a table: relative column widths. The render stops when a column is too narrow for its longest word.
 - A quote that starts with `> **From:** ...`: the mail of a ticket, in its own colour.
 
@@ -55,3 +56,22 @@ Gate G54 reads the finished Markdown and repeats these checks with its own parse
 - A syslog message name that no lab or ticket shows needs its source in `CISCO_MESSAGES` (`generator/validate.py`).
 
 Gate G55 compares the finished Markdown with the tickets, the registry and the golden configurations, and fails when a page shows a line of the fault or a sentence of a solution.
+
+## Troubleshooting Solutions (`templates/guides/04-Troubleshooting-Solutions/`)
+
+`generator/solutions.py` takes the text of each answer from `tickets/solutions/`. Change an answer in `templates/tickets/<ID>/solution.md.j2`. The table golden/fault and the lines to see after the repair are computed from the configurations and the checks of the registry.
+
+`answers.yml` adds what the solutions do not have:
+
+| Key of a ticket | Content |
+| --- | --- |
+| `causes` | one row for each fault: `cause` (the device in bold), `cmd` (with its prompt, from the evidence list), `line` (a part of the output line that proves it) or `gone: [text, words]` (a text that is missing, and how to say it), `family` (kind of fault, chapter 8) |
+| `mark` | parts of other output lines to mark |
+| `plain` | commands whose output has no line to mark |
+| `hosts` | rows `[host, place, golden value, fault value]` for changes on a Linux host |
+
+The build stops when the number of causes is not the number of faults, a command is not in the evidence list, a proof line is not in the output, an output has no marked line (unless `plain` or `gone`), or a changed host is not described. `levels`, `proofs`, `ends`, `families` and `symptoms` feed the chapters 3 to 8.
+
+Every command of an evidence list needs an answer in the part Evidence of the solution: an output block or a row in the table `| Command | With the fault in place | What it tells you |`. Gate G47 names the command that has none.
+
+Gate G56 reads the finished Markdown and repeats these checks with its own parser. It also fails when chapters 1 to 3 or the first pages of chapters 4 to 6 give a cause away.
