@@ -1,0 +1,86 @@
+{% set c = g.cap %}
+# Capstone: rebuild the company network
+
+The capstone is the last module of the lab (`CAP`). You start from the base lab, where {{ c.m.devices | length }} company devices have only a hostname, a local login and a management address, and rebuild the complete network of chapters 2 and 3 in three timed phases. It joins the topics of the {{ g.modules | length }} modules and covers {{ c.leaves | length }} of the {{ g.cov | length }} blueprint leaves.
+
+> **Try first.** Do the modules before the capstone. The table under Scorecard names the module to repeat for each part you cannot finish.
+
+## Goal
+
+Build the network from its plan alone, in the order an engineer would use: switching first, then addressing and routing, then services, security and operations. `module_verify.yml` scores the result out of 100, and {{ c.cap.pass_mark }} points pass.
+
+## Rules
+
+{{ g.capstone('Rules') }}
+
+## Devices
+
+{{ g.capstone('Devices') }}
+
+Each link and address of these devices is in chapters 2 and 3.
+
+## Start state
+
+{{ g.capstone('Start state') }}
+
+## Phases and time boxes
+
+{{ g.capstone('Phases and time boxes') }}
+
+## Tasks
+
+{{ g.capstone('Tasks') }}
+
+## Scorecard
+
+| Item | Phase | Points | Checks | What is scored | Modules to repeat |
+| --- | ---: | ---: | ---: | --- | --- |
+{% for it in g.score_rows() %}
+| {{ it.id }} | {{ it.phase }} | {{ it.points }} | {{ it.checks }} | {{ it.text }} | {{ it.modules }} |
+{% endfor %}
+
+Each item earns its points times the share of its checks that pass, rounded down. A best-effort check that ends in WARN on a device that answered is not counted. A check of a device that cannot be reached fails.
+
+## Checkpoints
+
+Run these commands on the consoles at the end of each phase. `labs/capstone/verify.md` lists what each check looks for, with its score item, and marks the few checks that can pass only after a later phase. The names, addresses and web pages that `module_verify.yml` tests from ANSIBLE1 are listed there too.
+{% for ph in c.cap.phases %}
+
+### Phase {{ ph.id }}: {{ ph.name | lower }}
+
+| Command | Run it on |
+| --- | --- |
+{% for r in g.checkpoint(ph.id) %}
+| `{{ g.md(r.cmd) }}` | {{ r.devices }} |
+{% endfor %}
+{% endfor %}
+
+## Score and acceptance
+
+After the last phase, without changing anything:
+
+```console
+labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_verify.yml -e module=CAP
+```
+
+{{ g.capstone('Success criteria') }}
+
+When every check passes, prove that the whole lab is golden again:
+
+```console
+labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml
+```
+
+## Solution
+
+The solution is not printed here. It is the golden configuration of {{ c.m.devices | length }} devices, {{ '{:,}'.format(g.solution_lines()) }} lines with a reason for each one, in `labs/capstone/solution.md`. Use it after you have your score. The walkthroughs of chapters 6 to 10 explain the same commands, topic by topic.
+
+## Common mistakes
+
+| Mistake | What you see | How to find it and fix it |
+| --- | --- | --- |
+| Starting with the interesting parts | OSPF and NAT are configured, but trunks are missing, so nothing can be tested | Keep the order of the phases. Each phase needs the one before it, and the checkpoints prove that it is finished |
+| Leaving a phase without a checkpoint | A small trunk error costs an hour in phase 3 | Spend the last 15 minutes of each box on the checkpoint, and write down what fails |
+| Typing every line on every device | The time box ends with half of the switches done | Write VLANs, AAA, syslog and SNMP once in a text editor and paste them. Only the source interface and the facility differ |
+| Entering `aaa new-model` before the access lists and method lists are ready | You lose the SSH session, and ANSIBLE1 cannot log in for the score | Prepare the block in the editor, paste it from the console, and test one login per device before you go on |
+| Forgetting to save | A reload brings back the base configuration of that device | Run `copy running-config startup-config` on every device at the end of each phase |

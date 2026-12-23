@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Work with IPv4 addressing until a wrong mask is something you notice. After this module you can subnet an address plan by hand, recognise a mask error and a duplicate address by their symptoms, and explain which addresses may cross the Internet.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -319,4 +319,8 @@ It runs the golden checks of the areas Interfaces, the ANSIBLE1 probes of Reacha
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Checking the address and overlooking the mask. | The interface answers, but some hosts of its subnet do not, and traffic to them follows a less specific route. | Compare the connected prefixes in `BR2-R1# show ip route connected` with the IP plan. Enter the `ip address` command again with the right mask: it replaces the old one. |
+| Changing the host until it fits a wrong gateway. | One host works again, and every other device of the subnet and the documentation are now wrong. | The IP plan decides which side is wrong. Find the device that differs from the plan and correct only that one. |
+| Looking for a duplicate address with ping. | The ping succeeds, because one of the two owners always answers. | Read the log of both routers with `BR1-R1# show logging \| include DUPADDR` and watch the MAC address in the ARP table of a third device: it changes between the two owners. |
+| Calculating the usable hosts of a /31 as zero. | A subnetting table that rules out /31 for point-to-point links. | RFC 3021 allows both addresses of a /31 as hosts on a point-to-point link, because there is nobody else to address with a broadcast. |
+| Entering the corrected address on the wrong subinterface. | IOS refuses the command because the subnet overlaps with another interface, or a second VLAN stops working. | Read `BR2-R1# show ip interface brief` before you type. The subinterface number equals the VLAN ID in this lab. |

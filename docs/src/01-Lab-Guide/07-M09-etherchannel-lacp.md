@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Turn parallel links into one. After this module you can choose LACP modes that form a bundle, build a layer 2 and a layer 3 EtherChannel and a bundle to a server, and read from the flags why a member stays out.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -437,4 +437,8 @@ It runs the golden checks of the areas 4 Port-channels and the module checks in 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Setting both ends to passive. | The port-channel stays down, and the members run on their own. | At least one end must be active. `CORE1# show lacp neighbor` stays empty when nobody starts the negotiation. |
+| Combining the static mode `on` with LACP. | The bundle does not form, or one side bundles alone and the network risks a loop. | Use `on` only against `on`. In this lab every bundle uses LACP. |
+| Changing the VLAN list on a member after the bundle is up. | The member shows the flag s (suspended) in `CORE1# show etherchannel summary`. | Make changes on the port-channel interface, which passes them to the members. A member must match the others in speed, duplex and switchport settings. |
+| Adding members that are still switchports to a routed port-channel. | IOS rejects the `channel-group` command, or the bundle shows the flag S instead of R. | Create the routed port-channel first, enter `no switchport` on the members, and add them last. |
+| Forgetting the OSPF network type on one end of the routed bundle. | The neighbours reach FULL, but the routes over the link are missing. | Compare `CORE1# show ip ospf interface Port-channel2` with `DCSW1# show ip ospf interface Port-channel1`: both ends need `ip ospf network point-to-point`. |

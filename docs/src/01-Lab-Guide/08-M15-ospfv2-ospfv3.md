@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Bring up single-area OSPF for both IP versions. After this module you can set router IDs, network types, passive interfaces and priorities, predict who becomes DR and BDR, and explain every neighbour state you see.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -160,8 +160,8 @@ but send no hellos, so no host can form an adjacency there.
 
 The process first (router ID, passive interfaces, default origination), then the interface commands: an interface
 command alone would start the process with an automatic router ID. The OSPFv3 lines of the same interfaces are part of
-task 4; `restore` below shows every missing line of each block, OSPFv2 and OSPFv3 together, so tasks 3 and 4 are typed
-in one pass per router. `network <address> <wildcard> area 0` under the process is the equivalent of the interface
+task 4; the blocks below show every missing line, OSPFv2 and OSPFv3 together, so tasks 3 and 4 are typed in one pass
+per router. `network <address> <wildcard> area 0` under the process is the equivalent of the interface
 command for OSPFv2 (OSPFv3 only has the interface command).
 
 On **DCSW1**, configuration:
@@ -473,7 +473,7 @@ EDGE1 originates an IPv6 default (EDGE2 has no IPv6 Internet, D-110).
 
 #### Task 5: adjacencies and DR/BDR
 
-See Verification, 2 and 3 list every expected neighbour. The DR election is not preemptive: a router that joins a
+Verification 2 and 3 list every expected neighbour. The DR election is not preemptive: a router that joins a
 segment with a DR already elected accepts it, even with a higher priority or router ID. On the Branch-1 VLAN 99 segment
 both routers have priority 1: if they start together BR1-R2 (10.0.0.12, the higher router ID) wins; if
 one is up first, it is DR and stays DR until it fails or the process is restarted. Record which one you see.
@@ -682,4 +682,8 @@ It runs the golden checks of the areas 1 OSPF neighbours, 2 OSPF DR/BDR, the ANS
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Configuring point-to-point on one end of a link only. | The neighbours are FULL, but the routes behind the link are missing on both sides. | Compare the network type with `EDGE1# show ip ospf interface Ethernet0/2` on both ends. A neighbour in FULL does not prove that the routes are installed. |
+| Making a transit interface passive. | The subnet is advertised, but the neighbour never appears. | `CORE1# show ip protocols` lists the passive interfaces. Only interfaces toward hosts belong there. |
+| Changing the router ID and expecting it to apply at once. | Neighbours still show the old ID. | The process keeps its ID until it restarts. Run `CORE1# clear ip ospf process` in a maintenance window: every adjacency of the router goes down for a moment. |
+| Raising a priority to move the DR role. | The old DR keeps the role. | The election does not preempt. The new priority counts after the old DR leaves the segment or the process restarts. |
+| Checking OSPFv2 and assuming OSPFv3. | IPv4 works everywhere, and one site has no IPv6 routes. | They are separate processes with separate neighbours. Always run `CORE1# show ip ospf neighbor` and `CORE1# show ipv6 ospf neighbor`. |

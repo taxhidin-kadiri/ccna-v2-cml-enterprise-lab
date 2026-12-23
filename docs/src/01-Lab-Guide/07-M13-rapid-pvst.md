@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Decide where spanning tree blocks instead of accepting it. After this module you can predict roots, roles and states, place the primary and the secondary root, and protect the topology with PortFast, BPDU guard, root guard and loop guard.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -494,4 +494,8 @@ It runs the golden checks of the areas STP root and the module checks in the tab
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Entering a priority that is not a multiple of 4096. | IOS rejects the value and lists the allowed ones. | The lower 12 bits of the priority field hold the VLAN ID. The lab uses 24576 for the primary and 28672 for the secondary root. |
+| Comparing only the path cost when you predict the root port. | Your prediction is wrong whenever two paths cost the same. | Go on with the lowest bridge ID of the sender, then the lowest port ID of the sender. Check the result with `ACC1# show spanning-tree vlan 10`. |
+| Putting root guard on a port that leads to the root. | The port becomes root-inconsistent, and the VLANs behind it are cut off. | Root guard belongs on the core ports toward the access switches. The uplinks of the access switches get loop guard. One port cannot use both. |
+| Placing the root and the active gateway on different cores. | Everything works, but user traffic crosses Port-channel1 on its way to the gateway. | Compare the root in `CORE1# show spanning-tree vlan 20` with the master in `CORE1# show vrrp brief`: for VLAN 20 both must be CORE2. |
+| Re-enabling a port that BPDU guard shut down before you remove the switch behind it. | The port goes err-disabled again within seconds. | Find the cause with `ACC2# show interfaces status err-disabled`, remove the switch, then enter `shutdown` and `no shutdown`. |

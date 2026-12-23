@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Secure the edge of the switched network. After this module you can name the attack each layer 2 feature stops, configure DHCP snooping, DAI, RA guard, storm control and port security in a safe order, and recover a port after a violation.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -683,4 +683,8 @@ It runs the golden checks of the areas 6 DHCP through relay and the module check
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Enabling DHCP snooping before the uplinks are trusted. | Every client behind the switch loses its lease at renewal. | Server replies arrive on the uplinks. Enter `ip dhcp snooping trust` there first, then check with `ACC1# show ip dhcp snooping`. |
+| Entering only one of the two DHCP snooping commands. | The feature is configured, but the binding table stays empty. | You need `ip dhcp snooping` globally and `ip dhcp snooping vlan` with the VLAN list. |
+| Enabling DAI in a VLAN with static addresses. | Printers and other static hosts drop off the network, and the switch logs denied ARP packets. | DAI needs a binding for every host. Leave such VLANs out, as this lab does with VLAN 30, or add an ARP ACL for the static hosts. |
+| Setting the port-security options without switching the feature on. | Maximum and violation mode are configured, but `ACC1# show port-security interface Ethernet0/2` reports it as disabled. | Enter `switchport port-security` without options as the last line. |
+| Recovering an err-disabled port without removing the cause. | The port goes down again with the first frame. | Read `ACC1# show interfaces status err-disabled`, correct the host, then enter `shutdown` and `no shutdown`. |

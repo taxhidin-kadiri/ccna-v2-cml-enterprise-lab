@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Own the routing table. After this module you can read every column of a route, predict which route a packet uses, and configure default, network, host and floating static routes for IPv4 and IPv6.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -607,4 +607,8 @@ It runs the ANSIBLE1 probes of Reachability and the module checks in the table. 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Checking the configuration instead of the routing table. | The route is in the running configuration, but packets do not use it. | A static route enters the table only while its next hop is reachable. Compare `EDGE1# show running-config \| include route` with `EDGE1# show ip route static`. |
+| Configuring one direction only. | Packets arrive at the destination, and no reply comes back. | Check the way back on the far router, for example with `BR2-R1# show ip route 10.10.50.53`. Every path needs two routes. |
+| Forgetting the administrative distance on a floating route. | The backup route is used all the time, because a static route with distance 1 beats OSPF with 110. | Append the distance, for example 250 on BR1-R1, and confirm with `BR1-R1# show ip route` that the OSPF default stays in the table. |
+| Using a link-local next hop for IPv6 without the interface. | IOS rejects the route, because the same link-local address may exist on every link. | Name the outgoing interface before the next hop, or use the global address of the neighbour as this lab does. |
+| Expecting `default-information originate` to create a default route. | The command is configured, but no other router learns a default. | Without the keyword `always` the router advertises a default only while it has one. Restore the static default on EDGE1 first, then read `CORE1# show ip route ospf`. |

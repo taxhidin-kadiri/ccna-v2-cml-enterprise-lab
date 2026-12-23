@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Filter traffic without breaking the network. After this module you can choose between standard and extended, numbered and named ACLs, place them on the right interface and direction, protect the VTY lines, and maintain a list by sequence numbers.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -441,4 +441,8 @@ It runs the module checks in the table. The report ends with `MODULE-VERIFY M21 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Putting a general permit above a specific deny. | Guests still reach the internal network, and the deny line counts no hits. | IOS stops at the first match. Read the order and the hit counters with `CORE1# show ip access-lists GUEST-IN`. |
+| Writing a subnet mask where a wildcard mask belongs. | The line is accepted but matches the wrong hosts. | Invert the mask: 255.255.255.0 becomes `0.0.0.255`. Read the stored line back before you apply the list. |
+| Applying the list in the wrong direction. | The configuration looks right, and no counter moves. | `CORE1# show ip interface Vlan40` names the inbound and the outbound list. Traffic from the guests enters the SVI, so the direction is in. |
+| Locking yourself out with `access-class`. | Your next SSH login is refused, while the current session still works. | Permit your own management address first, keep a console open, and test with a second session. The `log` keyword shows the refused source in `EDGE1# show logging \| include SEC-6`. |
+| Blocking DHCP together with everything else. | Guests with a lease work for a while, and new guests get no address. | A client without an address sends from port bootpc to a broadcast address. Permit that line before any deny. |

@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Control who logs in and move files safely. After this module you can configure local users, TACACS+ and RADIUS with a fallback that never locks you out, prove each method list, and copy configurations with SCP and SFTP.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -458,4 +458,8 @@ It runs the golden checks of the areas 9 TACACS+/RADIUS and the module checks in
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Entering `aaa new-model` over SSH without a console session. | One typing error in a method list, and the next login fails. | Keep the console open, create the local user first, and let every list end with `local`. Test from a second session before you close the first one. |
+| Expecting the local user to work when the server rejects a login. | `labadmin` cannot log in over SSH while TACACS1 is up, but can when it is down. | The next method is used only when the server does not answer. A rejected login is an answer. |
+| Using a different key on the device and on the server. | Every login over the server fails, and the local fallback hides it. | Test the group by itself with the `test aaa group` command of task 5, then read the failure counters in `EDGE1# show tacacs`. |
+| Forgetting the source interface of the server group. | The server ignores the device after a path change, because it knows it only by its management address. | Set `ip tacacs source-interface Loopback0` in the group, and register that address on the server. |
+| Configuring authentication without exec authorization. | `netadmin` logs in, but lands at the user EXEC prompt, and SCP copies are refused. | Add the `aaa authorization exec default` line. The privilege level comes from authorization, not from authentication. |

@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Move from one device at a time to the whole network. After this module you can compare device, controller, cloud and automated management, run Ansible ad-hoc commands and a playbook against IOS XE, preview and roll back a change, and explain why the source of truth is a repository.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -434,7 +434,7 @@ DCSW1.cfg
 ```
 
 `playbooks/backup_config.yml` does this copy for every device and checks it: exercise
-[A04](../ansible/A04-backup-to-sftp1/README.md).
+`labs/ansible/A04-backup-to-sftp1/README.md`.
 
 #### Automated check
 
@@ -455,4 +455,8 @@ It runs the golden checks of the areas Interfaces, the ANSIBLE1 probes of Servic
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Working outside the project directory. | Ansible does not know any host, or complains about an implicit localhost. | `ansible.cfg` counts only in the current directory. Change to `~/lab` and check with `labadmin@ANSIBLE1:~/lab$ ansible-inventory --graph`. |
+| Writing abbreviated configuration lines. | The same task reports a change on every run. | The module compares text. Write each line exactly as `show running-config` prints it, with full keywords and interface names. |
+| Sending an interface command without its parent. | The device rejects the line, or the change lands in the wrong place. | Name the interface in `parents`, for example `interface Loopback0`, and the command in `lines`. |
+| Leaving a host pattern without quotes. | The shell starts a background job, and Ansible runs against the wrong hosts. | Put patterns that contain `&` or `!` in single quotes, and preview them with the option `--list-hosts`. |
+| Editing a generated file. | The change works once and disappears with the next build. | Change `inventory/lab.yml` or a template, then run `make build` and `make validate`. |

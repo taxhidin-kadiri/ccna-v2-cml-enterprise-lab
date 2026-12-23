@@ -9,11 +9,11 @@ The plan is regular on purpose, so that you can often name an address without lo
 | Site | IPv4 | IPv6 |
 | --- | --- | --- |
 | Headquarters | 10.10.0.0/16 | 2001:db8:10::/48 |
-| Branch-1 (dynamic routing, dual routers) | 10.21.0.0/16 | 2001:db8:21::/48 |
-| Branch-2 (static routing only) | 10.22.0.0/16 | 2001:db8:22::/48 |
-| Teleworker small office (IPsec to HQ) | 10.23.0.0/16 | - |
+| Branch-1 | 10.21.0.0/16 | 2001:db8:21::/48 |
+| Branch-2 | 10.22.0.0/16 | 2001:db8:22::/48 |
+| Teleworker small office | 10.23.0.0/16 | - |
 | Loopbacks and transit links | 10.0.0.0/24, 10.255.0.0/16 | 2001:db8:0:1::/64, 2001:db8:255::/48 |
-| Providers and Internet (documentation ranges only) | 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 | 2001:db8:a1::/48, 2001:db8:f::/48 |
+| Providers and Internet | 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 | 2001:db8:a1::/48, 2001:db8:f::/48 |
 
 ## VLANs
 
@@ -149,8 +149,8 @@ At headquarters CORE1 and CORE2 relay the requests: VLANs 10, 20, 30, 60 and 99 
 | ANSIBLE1 | 10.10.50.30/24 | 10.10.50.1 | `ansible.corp.example` |
 | MAIL1 | 10.10.50.25/24 | 10.10.50.1 | `mail.corp.example` |
 | HV1 | 10.10.50.100/24 | 10.10.50.1 | `hv1.corp.example` |
-| HV1 | 10.10.50.101/24 | - | - |
-| HV1 | 10.10.50.102/24 | - | - |
+| vm1 on HV1 | 10.10.50.101/24 | 10.10.50.1 | - |
+| vm2 on HV1 | 10.10.50.102/24 | 10.10.50.1 | - |
 | PRN1 | 10.10.30.10/24 | 10.10.30.1 | `prn1.corp.example` |
 | IOT1 | 10.10.30.20/24 | 10.10.30.1 | `iot1.corp.example` |
 | ADMIN1 | 10.10.99.10/24 | 10.10.99.1 | `admin1.corp.example` |
@@ -162,10 +162,10 @@ At headquarters CORE1 and CORE2 relay the requests: VLANs 10, 20, 30, 60 and 99 
 
 | Router | Outside interface | PAT | Static NAT |
 | --- | --- | --- | --- |
-| SOHO1 | Ethernet0/0 | ACL NAT-INSIDE overload on Ethernet0/0 | - |
-| EDGE1 | Ethernet0/0 | ACL NAT-INSIDE overload on Ethernet0/0 | 10.10.100.80 <-> 198.51.100.80 |
-| EDGE2 | Ethernet0/0 | ACL NAT-INSIDE overload on Ethernet0/0 | - |
-| BR2-R1 | Ethernet0/1 | ACL NAT-INSIDE overload on Ethernet0/1 | - |
+| SOHO1 | Ethernet0/0 | ACL `NAT-INSIDE`, overload on Ethernet0/0 | - |
+| EDGE1 | Ethernet0/0 | ACL `NAT-INSIDE`, overload on Ethernet0/0 | 10.10.100.80 to 198.51.100.80 |
+| EDGE2 | Ethernet0/0 | ACL `NAT-INSIDE`, overload on Ethernet0/0 | - |
+| BR2-R1 | Ethernet0/1 | ACL `NAT-INSIDE`, overload on Ethernet0/1 | - |
 
 | Provider network | IPv4 | IPv6 |
 | --- | --- | --- |

@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Let the network report to you. After this module you can decode every part of a syslog message, choose facility and trap level, explain what a poll, a trap and an inform do, and configure SNMPv2c and SNMPv3 with a source filter.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -564,4 +564,8 @@ It runs the golden checks of the areas 10 Syslog and the module checks in the ta
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Polling from a host that the SNMP ACL does not permit. | The request times out. There is no error message, because the agent stays silent. | Look for the refused source with `CORE1# show logging \| include SEC-6`, and poll from NMS1. |
+| Reading the severity scale the wrong way round. | You choose a higher number to get only important messages, and the server is flooded. | 0 is the most severe. A trap level sends its own number and everything below it. |
+| Looking for the SNMPv3 user in the running configuration. | The line is missing, and you configure the user again and again. | IOS hides it on purpose. Check with `CORE1# show snmp user`. |
+| Leaving out the source interface for syslog. | Messages of one device appear under several addresses on SYSLOG1. | Set `logging source-interface` to the loopback, or to the management SVI on an access switch. |
+| Defining the trap receiver without enabling traps. | Polling works, but NMS1 never captures a trap. | `snmp-server host` says where traps go, `snmp-server enable traps` which ones are sent. You need both. |

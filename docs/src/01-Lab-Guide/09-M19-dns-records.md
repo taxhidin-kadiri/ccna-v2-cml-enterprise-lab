@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Read DNS answers instead of guessing. After this module you can follow a name through forwarder and authoritative server, explain each record type, tell NXDOMAIN, an empty answer and a refused query apart, and check that two servers hold the same zone.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -282,4 +282,8 @@ It runs the ANSIBLE1 probes of 7 DNS and the module checks in the table. The rep
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Reading an empty answer as a server failure. | The status is NOERROR and the answer count is 0. | The name exists, but not with this record type. Ask for the type you need, or add the record. |
+| Changing a zone without raising the serial. | DNS1 answers with the new data and DNS2 with the old. | Compare the SOA serial of both servers. The secondary transfers the zone only when the serial is higher. |
+| Leaving out the final dot of a full name in a zone file. | The zone name appears twice in the answer. | A name without a final dot gets the zone name appended. Check the file with `named-checkzone` before you load it. |
+| Testing DNS with ping. | The name works or fails, but you cannot tell which server answered or whether the answer came from a cache. | Use dig and name the server: `labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 intranet.corp.example A`. The flag aa marks an authoritative answer. |
+| Taking different answers inside and outside for an error. | www.corp.example has two IPv4 addresses, depending on the server you ask. | This is split DNS. Inside users get the inside address, Internet users the static NAT address. Check which server the client uses. |

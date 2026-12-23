@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Rebuild the layer 2 to layer 3 border. After this module you can tell each interface type apart, configure an 802.1Q trunk that nothing can renegotiate, run a router-on-a-stick, and bring up a switch virtual interface with everything it depends on.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -495,4 +495,8 @@ It runs the golden checks of the areas 5 Trunks, Interfaces, 3 HSRP/VRRP and the
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Entering the allowed VLAN list again to add one VLAN. | Every other VLAN on the trunk stops at once. | The command replaces the list. Use `switchport trunk allowed vlan add` for one more VLAN, and compare the list on both ends with `ACC2# show interfaces trunk`. |
+| Configuring the native VLAN on one side only. | CDP logs a native VLAN mismatch, and spanning tree blocks the VLANs concerned as inconsistent. | Set `switchport trunk native vlan 999` on both ends. |
+| Setting `switchport nonegotiate` on one end while the other still waits for DTP. | One end is a trunk, the other an access port in VLAN 1, and tagged traffic is lost. | Read the operational mode with `ACC2# show interfaces Ethernet0/0 switchport` on both ends, and make both static trunks. |
+| Creating the SVI before its VLAN exists or is carried anywhere. | The SVI stays down, although `no shutdown` is configured. | Check `CORE1# show vlan brief` for the VLAN and `CORE1# show interfaces trunk` for a forwarding port that carries it. |
+| Entering the wrong VLAN ID in `encapsulation dot1Q` on a subinterface. | The trunk is correct, but the gateway of one VLAN does not answer. | The VLAN ID in the command counts, not the subinterface number. Read `BR2-R1# show running-config interface Ethernet0/2.10`. |

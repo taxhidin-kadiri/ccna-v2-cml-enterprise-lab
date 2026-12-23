@@ -59,7 +59,7 @@ REWRITE = [
     (r"\s*\(how it works, console fallback: `labs/LAB-STATES\.md`\)", ""),
     (r"`labs/LAB-STATES\.md`\s+section\s+(\d+(?:\.\d+)?)", "chapter 5"),
     (r"`labs/LAB-STATES\.md`", "chapter 5"),
-    (r"^`verify\.md` sections? ([^:.]+)\.", r"See Verification, \1."),
+    (r"^`verify\.md` sections? (\d+(?:(?:, | and | to )\d+)*)(\.| and the module checks\.)", r"See Verification, \1\2"),
     (r"in `verify\.md`,? sections? ", "in Verification, "),
     (r"\(`verify\.md` sections? ([^)]+)\)", r"(Verification, \1)"),
     (r"`verify\.md` sections? (\d+)", r"Verification \1"),
@@ -70,7 +70,26 @@ REWRITE = [
     (r"matches `solution\.md`", "matches the configuration walkthrough"),
     (r"match `solution\.md`", "match the configuration walkthrough"),
     (r"`solution\.md`", "the configuration walkthrough"),
-    (r"\[labs/ansible\]\(\.\./ansible/README\.md\)", "`labs/ansible/README.md`"),
+    (r"\[[^\]]+\]\(\.\./([^)]+)\)", r"`labs/\1`"),      # links between the lab documents: the repository path
+]
+
+
+# The capstone README of labs/capstone/ in chapter 11: verify.md and solution.md stay files, the checkpoints are a section.
+CAP_REWRITE = [
+    (r"`docs/IMPORT-AND-BOOT\.md`\s+section 3 \(import, WAN-EMU1 settings\) and section 4 \(boot in waves\)",
+     "section 4.3 (import, WAN-EMU1 settings) and section 4.4 (boot in waves)"),
+    (r"\(section 5\.2\)", "(section 4.5.2)"),
+    (r"\(`verify\.md`, (Before the clock)\)", r"(`labs/capstone/verify.md`, \1)"),
+    (r"\(`verify\.md`, Automated check\)", "(see Score and acceptance)"),
+    (r"\(`verify\.md`, Acceptance\)", "(see Score and acceptance)"),
+    (r"(phase \d checkpoint) of\s+`verify\.md`", r"\1"),
+    (r"this README", "this chapter"),
+    (r"the\s+topology excerpt and the scorecard below", "chapters 2 and 3 and the scorecard below"),
+    (r"Lines in solution\.md", "Lines"),
+    (r"`solution\.md`", "`labs/capstone/solution.md`"),
+    (r": the run log below records real\s+runs", ""),
+    (r"in the run log", "together"),
+    (r"the management address of the Devices table", "the management address of the table under Devices"),
 ]
 
 
@@ -209,7 +228,7 @@ def module_chapter(env, c, docs, note):
     readme, sol = sections(docs["README.md"]), sections(docs["solution.md"])
     seen = set()
     walk = "\n\n".join(f"#### {name}\n\n{walkthrough(body, seen)}" for name, body in sol.items())
-    mistakes = [[notes_text(env, c, x) for x in row] for row in note["mistakes"]]
+    mistakes = [[notes_text(env, c, row[k]).replace("|", "\\|") for k in ("mistake", "see", "fix")] for row in note["mistakes"]]
     leaf_rows = [[x["id"], x["title"]] for x in c.leaves]
     parts = {
         "Goal": notes_text(env, c, note["goal"]) + "\n\n" + table(["Blueprint leaf", "Topic"], leaf_rows),
@@ -285,6 +304,11 @@ class GuideContext:
                 out.append([stem, num and int(num), num and int(num)])
         return ", ".join(f"{s}{a}" if a == b else f"{s}{a}, {s}{b}" if b == a + 1 else f"{s}{a} to {s}{b}" for s, a, b in out)
 
+    @staticmethod
+    def function(node):
+        """Task of a node for a reader of the guide: without the planning notes of the inventory."""
+        return node["function"].replace("Reserved slot: ", "").replace("|", "\\|")
+
     def cabling(self):
         lab, rows = self.lab, []
         for k, link in enumerate(lab.links, start=1):
@@ -343,16 +367,60 @@ class GuideContext:
                 continue
             for i in self.lab.l3_interfaces(n):
                 if i.ipv4 is not None and i.kind != "oob":
-                    ip = str(i.ipv4.ip)
-                    rows.append({"node": n["name"], "v4": str(i.ipv4), "gw": str(i.gw4 or "-"),
+                    ip, vm = str(i.ipv4.ip), re.match(r"vm\d+", i.name)
+                    rows.append({"node": f"{vm[0]} on {n['name']}" if vm else n["name"], "v4": str(i.ipv4),
+                                 "gw": str(i.gw4 or (vm and self.lab.subnet_of(ip).gw4) or "-"),
                                  "name": f"`{names[ip]}`" if ip in names else "-"})
         return rows
 
     def md(self, text):
         return str(text).replace("|", "\\|")
 
+    # -------------------------------------------------------------- chapters 11 (capstone) and 12 (coverage)
     def capstone(self, name):
-        return rewrite(self.cap_secs[name])
+        """A section of the capstone README with the references of chapter 11 instead of file names."""
+        text = self.cap_secs[name]
+        for rx, new in CAP_REWRITE:
+            text = re.sub(rx, new, text)
+        return shift(rewrite(text), 1)
+
+    def leaf_modules(self, leaves):
+        """Links to the modules that teach any of the leaves, in module order."""
+        return ", ".join(f"[{m['id']}](#{self.anchor(m)})" for m in self.modules if set(m["leaf_ids"]) & set(leaves))
+
+    def score_rows(self):
+        return [{"id": it["id"], "phase": it["phase"], "points": it["points"], "checks": len(it["checks"]),
+                 "text": it["text"], "modules": self.leaf_modules(it["leaves"])} for it in self.cap.score]
+
+    def checkpoint(self, phase):
+        """The commands of a phase checkpoint, each once, with the devices to run it on."""
+        rows = {}
+        for dev, checks in self.cap.phase_checks(phase).items():
+            for k in checks:
+                if "@RUN@" in k["cmd"]:         # the marker message module_verify sends itself to test syslog
+                    continue
+                devs = rows.setdefault(k["cmd"], [])
+                if dev not in devs:
+                    devs.append(dev)
+        return [{"cmd": cmd, "devices": ", ".join(d)} for cmd, d in sorted(rows.items(), key=lambda x: (-len(x[1]), x[0]))]
+
+    def solution_lines(self):
+        return sum(sum(d["lines"].values()) for d in self.cap.device_rows())
+
+    def coverage_rows(self, domain):
+        """Blueprint leaves of a domain: module links, then tickets, captures, Ansible and AI-Ops exercises."""
+        data, rows = self.lab.data, []
+        for r in self.cov:
+            if r["leaf_id"][0] != domain:
+                continue
+            leaf = r["leaf_id"]
+            more = r["ticket_themes"].split()
+            for items in (data["captures"], data["automation"]["exercises"], [data["aiops"]["exercise"]]):
+                more += [x["id"] for x in items if leaf in x["leaves"]]
+            mods = self.leaf_modules([leaf])
+            rows.append({"leaf": leaf, "title": r["title"], "sample": "SAMPLE" in r["practice_mode"],
+                         "module": mods or "`ai-ops/`", "more": " ".join(more) or "-"})
+        return rows
 
 
 def lab_guide(lab, env, root, files, meta, lld):

@@ -1,0 +1,15 @@
+# Blueprint coverage
+
+This chapter answers one question: where do I practise a given exam topic? It lists all {{ g.cov | length }} leaf items of the CCNA 200-301 v2.0 exam topics. The same data, with the devices and the task of each leaf, is in `design/coverage-matrix.csv`.
+
+Codes: `M` practice module (chapters 6 to 10), `T` troubleshooting ticket (`tickets/`), `C` capture exercise (`labs/captures/`), `A` Ansible exercise (`labs/ansible/`), `X01` the AI-assisted exercise in `ai-ops/`. Leaves marked with an asterisk are partly answered from SAMPLE output, because CML does not simulate the topic: cable faults, radio signals and storm counters.
+{% for d, name in g.domains.items() %}
+
+## Domain {{ d }}: {{ name }}
+
+| Leaf | Exam topic | Module | More practice |
+| --- | --- | --- | --- |
+{% for r in g.coverage_rows(d) %}
+| {{ r.leaf }}{{ '\\*' if r.sample }} | {{ g.md(r.title) }} | {{ r.module }} | {{ r.more }} |
+{% endfor %}
+{% endfor %}

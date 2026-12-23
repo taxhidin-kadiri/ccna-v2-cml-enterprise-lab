@@ -1,96 +1,651 @@
+# Goal and common mistakes of every practice module for the Lab Guide (S5-1, D-266).
+# Each string is a Jinja template: c = the ModuleContext of the module, so addresses come from the inventory.
+# A mistake has three parts: what goes wrong (mistake), the symptom (see), how to find it and fix it (fix).
+# Gate G52 checks every command, interface, address and configuration line in these texts.
 M01:
-  goal: Placeholder.
+  goal: >-
+    Read an interface the way an engineer does. After this module you can tell a physical fault from a problem further
+    along the path with the status line and the error counters, set a baseline with ping, and choose the cable for a link.
   mistakes:
-    - [a, b, c]
+    - mistake: Judging a link by counters that may be weeks old.
+      see: CRC or input errors that look alarming but do not grow while you test.
+      fix: >-
+        Run `ACC1# clear counters Ethernet0/2`, repeat the traffic and read `ACC1# show interfaces Ethernet0/2` again. Only
+        a counter that still grows describes the present fault.
+    - mistake: Blaming the local interface for loss that happens somewhere on the path.
+      see: Some pings fail, but input errors and CRC stay at 0 on both ends of the link.
+      fix: >-
+        The frames that arrive are intact, so the loss is between the two ends. Ping from both sides, then capture before
+        and after WAN-EMU1 to see where the frames disappear.
+    - mistake: Treating `administratively down` and `down` as the same state.
+      see: >-
+        You check the cable although the port was shut down, or you type `no shutdown` on a port that has no link partner.
+      fix: >-
+        `ACC1# show interfaces status` separates them: disabled is the `shutdown` command, notconnect is a missing signal,
+        err-disabled is a protection feature that acted.
+    - mistake: Taking a duplex mismatch for a damaged cable.
+      see: >-
+        The link is up and slow. The half-duplex side counts late collisions, the full-duplex side counts CRC errors and runts.
+      fix: >-
+        Compare the duplex and speed line on both ends and set both to auto-negotiation, or both to the same fixed values.
+        Replace the cable only when both ends agree and CRC errors still grow.
+    - mistake: Leaving the 5 % loss configured on WAN-EMU1 after task 3.
+      see: Later modules show random timeouts between EDGE2 and BR1-R2.
+      fix: >-
+        Restore `LOSS="0.0"` on WAN-EMU1 and repeat `EDGE2# ping {{ c.ip4("BR1-R2", "Ethernet0/0") }} repeat 200 size 1400`
+        until it reaches 100 %.
 M02:
-  goal: Placeholder.
+  goal: >-
+    See what a server virtualization platform does to a network. After this module you can tell a virtual machine from a container by
+    its kernel, follow a frame from a virtual machine through the virtual switch and the LACP bond to the physical switch, and
+    explain why a virtualised host needs a trunk.
   mistakes:
-    - [a, b, c]
+    - mistake: Looking for traffic between two VMs of one host on the physical switch.
+      see: A capture on the DCSW1 to HV1 links stays empty while vm1 pings vm2.
+      fix: >-
+        The bridge br50 inside HV1 switches those frames, so they never leave the host. Capture inside HV1, or test with a
+        destination outside it, such as the gateway.
+    - mistake: Testing a VM from the host itself.
+      see: The ping from HV1 works while vm1 has no connectivity, or the other way round.
+      fix: >-
+        HV1 has its own address and its own routing table. Run the test inside the VM's network namespace, as the
+        Verification section shows.
+    - mistake: Reading two containers with the same kernel release as a mistake in the lab.
+      see: TACACS1 and SYSLOG1 print the same release, HV1 prints another one.
+      fix: This is the point of the comparison. Containers share the kernel of their host, a VM boots its own.
+    - mistake: Counting MAC addresses on DCSW1 after the VMs have been idle.
+      see: The table shows fewer than three entries in VLAN 50 on Port-channel10.
+      fix: >-
+        Dynamic entries age out after five minutes without traffic. Ping from vm1 and vm2 first, then run
+        `DCSW1# show mac address-table dynamic vlan 50` again.
+    - mistake: Accepting a bundle with one working member.
+      see: HV1 is reachable, but half of the capacity and all of the redundancy is gone.
+      fix: >-
+        Check that both members carry the flag P in `DCSW1# show etherchannel summary` and that both slaves of bond0 name the
+        same partner on HV1.
 M03:
-  goal: Placeholder.
+  goal: >-
+    Work with IPv4 addressing until a wrong mask is something you notice. After this module you can subnet an address plan by hand,
+    recognise a mask error and a duplicate address by their symptoms, and explain which addresses may cross the Internet.
   mistakes:
-    - [a, b, c]
+    - mistake: Checking the address and overlooking the mask.
+      see: The interface answers, but some hosts of its subnet do not, and traffic to them follows a less specific route.
+      fix: >-
+        Compare the connected prefixes in `BR2-R1# show ip route connected` with the IP plan. Enter the `ip address` command
+        again with the right mask: it replaces the old one.
+    - mistake: Changing the host until it fits a wrong gateway.
+      see: One host works again, and every other device of the subnet and the documentation are now wrong.
+      fix: The IP plan decides which side is wrong. Find the device that differs from the plan and correct only that one.
+    - mistake: Looking for a duplicate address with ping.
+      see: The ping succeeds, because one of the two owners always answers.
+      fix: >-
+        Read the log of both routers with `BR1-R1# show logging | include DUPADDR` and watch the MAC address in the ARP table of a third
+        device: it changes between the two owners.
+    - mistake: Calculating the usable hosts of a /31 as zero.
+      see: A subnetting table that rules out /31 for point-to-point links.
+      fix: >-
+        RFC 3021 allows both addresses of a /31 as hosts on a point-to-point link, because there is nobody else to address
+        with a broadcast.
+    - mistake: Entering the corrected address on the wrong subinterface.
+      see: IOS refuses the command because the subnet overlaps with another interface, or a second VLAN stops working.
+      fix: >-
+        Read `BR2-R1# show ip interface brief` before you type. The subinterface number equals the VLAN ID in this lab.
 M04:
-  goal: Placeholder.
+  goal: >-
+    Give a network its IPv6 back. After this module you can choose a prefix length for each kind of link, configure global, link-local and
+    EUI-64 addresses, explain why a host needs a router advertisement for its default gateway, and name every address type on an
+    interface.
   mistakes:
-    - [a, b, c]
+    - mistake: Configuring IPv6 addresses on a router that does not route IPv6.
+      see: >-
+        The router pings its neighbours, but the hosts keep only a link-local address because no router advertisement is sent.
+      fix: >-
+        Check for `ipv6 unicast-routing`, then for the all-routers group FF02::2 among the joined groups in
+        `CORE1# show ipv6 interface Vlan10`.
+    - mistake: Forgetting to invert the seventh bit when you build an EUI-64 interface ID.
+      see: Your result and the device differ in the second hexadecimal digit of the interface ID.
+      fix: >-
+        Write the first byte in binary, invert the bit with the value 2, and convert it back: aa becomes a8, 00 becomes 02.
+    - mistake: Giving a gateway only its global address.
+      see: >-
+        The static host BR2-V6HOST1 loses its default gateway, because it points to the link-local address `fe80::1`.
+      fix: >-
+        Configure `ipv6 address fe80::1 link-local` on the interface as well, and check it with
+        `BR2-R1# show ipv6 interface Ethernet0/2.10`.
+    - mistake: Adding the address but not OSPFv3.
+      see: The hosts of VLAN 10 reach their gateway and nothing in other sites. IPv4 works, which hides the gap.
+      fix: >-
+        Look for the prefix on a neighbour with `DCSW1# show ipv6 route ospf`, then add `ipv6 ospf 1 area 0` to the interface.
+    - mistake: Leaving the users' VLAN active in OSPFv3.
+      see: CORE1 and CORE2 form an extra adjacency over Vlan10, and hosts receive hello packets.
+      fix: >-
+        `CORE1# show ipv6 ospf neighbor` must not list Vlan10. Add `passive-interface Vlan10` under `ipv6 router ospf 1`.
 M05:
-  goal: Placeholder.
+  goal: >-
+    Connect wireless theory to a controller configuration. After this module you can plan channels, calculate with dBm, EIRP and
+    SNR, choose the security of an SSID, and build the WLAN, policy profile and policy tag that make an access point broadcast it.
   mistakes:
-    - [a, b, c]
+    - mistake: Changing the security of a WLAN that is running.
+      see: The controller refuses the command.
+      fix: Shut the WLAN down, change the security, and enter `no shutdown` last.
+    - mistake: Creating the WLAN and forgetting the policy tag.
+      see: The WLAN is listed as UP, but the access point does not broadcast the SSID.
+      fix: >-
+        Check that the tag maps the WLAN to a policy profile with `WLC1# show wireless tag policy detailed PT-HQ`, and that the
+        access point uses that tag with `WLC1# show ap tag summary`.
+    - mistake: Leaving a new policy profile shut down.
+      see: WLAN and tag are correct, but clients cannot use the SSID.
+      fix: Enter `no shutdown` in the `wireless profile policy` block. Both the WLAN and its profile need it.
+    - mistake: Adding a pre-shared key without removing 802.1X from the WLAN.
+      see: The guest SSID asks for user credentials instead of a key, or the controller rejects the combination.
+      fix: A new WLAN uses 802.1X. Enter `no security wpa akm dot1x` before `security wpa akm psk`.
+    - mistake: Choosing 2.4 GHz channel 3 or 8 to escape a busy neighbour.
+      see: Throughput falls for both access points although no two share a channel.
+      fix: >-
+        Those channels overlap with their neighbours. Stay on 1, 6 and 11, lower the transmit power, and move clients to 5 GHz.
 M06:
-  goal: Placeholder.
+  goal: >-
+    Judge a client by facts. After this module you can read the IP configuration of a client on Linux, Windows and macOS, climb the
+    reachability ladder from loopback to Internet, and say which step a fault belongs to.
   mistakes:
-    - [a, b, c]
+    - mistake: Starting with a name.
+      see: A DNS fault looks like a network that is completely down.
+      fix: >-
+        Test the address first, then the name. If `PC1:~$ ping -c 3 {{ c.ip4("WEB1") }}` works and the name does not, the
+        problem is DNS.
+    - mistake: Calling every blocked ping a fault.
+      see: GUEST1 cannot ping the intranet server, although the network does exactly what the design says.
+      fix: >-
+        Compare the result with the policy. `CORE1# show ip access-lists GUEST-IN` counts the denied packets.
+    - mistake: Trusting any address in the right range as a good lease.
+      see: The client reaches its own subnet and nothing else.
+      fix: >-
+        Read the gateway with `PC1:~$ ip route` and the DNS servers with `PC1:~$ cat /etc/resolv.conf`. Address, mask, gateway
+        and DNS are four separate values, and each one can be wrong.
+    - mistake: Diagnosing the gateway when the host has the wrong subnet.
+      see: The host sends ARP requests that nobody answers, and the gateway looks dead.
+      fix: >-
+        Compare the prefix of the host with the VLAN of its port: `ACC2# show interfaces Ethernet0/2 switchport` names the
+        access VLAN.
+    - mistake: Leaving a fault drill in place.
+      see: PC3 fails in a later module for no visible reason.
+      fix: Undo each drill before you start the next one, and renew the lease of PC3 at the end, as in task 4.
 M07:
-  goal: Placeholder.
+  goal: >-
+    Restore DHCP in a network with one central server, two relays and two kinds of branch. After this module you can configure pools,
+    excluded ranges, relays and a DHCP client on IOS, and follow a lease from the first broadcast to the binding.
   mistakes:
-    - [a, b, c]
+    - mistake: Forgetting the excluded addresses.
+      see: A client receives an address that belongs to a gateway or a static host, and the server records a conflict.
+      fix: >-
+        Enter the `ip dhcp excluded-address` lines before the pool, and look for past damage with
+        `EDGE1# show ip dhcp conflict`.
+    - mistake: Relaying on one core only.
+      see: Leases work today and fail after a switchover, or the other way round.
+      fix: >-
+        Both gateways of a VLAN need the relay. Compare the helper address in `CORE1# show ip interface Vlan10` and
+        `CORE2# show ip interface Vlan10`.
+    - mistake: Leaving out the trust for option 82 on the cores.
+      see: >-
+        Pool, relay and routing are correct, but no request reaches the server. The access switches insert option 82, and the
+        relay drops such packets by default.
+      fix: Enter `ip dhcp relay information trusted` on every SVI that relays for a switch with DHCP snooping.
+    - mistake: Handing out the address of one router as the gateway.
+      see: Clients lose the network when that router fails, although the other one takes over.
+      fix: >-
+        `default-router` is the virtual address of the VLAN. Compare `EDGE1# show ip dhcp pool HQ-USERS` with
+        `CORE1# show standby brief`.
+    - mistake: Letting the two Branch-1 servers offer the same range.
+      see: Duplicate addresses that appear and disappear with the lease times.
+      fix: >-
+        Split the scope with the excluded ranges, then check that the bindings of BR1-R1 and BR1-R2 do not overlap:
+        `BR1-R1# show ip dhcp binding`.
 M08:
-  goal: Placeholder.
+  goal: >-
+    Rebuild the layer 2 to layer 3 border. After this module you can tell each interface type apart, configure an 802.1Q trunk that nothing can
+    renegotiate, run a router-on-a-stick, and bring up a switch virtual interface with everything it depends on.
   mistakes:
-    - [a, b, c]
+    - mistake: Entering the allowed VLAN list again to add one VLAN.
+      see: Every other VLAN on the trunk stops at once.
+      fix: >-
+        The command replaces the list. Use `switchport trunk allowed vlan add` for one more VLAN, and compare the list on both ends
+        with `ACC2# show interfaces trunk`.
+    - mistake: Configuring the native VLAN on one side only.
+      see: >-
+        CDP logs a native VLAN mismatch, and spanning tree blocks the VLANs concerned as inconsistent.
+      fix: Set `switchport trunk native vlan 999` on both ends.
+    - mistake: Setting `switchport nonegotiate` on one end while the other still waits for DTP.
+      see: One end is a trunk, the other an access port in VLAN 1, and tagged traffic is lost.
+      fix: >-
+        Read the operational mode with `ACC2# show interfaces Ethernet0/0 switchport` on both ends, and make both static trunks.
+    - mistake: Creating the SVI before its VLAN exists or is carried anywhere.
+      see: The SVI stays down, although `no shutdown` is configured.
+      fix: >-
+        Check `CORE1# show vlan brief` for the VLAN and `CORE1# show interfaces trunk` for a forwarding port that carries it.
+    - mistake: Entering the wrong VLAN ID in `encapsulation dot1Q` on a subinterface.
+      see: The trunk is correct, but the gateway of one VLAN does not answer.
+      fix: >-
+        The VLAN ID in the command counts, not the subinterface number. Read
+        `BR2-R1# show running-config interface Ethernet0/2.10`.
 M09:
-  goal: Placeholder.
+  goal: >-
+    Turn parallel links into one. After this module you can choose LACP modes that form a bundle, build a layer 2 and a layer 3 EtherChannel and a
+    bundle to a server, and read from the flags why a member stays out.
   mistakes:
-    - [a, b, c]
+    - mistake: Setting both ends to passive.
+      see: The port-channel stays down, and the members run on their own.
+      fix: At least one end must be active. `CORE1# show lacp neighbor` stays empty when nobody starts the negotiation.
+    - mistake: Combining the static mode `on` with LACP.
+      see: The bundle does not form, or one side bundles alone and the network risks a loop.
+      fix: Use `on` only against `on`. In this lab every bundle uses LACP.
+    - mistake: Changing the VLAN list on a member after the bundle is up.
+      see: The member shows the flag s (suspended) in `CORE1# show etherchannel summary`.
+      fix: >-
+        Make changes on the port-channel interface, which passes them to the members. A member must match the others in
+        speed, duplex and switchport settings.
+    - mistake: Adding members that are still switchports to a routed port-channel.
+      see: IOS rejects the `channel-group` command, or the bundle shows the flag S instead of R.
+      fix: >-
+        Create the routed port-channel first, enter `no switchport` on the members, and add them last.
+    - mistake: Forgetting the OSPF network type on one end of the routed bundle.
+      see: The neighbours reach FULL, but the routes over the link are missing.
+      fix: >-
+        Compare `CORE1# show ip ospf interface Port-channel2` with `DCSW1# show ip ospf interface Port-channel1`: both ends need
+        `ip ospf network point-to-point`.
 M10:
-  goal: Placeholder.
+  goal: >-
+    Give every kind of endpoint the port it needs. After this module you can configure edge ports for desktops, printers, IoT devices, phones,
+    access points, appliances and virtualised hosts, and defend each choice of mode, VLAN and protection.
   mistakes:
-    - [a, b, c]
+    - mistake: Configuring the voice VLAN as the access VLAN.
+      see: The PC behind the phone receives an address from the voice subnet.
+      fix: >-
+        `switchport access vlan 10` serves the PC and `switchport voice vlan 20` the phone. Check both in
+        `ACC1# show interfaces Ethernet1/0 switchport`.
+    - mistake: Using `spanning-tree portfast` on a trunk.
+      see: The access point or appliance waits about 30 seconds after each link change.
+      fix: >-
+        On a trunk the command needs the keyword: `spanning-tree portfast trunk`. Use it only toward hosts, never toward a switch.
+    - mistake: Treating the two access points alike.
+      see: AP1 cannot find its controller on a trunk without its untagged VLAN, or the clients of AP2 get no address on an access port.
+      fix: >-
+        A controller-based access point in local mode needs an access port in the management VLAN. A standalone access point that maps
+        SSIDs to VLANs needs a trunk.
+    - mistake: Replacing a printer without clearing its sticky MAC address.
+      see: The port goes err-disabled as soon as the new printer sends a frame.
+      fix: >-
+        Remove the old address with `ACC1# clear port-security sticky interface Ethernet1/1`, then recover the port.
+    - mistake: Forgetting that a port in the wrong VLAN still looks healthy.
+      see: The port is up, connected and fast, but the device has no network.
+      fix: >-
+        `ACC1# show interfaces status` shows the VLAN of each port in one list. Compare it with the plan before you suspect DHCP.
 M11:
-  goal: Placeholder.
+  goal: >-
+    Prove what is connected to what. After this module you can map a network from CDP and LLDP output, find documentation that no longer matches the
+    cabling, correct it, and decide where discovery protocols must stay silent.
   mistakes:
-    - [a, b, c]
+    - mistake: Reading the Port ID column as your own interface.
+      see: A cabling table with every link the wrong way round.
+      fix: >-
+        In `CORE2# show cdp neighbors` the local interface is yours and the Port ID belongs to the neighbour. Check one known link
+        first.
+    - mistake: Expecting servers in the CDP table.
+      see: DNS1 and the other Ubuntu servers seem to be missing.
+      fix: They speak only LLDP. Read `DCSW1# show lldp neighbors` as well.
+    - mistake: Reading the table directly after a change.
+      see: The old neighbour is still listed, or the new one is not there yet.
+      fix: >-
+        Entries live until their hold time ends, 180 seconds for CDP and 120 seconds for LLDP by default. Wait, then read again.
+    - mistake: Moving a cable to match a wrong description.
+      see: Two services stop, and the documentation is still wrong.
+      fix: The neighbour is evidence, the description is a note. Correct the note.
+    - mistake: Taking a silent interface for a fault.
+      see: EDGE1 does not list its provider on Ethernet0/0, although the Internet works.
+      fix: >-
+        `EDGE1# show running-config interface Ethernet0/0` shows that CDP and LLDP are switched off there on purpose: discovery data does not
+        belong on an untrusted link.
 M12:
-  goal: Placeholder.
+  goal: >-
+    Practise the tools while nothing is broken. After this module you know the normal output of ping, extended ping, traceroute, packet capture, the MAC
+    and ARP tables and the log on this network, so that an abnormal line stands out.
   mistakes:
-    - [a, b, c]
+    - mistake: Testing from a router without a source address.
+      see: The ping from the router works, while the users behind it still have no connection.
+      fix: >-
+        The router uses the address of the outgoing interface. Test the path the users need with
+        `EDGE1# ping {{ c.ip4("WEB1") }} source Loopback0`, or from the user's subnet.
+    - mistake: Reading stars in a traceroute as the point of failure.
+      see: One hop shows three stars, but later hops answer.
+      fix: >-
+        That router forwards packets and only limits or filters its own replies. The fault is behind the last hop that answers only when
+        nothing after it answers.
+    - mistake: Taking the first lost ping for packet loss.
+      see: The first packet to a new destination times out, and the rest succeed.
+      fix: The first packet waited for ARP. Repeat the ping. If the first packet arrives now, the path is fine.
+    - mistake: Comparing packet sizes between IOS and Linux.
+      see: A size that passes on IOS fails from a Linux host.
+      fix: >-
+        IOS counts the whole IP packet. Linux counts only the payload, so add 28 bytes for the IPv4 and ICMP headers.
+    - mistake: Looking for a VLAN tag in a capture on an access link.
+      see: The frame has no 802.1Q header, and you suspect the switch.
+      fix: Access links carry untagged frames. Capture on the trunk between ACC2 and CORE1 to see VLAN 10.
 M13:
-  goal: Placeholder.
+  goal: >-
+    Decide where spanning tree blocks instead of accepting it. After this module you can predict roots, roles and states, place the primary and the secondary
+    root, and protect the topology with PortFast, BPDU guard, root guard and loop guard.
   mistakes:
-    - [a, b, c]
+    - mistake: Entering a priority that is not a multiple of 4096.
+      see: IOS rejects the value and lists the allowed ones.
+      fix: >-
+        The lower 12 bits of the priority field hold the VLAN ID. The lab uses 24576 for the primary and 28672 for the
+        secondary root.
+    - mistake: Comparing only the path cost when you predict the root port.
+      see: Your prediction is wrong whenever two paths cost the same.
+      fix: >-
+        Go on with the lowest bridge ID of the sender, then the lowest port ID of the sender. Check the result with
+        `ACC1# show spanning-tree vlan 10`.
+    - mistake: Putting root guard on a port that leads to the root.
+      see: The port becomes root-inconsistent, and the VLANs behind it are cut off.
+      fix: >-
+        Root guard belongs on the core ports toward the access switches. The uplinks of the access switches get loop guard. One port cannot
+        use both.
+    - mistake: Placing the root and the active gateway on different cores.
+      see: Everything works, but user traffic crosses Port-channel1 on its way to the gateway.
+      fix: >-
+        Compare the root in `CORE1# show spanning-tree vlan 20` with the master in `CORE1# show vrrp brief`: for VLAN 20 both
+        must be CORE2.
+    - mistake: Re-enabling a port that BPDU guard shut down before you remove the switch behind it.
+      see: The port goes err-disabled again within seconds.
+      fix: >-
+        Find the cause with `ACC2# show interfaces status err-disabled`, remove the switch, then enter `shutdown` and `no shutdown`.
 M14:
-  goal: Placeholder.
+  goal: >-
+    Own the routing table. After this module you can read every column of a route, predict which route a packet uses, and configure default,
+    network, host and floating static routes for IPv4 and IPv6.
   mistakes:
-    - [a, b, c]
+    - mistake: Checking the configuration instead of the routing table.
+      see: The route is in the running configuration, but packets do not use it.
+      fix: >-
+        A static route enters the table only while its next hop is reachable. Compare
+        `EDGE1# show running-config | include route` with `EDGE1# show ip route static`.
+    - mistake: Configuring one direction only.
+      see: Packets arrive at the destination, and no reply comes back.
+      fix: >-
+        Check the way back on the far router, for example with `BR2-R1# show ip route {{ c.ip4("DNS1") }}`. Every path needs
+        two routes.
+    - mistake: Forgetting the administrative distance on a floating route.
+      see: >-
+        The backup route is used all the time, because a static route with distance 1 beats OSPF with 110.
+      fix: >-
+        Append the distance, for example 250 on BR1-R1, and confirm with `BR1-R1# show ip route` that the OSPF default stays in the table.
+    - mistake: Using a link-local next hop for IPv6 without the interface.
+      see: IOS rejects the route, because the same link-local address may exist on every link.
+      fix: Name the outgoing interface before the next hop, or use the global address of the neighbour as this lab does.
+    - mistake: Expecting `default-information originate` to create a default route.
+      see: The command is configured, but no other router learns a default.
+      fix: >-
+        Without the keyword `always` the router advertises a default only while it has one. Restore the static default on EDGE1 first,
+        then read `CORE1# show ip route ospf`.
 M15:
-  goal: Placeholder.
+  goal: >-
+    Bring up single-area OSPF for both IP versions. After this module you can set router IDs, network types, passive interfaces and priorities, predict
+    who becomes DR and BDR, and explain every neighbour state you see.
   mistakes:
-    - [a, b, c]
+    - mistake: Configuring point-to-point on one end of a link only.
+      see: The neighbours are FULL, but the routes behind the link are missing on both sides.
+      fix: >-
+        Compare the network type with `EDGE1# show ip ospf interface Ethernet0/2` on both ends. A neighbour in FULL does not prove
+        that the routes are installed.
+    - mistake: Making a transit interface passive.
+      see: The subnet is advertised, but the neighbour never appears.
+      fix: >-
+        `CORE1# show ip protocols` lists the passive interfaces. Only interfaces toward hosts belong there.
+    - mistake: Changing the router ID and expecting it to apply at once.
+      see: Neighbours still show the old ID.
+      fix: >-
+        The process keeps its ID until it restarts. Run `CORE1# clear ip ospf process` in a maintenance window: every adjacency of the router
+        goes down for a moment.
+    - mistake: Raising a priority to move the DR role.
+      see: The old DR keeps the role.
+      fix: >-
+        The election does not preempt. The new priority counts after the old DR leaves the segment or the process restarts.
+    - mistake: Checking OSPFv2 and assuming OSPFv3.
+      see: IPv4 works everywhere, and one site has no IPv6 routes.
+      fix: >-
+        They are separate processes with separate neighbours. Always run `CORE1# show ip ospf neighbor` and
+        `CORE1# show ipv6 ospf neighbor`.
 M16:
-  goal: Placeholder.
+  goal: >-
+    Keep the gateway alive when a router fails. After this module you can read every field of the HSRP and VRRP status output, rebuild both protocols for IPv4
+    and IPv6, and explain what happens to a host during a failover and after it.
   mistakes:
-    - [a, b, c]
+    - mistake: Running HSRP version 1 on one router and version 2 on the other.
+      see: Both routers claim to be active for the same group.
+      fix: >-
+        Enter `standby version 2` on both SVIs, then expect one Active and one Standby in `CORE1# show standby brief`.
+    - mistake: Leaving out preemption.
+      see: After a failure CORE1 comes back and stays standby, so traffic keeps the longer path.
+      fix: >-
+        HSRP needs `preempt` in the configuration of the preferred router. VRRP preempts by default.
+    - mistake: Typing a different group number or virtual address on the second router.
+      see: Two active routers, and log messages about a duplicate or different virtual address.
+      fix: >-
+        Group number, virtual address and version must match. Compare `CORE1# show running-config interface Vlan10` on both cores.
+    - mistake: Entering a `vrrp` group before `fhrp version vrrp v3`.
+      see: IOS does not accept the address-family form of the command.
+      fix: Enable version 3 globally first, then configure the groups.
+    - mistake: Testing the failover with the real address of a router.
+      see: The ping stops when that router fails, and the protocol seems not to work.
+      fix: >-
+        Ping the virtual address, and watch the neighbour table of the host: its MAC address for the gateway must stay the same.
 M17:
-  goal: Placeholder.
+  goal: >-
+    Control who logs in and move files safely. After this module you can configure local users, TACACS+ and RADIUS with a fallback that never locks you out,
+    prove each method list, and copy configurations with SCP and SFTP.
   mistakes:
-    - [a, b, c]
+    - mistake: Entering `aaa new-model` over SSH without a console session.
+      see: One typing error in a method list, and the next login fails.
+      fix: >-
+        Keep the console open, create the local user first, and let every list end with `local`. Test from a second session before you
+        close the first one.
+    - mistake: Expecting the local user to work when the server rejects a login.
+      see: >-
+        `labadmin` cannot log in over SSH while TACACS1 is up, but can when it is down.
+      fix: >-
+        The next method is used only when the server does not answer. A rejected login is an answer.
+    - mistake: Using a different key on the device and on the server.
+      see: Every login over the server fails, and the local fallback hides it.
+      fix: >-
+        Test the group by itself with the `test aaa group` command of task 5, then read the failure counters in
+        `EDGE1# show tacacs`.
+    - mistake: Forgetting the source interface of the server group.
+      see: >-
+        The server ignores the device after a path change, because it knows it only by its management address.
+      fix: >-
+        Set `ip tacacs source-interface Loopback0` in the group, and register that address on the server.
+    - mistake: Configuring authentication without exec authorization.
+      see: >-
+        `netadmin` logs in, but lands at the user EXEC prompt, and SCP copies are refused.
+      fix: >-
+        Add the `aaa authorization exec default` line. The privilege level comes from authorization, not from authentication.
 M18:
-  goal: Placeholder.
+  goal: >-
+    Connect private networks to the Internet. After this module you can name the four NAT address types for any flow, configure PAT and static NAT on IOS XE, and
+    read the translation table to prove which entry a packet used.
   mistakes:
-    - [a, b, c]
+    - mistake: Swapping inside and outside.
+      see: The configuration looks complete, but the translation table stays empty.
+      fix: >-
+        `EDGE1# show ip nat statistics` lists the inside and the outside interfaces. Inside is where the private hosts are.
+    - mistake: Forgetting a site in the ACL.
+      see: One branch has no Internet, and all others work.
+      fix: >-
+        Compare `EDGE1# show ip access-lists NAT-INSIDE` with the prefixes that use this exit. A source the ACL does not permit leaves
+        untranslated.
+    - mistake: Using an address pool without `overload`.
+      see: The first few hosts reach the Internet, and every later one fails until a translation expires.
+      fix: A pool alone maps one host to one address. Add `overload` so that ports tell the hosts apart.
+    - mistake: Testing the published server from inside.
+      see: The public address of WEB-DMZ does not answer from the LAN or from EDGE1.
+      fix: >-
+        The static entry translates packets that enter on the outside interface. Test from REMOTE1, as in task 4.
+    - mistake: Changing a NAT rule while it is in use.
+      see: IOS refuses to remove the rule because the dynamic mapping is in use.
+      fix: >-
+        Clear the entries with `EDGE1# clear ip nat translation *` and enter the change at once.
 M19:
-  goal: Placeholder.
+  goal: >-
+    Read DNS answers instead of guessing. After this module you can follow a name through forwarder and authoritative server, explain each record type, tell
+    NXDOMAIN, an empty answer and a refused query apart, and check that two servers hold the same zone.
   mistakes:
-    - [a, b, c]
+    - mistake: Reading an empty answer as a server failure.
+      see: The status is NOERROR and the answer count is 0.
+      fix: >-
+        The name exists, but not with this record type. Ask for the type you need, or add the record.
+    - mistake: Changing a zone without raising the serial.
+      see: DNS1 answers with the new data and DNS2 with the old.
+      fix: >-
+        Compare the SOA serial of both servers. The secondary transfers the zone only when the serial is higher.
+    - mistake: Leaving out the final dot of a full name in a zone file.
+      see: The zone name appears twice in the answer.
+      fix: >-
+        A name without a final dot gets the zone name appended. Check the file with `named-checkzone` before you load it.
+    - mistake: Testing DNS with ping.
+      see: >-
+        The name works or fails, but you cannot tell which server answered or whether the answer came from a cache.
+      fix: >-
+        Use dig and name the server: `labadmin@ANSIBLE1:~/lab$ dig @{{ c.ip4("DNS1") }} intranet.corp.example A`. The flag aa marks an
+        authoritative answer.
+    - mistake: Taking different answers inside and outside for an error.
+      see: www.corp.example has two IPv4 addresses, depending on the server you ask.
+      fix: >-
+        This is split DNS. Inside users get the inside address, Internet users the static NAT address. Check which server the client uses.
 M20:
-  goal: Placeholder.
+  goal: >-
+    Build a site-to-site VPN and know what each part does. After this module you can compare site-to-site and remote-access VPNs, tunnel and transport mode, configure
+    IKEv2 and an IPsec tunnel interface, and prove that traffic is encrypted.
   mistakes:
-    - [a, b, c]
+    - mistake: Using different pre-shared keys on the two routers.
+      see: No IKEv2 SA reaches READY, although both peers can ping each other.
+      fix: >-
+        Compare the keyring on both sides. `SOHO1# show crypto ikev2 sa` must list one SA in the state READY.
+    - mistake: Naming the wrong peer address in the profile.
+      see: The router finds no matching IKEv2 profile for the peer.
+      fix: >-
+        `match identity remote address`, the keyring entry and `tunnel destination` must all name the public address of the
+        other side.
+    - mistake: Building the tunnel and forgetting the route.
+      see: Tunnel0 is up, but the packet counters of the IPsec SA stay at 0.
+      fix: >-
+        A tunnel interface encrypts only what the routing table sends to it. Check
+        `SOHO1# show ip route {{ c.ip4("WEB1") }}`: the route must point to Tunnel0.
+    - mistake: Checking one direction of the counters.
+      see: Encapsulated packets grow and decapsulated packets stay at 0.
+      fix: >-
+        Your side sends and nothing returns. Read `EDGE2# show crypto ipsec sa` and the route to the SOHO LAN on EDGE1 and EDGE2.
+    - mistake: Configuring different transform sets.
+      see: The IKEv2 SA is READY, but Tunnel0 stays down because no IPsec SA is built.
+      fix: >-
+        Compare encryption, integrity and mode of the transform set on both routers.
 M21:
-  goal: Placeholder.
+  goal: >-
+    Filter traffic without breaking the network. After this module you can choose between standard and extended, numbered and named ACLs, place them on the right interface and
+    direction, protect the VTY lines, and maintain a list by sequence numbers.
   mistakes:
-    - [a, b, c]
+    - mistake: Putting a general permit above a specific deny.
+      see: Guests still reach the internal network, and the deny line counts no hits.
+      fix: >-
+        IOS stops at the first match. Read the order and the hit counters with `CORE1# show ip access-lists GUEST-IN`.
+    - mistake: Writing a subnet mask where a wildcard mask belongs.
+      see: The line is accepted but matches the wrong hosts.
+      fix: >-
+        Invert the mask: 255.255.255.0 becomes `0.0.0.255`. Read the stored line back before you apply the list.
+    - mistake: Applying the list in the wrong direction.
+      see: The configuration looks right, and no counter moves.
+      fix: >-
+        `CORE1# show ip interface Vlan40` names the inbound and the outbound list. Traffic from the guests enters the SVI, so the
+        direction is in.
+    - mistake: Locking yourself out with `access-class`.
+      see: Your next SSH login is refused, while the current session still works.
+      fix: >-
+        Permit your own management address first, keep a console open, and test with a second session. The `log` keyword shows the refused
+        source in `EDGE1# show logging | include SEC-6`.
+    - mistake: Blocking DHCP together with everything else.
+      see: Guests with a lease work for a while, and new guests get no address.
+      fix: >-
+        A client without an address sends from port bootpc to a broadcast address. Permit that line before any deny.
 M22:
-  goal: Placeholder.
+  goal: >-
+    Secure the edge of the switched network. After this module you can name the attack each layer 2 feature stops, configure DHCP snooping, DAI, RA guard, storm control and port
+    security in a safe order, and recover a port after a violation.
   mistakes:
-    - [a, b, c]
+    - mistake: Enabling DHCP snooping before the uplinks are trusted.
+      see: Every client behind the switch loses its lease at renewal.
+      fix: >-
+        Server replies arrive on the uplinks. Enter `ip dhcp snooping trust` there first, then check with `ACC1# show ip dhcp snooping`.
+    - mistake: Entering only one of the two DHCP snooping commands.
+      see: The feature is configured, but the binding table stays empty.
+      fix: >-
+        You need `ip dhcp snooping` globally and `ip dhcp snooping vlan` with the VLAN list.
+    - mistake: Enabling DAI in a VLAN with static addresses.
+      see: Printers and other static hosts drop off the network, and the switch logs denied ARP packets.
+      fix: >-
+        DAI needs a binding for every host. Leave such VLANs out, as this lab does with VLAN 30, or add an ARP ACL for the static hosts.
+    - mistake: Setting the port-security options without switching the feature on.
+      see: >-
+        Maximum and violation mode are configured, but `ACC1# show port-security interface Ethernet0/2` reports it as disabled.
+      fix: Enter `switchport port-security` without options as the last line.
+    - mistake: Recovering an err-disabled port without removing the cause.
+      see: The port goes down again with the first frame.
+      fix: >-
+        Read `ACC1# show interfaces status err-disabled`, correct the host, then enter `shutdown` and `no shutdown`.
 M23:
-  goal: Placeholder.
+  goal: >-
+    Move from one device at a time to the whole network. After this module you can compare device, controller, cloud and automated management, run Ansible ad-hoc commands and a
+    playbook against IOS XE, preview and roll back a change, and explain why the source of truth is a repository.
   mistakes:
-    - [a, b, c]
+    - mistake: Working outside the project directory.
+      see: Ansible does not know any host, or complains about an implicit localhost.
+      fix: >-
+        `ansible.cfg` counts only in the current directory. Change to `~/lab` and check with
+        `labadmin@ANSIBLE1:~/lab$ ansible-inventory --graph`.
+    - mistake: Writing abbreviated configuration lines.
+      see: The same task reports a change on every run.
+      fix: >-
+        The module compares text. Write each line exactly as `show running-config` prints it, with full keywords and interface names.
+    - mistake: Sending an interface command without its parent.
+      see: The device rejects the line, or the change lands in the wrong place.
+      fix: >-
+        Name the interface in `parents`, for example `interface Loopback0`, and the command in `lines`.
+    - mistake: Leaving a host pattern without quotes.
+      see: The shell starts a background job, and Ansible runs against the wrong hosts.
+      fix: >-
+        Put patterns that contain `&` or `!` in single quotes, and preview them with the option `--list-hosts`.
+    - mistake: Editing a generated file.
+      see: The change works once and disappears with the next build.
+      fix: >-
+        Change `inventory/lab.yml` or a template, then run `make build` and `make validate`.
 M24:
-  goal: Placeholder.
+  goal: >-
+    Let the network report to you. After this module you can decode every part of a syslog message, choose facility and trap level, explain what a poll, a trap and an inform do, and
+    configure SNMPv2c and SNMPv3 with a source filter.
   mistakes:
-    - [a, b, c]
+    - mistake: Polling from a host that the SNMP ACL does not permit.
+      see: The request times out. There is no error message, because the agent stays silent.
+      fix: >-
+        Look for the refused source with `CORE1# show logging | include SEC-6`, and poll from NMS1.
+    - mistake: Reading the severity scale the wrong way round.
+      see: You choose a higher number to get only important messages, and the server is flooded.
+      fix: >-
+        0 is the most severe. A trap level sends its own number and everything below it.
+    - mistake: Looking for the SNMPv3 user in the running configuration.
+      see: The line is missing, and you configure the user again and again.
+      fix: IOS hides it on purpose. Check with `CORE1# show snmp user`.
+    - mistake: Leaving out the source interface for syslog.
+      see: Messages of one device appear under several addresses on SYSLOG1.
+      fix: >-
+        Set `logging source-interface` to the loopback, or to the management SVI on an access switch.
+    - mistake: Defining the trap receiver without enabling traps.
+      see: Polling works, but NMS1 never captures a trap.
+      fix: >-
+        `snmp-server host` says where traps go, `snmp-server enable traps` which ones are sent. You need both.

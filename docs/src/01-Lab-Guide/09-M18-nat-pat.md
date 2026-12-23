@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Connect private networks to the Internet. After this module you can name the four NAT address types for any flow, configure PAT and static NAT on IOS XE, and read the translation table to prove which entry a packet used.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -408,4 +408,8 @@ It runs the golden checks of the areas 8 NAT, the ANSIBLE1 probes of Reachabilit
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Swapping inside and outside. | The configuration looks complete, but the translation table stays empty. | `EDGE1# show ip nat statistics` lists the inside and the outside interfaces. Inside is where the private hosts are. |
+| Forgetting a site in the ACL. | One branch has no Internet, and all others work. | Compare `EDGE1# show ip access-lists NAT-INSIDE` with the prefixes that use this exit. A source the ACL does not permit leaves untranslated. |
+| Using an address pool without `overload`. | The first few hosts reach the Internet, and every later one fails until a translation expires. | A pool alone maps one host to one address. Add `overload` so that ports tell the hosts apart. |
+| Testing the published server from inside. | The public address of WEB-DMZ does not answer from the LAN or from EDGE1. | The static entry translates packets that enter on the outside interface. Test from REMOTE1, as in task 4. |
+| Changing a NAT rule while it is in use. | IOS refuses to remove the rule because the dynamic mapping is in use. | Clear the entries with `EDGE1# clear ip nat translation *` and enter the change at once. |

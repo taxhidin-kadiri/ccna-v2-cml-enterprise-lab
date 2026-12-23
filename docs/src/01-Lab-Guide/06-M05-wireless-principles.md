@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Connect wireless theory to a controller configuration. After this module you can plan channels, calculate with dBm, EIRP and SNR, choose the security of an SSID, and build the WLAN, policy profile and policy tag that make an access point broadcast it.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -251,4 +251,8 @@ It runs the golden checks of the areas Wireless (beta) and the module checks in 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Changing the security of a WLAN that is running. | The controller refuses the command. | Shut the WLAN down, change the security, and enter `no shutdown` last. |
+| Creating the WLAN and forgetting the policy tag. | The WLAN is listed as UP, but the access point does not broadcast the SSID. | Check that the tag maps the WLAN to a policy profile with `WLC1# show wireless tag policy detailed PT-HQ`, and that the access point uses that tag with `WLC1# show ap tag summary`. |
+| Leaving a new policy profile shut down. | WLAN and tag are correct, but clients cannot use the SSID. | Enter `no shutdown` in the `wireless profile policy` block. Both the WLAN and its profile need it. |
+| Adding a pre-shared key without removing 802.1X from the WLAN. | The guest SSID asks for user credentials instead of a key, or the controller rejects the combination. | A new WLAN uses 802.1X. Enter `no security wpa akm dot1x` before `security wpa akm psk`. |
+| Choosing 2.4 GHz channel 3 or 8 to escape a busy neighbour. | Throughput falls for both access points although no two share a channel. | Those channels overlap with their neighbours. Stay on 1, 6 and 11, lower the transmit power, and move clients to 5 GHz. |

@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Build a site-to-site VPN and know what each part does. After this module you can compare site-to-site and remote-access VPNs, tunnel and transport mode, configure IKEv2 and an IPsec tunnel interface, and prove that traffic is encrypted.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -418,4 +418,8 @@ It runs the ANSIBLE1 probes of Reachability and the module checks in the table. 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Using different pre-shared keys on the two routers. | No IKEv2 SA reaches READY, although both peers can ping each other. | Compare the keyring on both sides. `SOHO1# show crypto ikev2 sa` must list one SA in the state READY. |
+| Naming the wrong peer address in the profile. | The router finds no matching IKEv2 profile for the peer. | `match identity remote address`, the keyring entry and `tunnel destination` must all name the public address of the other side. |
+| Building the tunnel and forgetting the route. | Tunnel0 is up, but the packet counters of the IPsec SA stay at 0. | A tunnel interface encrypts only what the routing table sends to it. Check `SOHO1# show ip route 10.10.50.80`: the route must point to Tunnel0. |
+| Checking one direction of the counters. | Encapsulated packets grow and decapsulated packets stay at 0. | Your side sends and nothing returns. Read `EDGE2# show crypto ipsec sa` and the route to the SOHO LAN on EDGE1 and EDGE2. |
+| Configuring different transform sets. | The IKEv2 SA is READY, but Tunnel0 stays down because no IPsec SA is built. | Compare encryption, integrity and mode of the transform set on both routers. |

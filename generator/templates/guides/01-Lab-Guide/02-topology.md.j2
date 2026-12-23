@@ -13,8 +13,9 @@ The lab is one fictional company, Example Corp, with a headquarters, two branche
   'BR2': 'Static routing only: default, network, host and floating routes, router on a stick, a DHCP client on the WAN, local Internet access with PAT',
   'SOHO': 'A teleworker router with PAT, a DHCP server and an IPsec tunnel to headquarters',
   'INFRA': 'WAN impairment on one link: delay, jitter and loss'} %}
+{% set label = {'INTERNET': 'Providers and Internet', 'HQ': 'Headquarters', 'BR1': 'Branch-1', 'BR2': 'Branch-2', 'SOHO': 'Teleworker', 'INFRA': 'WAN emulator'} %}
 {% for s in g.lld.sites if s.id in teaches %}
-| {{ s.name }} | {{ g.site_nodes(s.id) }} | {{ teaches[s.id] }} |
+| {{ label[s.id] }} | {{ g.site_nodes(s.id) }} | {{ teaches[s.id] }} |
 {% endfor %}
 
 ## Sites, providers and WAN links
@@ -45,7 +46,7 @@ Interface names are shortened in the figures: E0/0 is `Ethernet0/0`, Gi2 is `Gig
 | Device | Site | Platform | Task in the lab |
 | --- | --- | --- | --- |
 {% for n in g.lab.nodes if g.lab.counted(n) %}
-| {{ n.name }} | {{ n.site }} | {{ n.platform }} | {{ g.md(n.function) }} |
+| {{ n.name }} | {{ n.site }} | {{ n.platform }} | {{ g.function(n) }} |
 {% endfor %}
 
 Platforms: `iol` runs the IOL router image, `iol-l2` the IOL switch image, `cat9800cl` is the Catalyst 9800-CL wireless controller and `wireless-ap` the CML access point.
@@ -55,7 +56,7 @@ Platforms: `iol` runs the IOL router image, `iol-l2` the IOL switch image, `cat9
 | Node | Site | Platform | Task in the lab |
 | --- | --- | --- | --- |
 {% for n in g.lab.nodes if not g.lab.counted(n) %}
-| {{ n.name }} | {{ n.site }} | {{ n.platform }} | {{ g.md(n.function) }} |
+| {{ n.name }} | {{ n.site }} | {{ n.platform }} | {{ g.function(n) }} |
 {% endfor %}
 
 ## Cabling

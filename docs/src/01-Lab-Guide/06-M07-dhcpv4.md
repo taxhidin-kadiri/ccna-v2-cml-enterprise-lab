@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Restore DHCP in a network with one central server, two relays and two kinds of branch. After this module you can configure pools, excluded ranges, relays and a DHCP client on IOS, and follow a lease from the first broadcast to the binding.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -495,4 +495,8 @@ It runs the golden checks of the areas 6 DHCP through relay, Interfaces and the 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Forgetting the excluded addresses. | A client receives an address that belongs to a gateway or a static host, and the server records a conflict. | Enter the `ip dhcp excluded-address` lines before the pool, and look for past damage with `EDGE1# show ip dhcp conflict`. |
+| Relaying on one core only. | Leases work today and fail after a switchover, or the other way round. | Both gateways of a VLAN need the relay. Compare the helper address in `CORE1# show ip interface Vlan10` and `CORE2# show ip interface Vlan10`. |
+| Leaving out the trust for option 82 on the cores. | Pool, relay and routing are correct, but no request reaches the server. The access switches insert option 82, and the relay drops such packets by default. | Enter `ip dhcp relay information trusted` on every SVI that relays for a switch with DHCP snooping. |
+| Handing out the address of one router as the gateway. | Clients lose the network when that router fails, although the other one takes over. | `default-router` is the virtual address of the VLAN. Compare `EDGE1# show ip dhcp pool HQ-USERS` with `CORE1# show standby brief`. |
+| Letting the two Branch-1 servers offer the same range. | Duplicate addresses that appear and disappear with the lease times. | Split the scope with the excluded ranges, then check that the bindings of BR1-R1 and BR1-R2 do not overlap: `BR1-R1# show ip dhcp binding`. |

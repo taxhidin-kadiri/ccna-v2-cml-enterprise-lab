@@ -9,11 +9,11 @@ The lab is one fictional company, Example Corp, with a headquarters, two branche
 | Site | Nodes | What you practise there |
 | --- | --- | --- |
 | Headquarters | EDGE1, EDGE2, WEB-DMZ, CORE1, CORE2, ACC1 to ACC3, DCSW1, DNS1, DNS2, TACACS1, RADIUS1, SYSLOG1, DHCP-EXT1, WEB1, SFTP1, ANSIBLE1, MAIL1, HV1, PC1, PC2, PHONE1, PRN1, IOT1, PC3, PC4, PHONE2, GUEST1, V6HOST1, ROGUE1, ADMIN1, NMS1, WLC1, AP1, AP2, WCL1, WCL2 | Everything that needs scale: VLANs and trunks, EtherChannel, spanning tree, gateway redundancy, OSPF, DHCP relay, NAT, access lists, AAA, layer 2 security, wireless and the servers |
-| Branch-1 (dynamic routing, dual routers) | BR1-R1, BR1-R2, BR1-SW1, BR1-PC1, BR1-PC2, BR1-PHONE1 | Dynamic routing with two routers: OSPF point-to-point links, VRRP, split-scope DHCP, floating static backup |
-| Branch-2 (static routing only) | BR2-R1, BR2-SW1, BR2-PC1, BR2-PC2, BR2-PRN1, BR2-V6HOST1 | Static routing only: default, network, host and floating routes, router on a stick, a DHCP client on the WAN, local Internet access with PAT |
-| Teleworker small office (IPsec to HQ) | SOHO1, REMOTE1 | A teleworker router with PAT, a DHCP server and an IPsec tunnel to headquarters |
-| Loopbacks and transit links | WAN-EMU1 | WAN impairment on one link: delay, jitter and loss |
-| Providers and Internet (documentation ranges only) | INET, ISP1, ISP2, PUB-DNS, PUB-WEB | Two providers with static routing, public DNS and web, a DHCP lease from a provider |
+| Branch-1 | BR1-R1, BR1-R2, BR1-SW1, BR1-PC1, BR1-PC2, BR1-PHONE1 | Dynamic routing with two routers: OSPF point-to-point links, VRRP, split-scope DHCP, floating static backup |
+| Branch-2 | BR2-R1, BR2-SW1, BR2-PC1, BR2-PC2, BR2-PRN1, BR2-V6HOST1 | Static routing only: default, network, host and floating routes, router on a stick, a DHCP client on the WAN, local Internet access with PAT |
+| Teleworker | SOHO1, REMOTE1 | A teleworker router with PAT, a DHCP server and an IPsec tunnel to headquarters |
+| WAN emulator | WAN-EMU1 | WAN impairment on one link: delay, jitter and loss |
+| Providers and Internet | INET, ISP1, ISP2, PUB-DNS, PUB-WEB | Two providers with static routing, public DNS and web, a DHCP lease from a provider |
 
 ## Sites, providers and WAN links
 
@@ -45,7 +45,7 @@ Interface names are shortened in the figures: E0/0 is `Ethernet0/0`, Gi2 is `Gig
 | INET | INTERNET | iol | Simulated Internet core: public services, static routes to both providers |
 | ISP1 | INTERNET | iol | Provider A: static default to INET, static routes to the HQ public block and HQ IPv6 |
 | ISP2 | INTERNET | iol | Provider B: DHCP server for BR2-R1, static default to INET |
-| SOHO1 | SOHO | iol | Reserved slot: teleworker router, PAT, DHCP server, IPsec static VTI to EDGE2 (4.5) |
+| SOHO1 | SOHO | iol | teleworker router, PAT, DHCP server, IPsec static VTI to EDGE2 (4.5) |
 | EDGE1 | HQ | iol | HQ Internet edge A: PAT, static NAT for the DMZ, edge ACLs, IOS DHCP server, OSPF default (primary) |
 | EDGE2 | HQ | iol | HQ Internet edge B: PAT, OSPF default (backup), Branch-2 static WAN, IPsec hub for SOHO1, WAN to BR1-R2 |
 | CORE1 | HQ | iol-l2 | HQ collapsed core A: SVIs, HSRP/VRRP, STP root for VLANs 10,30,70,99,900, DHCP relay, OSPF DR on VLAN 900 |

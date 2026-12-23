@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Judge a client by facts. After this module you can read the IP configuration of a client on Linux, Windows and macOS, climb the reachability ladder from loopback to Internet, and say which step a fault belongs to.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -268,4 +268,8 @@ It runs the ANSIBLE1 probes of Reachability, 7 DNS and the module checks in the 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Starting with a name. | A DNS fault looks like a network that is completely down. | Test the address first, then the name. If `PC1:~$ ping -c 3 10.10.50.80` works and the name does not, the problem is DNS. |
+| Calling every blocked ping a fault. | GUEST1 cannot ping the intranet server, although the network does exactly what the design says. | Compare the result with the policy. `CORE1# show ip access-lists GUEST-IN` counts the denied packets. |
+| Trusting any address in the right range as a good lease. | The client reaches its own subnet and nothing else. | Read the gateway with `PC1:~$ ip route` and the DNS servers with `PC1:~$ cat /etc/resolv.conf`. Address, mask, gateway and DNS are four separate values, and each one can be wrong. |
+| Diagnosing the gateway when the host has the wrong subnet. | The host sends ARP requests that nobody answers, and the gateway looks dead. | Compare the prefix of the host with the VLAN of its port: `ACC2# show interfaces Ethernet0/2 switchport` names the access VLAN. |
+| Leaving a fault drill in place. | PC3 fails in a later module for no visible reason. | Undo each drill before you start the next one, and renew the lease of PC3 at the end, as in task 4. |

@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Give every kind of endpoint the port it needs. After this module you can configure edge ports for desktops, printers, IoT devices, phones, access points, appliances and virtualised hosts, and defend each choice of mode, VLAN and protection.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -481,4 +481,8 @@ It runs the module checks in the table. The report ends with `MODULE-VERIFY M10 
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Configuring the voice VLAN as the access VLAN. | The PC behind the phone receives an address from the voice subnet. | `switchport access vlan 10` serves the PC and `switchport voice vlan 20` the phone. Check both in `ACC1# show interfaces Ethernet1/0 switchport`. |
+| Using `spanning-tree portfast` on a trunk. | The access point or appliance waits about 30 seconds after each link change. | On a trunk the command needs the keyword: `spanning-tree portfast trunk`. Use it only toward hosts, never toward a switch. |
+| Treating the two access points alike. | AP1 cannot find its controller on a trunk without its untagged VLAN, or the clients of AP2 get no address on an access port. | A controller-based access point in local mode needs an access port in the management VLAN. A standalone access point that maps SSIDs to VLANs needs a trunk. |
+| Replacing a printer without clearing its sticky MAC address. | The port goes err-disabled as soon as the new printer sends a frame. | Remove the old address with `ACC1# clear port-security sticky interface Ethernet1/1`, then recover the port. |
+| Forgetting that a port in the wrong VLAN still looks healthy. | The port is up, connected and fast, but the device has no network. | `ACC1# show interfaces status` shows the VLAN of each port in one list. Compare it with the plan before you suspect DHCP. |

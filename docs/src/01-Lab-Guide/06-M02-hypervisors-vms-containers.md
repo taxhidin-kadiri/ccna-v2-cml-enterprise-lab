@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+See what a server virtualization platform does to a network. After this module you can tell a virtual machine from a container by its kernel, follow a frame from a virtual machine through the virtual switch and the LACP bond to the physical switch, and explain why a virtualised host needs a trunk.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -240,4 +240,8 @@ It runs the golden checks of the areas 4 Port-channels, Interfaces, the ANSIBLE1
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Looking for traffic between two VMs of one host on the physical switch. | A capture on the DCSW1 to HV1 links stays empty while vm1 pings vm2. | The bridge br50 inside HV1 switches those frames, so they never leave the host. Capture inside HV1, or test with a destination outside it, such as the gateway. |
+| Testing a VM from the host itself. | The ping from HV1 works while vm1 has no connectivity, or the other way round. | HV1 has its own address and its own routing table. Run the test inside the VM's network namespace, as the Verification section shows. |
+| Reading two containers with the same kernel release as a mistake in the lab. | TACACS1 and SYSLOG1 print the same release, HV1 prints another one. | This is the point of the comparison. Containers share the kernel of their host, a VM boots its own. |
+| Counting MAC addresses on DCSW1 after the VMs have been idle. | The table shows fewer than three entries in VLAN 50 on Port-channel10. | Dynamic entries age out after five minutes without traffic. Ping from vm1 and vm2 first, then run `DCSW1# show mac address-table dynamic vlan 50` again. |
+| Accepting a bundle with one working member. | HV1 is reachable, but half of the capacity and all of the redundancy is gone. | Check that both members carry the flag P in `DCSW1# show etherchannel summary` and that both slaves of bond0 name the same partner on HV1. |

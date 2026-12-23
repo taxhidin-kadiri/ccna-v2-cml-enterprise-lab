@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Practise the tools while nothing is broken. After this module you know the normal output of ping, extended ping, traceroute, packet capture, the MAC and ARP tables and the log on this network, so that an abnormal line stands out.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -301,4 +301,8 @@ It runs the golden checks of the areas Interfaces, 1 OSPF neighbours, the ANSIBL
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Testing from a router without a source address. | The ping from the router works, while the users behind it still have no connection. | The router uses the address of the outgoing interface. Test the path the users need with `EDGE1# ping 10.10.50.80 source Loopback0`, or from the user's subnet. |
+| Reading stars in a traceroute as the point of failure. | One hop shows three stars, but later hops answer. | That router forwards packets and only limits or filters its own replies. The fault is behind the last hop that answers only when nothing after it answers. |
+| Taking the first lost ping for packet loss. | The first packet to a new destination times out, and the rest succeed. | The first packet waited for ARP. Repeat the ping. If the first packet arrives now, the path is fine. |
+| Comparing packet sizes between IOS and Linux. | A size that passes on IOS fails from a Linux host. | IOS counts the whole IP packet. Linux counts only the payload, so add 28 bytes for the IPv4 and ICMP headers. |
+| Looking for a VLAN tag in a capture on an access link. | The frame has no 802.1Q header, and you suspect the switch. | Access links carry untagged frames. Capture on the trunk between ACC2 and CORE1 to see VLAN 10. |

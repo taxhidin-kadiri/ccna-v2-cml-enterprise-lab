@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Read an interface the way an engineer does. After this module you can tell a physical fault from a problem further along the path with the status line and the error counters, set a baseline with ping, and choose the cable for a link.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -331,4 +331,8 @@ It runs the golden checks of the areas Interfaces, the ANSIBLE1 probes of Reacha
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Judging a link by counters that may be weeks old. | CRC or input errors that look alarming but do not grow while you test. | Run `ACC1# clear counters Ethernet0/2`, repeat the traffic and read `ACC1# show interfaces Ethernet0/2` again. Only a counter that still grows describes the present fault. |
+| Blaming the local interface for loss that happens somewhere on the path. | Some pings fail, but input errors and CRC stay at 0 on both ends of the link. | The frames that arrive are intact, so the loss is between the two ends. Ping from both sides, then capture before and after WAN-EMU1 to see where the frames disappear. |
+| Treating `administratively down` and `down` as the same state. | You check the cable although the port was shut down, or you type `no shutdown` on a port that has no link partner. | `ACC1# show interfaces status` separates them: disabled is the `shutdown` command, notconnect is a missing signal, err-disabled is a protection feature that acted. |
+| Taking a duplex mismatch for a damaged cable. | The link is up and slow. The half-duplex side counts late collisions, the full-duplex side counts CRC errors and runts. | Compare the duplex and speed line on both ends and set both to auto-negotiation, or both to the same fixed values. Replace the cable only when both ends agree and CRC errors still grow. |
+| Leaving the 5 % loss configured on WAN-EMU1 after task 3. | Later modules show random timeouts between EDGE2 and BR1-R2. | Restore `LOSS="0.0"` on WAN-EMU1 and repeat `EDGE2# ping 10.255.2.2 repeat 200 size 1400` until it reaches 100 %. |

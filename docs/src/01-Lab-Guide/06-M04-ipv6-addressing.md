@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Give a network its IPv6 back. After this module you can choose a prefix length for each kind of link, configure global, link-local and EUI-64 addresses, explain why a host needs a router advertisement for its default gateway, and name every address type on an interface.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -296,4 +296,8 @@ It runs the golden checks of the areas Interfaces, 3 HSRP/VRRP, the ANSIBLE1 pro
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Configuring IPv6 addresses on a router that does not route IPv6. | The router pings its neighbours, but the hosts keep only a link-local address because no router advertisement is sent. | Check for `ipv6 unicast-routing`, then for the all-routers group FF02::2 among the joined groups in `CORE1# show ipv6 interface Vlan10`. |
+| Forgetting to invert the seventh bit when you build an EUI-64 interface ID. | Your result and the device differ in the second hexadecimal digit of the interface ID. | Write the first byte in binary, invert the bit with the value 2, and convert it back: aa becomes a8, 00 becomes 02. |
+| Giving a gateway only its global address. | The static host BR2-V6HOST1 loses its default gateway, because it points to the link-local address `fe80::1`. | Configure `ipv6 address fe80::1 link-local` on the interface as well, and check it with `BR2-R1# show ipv6 interface Ethernet0/2.10`. |
+| Adding the address but not OSPFv3. | The hosts of VLAN 10 reach their gateway and nothing in other sites. IPv4 works, which hides the gap. | Look for the prefix on a neighbour with `DCSW1# show ipv6 route ospf`, then add `ipv6 ospf 1 area 0` to the interface. |
+| Leaving the users' VLAN active in OSPFv3. | CORE1 and CORE2 form an extra adjacency over Vlan10, and hosts receive hello packets. | `CORE1# show ipv6 ospf neighbor` must not list Vlan10. Add `passive-interface Vlan10` under `ipv6 router ospf 1`. |

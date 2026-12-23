@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Prove what is connected to what. After this module you can map a network from CDP and LLDP output, find documentation that no longer matches the cabling, correct it, and decide where discovery protocols must stay silent.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -319,4 +319,8 @@ It runs the golden checks of the areas Interfaces, 5 Trunks and the module check
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Reading the Port ID column as your own interface. | A cabling table with every link the wrong way round. | In `CORE2# show cdp neighbors` the local interface is yours and the Port ID belongs to the neighbour. Check one known link first. |
+| Expecting servers in the CDP table. | DNS1 and the other Ubuntu servers seem to be missing. | They speak only LLDP. Read `DCSW1# show lldp neighbors` as well. |
+| Reading the table directly after a change. | The old neighbour is still listed, or the new one is not there yet. | Entries live until their hold time ends, 180 seconds for CDP and 120 seconds for LLDP by default. Wait, then read again. |
+| Moving a cable to match a wrong description. | Two services stop, and the documentation is still wrong. | The neighbour is evidence, the description is a note. Correct the note. |
+| Taking a silent interface for a fault. | EDGE1 does not list its provider on Ethernet0/0, although the Internet works. | `EDGE1# show running-config interface Ethernet0/0` shows that CDP and LLDP are switched off there on purpose: discovery data does not belong on an untrusted link. |

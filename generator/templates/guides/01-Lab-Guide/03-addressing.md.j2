@@ -7,7 +7,7 @@ The plan is regular on purpose, so that you can often name an address without lo
 | Site | IPv4 | IPv6 |
 | --- | --- | --- |
 {% for s in g.lld.sites if s.ipv4 %}
-| {{ s.name }} | {{ s.ipv4 | join(', ') }} | {{ (s.ipv6 | join(', ')) or '-' }} |
+| {{ s.name.split(' (')[0] }} | {{ s.ipv4 | join(', ') }} | {{ (s.ipv6 | join(', ')) or '-' }} |
 {% endfor %}
 
 ## VLANs
@@ -81,7 +81,7 @@ At headquarters CORE1 and CORE2 relay the requests: VLANs {{ g.relay_vlans(g.add
 | Router | Outside interface | PAT | Static NAT |
 | --- | --- | --- | --- |
 {% for r in g.lld.nat %}
-| {{ r.node }} | {{ r.outside }} | {{ r.pat }} | {{ r.static }} |
+| {{ r.node }} | {{ r.outside }} | {{ r.pat.replace('ACL NAT-INSIDE overload on', 'ACL `NAT-INSIDE`, overload on') }} | {{ r.static.replace(' <-> ', ' to ') }} |
 {% endfor %}
 
 | Provider network | IPv4 | IPv6 |

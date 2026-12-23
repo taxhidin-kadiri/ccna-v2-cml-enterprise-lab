@@ -5,7 +5,7 @@
 
 ### Goal
 
-Placeholder.
+Keep the gateway alive when a router fails. After this module you can read every field of the HSRP and VRRP status output, rebuild both protocols for IPv4 and IPv6, and explain what happens to a host during a failover and after it.
 
 | Blueprint leaf | Topic |
 | --- | --- |
@@ -643,4 +643,8 @@ It runs the golden checks of the areas 3 HSRP/VRRP, the ANSIBLE1 probes of Reach
 
 | Mistake | What you see | How to find it and fix it |
 | --- | --- | --- |
-| a | b | c |
+| Running HSRP version 1 on one router and version 2 on the other. | Both routers claim to be active for the same group. | Enter `standby version 2` on both SVIs, then expect one Active and one Standby in `CORE1# show standby brief`. |
+| Leaving out preemption. | After a failure CORE1 comes back and stays standby, so traffic keeps the longer path. | HSRP needs `preempt` in the configuration of the preferred router. VRRP preempts by default. |
+| Typing a different group number or virtual address on the second router. | Two active routers, and log messages about a duplicate or different virtual address. | Group number, virtual address and version must match. Compare `CORE1# show running-config interface Vlan10` on both cores. |
+| Entering a `vrrp` group before `fhrp version vrrp v3`. | IOS does not accept the address-family form of the command. | Enable version 3 globally first, then configure the groups. |
+| Testing the failover with the real address of a router. | The ping stops when that router fails, and the protocol seems not to work. | Ping the virtual address, and watch the neighbour table of the host: its MAC address for the gateway must stay the same. |
