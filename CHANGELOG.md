@@ -4,6 +4,33 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-23
+
+Release after the independent QA audit of Stage 7 ([reports/qa-audit.md](reports/qa-audit.md)). Still open and not
+claimed by this release: no CML test has been run, so nothing is proven on real devices (R43); the exam date is
+missing, so gate G58 stays PENDING; the author name and the licences are defaults the owner has not confirmed (D-307).
+
+### Fixed (Stage 7, S7-1)
+- QA-01: DAI drops the ARP of every DHCP client whose lease is older than the switch's DHCP snooping bindings. Module
+  M22 now renews the clients of the DAI VLANs right after the switch configuration (table generated from the
+  inventory), and `labs/LAB-STATES.md` and the boot guide name the same step for the way back to golden and for a
+  switch reload (D-312).
+- QA-02: `wireless config vwlc-ssc` is a privileged EXEC command of the 9800-CL, so it left the WLC1 day-0
+  configuration; the boot guide (section 5.3) and the capstone run it after the first boot and check
+  `show wireless management trustpoint`; the Command Reference lists it in EXEC mode; R13, F60, F92 and the WLC1
+  notes no longer claim an EEM applet that was never configured (D-311, D-314).
+- QA-03: README node table (seven nodes in the last row, not eight; the IoT device runs on the Server node and the
+  mail server on Alpine).
+
+### Changed (Stage 7, S7-1)
+- Inventory 1.0.0 (D-313): every generated header, both CML files (WLC1 configuration, ANSIBLE1 and SFTP1 user-data
+  with the start-state bundle). Import the new golden or base file before the next CML test.
+- Guides rendered again: 01 (M22, import and boot, capstone), 02 (certificate command in EXEC mode, trustpoint
+  check), 03 to 05 (version only).
+
+### Added (Stage 7, S7-1)
+- `reports/qa-audit.md` (findings by severity with evidence and fix) and `reports/validation-stage7.md`.
+
 ## [1.0.0-rc] - 2026-12-23
 
 Release candidate: everything of Stages 0 to 6. No CML test has been run yet; the version becomes 1.0.0 after the independent QA audit (Stage 7).
