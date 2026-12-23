@@ -5,7 +5,7 @@
 # After a change: make build docs
 exam_date: null
 
-edition: 2026-12-23            # the plan starts the day after this date at the earliest
+edition: 2026-12-23            # printed on the title page; the calendar starts the day after it at the earliest
 first_exam_day: 2027-02-03     # first day of the CCNA 200-301 v2.0 (cisco.com/go/ccna)
 longest_weeks: 16              # a date further away starts the plan this many weeks before the exam, not today
 

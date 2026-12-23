@@ -421,7 +421,7 @@
     ]
   },
   "05-Exam-Map-and-Study-Plan": {
-    "docx": "36449b119007d04e2c4647e824d1fea722d024bd4647cebdff0bad49f92aae46",
+    "docx": "969905d5afb2eee631f7c330b75a004f819ae2fdef3604dd52b04ee256db6e50",
     "figures": {
       "channels-24ghz": [
         "1578c2fb11e32a3a6d9d6413f7ba4c94dc228bd5fe73f74e41492cd3c659284e",
@@ -432,14 +432,13 @@
         "04cc9a8d765deebae7702c8397c153f5893294366e03244663cdb7fd4db23735"
       ]
     },
-    "pages": 66,
-    "pdf": "2cd1419002b8d7aabf1b039200d7c4c5d79fce651ac1f2cf8f095737fa4eeafa",
-    "source": "b3dbd4515618f7335ae099919bfe1b51666653a54cda973a0773a10723dd1a8a",
+    "pages": 65,
+    "pdf": "2e151312ff2d4371fa414c56c97ac3962bb59121a4d466892fb9b28d731f46e4",
+    "source": "4beaefd38e42ecef85766c780644dd8d3a41bffc355609860fa21d8d4df250de",
     "toc": {
       "a-short-form-for-every-ai-answer": 54,
       "about-this-book": 4,
       "agentic-ai-in-short": 40,
-      "ai": 66,
       "ai-in-network-operations": 40,
       "answers": 55,
       "answers-client-cases": 55,

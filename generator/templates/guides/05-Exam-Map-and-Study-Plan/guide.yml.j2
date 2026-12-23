@@ -7,7 +7,7 @@ subject: "Exam map and study plan for the {{ lab.meta.title }}"
 description: "Generated from inventory/lab.yml v{{ x.ref.v }}"
 keywords: "CCNA 200-301 v2.0, exam topics, study plan, readiness checklist, wireless, IPsec, AI, client troubleshooting"
 creator: "CCNA v2.0 enterprise lab project"
-date: "2026-12-23"
+date: "{{ x.d.edition }}"
 footer: "Lab version {{ x.ref.v }}"
 facts:
   Document: "05 of 05"
@@ -16,7 +16,7 @@ facts:
   Exam date: "{{ x.human(x.exam) if x.exam else 'Not set yet. Section 3.4 says how to add it' }}"
   AI-Ops: "{{ x.prompts | length }} prompt drills and {{ x.reviews | length }} reviews of AI answers"
   Lab version: "{{ x.ref.v }}"
-  Edition: "23 December 2026"
+  Edition: "{{ x.human(x.d.edition) }}"
   Test status: "Offline checks only. No CML test of this lab has been run yet."
 notices:
   - "The exam facts were read on cisco.com and pearsonvue.com on 23 December 2026. Check them again when you book. This book holds no exam questions and says nothing about real ones."

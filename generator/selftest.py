@@ -369,7 +369,8 @@ PLAN = "generator/templates/guides/05-Exam-Map-and-Study-Plan/plan.yml"
 
 def _date(r, day):
     path = r / PLAN
-    path.write_text(re.sub(r"(?m)^exam_date:.*$", f"exam_date: {day}", path.read_text(encoding="utf-8")), encoding="utf-8")
+    text = re.sub(r"(?m)^exam_date:.*$", f"exam_date: {day}", path.read_text(encoding="utf-8"))
+    path.write_text(re.sub(r"(?m)^edition: \S+", "edition: 2026-12-23", text), encoding="utf-8")      # so the days below stay the same
 
 
 def f_exmap(r): _edit(r / PBOOK / "02-exam-map.md", "| 3.3.5 | T31, C03, CAP |", "| 3.3.5 | C03, CAP |")

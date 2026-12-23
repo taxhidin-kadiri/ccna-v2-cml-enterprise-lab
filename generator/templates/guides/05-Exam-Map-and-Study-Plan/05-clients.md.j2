@@ -62,6 +62,9 @@ On **WCL1**, SAMPLE (not captured from a device), a client that is connected:
 
 Each case shows one output. Name the first wrong value, the layer, and the next command. The answers are in section [9.1](#answers-client-cases).
 {% for q in x.cases() %}
+{% if loop.index == 3 %}
+<!-- pagebreak -->
+{% endif %}
 
 ### Case {{ loop.index }}: {{ q.title }}
 

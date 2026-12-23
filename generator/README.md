@@ -6,7 +6,7 @@ Every published file is generated. Change `inventory/lab.yml`, a template in `ge
 
 | Step | File | Result |
 | --- | --- | --- |
-| 1 | `generator/guides.py` (Lab Guide), `generator/cmdref.py` (Command Reference), `generator/workbook.py` (Troubleshooting Workbook), `generator/solutions.py` (Troubleshooting Solutions) | Markdown sources and `guide.yml` in `docs/src/<guide>/` |
+| 1 | `generator/guides.py` (Lab Guide), `generator/cmdref.py` (Command Reference), `generator/workbook.py` (Troubleshooting Workbook), `generator/solutions.py` (Troubleshooting Solutions), `generator/examplan.py` (Exam Map and Study Plan) | Markdown sources and `guide.yml` in `docs/src/<guide>/` |
 | 2 | `generator/mddoc.py` | document model; the docstring lists the Markdown subset, and anything else stops the render |
 | 3 | `generator/word/render.js`, `generator/docs.py` | `docs/dist/<guide>.docx`, `.pdf` and one entry in `docs/dist/manifest.json` |
 
@@ -75,3 +75,25 @@ The build stops when the number of causes is not the number of faults, a command
 Every command of an evidence list needs an answer in the part Evidence of the solution: an output block or a row in the table `| Command | With the fault in place | What it tells you |`. Gate G47 names the command that has none.
 
 Gate G56 reads the finished Markdown and repeats these checks with its own parser. It also fails when chapters 1 to 3 or the first pages of chapters 4 to 6 give a cause away.
+
+## Exam Map and Study Plan (`templates/guides/05-Exam-Map-and-Study-Plan/`)
+
+**Set the exam date.** Write the day into `exam_date:` of `plan.yml`, for example `exam_date: 2027-03-15`, then run `make build docs validate`. This is the only value the plan needs. Section 3.5 then has a calendar with a date for each step, and gate G58 changes from PENDING to PASS. With `exam_date: null` the book has the steps, the pace table and week plans without dates.
+
+The calendar starts one day after `edition:` at the earliest. Set `edition:` to the day on which you issue the plan again, or steps lie in the past. The title page prints both dates.
+
+`generator/examplan.py` computes the rest:
+
+- The exam map comes from the practice lists of the inventory and the section numbers of documents 01 and 02.
+- The steps are the modules in their order, each followed by the tickets and captures that need nothing later. The minutes come from `plan.yml`, `workbook.yml` and the exercises.
+- The calendar takes the smallest number of study days for each week that keeps the average below `day_goal`. It splits the steps so that the days are as equal as possible.
+
+| File | Content |
+| --- | --- |
+| `plan.yml` | exam date, facts of the exam, minutes, study days of a week, second passes, what to leave out, quick facts |
+| `readiness.yml` | for each of the 52 leaf items: what the reader can do, and the proof. A proof names no ticket, capture or Ansible exercise, because the plan needs them unsolved |
+| `concepts.yml` | tables, questions and cases of the chapters on clients, wireless and IPsec |
+
+Chapter 8 and its answers are cut from `ai-ops/`. Change a drill in `templates/ai-ops/`, never in the book. The figures of chapters 6 and 7 are `CONCEPTS` in `generator/figures.py`.
+
+The build stops when a `show` command has no row in the Command Reference, a leaf has no statement, or the exam date is before the first day of version 2.0. Gates G57 (content) and G58 (plan and calendar) read the finished Markdown and repeat the calculations with their own code.

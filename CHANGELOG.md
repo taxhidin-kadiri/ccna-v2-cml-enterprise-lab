@@ -4,6 +4,11 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 5, S5-5)
+- Exam Map and Study Plan `docs/dist/05-Exam-Map-and-Study-Plan.docx` and `.pdf` (65 pages): each of the 52 leaf items with its sections in documents 01 and 02 and its exercises; a plan of 86 steps and about 91 hours with a pace table, week plans, a list of what to leave out and the exam day; a readiness checklist with a proof for each leaf item; client commands for Windows, macOS and Linux with six cases; wireless principles; IPsec VPNs; the 20 prompt drills and five reviews of `ai-ops/`; all answers in one chapter; sources in `docs/src/05-Exam-Map-and-Study-Plan/` (D-299 to D-304).
+- One input for the exam date: `exam_date` in `plan.yml`. With a date the book has a calendar, without one it has week plans (D-298).
+- `generator/examplan.py`; two figures (2.4 GHz channels, IPsec packets); gates G57 and G58 with 20 self-test faults (180 cases).
+
 ### Added (Stage 5, S5-4)
 - Troubleshooting Solutions `docs/dist/04-Troubleshooting-Solutions.docx` and `.pdf` (130 pages): for each of the 40 tickets the causes with the output line that proves them, the reason, the evidence with marked lines, the difference from the golden configuration, the repair, the lines to see afterwards and the exam lesson; chapters on judging an answer and on kinds of proof; all 66 causes in one table, sorted again by kind, symptom and command; sources in `docs/src/04-Troubleshooting-Solutions/` (D-290 to D-294, D-296).
 - `generator/solutions.py`; gate G56 and twelve self-test faults, one more for G47 (160 cases).

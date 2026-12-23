@@ -145,6 +145,7 @@ IP address: 10.10.10.212
 Subnet mask: 255.255.255.0
 Router: 10.10.10.254
 ```
+<!-- pagebreak -->
 
 ### Case 3: The web page does not open
 
