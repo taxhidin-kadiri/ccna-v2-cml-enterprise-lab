@@ -5,10 +5,10 @@ PYTHON ?= python3
 STAGE ?= 5
 YAMLLINT_PATHS := .github ansible inventory cml configs services design
 
-.PHONY: help deps service-tools docs-tools design ref-digest build validate selftest lint determinism docs
+.PHONY: help deps service-tools docs-tools design ref-digest build validate selftest lint determinism docs links
 
 help:
-	@echo "Targets: deps service-tools docs-tools design ref-digest build validate selftest lint determinism docs (STAGE=$(STAGE))"
+	@echo "Targets: deps service-tools docs-tools design ref-digest build validate selftest lint determinism docs links (STAGE=$(STAGE))"
 
 deps:  ## install pinned Python packages; collections come from the ansible package
 	$(PYTHON) -m pip install -r requirements.txt
@@ -50,3 +50,6 @@ DOCS_TOOLS := libreoffice-writer-nogui fonts-crosextra-carlito fonts-liberation 
 
 docs:  ## render docs/src/<guide>/ to docs/dist/<guide>.docx and .pdf (after make build)
 	$(PYTHON) generator/docs.py
+
+links:  ## relative links of every tracked Markdown file must resolve (external links are listed with: python3 generator/linkcheck.py --external)
+	$(PYTHON) generator/linkcheck.py

@@ -2,6 +2,28 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S6-1 GitHub packaging — 2026-12-23
+
+**Status**: pull request open. Gate results are in `reports/validation-stage6.md`.
+
+**Done**: README (all brief items), `docs/ai-build-process.md`, `LICENSE`, `LICENSE-docs`, `CONTRIBUTING.md`, CHANGELOG `1.0.0-rc`, `make links` plus CI step. `.gitignore`, `.editorconfig`, `.yamllint` and the CI workflow existed already and were kept.
+
+**Decisions**: D-307 to D-310 (defaults for owner name, GitHub owner and licences are unconfirmed).
+
+**Open issues**
+- Nothing of Stages 2 to 4 is proven in CML (R43); the README says so. G58 stays PENDING (exam date).
+- External links are not fetched by CI (D-309).
+
+**Settings the owner changes on GitHub (not done by Claude)**
+1. Visibility: make the repository public when ready (after the Stage 7 audit is recommended).
+2. About box: description, for example "Reproducible 60-node Cisco Modeling Labs 2.11 lab for CCNA 200-301 v2.0 with 40 troubleshooting tickets, Ansible and AI-Ops exercises".
+3. Topics: `ccna`, `cisco`, `cisco-modeling-labs`, `cml`, `networking`, `ansible`, `network-automation`, `troubleshooting`, `ospf`, `ipv6`.
+4. Social preview image (optional): export `design/topology.svg` as PNG.
+5. Settings, Pages: not needed. Branch protection on `main` requiring the `validate` check: recommended.
+6. Check the author name, GitHub owner and licences of D-307, then tag releases only in Stage 7 (`v1.0.0`).
+
+**Exact next steps**: owner merges; Stage 7 independent QA in a new thread; owner CML tests.
+
 ## S5-5 Exam Map and Study Plan — 2026-12-23
 
 **Status**: complete except for the calendar, which needs the exam date of the owner; pull request open. It is merged without the date, because the plans for 6, 8 and 12 weeks make the book usable now; the calendar follows as a small pull request. Gates 57 PASS / 0 FAIL / 1 PENDING / 0 N/A (`reports/validation-stage5.md`, new G57 and G58; PENDING is G58, because the exam date is missing), self-test 180/180, yamllint and ansible-lint clean, two builds byte-identical.
