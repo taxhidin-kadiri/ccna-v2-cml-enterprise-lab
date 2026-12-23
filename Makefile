@@ -1,6 +1,5 @@
 # Targets are shared by CI and every work package (spec §8).
-# STUB targets print a loud message and exit 0 until the stage that owns them
-# lands; they never claim a PASS. Replace the stub, keep the target name.
+# After a change: make build (configs, labs, guide sources), make docs (Word and PDF), make lint validate.
 .DEFAULT_GOAL := help
 PYTHON ?= python3
 STAGE ?= 5

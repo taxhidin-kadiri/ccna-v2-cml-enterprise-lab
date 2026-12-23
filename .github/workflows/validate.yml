@@ -1,6 +1,7 @@
 ---
 # Stage 2: configs/, services/, ansible/, cml/ and docs/IMPORT-AND-BOOT.md are generated and checked (S2-1..S2-3);
 # G29 runs ansible-playbook --syntax-check and ansible-lint on ansible/playbooks (S2-3).
+# Stage 5: docs/src/ is generated, docs/dist/ is rendered again with Node and compared (S5-1); no LibreOffice in CI.
 name: validate
 
 on:

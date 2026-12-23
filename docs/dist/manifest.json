@@ -1,6 +1,6 @@
 {
   "01-Lab-Guide": {
-    "docx": "05722401a3adbd3bf6ac6a39d7803f93ada9e50ad8c43cf5271c856f41ecd20a",
+    "docx": "0dfd8e159aecb92f712a2fc834e7318839e6be0a1b55bec4e65bc2b4997a800c",
     "figures": {
       "branch-lans": [
         "91adc109d0240a3d762e3e71a45dafacb97935bd384abb2a0fbbd56bc3084005",
@@ -16,8 +16,8 @@
       ]
     },
     "pages": 252,
-    "pdf": "59e4de7dd6f735669408e977046a8e53bbcc8371860e8a031facba06d1947407",
-    "source": "0ba94e46c98f71323ffb8b94af5e996dc532e16af032fa28fdd05e2954dfd3bf",
+    "pdf": "85ec0a90f72c76e616545af77ad780f0f64ccbd69fe834334f8223ae1962df4a",
+    "source": "66da3b5d2e96b49f322ead3c7b5378f4113c4b3231c6b34d8b966a082991acbb",
     "toc": {
       "about-this-guide": 4,
       "address-blocks": 13,

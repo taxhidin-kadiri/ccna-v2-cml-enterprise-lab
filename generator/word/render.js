@@ -165,7 +165,7 @@ function render(blocks) {
     } else if (b.t === "p") {
       const sample = next.t === "code" && next.kind === "text";
       const lead = next.t === "code" || next.t === "table" || next.t === "li";
-      out.push(new D.Paragraph({ style: sample ? "SampleLabel" : undefined, keepNext: lead ? true : undefined, children: inline(b.runs) }));
+      out.push(new D.Paragraph({ style: sample ? "SampleLabel" : undefined, keepNext: lead ? true : undefined, children: inline(b.runs, sample ? { code: "CodeTable" } : {}) }));
     } else if (b.t === "li") {
       out.push(new D.Paragraph({
         style: "ListItem",
