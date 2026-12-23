@@ -2,9 +2,37 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S5-3 Troubleshooting Workbook — 2026-12-23
+
+**Status**: done; pull request open. Gates 55 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G55), self-test 147/147, yamllint and ansible-lint clean, two builds byte-identical. The tickets passed the offline gates; none of them has been injected in CML yet, and chapter 1 says so.
+
+**Done**
+- `docs/dist/03-Troubleshooting-Workbook.docx` (131 KiB) and `.pdf` (602 KiB): 107 pages.
+- Chapter 1: how to work on a ticket (inject, reproduce, collect, repair, verify, restore), what the last lines of the playbooks mean, the five tickets with a manual step. Chapter 2: a process of seven steps, one case solved from start to end, the approaches bottom-up, top-down, divide and conquer, follow the path and compare configurations with commands of this lab, first commands by layer, the characters of ping and traceroute. Chapter 3: syslog format, the table of severities 0 to 7, what each device sends to SYSLOG1, 21 messages with the first command to type.
+- Chapters 4 to 6: T01 to T40 by level, two pages each: the mail, scope, start, evidence to collect and acceptance on the first, a worksheet, check and restore, and reading in documents 01 and 02 on the second. Chapter 7: 120 hints. Chapter 8: progress log and tickets by blueprint leaf (41 of 52 leaves have a ticket; the table names the module for the others).
+- No answers: the cause, the repair and the exam lesson of each ticket belong to document 04 (S5-4).
+- Written by `generator/workbook.py` from `tickets/*/ticket.md` (D-280 to D-285). Gate G55 and eleven self-test faults (D-286).
+- One correction in the Command Reference, section 3.3.6: `%OSPF-4-DUP_RTRID1` (D-287). Its .docx and .pdf are new; the Lab Guide files are unchanged.
+- The CML files and the inventory (0.17.0) did not change (D-288): no new import.
+
+**Decisions**: D-280 … D-288 in DECISIONS.md.
+
+**Open issues**
+- Nothing of Stages 2 to 5 is proven in CML yet (R43). A ticket that behaves differently on the CML server is corrected in `generator/templates/tickets/` or the registry, then `make build docs`.
+- The times for L1 and L2 (15 and 25 minutes) are a suggestion, not a measurement (D-283).
+- The repository itself holds the answers; the book says which files to leave closed (R46).
+- Checked with the schema validator and in LibreOffice, not in Microsoft Word (R44).
+
+**Exact next steps**
+1. S5-4 Troubleshooting Solutions (`04-Troubleshooting-Solutions.docx`): root cause, evidence, repair, verification and exam lesson of each ticket, from `tickets/solutions/`. Use the same chapter and section order as this book (4 to 6), so that ticket T08 is section 4.8 in both.
+2. S5-5 Exam-day pack needs the exam date from the owner.
+3. Owner: the CML tests of Stage 2, Stage 3 and Stage 4 are still open, in this order. For Stage 4 use this book: T01, T08, T14, T27 and T35.
+
+**How the owner tests this**: no CML test for this package alone. Open the .docx in Word: contents with page numbers, a click on a ticket number jumps to the ticket, each ticket starts on a new page and its notes on the next one. The Stage 4 CML test is the real test of the book: solve one ticket of each level with it and note every step that was unclear.
+
 ## S5-2 Command Reference — 2026-12-23
 
-**Status**: done; pull request open. Gates 54 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G54), self-test 136/136, yamllint and ansible-lint clean, two builds byte-identical. The book comes from configurations that pass the offline gates; nothing in it is proven in CML, and its first chapter says so.
+**Status**: done; merged (PR 19). Gates 54 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G54), self-test 136/136, yamllint and ansible-lint clean, two builds byte-identical. The book comes from configurations that pass the offline gates; nothing in it is proven in CML, and its first chapter says so.
 
 **Done**
 - `docs/dist/02-Command-Reference.docx` (179 KiB) and `.pdf` (897 KiB): 114 pages, 79 entries, 458 commands (237 configuration, 114 show and EXEC, 107 Linux and Ansible).

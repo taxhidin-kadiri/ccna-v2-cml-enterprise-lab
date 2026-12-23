@@ -196,6 +196,15 @@ Format: ID, decision, reason, source. Newest at the bottom. Conflicts between so
 | D-277 | S5 | "Practised in" lists only the places where the reader types the command. Module start states, which contain whole configurations, do not count. | With start states nearly every module was listed for every command, which helps nobody. | - |
 | D-278 | S5 | `make docs` keeps the existing PDF when the new .docx is identical to the committed one. | LibreOffice writes other bytes on every run; without this rule each guide would change the PDFs of all others. | G53 |
 | D-279 | S5 | The inventory stays at 0.17.0. | Nothing that goes into CML changed, so the owner does not have to import again. | - |
+| D-280 | S5 | The Troubleshooting Workbook takes the 40 tickets from `tickets/<dir>/ticket.md` and does not write them again. Only references to repository files change: they become the matching section of the Lab Guide or "document 04" (`REWRITE` in `generator/workbook.py`). | One source for each ticket: a corrected ticket is correct in the book after the next build. | G55 |
+| D-281 | S5 | The hints stand in a chapter of their own, one section for each hint level, sorted by the last digit of the ticket number. | The brief asks for tickets without answers, and the third hint is almost the answer. A reader who opens one hint must not see the next hint or the next ticket. | G55 |
+| D-282 | S5 | A ticket has two pages: the task, then a worksheet with one row for each fault, the check and restore commands and the reading. Instructions that all tickets share stand once in chapter 1. | The task and the notes lie side by side in print. T02 has three pages, because it prints its SAMPLE output. | page check |
+| D-283 | S5 | The book suggests 15 minutes for L1 and 25 minutes for L2, and says that these times are its own. L3 keeps the time box of the ticket. | The registry has a time box only for L3 (D-228); a progress log needs a time for every ticket. | G55 |
+| D-284 | S5 | The method chapter solves one case that is not a ticket (a printer port of BR2-SW1 in the wrong VLAN), with the lines to build and to repair it. Expected results are described in words, without device output. | An example from the tickets would give one away, and output that no device printed must not look real. | G55 |
+| D-285 | S5 | Section numbers of the Lab Guide and of the Command Reference are looked up from their sources during the build. Each ticket page lists the sections for its leaves. | Numbers written by hand are wrong after the next change of the other guide. | G55 |
+| D-286 | S5 | Gate G55 compares the finished Markdown with the tickets, registry, coverage matrix, cabling and golden configurations, with a reader of its own. It fails when a page shows a line of the fault or a host step, or when the book quotes a sentence of a solution. | "Without answers" is a claim that must be proven for every later change. | G55, 11 self-test faults |
+| D-287 | S5 | A syslog message name in the workbook or the Command Reference must stand in a lab or ticket, or have a source in `CISCO_MESSAGES` (`generator/validate.py`). `%OSPF-4-DUP_RTRID` in both books became `%OSPF-4-DUP_RTRID1`. | G55 found the name: Cisco documents it only with the number at the end. A reader searches for the exact name. | G55 |
+| D-288 | S5 | The inventory stays at 0.17.0. | Nothing that goes into CML changed, so the owner does not have to import again. | - |
 
 ## Sources used in Stage 0
 - Official exam topics: `200-301_CCNA_v2.0_Exam_Topics_PDF.pdf` (3 pages, created 14 May 2026), sha256 `5f0bf00d2d459c1f2b52c54c9680fd7c5bb261b6842641a1f445fb0a0ca9923e`. The PDF itself is not stored in this repository.
@@ -326,3 +335,13 @@ The Cisco pages were read on 2026-12-23 as stored copies of October 2026. They w
 - `(config-wlan)#`, `(config-radius-server)#`, `(config-wireless-policy)#`, `(config-policy-tag)#`, `(config-ext-nacl)#`: Catalyst 9800 IOS XE 17.17, "Multiple Authentications for a Client": https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-17/config-guide/b_wl_17_17_cg/m_multiple_authc_for_a_client.html
 - `(config-sg-radius)#`: Catalyst 9300 IOS XE 17.10 security guide, chapter on authentication; `(config-ap-tag)#`: Catalyst 9800 IOS XE 17.9 guide, FlexConnect chapter; IKEv2 and IPsec prompts: Cisco SD-WAN qualified command reference, crypto commands.
 - Descriptions, symptoms and repairs are original text; no text is copied.
+
+## Sources used in Stage 5 (S5-3)
+The pages were read on 2026-12-23. The method and the tables are original text about this lab; no text is copied.
+- Steps of a structured troubleshooting process: Cisco Press, "Troubleshooting Methods for Cisco IP Networks": https://www.ciscopress.com/articles/article.asp?p=2273070
+- Bottom-up, top-down, divide and conquer, follow the path, compare configurations, swap components: https://www.informit.com/articles/article.aspx?p=2273070&seqNum=2
+- Severity keywords, limits of the `logging` commands and the default facility: Cisco IOS Embedded Syslog Manager command reference: https://www3-realm.cisco.com/en/US/docs/ios-xml/ios/esm/command/esm-cr-a1.html
+- Severity names on the server: RFC 5424: https://www.rfc-editor.org/rfc/rfc5424
+- Characters of ping and traceroute: Cisco document 12778: https://www.cisco.com/c/en/us/support/docs/ios-nx-os-software/ios-software-releases-121-mainline/12778-ping-traceroute.html
+- `%OSPF-4-DUP_RTRID1`: Cisco document 23862: https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/23862-duplicate-router-id-ospf.html
+- `%OSPFv3-4-NORTRID`: Cisco Community, thread 5233039: https://community.cisco.com/t5/ipv6/packet-tracer-ipv6-ospf-routing-incorrect-amount-of-networks/td-p/5233039

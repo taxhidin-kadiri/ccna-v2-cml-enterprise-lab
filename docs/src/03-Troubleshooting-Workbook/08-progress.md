@@ -52,18 +52,18 @@ Fill in one row for each attempt. Repeat a ticket when you needed the third hint
 
 ## Tickets by exam topic
 
-Choose tickets for a topic that you want to repeat. 41 of the 52 leaf items have at least one ticket. For the others the table names the module of the *Lab Guide*.
+Choose tickets for a topic that you want to repeat. 41 of the 52 leaf items have at least one ticket. For the others the table names the module of the *Lab Guide* or the folder with the exercises.
 
 | Leaf | Topic of the exam blueprint | Tickets |
 | --- | --- | --- |
 | 1.1 | Interface and cable issues (copper/fiber): collisions, errors, duplex, speed, distance, signal, pinout, cable type | [T01](#t01-ospf-to-branch-1-stuck-in-ex), [T02](#t02-slow-file-copies-through-acc) |
-| 1.2 | Hypervisors, virtual machines and containers | none; practise with Lab Guide 6.2 (M02) |
+| 1.2 | Hypervisors, virtual machines and containers | none: Lab Guide 6.2 (M02) |
 | 1.3 | IPv4 addressing, assignment and subnetting (public and private) | [T03](#t03-iot-sensor-unreachable-from), [T04](#t04-some-servers-unreachable-fro), [T13](#t13-intranet-corp-example-works) |
 | 1.4 | IPv6 addressing, assignment and prefix sizing (unicast, modified EUI-64) | [T05](#t05-hq-ipv6-users-have-no-global), [T06](#t06-branch-2-ipv6-traffic-loops), [T28](#t28-ipv6-hosts-on-acc2-lose-thei) |
-| 1.5.a | Wireless: band and channel selection | none; practise with Lab Guide 6.5 (M05) |
-| 1.5.b | Wireless: RF characteristics | none; practise with Lab Guide 6.5 (M05) |
-| 1.5.c | Wireless: security protocols | none; practise with Lab Guide 6.5 (M05) |
-| 1.5.d | Wireless: causes of interference | none; practise with Lab Guide 6.5 (M05) |
+| 1.5.a | Wireless: band and channel selection | none: Lab Guide 6.5 (M05) |
+| 1.5.b | Wireless: RF characteristics | none: Lab Guide 6.5 (M05) |
+| 1.5.c | Wireless: security protocols | none: Lab Guide 6.5 (M05) |
+| 1.5.d | Wireless: causes of interference | none: Lab Guide 6.5 (M05) |
 | 1.6 | Wired and wireless client connectivity on Windows, macOS and Linux | [T03](#t03-iot-sensor-unreachable-from), [T07](#t07-pc3-cannot-open-intranet-cor), [T08](#t08-guest-wireless-client-gets-n), [T36](#t36-nms1-cannot-poll-the-network), [T40](#t40-portal-partner-mail-and-inte) |
 | 1.7 | DHCPv4 client, server and relay on IOS devices | [T09](#t09-new-hq-users-get-169-254-add), [T10](#t10-branch-2-internet-is-slow-an), [T25](#t25-vlan-20-phones-get-no-dhcp-a), [T29](#t29-dhcp-and-arp-fail-at-random), [T38](#t38-ap1-cannot-join-wlc1), [T39](#t39-branch-1-renewed-pcs-lose-th) |
 | 2.1.a | Layer 2 and Layer 3 physical interfaces | [T21](#t21-port-channel-between-core2-a) |
@@ -79,12 +79,12 @@ Choose tickets for a topic that you want to repeat. 41 of the 52 leaf items have
 | 2.4 | L2/L3 connectivity with show commands, logs, ping, extended ping, traceroute and packet capture | [T06](#t06-branch-2-ipv6-traffic-loops), [T13](#t13-intranet-corp-example-works), [T14](#t14-traceroute-from-hq-to-branch), [T26](#t26-vlan-10-users-on-acc2-cannot), [T33](#t33-hq-users-lost-the-internet-t), [T40](#t40-portal-partner-mail-and-inte) |
 | 2.5.a | Rapid PVST+: root port, root bridge primary/secondary, port names | [T19](#t19-after-a-core1-reload-vlan-10) |
 | 2.5.b | Rapid PVST+: port states and roles | [T19](#t19-after-a-core1-reload-vlan-10) |
-| 2.5.c | Rapid PVST+: PortFast | none; practise with Lab Guide 7.6 (M13) |
+| 2.5.c | Rapid PVST+: PortFast | none: Lab Guide 7.6 (M13) |
 | 2.5.d | Rapid PVST+: root guard, loop guard, BPDU guard | [T15](#t15-rogue1-port-goes-down-by-its) |
 | 3.1 | Routing table: next hop (protocol, prefix/mask, AD, metric, default route) | [T10](#t10-branch-2-internet-is-slow-an), [T14](#t14-traceroute-from-hq-to-branch), [T17](#t17-branch-1-ignores-the-ospf-de), [T39](#t39-branch-1-renewed-pcs-lose-th) |
 | 3.2.a | IPv4/IPv6 static routing: default route | [T10](#t10-branch-2-internet-is-slow-an) |
 | 3.2.b | IPv4/IPv6 static routing: network route | [T14](#t14-traceroute-from-hq-to-branch) |
-| 3.2.c | IPv4/IPv6 static routing: host route | none; practise with Lab Guide 8.1 (M14) |
+| 3.2.c | IPv4/IPv6 static routing: host route | none: Lab Guide 8.1 (M14) |
 | 3.2.d | IPv4/IPv6 static routing: floating static | [T10](#t10-branch-2-internet-is-slow-an), [T17](#t17-branch-1-ignores-the-ospf-de) |
 | 3.3.a | Single-area OSPFv2/OSPFv3: neighbor adjacencies (no authentication) | [T01](#t01-ospf-to-branch-1-stuck-in-ex), [T18](#t18-br1-r1-and-br1-r2-are-not-os), [T30](#t30-ospfv3-neighbour-core2-dcsw1) |
 | 3.3.b | Single-area OSPFv2/OSPFv3: point-to-point | [T39](#t39-branch-1-renewed-pcs-lose-th) |
@@ -95,16 +95,16 @@ Choose tickets for a topic that you want to repeat. 41 of the 52 leaf items have
 | 4.2 | Configuration and software files with SFTP/SCP | [T20](#t20-sftp-corp-example-resolves-t), [T35](#t35-backups-to-sftp1-and-file-co) |
 | 4.3 | NAT/PAT on IOS XE routers | [T33](#t33-hq-users-lost-the-internet-t), [T34](#t34-www-corp-example-unreachable) |
 | 4.4 | DNS records (A, AAAA, CNAME, MX, NS, PTR) for host, web and mail access | [T07](#t07-pc3-cannot-open-intranet-cor), [T20](#t20-sftp-corp-example-resolves-t), [T40](#t40-portal-partner-mail-and-inte) |
-| 4.5 | IPsec remote-access and site-to-site VPNs (protocols, tunnel vs transport mode) | none; practise with Lab Guide 9.4 (M20) |
+| 4.5 | IPsec remote-access and site-to-site VPNs (protocols, tunnel vs transport mode) | none: Lab Guide 9.4 (M20) |
 | 4.6 | IPv4 ACLs: standard, extended, numbered, named | [T32](#t32-admins-locked-out-of-edge2), [T34](#t34-www-corp-example-unreachable), [T36](#t36-nms1-cannot-poll-the-network), [T40](#t40-portal-partner-mail-and-inte) |
 | 4.7.a | DHCP snooping | [T25](#t25-vlan-20-phones-get-no-dhcp-a), [T39](#t39-branch-1-renewed-pcs-lose-th) |
 | 4.7.b | Dynamic ARP inspection | [T26](#t26-vlan-10-users-on-acc2-cannot) |
 | 4.7.c | Storm control | [T29](#t29-dhcp-and-arp-fail-at-random) |
 | 4.7.d | RA guard | [T28](#t28-ipv6-hosts-on-acc2-lose-thei) |
 | 4.7.e | Port security | [T23](#t23-phone2-has-a-data-address-bu), [T27](#t27-printer-port-stays-down-afte) |
-| 5.1 | Role of agentic AI in network operations | none; practise with the exercise in `ai-ops/` |
-| 5.2 | Prompt for a generative AI system (data classification, output format, persona, instructions) | none; practise with the exercise in `ai-ops/` |
-| 5.3 | Management approaches: device, cloud, controller, automation, infrastructure as code | none; practise with Lab Guide 10.1 (M23) |
+| 5.1 | Role of agentic AI in network operations | none: exercises in `ai-ops/` |
+| 5.2 | Prompt for a generative AI system (data classification, output format, persona, instructions) | none: exercises in `ai-ops/` |
+| 5.3 | Management approaches: device, cloud, controller, automation, infrastructure as code | none: Lab Guide 10.1 (M23) |
 | 5.4 | Function of SNMP in network operations | [T36](#t36-nms1-cannot-poll-the-network) |
 | 5.5 | Configuration management (Ansible) to execute commands | [T35](#t35-backups-to-sftp1-and-file-co) |
 | 5.6 | Syslog message content, severity levels and facilities | [T15](#t15-rogue1-port-goes-down-by-its), [T27](#t27-printer-port-stays-down-afte), [T32](#t32-admins-locked-out-of-edge2), [T37](#t37-syslog1-misses-core1-and-acc) |

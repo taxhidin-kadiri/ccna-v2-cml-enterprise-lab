@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 5, S5-3)
+- Troubleshooting Workbook `docs/dist/03-Troubleshooting-Workbook.docx` and `.pdf` (107 pages): how to work on a ticket, a troubleshooting method with one solved case and five approaches, syslog severity and message tables, all 40 tickets without answers with a worksheet each, graded hints in their own chapter, progress log and leaf table; sources in `docs/src/03-Troubleshooting-Workbook/` (D-280 to D-285).
+- `generator/workbook.py`; gate G55 and eleven self-test faults (147 cases): the tickets are complete and no answer is in the book (D-286).
+
+### Changed (Stage 5, S5-3)
+- Word renderer: relative column widths and a mail box for the text of a ticket. The Lab Guide files are unchanged.
+
+### Fixed (Stage 5, S5-3)
+- Command Reference section 3.3.6: the message for a duplicate OSPF router ID is `%OSPF-4-DUP_RTRID1` (D-287).
+
 ### Added (Stage 5, S5-2)
 - Command Reference `docs/dist/02-Command-Reference.docx` and `.pdf` (114 pages): 79 entries by blueprint leaf with 458 commands (mode, syntax, effect in this topology, configuration block, verification, troubleshooting), symptom table, leaf table and command index; sources in `docs/src/02-Command-Reference/` (D-272 to D-277).
 - `generator/cmdref.py` with a registry of five domains and the supporting commands; `generator/README.md` describes its format.

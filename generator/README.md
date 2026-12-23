@@ -6,7 +6,7 @@ Every published file is generated. Change `inventory/lab.yml`, a template in `ge
 
 | Step | File | Result |
 | --- | --- | --- |
-| 1 | `generator/guides.py` (Lab Guide), `generator/cmdref.py` (Command Reference) | Markdown sources and `guide.yml` in `docs/src/<guide>/` |
+| 1 | `generator/guides.py` (Lab Guide), `generator/cmdref.py` (Command Reference), `generator/workbook.py` (Troubleshooting Workbook) | Markdown sources and `guide.yml` in `docs/src/<guide>/` |
 | 2 | `generator/mddoc.py` | document model; the docstring lists the Markdown subset, and anything else stops the render |
 | 3 | `generator/word/render.js`, `generator/docs.py` | `docs/dist/<guide>.docx`, `.pdf` and one entry in `docs/dist/manifest.json` |
 
@@ -15,6 +15,8 @@ Every published file is generated. Change `inventory/lab.yml`, a template in `ge
 - `contents_levels` in `guide.yml.j2`: heading levels in the table of contents (default 2; the Command Reference uses 3).
 - `<!-- unnumbered -->` before a `#` heading: the chapter carries no number. The Command Reference uses it for its first chapter, so that section 3.3 is exam objective 3.3.
 - `<br>` in a table cell: a line break.
+- `<!-- widths 26 74 -->` before a table: relative column widths. The render stops when a column is too narrow for its longest word.
+- A quote that starts with `> **From:** ...`: the mail of a ticket, in its own colour.
 
 `make docs` keeps the existing PDF when the new .docx is identical, because LibreOffice writes other bytes on every run.
 
@@ -42,3 +44,14 @@ Syntax rows are matched against the commands, so they are checked and not only p
 A command that only tickets use gets no example, and a trouble row must not name the device and the fault of a ticket: both would give the answer away.
 
 Gate G54 reads the finished Markdown and repeats these checks with its own parser.
+
+## Troubleshooting Workbook (`templates/guides/03-Troubleshooting-Workbook/`)
+
+`generator/workbook.py` cuts each `tickets/<dir>/ticket.md` into the parts of a ticket page. Change a ticket in `templates/tickets/`, never in the book.
+
+- `workbook.yml` holds the tables of chapters 2 and 3 (process, approaches, first commands, messages), the suggested minutes and the rows of the worksheet. Text is Jinja: `{{ w.port('ACC1', 'PC2') }}` looks up an interface, `{{ w.lg('Cabling') }}` a section number of the Lab Guide, `[[log]]` a section number of the Command Reference.
+- A new reference to a repository file in a ticket needs a line in `REWRITE`, because the reader of the book does not have the file.
+- A command without a syntax row in the Command Reference stops the build.
+- A syslog message name that no lab or ticket shows needs its source in `CISCO_MESSAGES` (`generator/validate.py`).
+
+Gate G55 compares the finished Markdown with the tickets, the registry and the golden configurations, and fails when a page shows a line of the fault or a sentence of a solution.

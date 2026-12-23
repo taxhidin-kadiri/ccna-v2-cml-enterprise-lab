@@ -313,7 +313,7 @@ class Workbook:
         rows = []
         for leaf, x in self.lab.leaf.items():
             links, mods = ", ".join(t.link for t in self.tickets if leaf in t.t["leaf_ids"]), self.modules_of(leaf)
-            rows.append([leaf, cell(x["title"]), links or f"none; practise with {'Lab Guide ' + mods if mods else 'the exercise in `ai-ops/`'}"])
+            rows.append([leaf, cell(x["title"]), links or f"none: {'Lab Guide ' + mods if mods else 'exercises in `ai-ops/`'}"])
         return rows
 
     def covered(self):
