@@ -10,6 +10,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -355,6 +356,55 @@ def f_solall(r): _row(r, "07-all-answers.md", "| [T10](", SBOOK)
 def f_solkind(r): _edit(r / SBOOK / "08-patterns.md", "| `show running-config \\| include <text>` | 4 |", "| `show running-config \\| include <text>` | 3 |")
 def f_solsec(r): _edit(r / SBOOK / "04-T08.md", "Lab Guide 7.3 (M10)", "Lab Guide 7.4 (M10)")
 def f_solends(r): _edit(r / SBOOK / "03-proof.md", "| active | passive |", "| passive | passive |")
+
+
+# Exam Map and Study Plan faults (S5-5). G57: an exercise lost in the map, a wrong section, a wrong weight, a leaf without a checklist
+# row, a proof that uses up a ticket, a wrong EIRP, a radio and a tunnel address that are not those of the lab, a command that does not
+# exist, a drill with another text, a wrong answer letter, an answer before chapter 9, a link to the wrong section. G58: a ticket before
+# its module, wrong minutes, a lost step, a wrong pace, wrong hours on the title page, a date that the book does not have, a calendar
+# with a wrong weekday.
+PBOOK = "docs/src/05-Exam-Map-and-Study-Plan"
+PLAN = "generator/templates/guides/05-Exam-Map-and-Study-Plan/plan.yml"
+
+
+def _date(r, day):
+    path = r / PLAN
+    path.write_text(re.sub(r"(?m)^exam_date:.*$", f"exam_date: {day}", path.read_text(encoding="utf-8")), encoding="utf-8")
+
+
+def f_exmap(r): _edit(r / PBOOK / "02-exam-map.md", "| 3.3.5 | T31, C03, CAP |", "| 3.3.5 | C03, CAP |")
+def f_exsec(r): _edit(r / PBOOK / "02-exam-map.md", "| 6.1 (M01) | 1.1.1 |", "| 6.1 (M01) | 1.2.1 |")
+def f_exweight(r): _edit(r / PBOOK / "02-exam-map.md", "| 3. IP Routing | 20 % |", "| 3. IP Routing | 25 % |")
+def f_exready(r): _row(r, "04-readiness.md", "| 3.3.c |", PBOOK)
+def f_exproof(r): _edit(r / PBOOK / "04-readiness.md", "Predict the roles in VLAN 900, then", "Solve T31, then")
+def f_excalc(r): _edit(r / PBOOK / "06-wireless.md", "17 dBm - 1 dB + 4 dBi = 20 dBm", "17 dBm - 1 dB + 4 dBi = 22 dBm")
+def f_exwlan(r): _edit(r / PBOOK / "06-wireless.md", "| AP2 | 5 GHz, channel 36 |", "| AP2 | 5 GHz, channel 40 |")
+def f_extunnel(r): _edit(r / PBOOK / "07-ipsec.md", "| `10.255.6.2/30` |", "| `10.255.6.1/30` |")
+def f_excmd(r): _edit(r / PBOOK / "07-ipsec.md", "`show ip route static` on the other router", "`show ip static-routes` on the other router")
+def f_exdrill(r): _edit(r / PBOOK / "08-ai-ops.md", "| A | TACACS+ logins fail on a Cisco router.", "| A | RADIUS logins fail on a Cisco router.")
+def f_exletter(r): _edit(r / PBOOK / "09-answers.md", "### Answer P05: D", "### Answer P05: A")
+def f_exleak(r): _edit(r / PBOOK / "08-ai-ops.md", "## Prompt drills\n",
+                       "## Prompt drills\n\n400 lines of log are Internal data (names, users, addresses). They may not go to a public tool, and the question needs one line.\n")
+def f_exlink(r): _edit(r / PBOOK / "04-readiness.md", "[6.5](#", "[6.4](#")
+
+
+def f_plorder(r):
+    path = r / PBOOK / "03-study-plan.md"
+    text = path.read_text(encoding="utf-8").replace("Ticket T02:", "Ticket @:").replace("Ticket T15:", "Ticket T02:").replace("Ticket @:", "Ticket T15:")
+    path.write_text(text, encoding="utf-8")
+
+
+def f_plminutes(r): _edit(r / PBOOK / "03-study-plan.md", "(Lab Guide 7.2) | 2.1.c | 90 |", "(Lab Guide 7.2) | 2.1.c | 80 |")
+def f_plstep(r): _edit(r / PBOOK / "03-study-plan.md", "Capture C04 HSRP and VRRP on the wire", "Read about HSRP and VRRP on the wire")
+def f_plpace(r): _edit(r / PBOOK / "03-study-plan.md", "| 16 | 120 minutes |", "| 16 | 90 minutes |")
+def f_plhours(r): _edit(r / PBOOK / "guide.yml", "steps, about ", "steps, about 1")
+def f_pldate(r): _date(r, "2027-05-05")            # the book was built before the date came
+
+
+def f_plday(r):
+    _date(r, "2027-03-15")
+    subprocess.run([sys.executable, str(r / "generator" / "build.py"), "all"], check=True, capture_output=True)
+    _edit(r / PBOOK / "03-study-plan.md", "| Thu 31 Dec |", "| Thu 30 Dec |")
 def f_tkevid(r): _row(r, "T08.md", "| `ACC3# show vlan brief` |", "tickets/solutions")
 
 
@@ -394,6 +444,11 @@ FILE_CASES = [
     ("solcause", f_solcause, "G56"), ("solmark", f_solmark, "G56"), ("solgone", f_solgone, "G56"), ("solword", f_solword, "G56"),
     ("soldiff", f_soldiff, "G56"), ("soltold", f_soltold, "G56"), ("solline", f_solline, "G56"), ("solfront", f_solfront, "G56"),
     ("solall", f_solall, "G56"), ("solkind", f_solkind, "G56"), ("solsec", f_solsec, "G56"), ("solends", f_solends, "G56"),
+    ("exmap", f_exmap, "G57"), ("exsec", f_exsec, "G57"), ("exweight", f_exweight, "G57"), ("exready", f_exready, "G57"), ("exproof", f_exproof, "G57"),
+    ("excalc", f_excalc, "G57"), ("exwlan", f_exwlan, "G57"), ("extunnel", f_extunnel, "G57"), ("excmd", f_excmd, "G57"), ("exdrill", f_exdrill, "G57"),
+    ("exletter", f_exletter, "G57"), ("exleak", f_exleak, "G57"), ("exlink", f_exlink, "G57"),
+    ("plorder", f_plorder, "G58"), ("plminutes", f_plminutes, "G58"), ("plstep", f_plstep, "G58"), ("plpace", f_plpace, "G58"),
+    ("plhours", f_plhours, "G58"), ("pldate", f_pldate, "G58"), ("plday", f_plday, "G58"),
     ("wordstale", f_wordstale, "G53"), ("wordpage", f_wordpage, "G53"), ("wordedit", f_wordedit, "G53"),
 ]
 

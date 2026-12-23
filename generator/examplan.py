@@ -28,6 +28,7 @@ from cmdref import cell, table
 
 GUIDE = "05-Exam-Map-and-Study-Plan"
 BASE = f"docs/src/{GUIDE}"
+TEMPLATE = f"guides/{GUIDE}"
 CHAPTERS = ("01-about", "02-exam-map", "03-study-plan", "04-readiness", "05-clients", "06-wireless", "07-ipsec", "08-ai-ops", "09-answers", "10-sources")
 MAP_HEAD = ["Leaf", "Topic", "Learn: Lab Guide", "Look up: Command Reference", "Practise"]
 STEP_HEAD = ["No", "Work", "Leaves", "Minutes", "Done"]
@@ -563,7 +564,7 @@ class ExamPlan:
 
 def sources(ref, guide_files):
     """{repository path: text} of docs/src/05-Exam-Map-and-Study-Plan/; guide_files holds the Lab Guide sources."""
-    env, tdir = ref.env, f"guides/{GUIDE}"
+    env, tdir = ref.env, TEMPLATE
     if not (ref.root / "generator" / "templates" / tdir / "guide.yml.j2").is_file():
         return {}
     x = ExamPlan(ref, guide_files)

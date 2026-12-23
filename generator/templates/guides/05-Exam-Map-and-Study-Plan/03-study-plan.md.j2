@@ -45,7 +45,7 @@ Tick a step when its check passes. *Leaves* are the topics of the exam map.
 ## Your exam date
 
 {% if x.exam %}
-Your exam is on **{{ x.weekday(x.exam) }}, {{ x.human(x.exam) }}**. The calendar below starts on {{ x.human(x.calendar.start) }} and has {{ x.calendar.days | length }} study days, {{ x.calendar.per_week }} each week. An average day has {{ x.calendar.average }} minutes, the longest one {{ x.calendar.longest }}. The plan ends two days before the exam.
+Your exam is on **{{ x.weekday(x.exam) }}, {{ x.human(x.exam) }}**. The calendar below starts on {{ x.human(x.calendar.start) }} and has {{ x.calendar.days | length }} study days, {{ x.calendar.per_week }} each week. An average day has {{ x.calendar.average }} minutes, the longest one {{ x.calendar.longest }}. The last step is done at least two days before the exam.
 {% if x.calendar.average > x.d.day_limit %}
 
 > **Important.** {{ x.calendar.average }} minutes on every study day is a lot next to a job. Shorten the plan with section [3.7](#when-the-time-is-short), or move the exam.

@@ -11,7 +11,7 @@
 "1.5.a": ["choose band, channel and channel width for an access point and give the reason",
           "Plan 2.4 GHz channels for six access points without looking at chapter [6](#wireless-principles)"]
 "1.5.b": ["calculate EIRP and SNR, and convert between dBm and mW",
-          "Solve the calculations of section [6.6](#wireless-questions) again with other numbers"]
+          "Solve the calculations of section [6.5](#wireless-questions) again with other numbers"]
 "1.5.c": ["compare WPA2 and WPA3, Personal and Enterprise, and name the encryption of each",
           "Write the security table of section [6.4](#security-protocols) from memory"]
 "1.5.d": ["tell co-channel, adjacent-channel and non-Wi-Fi interference apart from a survey",

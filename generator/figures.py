@@ -214,17 +214,25 @@ def centre24(channel):
     return 2407 + 5 * channel
 
 
+def plate(s, x, y, ground, colour, size=12.5, weight=""):
+    """Text on a small plate, so that no line runs through the letters."""
+    w = 0.56 * size * len(s) + 10
+    return f'<rect x="{x - w / 2:.1f}" y="{y - size * 0.72:.1f}" width="{w:.1f}" height="{size * 1.4:.1f}" fill="{ground}"/>' + text(x, y + size * 0.35, s, size, weight=weight, fill=colour)
+
+
 def channels24(c):
     """The 2.4 GHz band with 20 MHz channels: 1, 6 and 11 beside each other, channel 3 across two of them."""
     x = lambda mhz: 40 + (mhz - 2398) * 920 / 84      # noqa: E731
-    out, base = [], 205
+    out, names, base = [], [], 205
     for ch, fill, line, top in ((1, "#dfe9f5", "#1a4f8b", 90), (6, "#e2f1e6", "#2e7d32", 90), (11, "#fdf0d8", "#a86400", 90), (3, "none", "#b3261e", 55)):
         a, b = x(centre24(ch) - 10), x(centre24(ch) + 10)
         dash = ' stroke-dasharray="7 5"' if fill == "none" else ""
         out.append(f'<path d="M {a:.1f} {base} L {a + 14:.1f} {top} L {b - 14:.1f} {top} L {b:.1f} {base}" fill="{fill}" stroke="{line}" stroke-width="2.4"{dash}/>')
-        out.append(text((a + b) / 2, top + (24 if fill != "none" else -10), f"channel {ch}", 16, weight="bold", fill=line))
-        if fill != "none":
-            out.append(text((a + b) / 2, top + 46, f"{centre24(ch) - 10} to {centre24(ch) + 10} MHz", 13))
+        if fill == "none":
+            out.append(text((a + b) / 2, top - 10, f"channel {ch}", 16, weight="bold", fill=line))
+        else:
+            names += [plate(f"channel {ch}", (a + b) / 2, top + 24, fill, line, 16, "bold"), plate(f"{centre24(ch) - 10} to {centre24(ch) + 10} MHz", (a + b) / 2, top + 48, fill, "#1f2933", 13)]
+    out += names
     out.append(f'<line x1="30" y1="{base}" x2="970" y2="{base}" stroke="#37474f" stroke-width="1.6"/>')
     for ch in range(1, 14):
         out.append(f'<line x1="{x(centre24(ch)):.1f}" y1="{base}" x2="{x(centre24(ch)):.1f}" y2="{base + 7}" stroke="#37474f" stroke-width="1.6"/>')
@@ -263,7 +271,7 @@ def ipsec_packets(c):
             for k, (a, b, what, colour) in enumerate(((edges[first], edges[-2], "encrypted", "#2e7d32"), (edges[first - 1], edges[-2], "protected against changes", "#1a4f8b"))):
                 yy = y + 14 + 20 * k
                 out.append(f'<path d="M {a + 2} {yy - 6} L {a + 2} {yy} L {b - 2} {yy} L {b - 2} {yy - 6}" fill="none" stroke="{colour}" stroke-width="1.8"/>')
-                out.append(text((a + b) / 2, yy + 4, what, 12.5, fill=colour, halo=True))
+                out.append(plate(what, (a + b) / 2, yy, "#ffffff", colour))
             y += 40
         y += 22
     return frame("ESP packet formats", 1000, y, out)

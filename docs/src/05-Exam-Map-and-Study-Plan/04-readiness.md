@@ -51,7 +51,7 @@ The limit of 80 % is the suggestion of this book. Cisco does not publish a passi
 | 1.3 | calculate network, broadcast, first and last host of any prefix in under a minute, and find a wrong mask or gateway | Subnet 10.22.0.0/16 for four VLANs on paper, then compare with Lab Guide section 3.3 |  |  |
 | 1.4 | read and assign IPv6 unicast addresses, build an EUI-64 interface ID by hand and shorten an address correctly | Build the modified EUI-64 address of BR2-R1 on VLAN 10 from its MAC address, then check with `show ipv6 interface Ethernet0/2.10` |  |  |
 | 1.5.a | choose band, channel and channel width for an access point and give the reason | Plan 2.4 GHz channels for six access points without looking at chapter [6](#wireless-principles) |  |  |
-| 1.5.b | calculate EIRP and SNR, and convert between dBm and mW | Solve the calculations of section [6.6](#wireless-questions) again with other numbers |  |  |
+| 1.5.b | calculate EIRP and SNR, and convert between dBm and mW | Solve the calculations of section [6.5](#wireless-questions) again with other numbers |  |  |
 | 1.5.c | compare WPA2 and WPA3, Personal and Enterprise, and name the encryption of each | Write the security table of section [6.4](#security-protocols) from memory |  |  |
 | 1.5.d | tell co-channel, adjacent-channel and non-Wi-Fi interference apart from a survey | Do task 6 of M05 without notes |  |  |
 | 1.6 | find the first failing layer of a client on Windows, macOS and Linux, wired and wireless | Say the first five rows of section [5.2](#wired-commands) for all three systems from memory, then do the fault drills of M06 on PC3 |  |  |

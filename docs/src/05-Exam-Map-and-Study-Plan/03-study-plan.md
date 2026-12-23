@@ -241,7 +241,7 @@ Everything together saves 12 hours.
 | Topic | Facts |
 | --- | --- |
 | Administrative distance | connected 0, static 1, OSPF 110, unusable 255. The lab uses 200 and 250 for its floating static routes |
-| OSPF | hello 10 and dead 40 seconds on broadcast and point-to-point links. Default priority 1, priority 0 never becomes DR. All routers 224.0.0.5, DR and BDR 224.0.0.6 |
+| OSPF | hello 10 and dead 40 seconds on broadcast and point-to-point links. Default priority 1, priority 0 never becomes DR. Multicast 224.0.0.x: .5 for all routers, .6 for DR and BDR |
 | HSRP and VRRP | default priority 100. HSRP needs `preempt` to take the role back, VRRP does it by default |
 | Spanning tree | default priority 32768 plus the VLAN number, steps of 4096. The lowest bridge ID wins |
 | Ports to know | SSH and SCP TCP 22, DNS UDP and TCP 53, DHCP UDP 67 (server) and 68 (client), HTTP 80, HTTPS 443, NTP UDP 123, SNMP UDP 161, traps UDP 162, syslog UDP 514 |
@@ -249,7 +249,7 @@ Everything together saves 12 hours.
 | VPN | IKE UDP 500, behind NAT UDP 4500. ESP is IP protocol 50, AH is 51 |
 | Syslog severity | 0 emergency, 1 alert, 2 critical, 3 error, 4 warning, 5 notification, 6 informational, 7 debugging |
 | IPv4 | /24 has 254 hosts, /25 126, /26 62, /27 30, /28 14, /29 6, /30 2. A /31 is allowed on point-to-point links |
-| Private IPv4 | 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16. A client without DHCP takes 169.254.x.x |
+| Private IPv4 | 10.x.x.x, 172.16.x.x to 172.31.x.x, 192.168.x.x. A client without DHCP takes 169.254.x.x |
 | IPv6 | link-local fe80::/10, unique local fc00::/7, multicast ff00::/8, global 2000::/3. EUI-64: put fffe in the middle and flip the seventh bit |
 | DHCP | Discover, Offer, Request, Acknowledge. A relay sends the request to the server as unicast |
 | 2.4 GHz | channels 1, 6 and 11 do not overlap |
