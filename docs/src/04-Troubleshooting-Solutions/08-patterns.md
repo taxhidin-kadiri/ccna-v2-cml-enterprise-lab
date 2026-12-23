@@ -45,11 +45,11 @@ These commands proved a cause in more than one ticket. The last column is the se
 | `show running-config interface <interface>` | 5 | [T05](#t05-hq-ipv6-users-have-no-global), [T21](#t21-port-channel-between-core2-a), [T25](#t25-vlan-20-phones-get-no-dhcp-a), [T29](#t29-dhcp-and-arp-fail-at-random) | 1.7.2 |
 | `show interfaces trunk` | 4 | [T08](#t08-guest-wireless-client-gets-n), [T16](#t16-cdp-reports-a-native-vlan-mi), [T24](#t24-vms-on-hv1-lost-connectivity), [T38](#t38-ap1-cannot-join-wlc1) | 2.1.3 |
 | `show ip ospf interface <interface>` | 4 | [T18](#t18-br1-r1-and-br1-r2-are-not-os), [T31](#t31-edge2-became-dr-on-vlan-900), [T39](#t39-branch-1-renewed-pcs-lose-th) | 3.3.1 |
+| `show running-config \| include <text>` | 4 | [T35](#t35-backups-to-sftp1-and-file-co), [T37](#t37-syslog1-misses-core1-and-acc), [T38](#t38-ap1-cannot-join-wlc1), [T39](#t39-branch-1-renewed-pcs-lose-th) | 4.1.1 |
 | `show ip interface <interface>` | 3 | [T01](#t01-ospf-to-branch-1-stuck-in-ex), [T04](#t04-some-servers-unreachable-fro), [T09](#t09-new-hq-users-get-169-254-add) | 1.3.1 |
 | `show interfaces <interface> switchport` | 2 | [T23](#t23-phone2-has-a-data-address-bu), [T38](#t38-ap1-cannot-join-wlc1) | 2.2.2 |
 | `show ip dhcp snooping` | 2 | [T25](#t25-vlan-20-phones-get-no-dhcp-a), [T39](#t39-branch-1-renewed-pcs-lose-th) | 4.7.1 |
 | `show ip route <ip>` | 2 | [T14](#t14-traceroute-from-hq-to-branch), [T17](#t17-branch-1-ignores-the-ospf-de) | 3.1.1 |
-| `show running-config \| include <text>` | 2 | [T35](#t35-backups-to-sftp1-and-file-co), [T37](#t37-syslog1-misses-core1-and-acc) | 4.1.1 |
 
 Learn to read these outputs without help. The other faults needed a command of their own feature. When you do not remember it, look up the feature in the *Command Reference*: each section names the commands that show its state.
 

@@ -316,7 +316,8 @@ class Book:
             for c in p.a["causes"]:
                 use = cmdref.md_uses(f"```console\n{c['cmd']}\n```\n", GUIDE, None)[0]
                 rows = cmdref.fits(self.ref.rows, use)
-                hits.setdefault(rows[0].syntax.text, (rows, []))[1].append(p)
+                wide = min(rows, key=lambda r: sum(1 for w in r.syntax.text.split() if w[0] != "<")).syntax.text       # `| include <text>`, not `| include option 43`
+                hits.setdefault(wide, ([r for r in rows if r.syntax.text == wide], []))[1].append(p)
         out = []
         for name, (rows, pages) in hits.items():
             uniq = list(OrderedDict((p.id, p) for p in pages).values())

@@ -52,6 +52,7 @@ import model  # noqa: E402
 import refexport  # noqa: E402
 import servicecheck  # noqa: E402
 import services  # noqa: E402
+import solutions  # noqa: E402
 import startstates  # noqa: E402
 import tickets  # noqa: E402
 import workbook  # noqa: E402
@@ -2579,7 +2580,7 @@ def doc_problems(lab, rel, text, env, replay=None):
             continue
         if lang == "text":
             cnt["sample"] += 1
-            lead = [x for x in before.splitlines() if x.strip()]
+            lead = [x for x in before.splitlines() if x.strip() and not x.startswith("<!-- mark ")]
             if not lead or "SAMPLE" not in lead[-1]:
                 probs.append(f"{rel}: output block without a SAMPLE label: {lines[0][:60]}")
             if current and current in lab.node and lab.is_cisco(lab.node[current]):
@@ -4494,6 +4495,63 @@ def dotted(text):
     return re.findall(r"\d+(?:\.\d+)*", text)
 
 
+def ticket_links(blocks):
+    """Links inside a ticket book: `4.8` goes to section 4.8 and `T08` to the page of T08. Returns the problems and the number of links."""
+    heads, probs, n = {b["id"]: b for b in blocks if b["t"] == "h"}, [], 0
+    for r in mddoc.all_runs(blocks):
+        if not r.get("href", "").startswith("#"):
+            continue
+        to = heads[r["href"][1:]]
+        n += 1
+        if re.match(r"\d", r["s"]) and to["num"] != r["s"] or re.match(r"T\d\d$", r["s"]) and not to["title"].startswith(r["s"] + " "):
+            probs.append(f"the link {r['s']} goes to {to['num']} {to['title']}")
+    return probs, n
+
+
+def book_rules(lab, base, texts, lg, linux=()):
+    """The rules of every generated document for one ticket book: commands, addresses, SAMPLE labels, inline commands, leftovers, and the
+    section numbers of the Lab Guide. `linux`: host commands of this book alone. Returns the problems and the counters."""
+    denv = {**doc_env(lab, [m["id"] for m in lab.data["modules"]], ticket_ids(lab), CMDREF_LINUX | set(linux)), "reasons": False}
+    probs, n = [], {"cmd": 0, "lin": 0, "sample": 0, "adhoc": 0, "addr": 0, "ws": 0, "span": 0}
+    for name, text in texts.items():
+        rel = f"{base}/{name}"
+        p2, cnt = doc_problems(lab, rel, text, denv)
+        probs += p2 + playbook_option_problems(rel, text)
+        for k in cnt:
+            n[k] = n.get(k, 0) + cnt[k]
+        p2, k = span_problems(lab, rel, text, denv)
+        probs += p2
+        n["span"] += k
+        flat = outside_fences(text)
+        probs += [f"{rel}: leftover {m[0]!r}" for m in re.finditer(r"\{\{|\{%|\[\[|\]\]|Placeholder:|TODO|spec §\d+|\bG\d\d\b|\bStage \d|\bdesign/|\bF\d\d\d?\b|\bD-\d+", flat)]
+        for m in re.finditer(r"(?:Lab Guide\)? ?(?:\(document 01\), )?(?:chapter|section)|\bin section|, section) (\d+(?:\.\d+)*)", flat):
+            if m[1] not in lg:
+                probs.append(f"{rel}: the Lab Guide has no section {m[1]}")
+    return probs, n
+
+
+def guide_index(other):
+    """Which section of the Lab Guide and of the Command Reference treats which leaf, and the syntax rows of each entry."""
+    lg = {b["num"]: b["title"] for b in other["01-Lab-Guide"] if b.get("num")}
+    entries = cmdref_entries({p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / cmdref.BASE).glob("[0-9]-[0-9]*.md"))})
+    nums = {b["title"]: b["num"] for b in other[cmdref.GUIDE] if b["level"] == 3}
+    head = lambda cols: "| " + " | ".join(cols) + " |"      # noqa: E731
+    ref_leaf, ref_syntax = {}, {}
+    for e in entries:
+        m = re.match(r"\*\*Blueprint lea(?:f|ves) ([\d., a-z]+)\.\*\*", e["lead"])
+        for leaf in m[1].split(", ") if m else []:
+            ref_leaf.setdefault(leaf, []).append(nums[e["title"]])
+        shown = [r[0] for r in table_rows(e["parts"].get("Verify", ""), head(cmdref.VERIFY_HEAD)) if r[0]]
+        shown += [r[0] for r in table_rows(e["parts"].get("Commands", ""), head(cmdref.CONFIG_HEAD)) if r[1] in ("privileged EXEC", "Linux shell")]
+        ref_syntax[nums[e["title"]]] = [cmdref.Syntax(x[1:-1].replace("\\|", "|"), host) for x in shown for host in (False, True)]
+    mods, mod_leaf = {f"{m['module_id']} {m['title']}": m for m in read_csv("modules.csv")}, {}
+    for num, title in lg.items():
+        if title in mods and mods[title]["module_id"] != "CAP":
+            for leaf in split_ids(mods[title]["leaf_ids"]):
+                mod_leaf.setdefault(leaf, []).append(f"{num} ({mods[title]['module_id']})")
+    return lg, mod_leaf, ref_leaf, ref_syntax
+
+
 @gate("G55", "Docs", "Troubleshooting Workbook: 40 tickets with the texts, facts and leaves of the registry; no cause, fault line or solution text; "
                      "hints apart; severity, sender and path tables match the golden configurations; section numbers of the other guides are right")
 def g_workbook(lab):
@@ -4507,49 +4565,11 @@ def g_workbook(lab):
         other = {g: [b for c in docs.load(ROOT, g)["chapters"] for b in c["blocks"] if b["t"] == "h"] for g in ("01-Lab-Guide", cmdref.GUIDE)}
     except (docs.DocsError, mddoc.GuideError, ValueError) as exc:
         return result([str(exc)])
-    lg = {b["num"]: b["title"] for b in other["01-Lab-Guide"] if b.get("num")}
-    # --- rules of every generated document, links and section numbers
-    heads, n_link, n_span = {b["id"]: b for b in blocks if b["t"] == "h"}, 0, 0
-    for r in mddoc.all_runs(blocks):
-        if not r.get("href", "").startswith("#"):
-            continue
-        to = heads[r["href"][1:]]
-        n_link += 1
-        if re.match(r"\d", r["s"]) and to["num"] != r["s"] or re.match(r"T\d\d$", r["s"]) and not to["title"].startswith(r["s"] + " "):
-            probs.append(f"the link {r['s']} goes to {to['num']} {to['title']}")
-    denv = {**doc_env(lab, [m["id"] for m in lab.data["modules"]], ticket_ids(lab), CMDREF_LINUX), "reasons": False}
-    n = {"cmd": 0, "lin": 0, "sample": 0, "adhoc": 0, "addr": 0, "ws": 0}
-    for name, text in texts.items():
-        rel = f"{workbook.BASE}/{name}"
-        p2, cnt = doc_problems(lab, rel, text, denv)
-        probs += p2 + playbook_option_problems(rel, text)
-        for k in n:
-            n[k] += cnt[k]
-        p2, k = span_problems(lab, rel, text, denv)
-        probs += p2
-        n_span += k
-        flat = outside_fences(text)
-        probs += [f"{rel}: leftover {m[0]!r}" for m in re.finditer(r"\{\{|\{%|\[\[|\]\]|Placeholder:|TODO|spec §\d+|\bG\d\d\b|\bStage \d|\bdesign/|\bF\d\d\b", flat)]
-        for m in re.finditer(r"(?:Lab Guide\)? ?(?:\(document 01\), )?(?:chapter|section)|\bin section|, section) (\d+(?:\.\d+)*)", flat):
-            if m[1] not in lg:
-                probs.append(f"{rel}: the Lab Guide has no section {m[1]}")
-    # --- the other guides: which section treats which leaf
-    entries = cmdref_entries({p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / cmdref.BASE).glob("[0-9]-[0-9]*.md"))})
-    nums = {b["title"]: b["num"] for b in other[cmdref.GUIDE] if b["level"] == 3}
-    ref_leaf, ref_syntax = {}, {}
-    for e in entries:
-        m = re.match(r"\*\*Blueprint lea(?:f|ves) ([\d., a-z]+)\.\*\*", e["lead"])
-        for leaf in m[1].split(", ") if m else []:
-            ref_leaf.setdefault(leaf, []).append(nums[e["title"]])
-        shown = [r[0] for r in table_rows(e["parts"].get("Verify", ""), head(cmdref.VERIFY_HEAD)) if r[0]]
-        shown += [r[0] for r in table_rows(e["parts"].get("Commands", ""), head(cmdref.CONFIG_HEAD)) if r[1] in ("privileged EXEC", "Linux shell")]
-        ref_syntax[nums[e["title"]]] = [cmdref.Syntax(x[1:-1].replace("\\|", "|"), host) for x in shown for host in (False, True)]
+    lg, mod_leaf, ref_leaf, ref_syntax = guide_index(other)
     explains = lambda num, cmd: any(x.fits(cmdref.tokens(cmd, x.host)) for x in ref_syntax.get(num, []))      # noqa: E731
-    mods, mod_leaf = {f"{m['module_id']} {m['title']}": m for m in read_csv("modules.csv")}, {}
-    for num, title in lg.items():
-        if title in mods and mods[title]["module_id"] != "CAP":
-            for leaf in split_ids(mods[title]["leaf_ids"]):
-                mod_leaf.setdefault(leaf, []).append(f"{num} ({mods[title]['module_id']})")
+    probs, n_link = ticket_links(blocks)
+    p2, n = book_rules(lab, workbook.BASE, texts, lg)
+    probs += p2
     # --- the tickets
     reg = [t for t in tickets.registry(lab, ROOT) if t["status"] == "ready"]
     pages = {m[0]: k for k in texts for m in [re.search(r"T\d\d", k)] if m}
@@ -4734,7 +4754,266 @@ def g_workbook(lab):
         f"{len(reg)} tickets ({'/'.join(map(str, per))} with one, two, three faults), {n_cov} of {len(matrix)} leaves; {n_words} words of symptom, scope, evidence and "
         f"done-when equal to ticket.md, {sum(map(len, hint_tabs))} hints in their own chapter; {n_secret} fault lines and the solution texts are not in the book; "
         f"{len(sent)} syslog senders, {len(msgs)} messages and {n_first} first commands checked; {n['cmd']} device and {n['lin']} host commands, "
-        f"{n_span} commands in the text, {n['sample']} output blocks labelled SAMPLE, {n_link} links"])
+        f"{n['span']} commands in the text, {n['sample']} output blocks labelled SAMPLE, {n_link} links"])
+
+
+SOLUTION_PARTS = ["Answer", "Why it happens", "Evidence", "Repair", "Proof that it is gone", "Exam lesson"]
+# What the book may leave out or replace: notes for the project (feature notes, decisions, "Expected"), paths of the repository.
+PROJECT_NOTE = re.compile(r"\bF\d{2,3}\b|\bD-\d+\b|\bExpected\b|`configs/")
+GONE_TOKENS = ((re.compile(r"`([^`]+)`"), lambda m: re.escape(m[1])),
+               (re.compile(r"\bLoopback(\d+)\b"), lambda m: rf"\bLo(?:opback)?{m[1]}\b"),
+               (re.compile(r"\bEthernet([\d/]+)\b"), lambda m: rf"\bEt(?:hernet)?{m[1]}\b"),
+               (re.compile(r"\bVLAN (\d+)\b"), lambda m: rf"^{m[1]} "),
+               (re.compile(r"\b[Ee]ntry (\d+)\b"), lambda m: rf"^{m[1]} "),
+               (re.compile(r"\b(\d+\.\d+\.\d+\.\d+)\b"), lambda m: rf"\b{re.escape(m[1])}\b"))
+
+
+def without_notes(want, have):
+    """Differences between a text of a solution and the same text in the book, apart from the notes for the project."""
+    import difflib
+    clean = lambda x: re.sub(r"<!--.*?-->", "", x).split()      # noqa: E731
+    a, b, out = clean(want), clean(have), []
+    for op, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        old, new = " ".join(a[i:j]), " ".join(b[k:m])
+        if op != "equal" and not PROJECT_NOTE.search(" ".join(a[max(0, i - 1):j + 2])) and not re.fullmatch(r"`http://\S+`", new):
+            out.append(f"{old!r} became {new!r}")
+    return out
+
+
+def squeezed(lines):
+    return [" ".join(x.split()) for x in lines]
+
+
+def outputs_of(text):
+    """{command: output lines} of a Markdown text: an output block belongs to all commands of the console block before it."""
+    out, cmds = {}, []
+    for lang, lines, _ in md_blocks(text):
+        if lang == "console":
+            cmds = [x.strip() for x in lines if x.strip()]
+        elif lang == "text":
+            for c in cmds:
+                out.setdefault(c, []).extend(squeezed(lines))
+            cmds = []
+    return out
+
+
+def flat_config(tree, path=()):
+    return {(path, ln) for ln, _ in tree} | {x for ln, kids in tree for x in flat_config(kids, path + (ln,))}
+
+
+def config_changes(gold, bad):
+    """What a reader must find in the table golden/fault: {(section, line)} on both sides. Defaults (`no ...`) do not count, but a missing
+    `no shutdown` is a shutdown; the children of a line that is gone are gone with it."""
+    g, b = flat_config(gold), flat_config(bad)
+    out = []
+    for one, two in ((g, b), (b, g)):
+        only = one - two
+        out.append({(path, ln) for path, ln in only if not (path and (path[:-1], path[-1]) in only) and (ln == "no shutdown" or not ln.startswith("no "))})
+    out[1] |= {(path, "shutdown") for path, ln in out[0] if ln == "no shutdown"}
+    return out
+
+
+@gate("G56", "Docs", "Troubleshooting Solutions: 40 answers with the words of tickets/solutions; one cause for each fault, on the device that has it, with a "
+                     "command of the evidence list and the output line that proves it; every evidence command answered; the golden/fault tables match the "
+                     "configurations; chapters 1 to 3 give nothing away")
+def g_solutions(lab):
+    base = ROOT / solutions.BASE
+    texts = {p.name: p.read_text(encoding="utf-8") for p in sorted(base.glob("*.md"))}
+    if not texts:
+        return result([f"{solutions.BASE}: no sources: run make build"])
+    head = lambda cols: "| " + " | ".join(cols) + " |"      # noqa: E731
+    try:
+        mine, book = ([b for c in docs.load(ROOT, g)["chapters"] for b in c["blocks"]] for g in (solutions.GUIDE, workbook.GUIDE))
+        other = {g: [b for c in docs.load(ROOT, g)["chapters"] for b in c["blocks"] if b["t"] == "h"] for g in ("01-Lab-Guide", cmdref.GUIDE)}
+    except (docs.DocsError, mddoc.GuideError, ValueError) as exc:
+        return result([str(exc)])
+    lg, mod_leaf, ref_leaf, ref_syntax = guide_index(other)
+    probs, n_link = ticket_links(mine)
+    p2, n = book_rules(lab, solutions.BASE, texts, lg, {"curl"})         # curl: the web probe of T34
+    probs += p2
+    numbers = [{b["title"]: b["num"] for b in blocks if b["t"] == "h" and re.match(r"T\d\d ", b["title"])} for blocks in (mine, book)]
+    reg = [t for t in tickets.registry(lab, ROOT) if t["status"] == "ready"]
+    if numbers[0] != numbers[1] or [x.split(" ")[0] for x in numbers[0]] != [t["id"] for t in reg]:
+        probs.append("each ticket must have the same section number here and in the workbook")
+    pages = {m[0]: k for k in texts for m in [re.search(r"T\d\d", k)] if m}
+    work = {m[0]: p.read_text(encoding="utf-8") for p in (ROOT / workbook.BASE).glob("*.md") for m in [re.search(r"T\d\d", p.name)] if m}
+    n_words = n_proof = n_mark = n_change = n_line = n_told = 0
+    causes, secret = [], []
+    for t in reg:
+        tid = t["id"]
+        if tid not in pages:
+            probs.append(f"{tid} has no answer")
+            continue
+        page, at = texts[pages[tid]], f"{solutions.BASE}/{pages[tid]}"
+        lead, *rest = page.split("\n#### ")
+        parts = dict(x.split("\n", 1) for x in rest)
+        if list(parts) != SOLUTION_PARTS:
+            probs.append(f"{at}: parts must be, in order: {', '.join(SOLUTION_PARTS)}")
+            continue
+        if "<!-- pagebreak -->\n## " not in lead:
+            probs.append(f"{at}: an answer starts on a new page")
+        src = (ROOT / "tickets" / "solutions" / f"{tid}.md").read_text(encoding="utf-8")
+        ask = md_section((ROOT / "tickets" / t["dir"] / "ticket.md").read_text(encoding="utf-8"), "## Evidence to collect")
+        sample = t["mode"] == "sample"
+        # --- the words of the solution
+        shown = ask.split("\nWrite down:")[0] + "\n" if sample else ""             # a reading exercise: the outputs of the ticket come first
+        repair, study = parts["Repair"], parts["Exam lesson"].split("\n**Study again.** ")
+        if "\n| " in repair and not sample:
+            repair = re.split(r"(?m)^\|.*\n(?!\|)", repair, maxsplit=1)[-1]
+        for part, want, have in (("Why it happens", md_section(src, "## Root cause"), parts["Why it happens"]), ("Evidence", shown + md_section(src, "## Evidence"), parts["Evidence"]),
+                                 ("Repair", md_section(src, "## Fix"), repair), ("Exam lesson", md_section(src, "## Exam lesson"), study[0])):
+            n_words += len(have.split())
+            probs += [f"{at}: {part}: {x}" for x in without_notes(want, have)]
+        probs += [f"{at}: no answer to `{x}`" for x in unanswered(ask, parts["Evidence"])]
+        n_told += len(evidence_commands(ask))
+        # --- facts
+        where = set(t["inject"]) | set(t["hosts"])
+        rows = table_rows(parts["Answer"], head(solutions.ANSWER_HEAD))
+        named = list(dict.fromkeys(x for r in rows for x in re.findall(r"\*\*([A-Z0-9-]+)\*\*", r[1])))
+        minutes = (table_rows(work.get(tid, ""), head(workbook.FACT_HEAD)) or [[""] * 5])[0][2]
+        if table_rows(lead, head(solutions.FACT_HEAD)) != [[t["level"], str(t["faults"]), minutes, ", ".join(t["leaf_ids"]), ", ".join(named)]]:
+            probs.append(f"{at}: the facts do not match the registry, the workbook or the answer")
+        if [r[0] for r in rows] != [str(k + 1) for k in range(t["faults"])]:
+            probs.append(f"{at}: {len(rows)} causes for {t['faults']} faults")
+        if not sample and (not set(named) <= where or not set(t["inject"]) <= set(named)):
+            probs.append(f"{at}: the causes name {sorted(named)}, the fault is on {sorted(where)}")
+        # --- the proof of each cause: a command of the evidence list, and a line that the healthy network does not print
+        outs, marked = outputs_of(parts["Evidence"]), set()
+        healthy = {f"{dev}# {k['cmd']}": squeezed(k["sample"].splitlines()) for dev, ks in t["checks"].items() for k in ks}
+        told = {r[0].strip("`"): r[1] for r in table_rows(parts["Evidence"], EVIDENCE_HEAD)}
+        for m in re.finditer(r"(?:<!-- mark ([\d ]+) -->\n)?```text\n(.*?)```", parts["Evidence"], re.S):
+            lines = squeezed(m[2].splitlines())
+            if not m[1] and len(lines) < 4:                  # the whole output belongs to the proof
+                marked |= set(lines)
+            marked |= {lines[int(k) - 1] for k in (m[1] or "").split() if 0 < int(k) <= len(lines)}
+            n_mark += len((m[1] or "").split())
+        for r in rows:
+            causes.append((tid, r[1], (re.findall(r"`([^`]+)`", r[2]) or [""])[0]))
+            cmd, _, proof = r[2].partition("<br>")
+            cmd = cmd.strip("`")
+            n_proof += 1
+            if cmd not in evidence_commands(ask):
+                probs.append(f"{at}: `{cmd}` is not in the evidence list of the ticket")
+                continue
+            good, output = healthy.get(cmd), outs.get(cmd, [])
+            if re.fullmatch(r"`[^`]+`", proof) and proof.strip("`") in output:
+                if proof.strip("`") not in marked:
+                    probs.append(f"{at}: the proof line {proof} is not marked in the evidence")
+                if good and proof.strip("`") in good:
+                    probs.append(f"{at}: {proof} is also in the output of the healthy network, it proves nothing")
+            elif told.get(cmd) != proof:                     # otherwise the proof is a line that is not there
+                tokens = [make(m) for rx, make in GONE_TOKENS for m in rx.finditer(proof)]
+                missing = [x for x in tokens if good and any(re.search(x, ln) for ln in good) and output and not any(re.search(x, ln) for ln in output)]
+                if not missing:
+                    probs.append(f"{at}: `{cmd}` does not prove: {proof}")
+        # --- golden against fault, computed again from the configurations
+        want, have = [], []
+        for dev in t["inject"]:
+            sides = config_changes(*(startstates.tree(x) for x in (tickets.golden_text(lab, {}, ROOT, dev), tickets.faulted_text(lab, {}, ROOT, t, dev))))
+            want += [(dev, k, path, ln) for k, side in enumerate(sides) for path, ln in side]
+        diff = table_rows(parts["Repair"], head(solutions.DIFF_HEAD))
+        for r in diff:
+            if r[0] in t["inject"]:
+                path = tuple(re.findall(r"`([^`]+)`", r[1]))
+                have += [(r[0], k, path, ln) for k, c in enumerate(r[2:4]) for ln in re.findall(r"`([^`]+)`", c)]
+        n_change += len(want)
+        probs += [f"{at}: the table golden/fault: {x[0]} {' '.join(x[2])} `{x[3]}` is {'missing' if x in want else 'wrong'}" for x in sorted(set(want) ^ set(have))]
+        for name in t["hosts"]:
+            mine_ = [r for r in diff if r[0] == name]
+            steps = " ".join(t["hosts"][name]["inject"] + [x for v in t["hosts"][name]["expect"].values() for x in v])
+            if name == "DNS2":                               # copies the zone of DNS1, nothing changes on it by hand
+                continue
+            if not mine_ or not all(any(w.strip(".,()") in steps for w in f"{r[2]} {r[3]}".split() if len(w) > 2) for r in mine_):
+                probs.append(f"{at}: the table golden/fault does not say what changed on {name}")
+        # --- lines to see after the repair: from the SAMPLE of the check, and not in the output with the fault
+        checks = [(f"{dev}# {k['cmd']}", k) for dev, ks in t["checks"].items() for k in ks] + [(None, p) for p in t["probes"]]
+        rows = table_rows(parts["Proof that it is gone"], head(solutions.CHECK_HEAD))
+        if len(rows) != len(checks):
+            probs.append(f"{at}: {len(rows)} rows for {len(checks)} checks")
+        for (cmd, k), r in zip(checks, rows):
+            seen = [x for x in re.findall(r"`([^`]+)`", r[1])]
+            n_line += len(seen)
+            words = r[0].strip("`").split(" ")
+            if cmd and r[0].strip("`") != cmd or not cmd and not {x for x in k.get("argv", str(k.get("remote", "")).split()) if x[0] not in "+-" and not x.isdigit()} <= set(words):
+                probs.append(f"{at}: {k['id']}: {r[0]} is not the command of the check")
+            if k.get("sample") and not set(seen) <= set(squeezed(k["sample"].splitlines())) or not seen:
+                probs.append(f"{at}: {k['id']}: the line to see is not in its SAMPLE")
+            if set(seen) <= set(squeezed(k["fault_sample"].splitlines())) and "Must be gone" not in r[2]:
+                probs.append(f"{at}: {k['id']}: the lines to see are there with the fault too")
+            if len(re.findall("Must be gone", r[2])) != len(k.get("absent") or []):
+                probs.append(f"{at}: {k['id']}: the lines that must be gone do not match the check")
+        # --- where to study
+        links = re.findall(r"leaf (\S+): (.*?)(?:;|\.$)", study[-1].strip().replace("Leaf", "leaf", 1))
+        want = [(leaf, ", ".join(x for x in (f"Lab Guide {', '.join(mod_leaf[leaf])}" if leaf in mod_leaf else "", f"Command Reference {', '.join(ref_leaf[leaf])}" if leaf in ref_leaf else "") if x))
+                for leaf in t["leaf_ids"]]
+        if len(study) != 2 or links != want:
+            probs.append(f"{at}: Study again does not match the leaves {', '.join(t['leaf_ids'])} and the sections of the other guides")
+        secret += [(tid, x) for d in t["inject"] for x in leaf_lines(tickets.lines_of(t["inject"][d])) if " " in x]
+        secret += [(tid, r[1]) for r in table_rows(parts["Answer"], head(solutions.ANSWER_HEAD))]
+    # --- nothing is given away before the answers: chapters 1 to 3 and the first pages of chapters 4 to 6
+    front = [k for k in texts if re.match(r"0[1-3]-|0[4-6]-0-", k)]
+    for name in front:
+        for tid, x in secret:
+            if x in texts[name]:
+                probs.append(f"{solutions.BASE}/{name}: gives {tid} away: {x[:70]}")
+        if name[1] in "123":
+            probs += [f"{solutions.BASE}/{name}: names {x}, chapters 1 to 3 speak of no ticket but the example T08" for x in sorted(set(re.findall(r"\bT\d\d\b", re.sub(r"\| T\d\d to T\d\d \|", "", texts[name]))) - {"T08"})]
+    # --- chapter 7 and 8: the same causes, counted again
+    faults = sum(t["faults"] for t in reg)
+    last, rows = "", []
+    for r in table_rows(texts.get("07-all-answers.md", ""), head(solutions.ALL_HEAD)):
+        last = r[0][1:4] or last
+        rows.append((last, r[1], r[2].strip("`")))
+    if rows != causes:
+        probs.append(f"chapter 7 must repeat the {len(causes)} causes and commands of the answers in their order: {sorted(set(rows) ^ set(causes))[:2]}")
+    pat = texts.get("08-patterns.md", "")
+    kinds = table_rows(pat, head(solutions.FAMILY_HEAD))
+    per = {}
+    for r in kinds:
+        for x in re.findall(r"\[(T\d\d)\]", r[2]):
+            per[x] = per.get(x, 0) + 1
+    if sum(int(r[1]) for r in kinds) != faults or set(per) != {t["id"] for t in reg} or any(per[t["id"]] > t["faults"] for t in reg if t["id"] in per):
+        probs.append(f"the table of the kinds must hold {faults} faults and all {len(reg)} tickets")
+    for r in table_rows(pat, head(solutions.PROOF_HEAD)):
+        rule = [cmdref.Syntax(r[0].strip("`"), host) for host in (False, True)]
+        bare = [(tid, re.sub(r"^\S+[#$] (?:sudo )?", "", cmd)) for tid, _, cmd in causes]
+        hit = [tid for tid, cmd in bare if any(x.fits(cmdref.tokens(cmd, x.host)) for x in rule)]
+        if str(len(hit)) != r[1] or list(dict.fromkeys(hit)) != re.findall(r"\[(T\d\d)\]", r[2]):
+            probs.append(f"{r[0]} proved {len(hit)} faults ({', '.join(dict.fromkeys(hit))}), the table says {r[1]}")
+        if not any(x.fits(cmdref.tokens(cmd, x.host)) for tid, cmd in bare if tid in hit for x in ref_syntax.get(r[3], [])):
+            probs.append(f"section {r[3]} of the Command Reference does not explain {r[0]}")
+    # --- numbers in the text, and the references to the workbook
+    title = (base / "guide.yml").read_text(encoding="utf-8")
+    levels = [sum(1 for t in reg if t["level"] == x) for x in ("L1", "L2", "L3")]
+    if f"{len(reg)}: {levels[0]} with one fault, {levels[1]} with two, {levels[2]} with three. Together {faults} faults" not in title:
+        probs.append(f"the title page must say {len(reg)} tickets ({'/'.join(map(str, levels))}) and {faults} faults")
+    probs += [f"{solutions.BASE}/{name}: says {m[1]} faults, there are {faults}" for name, text in texts.items() for m in re.finditer(r"\b(\d\d) faults\b", text) if int(m[1]) != faults]
+    wb = {b["num"]: b["title"] for b in book if b["t"] == "h" and b.get("num")}
+    for name, near, want in (("01-how-to.md", r"progress log of the workbook \(chapter (\d+)\)", "Progress log"), ("02-judge.md", r"case of the workbook \(section ([\d.]+)\)", "One case from start to end"),
+                             ("03-proof.md", r"Section ([\d.]+) of the workbook lists the twins", "Compare configurations")):
+        m = re.search(near, texts.get(name, ""))
+        if not m or wb.get(m[1]) != want:
+            probs.append(f"{solutions.BASE}/{name}: the reference to the workbook section {want!r} is wrong")
+    # --- chapter 3: both ends of one link, as in the golden configurations
+    ends = re.search(r"\| Setting \| (\S+) (\S+) \| (\S+) (\S+) \| Rule \|\n.*\n((?:\|.*\n)+)", texts.get("03-proof.md", ""))
+    if not ends:
+        probs.append("chapter 3 needs the table with both ends of one link")
+    else:
+        for col, dev, ifname in ((1, ends[1], ends[2]), (2, ends[3], ends[4])):
+            tree = dict(startstates.tree(golden_cfg(dev)))
+            have = [x for x, _ in tree.get(f"interface {ifname}", [])]
+            group = f"channel-group {ifname.removeprefix('Port-channel')} mode "
+            modes = {x.removeprefix(group) for kids in tree.values() for x, _ in kids if x.startswith(group)}
+            cells = [[c.strip() for c in ln.split("|")[1:-1]] for ln in ends[5].strip().splitlines()]
+            val = {c[0]: c[col] for c in cells}
+            lines = [f"ip address {val.get('IPv4 address')} {val.get('Mask')}", f"ip ospf network {val.get('OSPF network type')}"]
+            if not set(lines) <= set(have) or not any(re.fullmatch(rf"ip ospf \d+ area {val.get('OSPF area')}", x) for x in have) or modes != {val.get("LACP mode of the members")}:
+                probs.append(f"chapter 3: the values of {dev} {ifname} are not those of its golden configuration")
+    return result(sorted(set(probs)), info=[
+        f"{len(reg)} tickets, {faults} faults: {n_proof} causes with a command of the evidence list and its proof, {n_mark} marked output lines; {n_words} words equal to "
+        f"tickets/solutions; {n_told} evidence commands answered; {n_change} changed configuration lines computed again; {n_line} lines to see after the repair are in the "
+        f"SAMPLE of their check; {len(secret)} fault lines and causes are not in the front chapters; {n['cmd']} device and {n['lin']} host commands, {n['span']} commands in the "
+        f"text, {n['sample']} output blocks labelled SAMPLE, {n_link} links"])
 
 
 SPEC9 = [
@@ -4748,7 +5027,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53 G54 G55"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53 G54 G55 G56"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 

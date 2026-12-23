@@ -335,6 +335,29 @@ def f_wbpath(r): _edit(r / WBOOK / "02-method.md", "| ACC1 | Et0/2 | Et0/0 |", "
 def f_wbmsg(r): _edit(r / WBOOK / "03-syslog.md", "`%OSPF-4-DUP_RTRID1`", "`%OSPF-4-DUP_RID`")
 
 
+# Troubleshooting Solutions faults (S5-4): a cause on the wrong device, a mark on the wrong output line, a proof that says the
+# opposite, a sentence that differs from the solution, a golden value that is not the one of the configuration, an evidence command
+# without an answer, a line to see that is not in the SAMPLE of the check, a fault line in the chapters without spoilers, a cause
+# lost in the table of all answers, a wrong count, a wrong section of the Lab Guide, a value of the twin table that is not golden.
+SBOOK = "docs/src/04-Troubleshooting-Solutions"
+
+
+def f_solcause(r): _edit(r / SBOOK / "04-T08.md", "| 1 | **ACC3** Ethernet0/3", "| 1 | **ACC2** Ethernet0/3")
+def f_solmark(r): _edit(r / SBOOK / "04-T18.md", "<!-- mark 3 -->", "<!-- mark 2 -->")
+def f_solgone(r): _edit(r / SBOOK / "05-T21.md", "<br>The port is in no channel group |", "<br>The port is in channel group 2 |")
+def f_solword(r): _edit(r / SBOOK / "05-T21.md", "Two changes on CORE2 stop the bundle.", "Two changes on DCSW1 stop the bundle.")
+def f_soldiff(r): _edit(r / SBOOK / "05-T24.md", "| `switchport trunk allowed vlan 50,999` |", "| `switchport trunk allowed vlan 40,999` |")
+def f_soltold(r): _row(r, "04-T08.md", "| `ACC3# show vlan brief` |", SBOOK)
+def f_solline(r): _edit(r / SBOOK / "05-T24.md", "| `10 Po10(SU) LACP Et1/0(P) Et1/1(P)` |", "| `10 Po10(SU) LACP Et1/0(P) Et1/1(D)` |")
+def f_solfront(r): _edit(r / SBOOK / "02-judge.md", "## What counts as proof\n",
+                         "## What counts as proof\n\nOne port had `switchport trunk allowed vlan 60,99,999`, so the guests had no network.\n")
+def f_solall(r): _row(r, "07-all-answers.md", "| [T10](", SBOOK)
+def f_solkind(r): _edit(r / SBOOK / "08-patterns.md", "| `show running-config \\| include <text>` | 4 |", "| `show running-config \\| include <text>` | 3 |")
+def f_solsec(r): _edit(r / SBOOK / "04-T08.md", "Lab Guide 7.3 (M10)", "Lab Guide 7.4 (M10)")
+def f_solends(r): _edit(r / SBOOK / "03-proof.md", "| active | passive |", "| passive | passive |")
+def f_tkevid(r): _row(r, "T08.md", "| `ACC3# show vlan brief` |", "tickets/solutions")
+
+
 FILE_CASES = [
     ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
     ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
@@ -367,6 +390,10 @@ FILE_CASES = [
     ("wbspoil", f_wbspoil, "G55"), ("wbsol", f_wbsol, "G55"), ("wbhint", f_wbhint, "G55"), ("wbword", f_wbword, "G55"),
     ("wbcmd", f_wbcmd, "G55"), ("wbsec", f_wbsec, "G55"), ("wblink", f_wblink, "G55"), ("wblog", f_wblog, "G55"),
     ("wbtrap", f_wbtrap, "G55"), ("wbpath", f_wbpath, "G55"), ("wbmsg", f_wbmsg, "G55"),
+    ("tkevid", f_tkevid, "G47"),
+    ("solcause", f_solcause, "G56"), ("solmark", f_solmark, "G56"), ("solgone", f_solgone, "G56"), ("solword", f_solword, "G56"),
+    ("soldiff", f_soldiff, "G56"), ("soltold", f_soltold, "G56"), ("solline", f_solline, "G56"), ("solfront", f_solfront, "G56"),
+    ("solall", f_solall, "G56"), ("solkind", f_solkind, "G56"), ("solsec", f_solsec, "G56"), ("solends", f_solends, "G56"),
     ("wordstale", f_wordstale, "G53"), ("wordpage", f_wordpage, "G53"), ("wordedit", f_wordedit, "G53"),
 ]
 
