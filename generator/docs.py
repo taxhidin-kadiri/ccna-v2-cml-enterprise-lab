@@ -254,17 +254,13 @@ def figures(root, gid, old):
 def tool_versions():
     lock = json.loads((WORD / "package-lock.json").read_text(encoding="utf-8"))["packages"]
     lo = subprocess.run([tool("soffice"), "--version"], capture_output=True, text=True).stdout.split()
-    return {"docx-js": lock["node_modules/docx"]["version"], "resvg-js": lock["node_modules/@resvg/resvg-js"]["version"],
-            "LibreOffice": lo[1] if len(lo) > 1 else "?"}
+    return [f"docx-js {lock['node_modules/docx']['version']}", f"resvg-js {lock['node_modules/@resvg/resvg-js']['version']}",
+            f"LibreOffice {lo[1] if len(lo) > 1 else '?'}"]      # name and version together: G37 reads a bare four-part version as an address
 
 
 def recorded_tools(root=ROOT):
-    """Tool versions that made the committed files (from the manifest), for the validation report."""
-    out = {}
-    for entry in read_manifest(root).values():
-        for name, v in entry["tools"].items():
-            out.setdefault(name, set()).add(v)
-    return {k: ", ".join(sorted(v)) for k, v in sorted(out.items())}
+    """Tools that made the committed files (from the manifest), for the validation report."""
+    return sorted({x for entry in read_manifest(root).values() for x in entry["tools"]})
 
 
 def build(root, gid):

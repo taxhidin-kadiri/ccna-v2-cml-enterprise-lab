@@ -4230,7 +4230,7 @@ def versions():
         ("scapy (G48 synthetic frames)", pkg("scapy")),
         ("ansible-pylibssh (G50 SSH client of the playbooks)", pkg("ansible-pylibssh")),
         ("paramiko (G50 simulated SSH servers)", pkg("paramiko")),
-        *[(f"{k} (made docs/dist/, G53)", v) for k, v in docs.recorded_tools(ROOT).items()],
+        ("renderer of docs/dist/ (G53)", ", ".join(docs.recorded_tools(ROOT)) or "-"),
     ] + servicecheck.tool_versions()
 
 
@@ -4295,7 +4295,7 @@ def write_report(path, stage, lab, results):
             lines.append("")
     lines += ["## Tool versions", "", "| Tool | Version |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in versions()]
-    lines += ["", "## Commands", "", "```text", "make deps", "make service-tools   # Ubuntu packages for gates G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan), G48 (tshark, tcpdump) and G50 (sshpass)", "make build", "make lint", "make determinism",
+    lines += ["", "## Commands", "", "```text", "make deps", "make docs-tools      # Node packages of the Word renderer, pikepdf", "make service-tools   # Ubuntu packages for gates G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan), G48 (tshark, tcpdump) and G50 (sshpass)", "make build", "make docs            # Word and PDF guides (needs LibreOffice and poppler)", "make lint", "make determinism",
               "make selftest   # injects known faults into a scratch copy; each must make its gate FAIL",
               f"make validate   # python generator/validate.py --stage {stage} --report {path}", "```", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8", newline="\n")

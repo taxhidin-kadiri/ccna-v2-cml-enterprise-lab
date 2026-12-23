@@ -16,7 +16,7 @@
       ]
     },
     "pages": 252,
-    "pdf": "85ec0a90f72c76e616545af77ad780f0f64ccbd69fe834334f8223ae1962df4a",
+    "pdf": "2f446cf6f7b98fb26487c1454fa10e34d5c3a3d9106ff673bddc608806b2d9e9",
     "source": "66da3b5d2e96b49f322ead3c7b5378f4113c4b3231c6b34d8b966a082991acbb",
     "toc": {
       "about-this-guide": 4,
@@ -108,10 +108,10 @@
       "when-something-fails": 30,
       "working-with-the-lab": 32
     },
-    "tools": {
-      "LibreOffice": "24.2.7.2",
-      "docx-js": "9.7.1",
-      "resvg-js": "2.6.2"
-    }
+    "tools": [
+      "docx-js 9.7.1",
+      "resvg-js 2.6.2",
+      "LibreOffice 24.2.7.2"
+    ]
   }
 }
