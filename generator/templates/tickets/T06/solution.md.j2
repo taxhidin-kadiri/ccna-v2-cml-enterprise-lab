@@ -49,6 +49,13 @@ Ethernet0/2.10 is up, line protocol is up
     2001:DB8:22:1:A8BB:CCFF:FE00:1520, subnet is 2001:DB8:22:1::/64 [EUI]
 ```
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `EDGE2# show ipv6 route 2001:db8:22:10::10` | The static route 2001:DB8:22::/48 via 2001:DB8:255:5::B | EDGE2 sends the packets to BR2-R1, as designed. EDGE2 is not the fault |
+| `BR2-R1# show ipv6 route static` | ::/0 via 2001:DB8:255:5::A is among the static routes | This is the route that sends the packets back. It is right for every prefix that BR2-R1 does not own |
+
 ## Fix
 
 {{ tk.fix(c, 'BR2-R1') }}

@@ -35,6 +35,14 @@ Neighbor ID     Pri   State           Dead Time   Address         Interface
 10.0.0.3          0   FULL/DROTHER    00:00:38    10.255.90.3     Vlan900
 ```
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `CORE2# show ip ospf interface Vlan900` | State BDR, priority 200 | The planned priority. CORE2 moved up and down, but nobody changed it |
+| `EDGE1# show ip ospf interface Ethernet0/1` | State DROTHER, priority 0 | The other edge router follows the plan. EDGE2 should look the same |
+| `CORE1# show logging \| include OSPF` | `%OSPF-5-ADJCHG` messages: the neighbours went down and came back | The restarts started a new election. Without them the wrong priorities would change nothing yet |
+
 ## Fix
 
 {{ tk.fix(c, 'CORE1') }}

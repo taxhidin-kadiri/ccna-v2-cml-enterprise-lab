@@ -2,9 +2,36 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S5-4 Troubleshooting Solutions — 2026-12-23
+
+**Status**: done; pull request open. Gates 56 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G56), self-test 160/160, yamllint and ansible-lint clean, two builds byte-identical. The answers passed the offline gates; no ticket has been injected in CML yet, and chapter 1 says so.
+
+**Done**
+- `docs/dist/04-Troubleshooting-Solutions.docx` (180 KiB) and `.pdf` (770 KiB): 130 pages.
+- Chapters 1 to 3, without answers: how to use the book and score a ticket; how to judge a cause, a proof and a different repair; eight kinds of evidence with commands of this lab.
+- Chapters 4 to 6: T01 to T40 with the section numbers of the workbook. Each answer has the cause of each fault with the command and the output line that proves it, the reason, the evidence with marked lines, the difference from the golden configuration, the repair with a reason for each line, the lines to see after the repair, and the exam lesson with the sections to study again.
+- Chapter 7: all 66 causes in one table. Chapter 8: the same faults by kind, by symptom and by the command that proved them.
+- The solutions of the tickets now answer all 266 commands of the evidence lists (D-289). The solutions of T04, T29, T32 and T40, the SAMPLE of T23, module M20 and section 3.1 of the Command Reference had mistakes and are corrected (D-295, CHANGELOG).
+- Written by `generator/solutions.py` from `tickets/solutions/*.md` and `answers.yml` (D-290 to D-294). Gate G56 with twelve self-test faults, and one more for G47.
+- Documents 01, 02 and 03 have new files: corrected text in 01 and 02, and a command now stays on the page of its output in all guides (D-292). The Lab Guide has 254 pages.
+- The CML files and the inventory (0.17.0) did not change (D-297): no new import.
+
+**Decisions**: D-289 … D-297 in DECISIONS.md.
+
+**Open issues**
+- Nothing of Stages 2 to 5 is proven in CML yet (R43). A proof line can look different on the image (R47): send the ticket, the command and the output.
+- After a change of a ticket: a proof line that no longer fits stops the build and names the ticket; correct `answers.yml`, then `make build docs`.
+- Checked with the schema validator and in LibreOffice, not in Microsoft Word (R44).
+
+**Exact next steps**
+1. S5-5 Exam Map and Study Plan (`05-Exam-Map-and-Study-Plan.docx`), the last package of Stage 5. It needs the exam date from the owner.
+2. Owner: the CML tests of Stage 2, Stage 3 and Stage 4 are still open, in this order. For Stage 4 solve T01, T08, T14, T27 and T35 with the workbook, then compare with this book.
+
+**How the owner tests this**: no CML test for this package alone. Open the .docx in Word: contents with page numbers, a click on a ticket number in chapter 7 jumps to its answer, each answer starts on a new page, and the proof lines have a yellow ground. In the Stage 4 test compare the marked lines with the output of the devices and report each one that differs.
+
 ## S5-3 Troubleshooting Workbook — 2026-12-23
 
-**Status**: done; pull request open. Gates 55 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G55), self-test 147/147, yamllint and ansible-lint clean, two builds byte-identical. The tickets passed the offline gates; none of them has been injected in CML yet, and chapter 1 says so.
+**Status**: done; merged (PR 20). Gates 55 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G55), self-test 147/147, yamllint and ansible-lint clean, two builds byte-identical. The tickets passed the offline gates; none of them has been injected in CML yet, and chapter 1 says so.
 
 **Done**
 - `docs/dist/03-Troubleshooting-Workbook.docx` (131 KiB) and `.pdf` (602 KiB): 107 pages.

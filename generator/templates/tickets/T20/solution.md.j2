@@ -26,6 +26,16 @@ SAMPLE (not captured from a device): the record in the primary zone file.
 23:sftp IN A 10.10.50.23
 ```
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `labadmin@ANSIBLE1:~$ dig @10.10.50.53 sftp.corp.example A +short` | 10.10.50.23 | The first sample: the primary gives the wrong address |
+| `labadmin@ANSIBLE1:~$ dig @10.10.50.54 sftp.corp.example A +short` | 10.10.50.23 | The second sample: the secondary copied it. Changing the server does not help the user |
+| `labadmin@ANSIBLE1:~$ dig @10.10.50.53 corp.example SOA +short` | The serial 2026121402 | Somebody edited the zone and raised the serial. Your repair needs a higher one |
+| `labadmin@ANSIBLE1:~$ ping -c 3 10.10.50.22` | Replies from SFTP1 | The server is up at its planned address. Only the name leads elsewhere |
+| `labadmin@DNS1:~$ sudo named-checkzone corp.example /var/lib/bind/db.corp.example` | The zone loads and the result is OK | The check finds mistakes in the format, not a wrong address |
+
 ## Fix
 
 On **DNS1**: correct the record, raise the serial above the one DNS2 already holds (2026121402), check the zone

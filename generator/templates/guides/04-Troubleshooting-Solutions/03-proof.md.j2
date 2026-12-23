@@ -1,0 +1,51 @@
+{% set web1, dns1, dns2 = c.addr("WEB1"), c.addr("DNS1"), c.addr("DNS2") %}
+# Evidence that proves a cause
+
+The {{ b.faults }} faults look very different, but only a few kinds of proof find them all. This chapter shows them on the healthy network. It names no ticket, so you can read it before you start.
+
+## Eight kinds of proof
+
+{{ table(["Kind of proof", "The question", "Commands to start with", "Command Reference"], b.proof_kinds()) }}
+
+One line is a proof when it answers the question alone. Two lines are a proof when they contradict each other. A feeling is not a proof, also when it is right.
+
+## Two ends of one link
+
+A link has two ends, and each end has its own configuration. Put both next to each other. The example is the bundle between {{ b.d.ends.a[0] }} and {{ b.d.ends.b[0] }}, with the values of the golden configurations:
+
+{{ table(["Setting", b.d.ends.a[0] + " " + b.d.ends.a[1], b.d.ends.b[0] + " " + b.d.ends.b[1], "Rule"], b.ends_rows()) }}
+
+When two ends differ, only one of them is wrong. The design decides which one: change the end that differs from the design, not the end that is easier to reach.
+
+## Something that is not there
+
+A missing line is the hardest fault to see, because no output shows it in red. Three ways make it visible:
+
+- **The twin.** Run the same command on the device with the same role, for example {{ code("CORE1# show running-config interface Vlan30") }} and {{ code("CORE2# show running-config interface Vlan30") }}. Go through both line by line. Section {{ b.wb('Compare configurations') }} of the workbook lists the twins and the differences that belong to the design.
+- **The neighbour on the same device.** Compare the port with the port next to it, or the VLAN with a VLAN that works.
+- **The list.** Read a list with a question in your hand: "Is Ethernet0/1 here?" Do not read it only to see what it contains.
+
+## A counter that grows
+
+A counter tells you what happened since the last reload. That is history. You need the present:
+
+1. Read the counter and write the number down.
+2. Repeat the test of the user.
+3. Read the counter again.
+
+If the number grew by the packets of your test, you have found the place where they are dropped or counted. If it did not grow, they never came here: go one device back.
+
+## The same test from two places
+
+Change one thing between two tests, and only one. Then the difference between the results belongs to this one thing.
+
+| First test | Second test | What the difference tells you |
+| --- | --- | --- |
+| {{ code("PC1:~$ ping -c 3 " + dns1) }} | {{ code("PC1:~$ ping -c 3 " + web1) }} | Another server in the same network: the path is the same, the server is not |
+| {{ code("CORE1# ping " + web1) }} | {{ code("CORE1# ping " + web1 + " source Loopback0") }} | Another source address: the way back is different |
+| {{ code("PC1:~$ nslookup intranet.corp.example " + dns1) }} | {{ code("PC1:~$ nslookup intranet.corp.example " + dns2) }} | The same question to two servers: a different answer belongs to the server |
+| {{ code("PC1:~$ ping -c 3 " + web1) }} | {{ code("PC3:~$ ping -c 3 " + web1) }} | Another access switch: the part behind the core is the same |
+
+## Before and after
+
+After the repair, run the command that showed the fault once more. The marked line must have changed. This is the last piece of evidence, and the one that most people forget. A test that works again proves that the symptom is gone. The changed line proves that the cause is gone.

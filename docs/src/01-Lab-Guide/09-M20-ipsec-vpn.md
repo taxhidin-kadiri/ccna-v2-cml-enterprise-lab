@@ -86,8 +86,9 @@ The module starts when the playbook prints `MODULE-START PASS`.
 
 #### Task 1: the symptom
 
-SOHO1 has one static route left, the default to INET, so `show ip route 10.10.50.80` on SOHO1 shows the
-default via 203.0.113.97. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
+SOHO1 has one static route left, the default to INET. `show ip route 10.10.50.80` finds no specific route
+(`% Subnet not in table`: this command never shows the default), and `show ip route 0.0.0.0` shows the default via
+203.0.113.97, which the packets follow. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
 source to 203.0.113.98, and INET drops the packet because the destination 10.10.50.80
 is a private address that no Internet router has a route for. PUB-WEB works because its address is public.
 
@@ -296,15 +297,17 @@ On **SOHO1** (console):
 
 ```console
 SOHO1# show ip route 10.10.50.80
+SOHO1# show ip route 0.0.0.0
 SOHO1# show interfaces Tunnel0
 ```
 
-`show interfaces Tunnel0` is rejected because the interface does not exist.
+The first command finds no specific route and prints `% Subnet not in table`: a lookup of an address never shows the
+default route. `show interfaces Tunnel0` is rejected because the interface does not exist.
 
-SAMPLE (not captured from a device), key lines of the route:
+SAMPLE (not captured from a device), key lines of the default route:
 
 ```text
-Routing entry for 0.0.0.0 0.0.0.0, supernet
+Routing entry for 0.0.0.0/0, supernet
   Known via "static", distance 1, metric 0, candidate default path
   * 203.0.113.97
 ```

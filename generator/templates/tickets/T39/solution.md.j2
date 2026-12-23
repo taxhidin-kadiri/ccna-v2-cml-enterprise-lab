@@ -39,6 +39,16 @@ default via 10.21.10.10 dev eth0
 
 {{ tk.fault_evidence(c, 'T39-BR1-R1-02') }}
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `BR1-SW1# show ip dhcp snooping statistics` | The packets dropped from untrusted ports grow with each renewal | BR1-SW1 throws away the answers of a server |
+| `BR1-SW1# show ip dhcp snooping binding` | BR1-PC2 has an address from .200 upward | The lease comes from BR1-R2, never from BR1-R1 |
+| `BR1-R1# show running-config \| include default-router` | 10.21.10.1 and 10.21.20.1, the VRRP addresses | The twin server gives the right gateway |
+| `BR1-R1# show ip ospf neighbor` | EDGE1 (10.0.0.1) is FULL on Ethernet0/0, with a role behind the slash instead of a dash | FULL is not enough. A role means that this end runs a DR election |
+| `EDGE1# show ip ospf interface Ethernet0/2` | Network type POINT_TO_POINT | The other half of the proof: the two ends of one link have different types |
+
 ## Fix
 
 {{ tk.fix(c, 'BR1-R1') }}

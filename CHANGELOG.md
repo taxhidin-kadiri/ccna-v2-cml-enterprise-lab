@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 5, S5-4)
+- Troubleshooting Solutions `docs/dist/04-Troubleshooting-Solutions.docx` and `.pdf` (130 pages): for each of the 40 tickets the causes with the output line that proves them, the reason, the evidence with marked lines, the difference from the golden configuration, the repair, the lines to see afterwards and the exam lesson; chapters on judging an answer and on kinds of proof; all 66 causes in one table, sorted again by kind, symptom and command; sources in `docs/src/04-Troubleshooting-Solutions/` (D-290 to D-294, D-296).
+- `generator/solutions.py`; gate G56 and twelve self-test faults, one more for G47 (160 cases).
+- The solutions of the tickets answer all 266 commands of the evidence lists (D-289).
+
+### Changed (Stage 5, S5-4)
+- Word renderer: marked output lines, and a command stays on the page of its output. The Lab Guide has 254 pages instead of 252 (D-292).
+
+### Fixed (Stage 5, S5-4)
+- `show ip route <address>` never shows the default route: solution of T04, module M20 and section 3.1 of the Command Reference (D-295).
+- Solutions of T29, T32 and T40: wording and the order of the causes. SAMPLE of T23: the violation counter is 14, not 0.
+
 ### Added (Stage 5, S5-3)
 - Troubleshooting Workbook `docs/dist/03-Troubleshooting-Workbook.docx` and `.pdf` (107 pages): how to work on a ticket, a troubleshooting method with one solved case and five approaches, syslog severity and message tables, all 40 tickets without answers with a worksheet each, graded hints in their own chapter, progress log and leaf table; sources in `docs/src/03-Troubleshooting-Workbook/` (D-280 to D-285).
 - `generator/workbook.py`; gate G55 and eleven self-test faults (147 cases): the tickets are complete and no answer is in the book (D-286).

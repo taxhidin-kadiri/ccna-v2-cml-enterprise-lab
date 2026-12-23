@@ -12,12 +12,13 @@ and frames with a bad FCS (CRC errors). Small exchanges mostly get through; long
 
 ## Evidence
 
-- ACC1 (half duplex): `Half-duplex, 100Mb/s`; output errors equal the late collisions (2716), plus thousands of
-  collisions and deferred frames; no input errors.
-- CORE1 (full duplex): `Full-duplex, 100Mb/s`; runts and CRC errors on input, and no collisions, as full duplex
-  never counts any.
-- `show interfaces status` on ACC1: `a-half` and `a-100`, so ACC1 negotiated (`a-`) and got half duplex: its partner
-  did not negotiate.
+Read the three outputs of the ticket again:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `ACC1# show interfaces Ethernet0/0` | `Half-duplex, 100Mb/s`; 2716 output errors, all of them late collisions; thousands of collisions and deferred frames; no input errors | This end waits for a free line and is interrupted while it sends |
+| `CORE1# show interfaces Ethernet1/0` | `Full-duplex, 100Mb/s`; runts and CRC errors on input; no collisions | This end sends at any time. It receives the pieces that ACC1 cut off. Full duplex never counts a collision |
+| `ACC1# show interfaces status` | `a-half` and `a-100` | ACC1 negotiated (`a-`) and got half duplex, so its partner did not negotiate |
 
 The proof is the pattern across the link: collisions and late collisions on the half-duplex end, CRC errors and
 runts on the full-duplex end. A damaged cable shows CRC errors without collisions, usually on both ends.

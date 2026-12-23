@@ -16,6 +16,7 @@ Subset:
   ![caption](file.png)  figure
   <!-- pagebreak -->    the next heading starts a new page; other comments are ignored
   <!-- widths 1 3 -->   shares of the text width for the columns of the next table, for forms with empty cells (S5-3)
+  <!-- mark 2 5 -->     lines of the next code block that stand out: the proof in a SAMPLE output (S5-4)
   <!-- unnumbered -->   the chapter that starts at the next # heading carries no numbers (a front chapter, S5-2)
 Inline: **bold**, *italic*, `code`, [text](url or #anchor), <https://...>, <br> (line break inside a table cell).
 """
@@ -109,7 +110,7 @@ LIST_RE = re.compile(r"^(?P<pad> *)(?P<mark>[-*]|\d+\.) +(?P<text>.*)$")
 
 def parse(text, name="guide"):
     """[block] of one Markdown document. Blocks: h, p, li, lic, table, code, note, img."""
-    out, para, page, bare, shares = [], [], False, False, None
+    out, para, page, bare, shares, marks = [], [], False, False, None, None
     lines = text.splitlines()
     i, listid, last_num, li_indent = 0, 0, {}, []
 
@@ -133,6 +134,10 @@ def parse(text, name="guide"):
             if i == len(lines):
                 raise GuideError(f"{name}: unclosed code fence")
             out.append({"t": "code", "kind": kind, "lines": body})
+            if marks:
+                if marks[-1] > len(body) or marks != sorted(set(marks)) or not marks[0]:
+                    raise GuideError(f"{name}:{i}: marks {marks} for a block of {len(body)} lines")
+                out[-1]["marks"], marks = marks, None
             i += 1
             continue
         if s.startswith("<!--"):
@@ -142,6 +147,11 @@ def parse(text, name="guide"):
                 shares = [int(x) for x in m[1].split()]
                 if not next((x for x in lines[i + 1:] if x.strip()), "").strip().startswith("|"):
                     raise GuideError(f"{name}:{i + 1}: a widths comment stands directly before a table")
+            m = re.fullmatch(r"<!-- mark((?: \d+)+) -->", s)
+            if m:
+                marks = [int(x) for x in m[1].split()]
+                if not (lines[i + 1:] or [""])[0].strip().startswith("```"):
+                    raise GuideError(f"{name}:{i + 1}: a mark comment stands directly before a code block")
             while "-->" not in lines[i]:
                 i += 1
             if "pagebreak" in s:

@@ -40,6 +40,14 @@ The proof is the pair: EXSTART on the side with the smaller MTU, EXCHANGE on the
 1400 against 1500 bytes on the two ends of one point-to-point link. The traceroute from BR1-R1 to DNS1 leaves
 through BR1-R2 (10.21.99.3) instead of EDGE1.
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `BR1-R1# traceroute 10.10.50.53 source Loopback0` | The first hop is 10.21.99.3 (BR1-R2), not 10.255.1.1 (EDGE1) | The traffic takes the long way through EDGE2. That explains "slow, but not down" |
+| `BR1-R1# show ip ospf interface Ethernet0/0` | Area 0, network type POINT_TO_POINT, hello 10 and dead 40, the same as on EDGE1 | The hello parameters agree, so the fault comes after the hellos |
+| `BR1-R1# show ipv6 ospf neighbor` | EDGE1 (10.0.0.1) is FULL on Ethernet0/0 | The link and OSPFv3 work. The fault is a setting for IPv4 only |
+
 ## Fix
 
 {{ tk.fix(c, 'BR1-R1') }}

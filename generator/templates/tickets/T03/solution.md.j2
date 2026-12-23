@@ -38,6 +38,15 @@ IP address       HW type     Flags       HW address            Mask     Device
 The default route via 10.10.30.254 and its incomplete ARP entry (flags 0x0, no hardware address) are the proof;
 the entry for the CORE1 Vlan30 address is complete, so layer 2 works.
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `CORE1# ping 10.10.30.20` | Replies. The source is 10.10.30.2, the Vlan30 address of CORE1 | Inside VLAN 30 IOT1 needs no gateway, so its address and port are fine |
+| `CORE1# show ip arp 10.10.30.20` | A complete entry on Vlan30 | Layer 2 between CORE1 and IOT1 works |
+| `IOT1:~$ ping -c 3 10.10.30.1` | Replies from the HSRP address | The right gateway is up and reachable. IOT1 just does not use it |
+| `IOT1:~$ ping -c 3 10.10.50.53` | No reply | Every destination outside VLAN 30 fails, not one server |
+
 ## Fix
 
 On **IOT1**, at the console:

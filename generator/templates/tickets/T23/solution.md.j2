@@ -28,6 +28,15 @@ SAMPLE (not captured from a device), restrict mode logs each dropped address (Ex
 %PORT_SECURITY-2-PSECURE_VIOLATION: Security violation occurred, caused by MAC address 5254.0021.4c11 on port Ethernet1/0.
 ```
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `ACC2# show port-security address` | One address on Et1/0 | The port is full with the first address. The phone in VLAN 20 and the PC have no room |
+| `ACC2# show running-config interface Ethernet1/0` | No `switchport voice vlan` line, and no maximum of 3 | Both faults in one output. A maximum of 1 is the default and does not appear |
+| `ACC1# show interfaces Ethernet1/0 switchport` | Voice VLAN: 20 (VOICE) | The port of PHONE1 is the twin that works |
+| `PHONE2:~$ ip address show` | eth0 has an address of 10.10.10.0/24, eth0.20 has none | Untagged frames pass, tagged frames of VLAN 20 do not |
+
 ## Fix
 
 {{ tk.fix(c, 'ACC2') }}

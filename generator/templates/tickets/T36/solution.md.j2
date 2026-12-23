@@ -37,6 +37,17 @@ On **ACC3** `show snmp user` prints nothing, while CORE2 lists `nmsadmin` in gro
 
 {{ tk.fault_evidence(c, 'NMS1-ping') }}
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `NMS1:/# ip route` | default via 10.10.99.1 | The gateway is right. Only the address of NMS1 itself is wrong |
+| `NMS1:/# nslookup nms1.corp.example` | 10.10.99.161 | DNS holds the planned address. It differs from the address on eth0 |
+| `CORE2# show access-lists 20` | Permits 10.10.99.161, and the deny counter grows | This list is right. The polls come from another address |
+| `CORE1# show snmp group` | NETOPS, v3 priv, access list 20 | SNMPv3 uses the same access list as the community |
+| `ACC3# show snmp user` | Nothing | The third fault: the user does not exist |
+| `ACC3# show snmp group` | The group NETOPS is there | Only the user is missing, not the whole SNMPv3 configuration |
+
 ## Fix
 
 On the **NMS1** console, back to the address of the plan (the address change removes the default route through

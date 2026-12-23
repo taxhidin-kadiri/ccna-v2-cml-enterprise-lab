@@ -36,6 +36,13 @@ icmp 198.51.100.2:3        10.21.10.101:3        203.0.113.254:3       203.0.113
 
 {{ tk.fault_evidence(c, 'internet-ping') }}
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `EDGE1# show running-config interface Ethernet0/1` | No `ip nat inside` | The first fault, on the link where the HQ traffic arrives |
+| `EDGE1# show running-config interface Ethernet0/2` | `ip nat inside` is there | The Branch-1 link is the twin that works |
+
 ## Fix
 
 {{ tk.fix(c, 'EDGE1') }}

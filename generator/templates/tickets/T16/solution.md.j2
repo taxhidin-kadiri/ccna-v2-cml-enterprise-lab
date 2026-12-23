@@ -34,6 +34,15 @@ SAMPLE (not captured from a device), the messages of the mismatch (Expected form
 
 `show interfaces trunk` on CORE1 still lists native VLAN 999 for Et1/2: the ACC3 end differs from the design.
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `CORE1# show interfaces trunk` | Et1/2 with native VLAN 999 | CORE1 follows the design. The ACC3 end differs |
+| `ACC3# show cdp neighbors Ethernet0/0 detail` | The native VLAN of the neighbour is 999 | CDP carries the value of the other end. This is how the mismatch is noticed |
+| `ACC3# show spanning-tree interface Ethernet0/0 detail` | The port does not forward for the inconsistent VLAN | Spanning tree protects the network. It is a consequence, not a second fault |
+| `ACC3# show interfaces Ethernet0/0 switchport` | The native VLAN of the trunk is 1 | The setting to repair, on this one port |
+
 ## Fix
 
 {{ tk.fix(c, 'ACC3') }}

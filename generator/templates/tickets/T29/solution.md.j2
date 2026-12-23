@@ -7,8 +7,8 @@ Two storm-control settings were changed on both PC ports of ACC1. The broadcast 
 to 0.01 % of the port bandwidth: on a 10 Mbit/s port that is 1 kbit/s, less than one DHCP discover (over 300
 bytes) per second. The action shutdown was added, so a single burst of broadcasts above the threshold err-disables
 the port instead of filtering the excess and sending a trap. PCs lose the network whenever they boot, renew a lease
-or send a few ARP requests. Storm control for the psecure-violation and bpduguard causes is recovered by a timer
-on ACC1, storm control is not, so the ports stay down.
+or send a few ARP requests. A timer on ACC1 recovers ports that were disabled by psecure-violation or bpduguard, but
+not by storm-control, so the ports stay down.
 
 ## Evidence
 
@@ -36,6 +36,14 @@ Et1/0      Forwarding        1.00%        1.00%        0.00%
 %STORM_CONTROL-3-SHUTDOWN: A packet storm was detected on Et0/2. The interface has been disabled.
 %PM-4-ERR_DISABLE: storm-control error detected on Et0/2, putting Et0/2 in err-disable state
 ```
+
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `ACC1# show interfaces status err-disabled` | The PC port with the reason storm-control, if IOL-L2 measures the traffic | The port was switched off by a rule, not by a cable |
+| `ACC1# show running-config interface Ethernet1/0` | `storm-control broadcast level 1.00` and only the action trap | The phone port still has the planned values. Compare it with the PC ports |
+| `ACC1# show errdisable recovery` | storm-control is disabled | No timer brings the port back, so the user stays offline |
 
 ## Fix
 

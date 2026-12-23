@@ -23,7 +23,7 @@ const model = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 
 // ---------------------------------------------------------------- style
 const BODY = "Calibri", MONO = "Consolas";
-const INK = "1F2933", NAVY = "1F3A5F", BLUE = "2F6690", GREY = "5B6770", RULE = "BFC9D4", HEAD = "DCE6F0";
+const INK = "1F2933", NAVY = "1F3A5F", BLUE = "2F6690", GREY = "5B6770", RULE = "BFC9D4", HEAD = "DCE6F0", MARK = "FFE49C";
 const PAGE = { width: 11906, height: 16838 };                      // A4 in DXA
 const MARGIN = { top: 1418, bottom: 1247, left: 1134, right: 1134, header: 624, footer: 567 };
 const TEXT_W = PAGE.width - MARGIN.left - MARGIN.right;            // 9638 = mddoc.TEXT_WIDTH
@@ -61,18 +61,22 @@ function inline(rs, extra = {}) {
 // ---------------------------------------------------------------- blocks
 const PROMPT = /^((?:[a-z][\w-]*@)?[A-Za-z][\w-]*(?::[~/][^#$]*)?(?:\([\w-]+\))?[#$>]) (.*)$/;
 
-function codeBlock(b) {
+function codeBlock(b, withNext) {
   const st = CODE[b.kind];
   const edge = b.kind === "text" ? { style: D.BorderStyle.DASHED, size: 4, color: "D8B26A" } : none;
   const small = b.lines.length <= 16;
   return b.lines.map((ln, i) => {
     let kids = [new D.TextRun({ text: ln, size: st.size })];
     const m = b.kind === "console" && PROMPT.exec(ln);
+    if (b.marks && b.marks.includes(i + 1)) {          // the line that proves something: bold on a yellow ground
+      const [, pad, txt] = /^(\s*)(.*)$/.exec(ln);
+      kids = [new D.TextRun({ text: pad, size: st.size }), new D.TextRun({ text: txt, bold: true, size: st.size, shading: { type: D.ShadingType.CLEAR, fill: MARK, color: "auto" } })];
+    }
     if (m) kids = [new D.TextRun({ text: m[1] + " ", color: GREY, size: st.size }), new D.TextRun({ text: m[2], bold: true, size: st.size })];
     const end = i === b.lines.length - 1;
     return new D.Paragraph({
       style: "CodeBlock",
-      keepNext: !end && (small || i < 3 || i >= b.lines.length - 4),
+      keepNext: end ? withNext : small || i < 3 || i >= b.lines.length - 4,
       keepLines: true,
       spacing: { before: i === 0 ? 40 : 0, after: end ? 160 : 0, line: st.size === 17 ? 226 : 214, lineRule: "exact" },
       shading: { type: D.ShadingType.CLEAR, fill: st.fill, color: "auto" },
@@ -179,7 +183,10 @@ function render(blocks) {
       }));
     } else if (b.t === "lic") {
       out.push(new D.Paragraph({ style: "ListItem", indent: { left: 425 * (b.level + 1) }, spacing: { after: 130 }, children: inline(b.runs) }));
-    } else if (b.t === "code") out.push(...codeBlock(b));
+    } else if (b.t === "code") {
+      const after = blocks[i + 2] || {};              // a command stays on the page of its SAMPLE output
+      out.push(...codeBlock(b, b.kind === "console" && next.t === "p" && after.t === "code" && after.kind === "text"));
+    }
     else if (b.t === "table") out.push(...table(b, !next.page));   // a spacer before a page break can fall on a page of its own
     else if (b.t === "note") out.push(...note(b, next.t === "h" && !next.page));
     else if (b.t === "img") out.push(...image(b));
