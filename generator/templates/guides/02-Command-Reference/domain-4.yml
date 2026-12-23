@@ -154,7 +154,7 @@ sections:
     cmds:
     - [config, "ip scp server enable", ""]
     - [exec, "copy running-config {scp: | sftp: | <url>}", "Save the running configuration on a server. Without a full address the device asks for server, user and file name", "scp"]
-    - [exec, "copy <url> <file>", "Fetch a file from the server into the file system of the device"]
+    - [exec, "copy <url> <file>", "Fetch a file from the server into the file system of the device", "scp://"]
     - [exec, "delete /force <file>", "Delete a file without a question"]
     - [host, "scp {-O | -r} <file> <user>@<host>:<file>", "Copy from the host to a device or a server. `-O` selects the SCP protocol IOS speaks, `-r` copies a folder", "-O"]
     - [host, "sftp <user>@<host>", "Interactive session: `ls`, `get`, `put`, `bye`"]
@@ -407,10 +407,10 @@ sections:
       A standard list looks at the source address only. List 10 protects the VTY lines, list 20 the SNMP service, and
       NAT-INSIDE selects the sources for PAT.
     cmds:
-    - [config, "access-list <number> remark <text>", "", "EDGE1 .*10 "]
+    - [config, "access-list <number> remark <text>", "Comment in the list; it matches nothing", "EDGE1 .*10 "]
     - [config, "access-list <number> {permit | deny} {<ip> <wildcard> | host <ip> | any} [log]", "", "EDGE1 .*access-list 10 permit 10"]
     - [config, "ip access-list standard <acl>", "", "EDGE1"]
-    - [std-nacl, "remark <text>", "", "EDGE1"]
+    - [std-nacl, "remark <text>", "Comment in the list; it matches nothing", "EDGE1"]
     - [std-nacl, "[<sequence>] {permit | deny} {<ip> <wildcard> | host <ip>}", "", "EDGE1"]
     - [line, "access-class <acl> in", "", "EDGE1"]
     order: >-
@@ -436,7 +436,7 @@ sections:
     - [config, "access-list <number> {permit | deny} icmp <source> <target> [<name>]", "", "echo-reply"]
     - [config, "access-list <number> {permit | deny} ip <source> <target> [log]", ""]
     - [config, "ip access-list extended <acl>", "", "CORE1"]
-    - [ext-nacl, "remark <text>", "", "CORE1"]
+    - [ext-nacl, "remark <text>", "Comment in the list; it matches nothing", "CORE1"]
     - [ext-nacl, "[<sequence>] {permit | deny} {tcp | udp} <source> [eq <port>] <target> [eq <port>] [established]", "", "DMZ.*www"]
     - [ext-nacl, "[<sequence>] {permit | deny} icmp <source> <target> [<name>]", "", "CORE1"]
     - [ext-nacl, "[<sequence>] {permit | deny} ip <source> <target> [log]", "", "CORE1 .*10.0.0.0"]
@@ -555,10 +555,10 @@ sections:
       RA guard drops router advertisements from host ports, so no host can present itself as IPv6 gateway. The lab has two
       policies: HOST-PORTS and ROUTER-UPLINKS.
     cmds:
-    - [config, "ipv6 nd raguard policy <name>", "", "HOST"]
+    - [config, "ipv6 nd raguard policy <name>", "Create or enter a policy; each switch has HOST-PORTS and ROUTER-UPLINKS", "HOST"]
     - [raguard, "device-role host", ""]
     - [raguard, "device-role router", ""]
-    - [if, "ipv6 nd raguard attach-policy <name>", "", "ACC1 .*0/2"]
+    - [if, "ipv6 nd raguard attach-policy <name>", "Bind the policy to the port: HOST-PORTS on edge ports, ROUTER-UPLINKS on uplinks", "ACC1 .*0/2"]
     order: >-
       Create the policy with its role before you attach it. A policy without a role behaves like `device-role host`.
     conf:
@@ -578,8 +578,8 @@ sections:
       printer port allows 1 and closes (shutdown), the phone port allows 3.
     cmds:
     - [if, "switchport port-security", ""]
-    - [if, "switchport port-security maximum <number>", "", "ACC1 .*0/2"]
-    - [if, "switchport port-security violation {restrict | shutdown}", "", "ACC1 .*restrict"]
+    - [if, "switchport port-security maximum <number>", "Number of MAC addresses the port accepts; the next one is a violation", "ACC1 .*0/2"]
+    - [if, "switchport port-security violation {restrict | shutdown}", "`restrict` drops the frames of the unknown address, counts and logs them; `shutdown` closes the port (err-disabled)", "ACC1 .*restrict"]
     - [if, "switchport port-security mac-address sticky [<mac>]", "", "ACC1"]
     - [exec, "clear port-security sticky interface <interface>", "Forget the learned addresses of the port, for example after a printer was replaced"]
     order: >-

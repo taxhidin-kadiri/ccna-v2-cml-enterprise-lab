@@ -229,7 +229,7 @@ sections:
     - {dev: EDGE1, at: [Ethernet0/1], with: "^(description|ip ospf 1|ipv6 ospf 1)"}
     verify:
     - {s: "show ip ospf interface <interface>", shows: "Own state and priority, DR and BDR with their addresses", chk: T31-CORE1-01}
-    - {s: "show ip ospf neighbor", shows: "Role of each neighbor after the slash", run: "EDGE1# show ip ospf neighbor", look: "10.0.0.3 FULL/DR and 10.0.0.4 FULL/BDR on the VLAN 900 interface"}
+    - {s: "show ip ospf neighbor", shows: "Role of each neighbor after the slash", run: "EDGE1# show ip ospf neighbor", look: "10.0.0.3 FULL/DR and 10.0.0.4 FULL/BDR on the interface to VLAN 900"}
     samples: [T31-CORE1-01]
     trouble:
     - ["A wrong router is DR", ["CORE1# show ip ospf interface Vlan900", "EDGE1# show ip ospf neighbor"], "It was the first one up, or its priority is higher. Correct the priority, then `clear ip ospf process` on the DR and the BDR"]

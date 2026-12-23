@@ -105,7 +105,7 @@ PLACEHOLDERS = OrderedDict([
     ("domain", (WORD, "domain name")),
     ("port", (WORD, "TCP or UDP port: number or name such as `www`")),
     ("file", (WORD, "file name, with its path or file system")),
-    ("url", (WORD, "address of a file or a page, for example `scp://user@host/path`")),
+    ("url", (r"[a-z]+:[^\x1f]*", "address of a file or a page, for example `scp://user@host/path`")),
     ("oid", (WORD, "SNMP object identifier")),
     ("dev", (WORD, "network interface of a Linux host, for example `eth0`")),
     ("host", (WORD, "name or address of a host")),
@@ -367,7 +367,7 @@ def probe_uses(argv, host, tag):
     inner = argv[-1]
     m = re.search(r"sudo -S -p '' sh -c (.*)$", inner, re.S)
     inner = shlex.split(m[1])[0] if m else inner
-    out = [Use("host", shlex.join(argv[:-1] + ["x"]), "ANSIBLE1", "", tag)]
+    out = [Use("host", shlex.join(argv[:-1]) + " <command>", "ANSIBLE1", "", tag)]
     if re.fullmatch(r"[^;&|\n]+", inner):
         out.append(Use("host", inner, host, "", tag))
     return out
@@ -715,7 +715,7 @@ class Reference:
         extra = re.compile(spec["with"]) if spec.get("with") else None
         text = self.files[f"configs/golden/{dev}.cfg"]
         uses = config_uses(text.splitlines(), dev, "golden", True)
-        out = []
+        out, opened = [], []
         for u in uses:
             mine = bool(fits(e.cmds, u)) or bool(extra and extra.search(u.cmd))
             head = u.ctx.split(" / ")[0] if u.ctx else u.cmd
@@ -727,7 +727,15 @@ class Reference:
                 continue
             if not mine or (only and not head.startswith("interface ") and not only.search(head)):
                 continue
-            out.append((" " * len([x for x in u.ctx.split(" / ") if x])) + u.cmd)
+            chain = [x for x in u.ctx.split(" / ") if x]
+            for k, parent in enumerate(chain):          # a line of a sub-mode needs the command that enters the mode
+                if (k, parent) not in opened:
+                    opened = opened[:k] + [(k, parent)]
+                    out.append(" " * k + parent)
+            opened = opened[:len(chain)]
+            if header_mode(u.cmd):
+                opened.append((len(chain), u.cmd))
+            out.append(" " * len(chain) + u.cmd)
         body = [ln for i, ln in enumerate(out)]
         # an interface without a matching line would be an empty header
         body = [ln for i, ln in enumerate(body) if not (ln.startswith("interface ") and at and (i + 1 == len(body) or not body[i + 1].startswith(" "))
@@ -758,7 +766,7 @@ class Reference:
             if r.chk:
                 dev, k = self.checks[r.chk]
                 run = f"{dev}# {k['cmd']}"
-                look = r.look or "; ".join([w["what"] for w in k["want"]] + [f"not: {w['what']}" for w in k.get("absent") or []])
+                look = r.look or "; ".join(w["what"] for w in k["want"])
             else:
                 run, look = self.text(r.run, e), r.look
             m = PROMPT_RE.match(run) or SHELL_RE.match(run)

@@ -259,7 +259,7 @@ Every command of this book in alphabetical order; a leading `no` is ignored. The
 | `clear port-security sticky interface <interface>` | [4.7.5](#port-security) | tickets |
 | `configure replace <file> force` | [4.2.2](#compare-and-replace-a-configurat) | A05 |
 | `copy running-config {scp: \| sftp: \| <url>}` | [4.2.1](#copy-files-with-scp-and-sftp) | M17, tickets |
-| `copy <url> <file>` | [4.2.1](#copy-files-with-scp-and-sftp) | M17, A05, tickets |
+| `copy <url> <file>` | [4.2.1](#copy-files-with-scp-and-sftp) | A05 |
 | `delete /force <file>` | [4.2.1](#copy-files-with-scp-and-sftp) | A05 |
 | `dir <file>` | [4.2.1](#copy-files-with-scp-and-sftp) | M17 |
 | `ping <destination> [repeat <number>] [size <number>]` | [2.4.1](#ping-extended-ping-and-tracerout) | M01, M03, M08, M12, M20, CAP, 1 more, tickets |

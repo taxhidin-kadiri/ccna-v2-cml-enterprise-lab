@@ -286,7 +286,7 @@ const doc = new D.Document({
       pstyle("TocTitle", { size: 40, bold: true, color: NAVY }, { spacing: { before: 0, after: 220 }, keepNext: true }),
       { id: "TOC1", name: "toc 1", basedOn: "Normal", next: "Normal", run: { bold: true, size: 21 }, paragraph: { spacing: { before: 110, after: 20, line: 240 } } },
       { id: "TOC2", name: "toc 2", basedOn: "Normal", next: "Normal", run: { size: 20 }, paragraph: { spacing: { before: 0, after: 10, line: 236, lineRule: "auto" }, indent: { left: 284 } } },
-      ...(model.toc_levels > 2 ? [{ id: "TOC3", name: "toc 3", basedOn: "Normal", next: "Normal", run: { size: 19, color: GREY }, paragraph: { spacing: { before: 0, after: 0, line: 228, lineRule: "auto" }, indent: { left: 851 } } }] : []),
+      ...(model.toc_levels > 2 ? [{ id: "TOC3", name: "toc 3", basedOn: "Normal", next: "Normal", run: { size: 18, color: GREY }, paragraph: { spacing: { before: 0, after: 0, line: 210, lineRule: "auto" }, indent: { left: 851 } } }] : []),
       { id: "Header", name: "header", basedOn: "Normal", run: { size: 17, color: GREY }, paragraph: { spacing: { before: 0, after: 0 } } },
       { id: "Footer", name: "footer", basedOn: "Normal", run: { size: 17, color: GREY }, paragraph: { spacing: { before: 0, after: 0 } } },
       { id: "Subtitle", name: "Subtitle", basedOn: "Normal", quickFormat: true, run: { font: BODY, size: 28, color: GREY }, paragraph: { spacing: { before: 0, after: 60 } } },

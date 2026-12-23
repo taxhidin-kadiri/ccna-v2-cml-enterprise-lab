@@ -194,11 +194,11 @@ sections:
       and is bound to an access point. On WLC1 CORP-WIFI ends in VLAN 60 and GUEST-WIFI in VLAN 70.
     cmds:
     - [config, "wireless profile policy <name>", "Create or enter the policy profile of the corporate WLAN", "CORP"]
-    - [wpol, "description <text>", ""]
+    - [wpol, "description <text>", "Comment for the reader; it changes nothing"]
     - [wpol, "vlan <vlan>", "Put the clients of this profile in VLAN 60", "60"]
     - [wpol, "no shutdown", "Enable the profile"]
     - [config, "wireless tag policy <name>", "Create or enter the policy tag of the Headquarters access points"]
-    - [wtag, "description <text>", ""]
+    - [wtag, "description <text>", "Comment for the reader; it changes nothing"]
     - [wtag, "wlan <name> policy <name>", "Clients of this WLAN use this policy profile", "CORP"]
     - [config, "ap <mac>", "Open the entry of one access point by its Ethernet MAC address (read it in `show ap summary`)"]
     - [ap, "policy-tag <name>", "Bind the policy tag to the access point; it restarts its CAPWAP connection"]
@@ -340,7 +340,7 @@ sections:
     - [dhcp, "dns-server <ip> [<ip>]", "", "HQ-USERS"]
     - [dhcp, "domain-name <domain>", ""]
     - [dhcp, "option 43 hex <hex>", ""]
-    - [dhcp, "lease <number>", ""]
+    - [dhcp, "lease <number>", "Lease time in days; the client renews after half of it"]
     - [exec, "clear ip dhcp binding *", "Forget all leases: the clients keep their address until they ask again"]
     order: >-
       Exclude the addresses of routers and servers before you create the pool, or the server can lease them. The router

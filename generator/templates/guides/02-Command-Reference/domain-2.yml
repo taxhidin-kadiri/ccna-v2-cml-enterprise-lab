@@ -228,8 +228,8 @@ sections:
       CDP and LLDP report what is really connected, the description says what somebody typed. When the two differ, the
       description is wrong. Between Cisco devices CDP is enough; the Linux servers speak LLDP only.
     cmds:
-    - [if, "description <text>", "", "ACC1 .*0/0"]
-    - [subif, "description <text>", "", "BR1-R1"]
+    - [if, "description <text>", "Says what is on the other end of the cable. It changes nothing, but every search for a fault starts here", "ACC1 .*0/0"]
+    - [subif, "description <text>", "The same for a subinterface: VLAN number and name", "BR1-R1"]
     - [config, "lldp run", "", "CORE1"]
     - [if, "no cdp enable", "", "EDGE1"]
     - [if, "no lldp transmit", "", "EDGE1"]
