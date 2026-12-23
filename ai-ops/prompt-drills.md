@@ -779,7 +779,7 @@ Before you send a prompt about the network, go through the four components once:
 3. **Persona:** which knowledge, which platform, which reader?
 4. **Instructions:** the task, the limits, what counts as proof, and what to do when the data does not answer the question.
 
-Cisco's own prompt guide uses six parts: role, task, context, timeframe, constraints and output format. They are the same four components in more
-detail ([Cisco Cloud Control, prompts](https://www.cisco.com/c/en/us/td/docs/ai/cisco-cloud-control/articles/cisco-cloud-control-prompts.html)).
+Cisco's own prompt guide uses six parts: role, task, context, timeframe, constraints and output format. They cover the same ground and add the
+time frame ([Cisco Cloud Control, prompts](https://www.cisco.com/c/en/us/td/docs/ai/cisco-cloud-control/articles/cisco-cloud-control-prompts.html)).
 On type 7 strings: Cisco says to treat them like plain text ([Protecting Secrets](https://www.cisco.com/c/en/us/about/trust-center/resilient-infrastructure/protecting-secrets.html)),
 and the NSA advises against them ([Cisco password types](https://media.defense.gov/2022/Feb/17/2002940795/-1/-1/0/CSI_CISCO_PASSWORD_TYPES_BEST_PRACTICES_20220217.PDF)).
