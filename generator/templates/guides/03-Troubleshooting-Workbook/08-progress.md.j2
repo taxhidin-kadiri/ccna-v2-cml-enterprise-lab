@@ -1,0 +1,14 @@
+# Progress log
+
+Fill in one row for each attempt. Repeat a ticket when you needed the third hint, or when you passed the time.
+
+## Your results
+
+<!-- widths 40 8 8 10 10 8 9 12 -->
+{{ table(heads.log, w.log_rows()) }}
+
+## Tickets by exam topic
+
+Choose tickets for a topic that you want to repeat. {{ w.covered() }} of the {{ lab.leaf | length }} leaf items have at least one ticket. For the others the table names the module of the *Lab Guide*.
+
+{{ table(heads.leaf, w.leaf_rows()) }}

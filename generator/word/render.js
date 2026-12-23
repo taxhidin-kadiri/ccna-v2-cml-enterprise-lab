@@ -32,7 +32,7 @@ const CODE = {
   console: { fill: "F1F2F4", bar: GREY, size: 17 },                // commands at a prompt
   text: { fill: "FFFFFF", bar: "C98A1B", size: 16 },               // SAMPLE output
 };
-const NOTE = { Note: [BLUE, "F3F7FB"], Important: ["B3541E", "FDF4EE"], "Try first": ["2E7D5B", "F1F8F4"] };
+const NOTE = { Note: [BLUE, "F3F7FB"], Important: ["B3541E", "FDF4EE"], "Try first": ["2E7D5B", "F1F8F4"], Mail: ["6B4E9B", "F7F4FB"] };
 
 const none = { style: D.BorderStyle.NONE, size: 0, color: "auto" };
 const line = (color, size = 4) => ({ style: D.BorderStyle.SINGLE, size, color });

@@ -1,0 +1,168 @@
+{% set pr = 'BR2-PRN1' %}
+{% set prsw = 'BR2-SW1' %}
+{% set prif = w.port(prsw, pr) %}
+{% set prvlan = w.access(prsw, pr) %}
+{% set bad = 10 %}
+{% set gwsub = w.port('BR2-R1', prsw) ~ '.' ~ prvlan %}
+{% set prip = c.addr(pr) %}
+{% set web = c.addr('WEB1') %}
+{% set dns = c.addr('DNS1') %}
+{% set v10 = w.fhrp('CORE1', 'Vlan10') %}
+# Troubleshooting method
+
+A method keeps you from guessing. It also helps when you are tired or under time pressure, because the next step is always clear. This chapter describes a process that fits every ticket, solves one case with it, and then shows five ways to choose the first command.
+
+## A structured process
+
+{{ table(["Step", "Question", "What you do in this lab"], w.rows('process')) }}
+
+Steps 2 to 6 are a loop. A test that fails is not lost time: it gives you a new fact for step 3. A ticket with two or three faults needs one round for each fault.
+
+If the repair must wait, a workaround can give the user the service back first. Write it down as a workaround, because the fault is still there.
+
+## One case from start to end
+
+This case is not one of the tickets. You can build it by hand and follow every step.
+
+> **From:** Branch-2 office
+> **Subject:** We cannot print
+>
+> Since the technician was here this morning, nobody in our office can print. The Internet and the mail work.
+
+To build the fault, type these lines. On **{{ prsw }}**, configuration:
+
+```ios
+configure terminal
+interface {{ prif }}
+ switchport access vlan {{ bad }}
+end
+```
+
+{{ table(["Step", "What you do", "What you expect, and what it tells you"], [
+  ["1. Define", "`BR2-PC1:~$ ping -c 3 " ~ prip ~ "`", "No reply. This is the test that fails: every PC, only the printer, since this morning"],
+  ["2. Gather", "`BR2-PC1:~$ ping -c 3 " ~ w.net('BR2', 10).gw4 ~ "`", "Replies. The PC, its port and its gateway work"],
+  ["", "`BR2-R1# ping " ~ prip ~ "`", "No reply, although the router is connected to the printer network"],
+  ["", "`BR2-R1# show ip arp " ~ prip ~ "`", "`Incomplete`, no entry, or an old entry. The printer does not answer ARP in VLAN " ~ prvlan],
+  ["", "`" ~ prsw ~ "# show interfaces status`", "The printer port " ~ w.short(prif) ~ " is `connected`. Look at the VLAN column"],
+  ["3. Analyse", "`" ~ prsw ~ "# show vlan brief`", w.short(prif) ~ " is listed under VLAN " ~ bad ~ ". The design says VLAN " ~ prvlan ~ " for the printer (Lab Guide section " ~ w.lg('Servers and hosts with a fixed address') ~ ")"],
+  ["4. Eliminate", "`" ~ prsw ~ "# show interfaces trunk`", "VLAN " ~ prvlan ~ " is allowed on the trunk to BR2-R1. The trunk, the router and the cable are not the cause"],
+  ["5. Propose", "Write one sentence", prsw ~ " " ~ prif ~ " is in access VLAN " ~ bad ~ " instead of " ~ prvlan],
+  ["6. Test", "Change the VLAN of this one port (below)", "The ping from BR2-R1 gets replies"],
+  ["7. Solve", "`BR2-PC1:~$ ping -c 3 " ~ prip ~ "`", "Replies. Run `verify_golden.yml` and write down the cause and the repair"],
+]) }}
+
+The repair. On **{{ prsw }}**, configuration:
+
+```ios
+configure terminal
+interface {{ prif }}
+ switchport access vlan {{ prvlan }}
+end
+```
+
+Look at the order. The first test came from the user, the second one cleared half of the path, and no line was changed before one sentence explained all results.
+
+## Choose an approach
+
+The process says what to do. The approach says where to start. The mail usually decides it.
+
+{{ table(["Approach", "Where you start", "Choose it when", "Weak point"], w.rows('approaches')) }}
+
+You can change the approach at any time. Many tickets start with one ping (divide and conquer) and end with a comparison of two devices. Swapping a part for one that works is a sixth way for real hardware. In a virtual lab the nearest thing is the same test from a neighbour host.
+
+{% set p2 = w.port('ACC1', 'PC2') %}
+## Bottom-up
+
+Start at the port and climb until a step fails. Example: PC2 has no connection at all. Its port is ACC1 {{ p2 }}.
+
+{{ table(["Layer", "Command", "Climb on when you see"], [
+  ["Port", "`ACC1# show interfaces status`", w.short(p2) ~ " `connected` in VLAN " ~ w.access('ACC1', 'PC2')],
+  ["Errors", "`ACC1# show interfaces " ~ p2 ~ "`", "line protocol up, and error counters that do not grow"],
+  ["Frames", "`ACC1# show mac address-table interface " ~ p2 ~ "`", "the MAC address of PC2 in VLAN " ~ w.access('ACC1', 'PC2')],
+  ["Trunk", "`ACC1# show interfaces trunk`", "VLAN " ~ w.access('ACC1', 'PC2') ~ " in the last block (forwarding) of one uplink"],
+  ["Address", "`PC2:~$ ip -4 address show dev eth0`", "an address of " ~ w.net('HQ', 10).net4 ~ ", not 169.254.x.x and not empty"],
+  ["Gateway", "`PC2:~$ ping -c 3 " ~ v10.vip ~ "`", "replies"],
+  ["Beyond", "`PC2:~$ ping -c 3 " ~ dns ~ "`", "replies from DNS1: layers 1 to 3 are fine"],
+]) }}
+
+## Top-down
+
+Start with the application and go down until a step works. Example: a user at PC1 cannot open the intranet.
+
+{{ table(["Layer", "Command", "If this step works, but the one above fails"], [
+  ["Application", "`PC1:~$ wget -q -O - http://intranet.corp.example/health`", "This is the complaint of the user: it must fail here too"],
+  ["Same service, no name", "`PC1:~$ wget -q -O - http://" ~ web ~ "/health`", "The name is the problem. Continue with `nslookup intranet.corp.example`"],
+  ["Network", "`PC1:~$ ping -c 3 " ~ web ~ "`", "The server is reachable. Look for a filter, or a service that does not run"],
+  ["Gateway", "`PC1:~$ ping -c 3 " ~ v10.vip ~ "`", "The path behind the gateway is the problem: read the route there and the route back"],
+  ["Own address", "`PC1:~$ ip -4 address show dev eth0`", "The host has an address. Look at the VLAN, the trunk and the gateway"],
+]) }}
+
+## Divide and conquer
+
+Start in the middle. One ping tells you which half to keep. Example: BR1-PC1 cannot reach WEB1, and EDGE1 stands between both.
+
+{{ table(["Test", "It works", "It fails"], [
+  ["`BR1-PC1:~$ ping -c 3 " ~ web ~ "`", "Layers 1 to 3 are fine in both directions. Go up: name, filter, service", "Go to the next test"],
+  ["`EDGE1# ping " ~ web ~ " source Loopback0`", "The headquarters half is fine. Keep the Branch-1 half", "Keep the headquarters half: the cores, DCSW1, WEB1"],
+  ["`EDGE1# ping " ~ c.ip4('BR1-R1', w.port('BR1-R1', 'BR1-SW1') ~ '.10') ~ " source Loopback0`", "The WAN and the routing to Branch-1 are fine. Look at the LAN of Branch-1", "Look at the WAN link and the routes to Branch-1"],
+]) }}
+
+Mind the source address. A ping from `Loopback0` proves the way back to the loopback address of EDGE1. It does not prove that WEB1 can answer the network of Branch-1. If both halves look fine and the user still has the problem, run `traceroute -n` from the host of the user.
+
+## Follow the path
+
+List every device between source and destination, then ask each one the same question: where do you send this packet? Example: PC1 to WEB1. The values come from the design.
+
+{% set core2 = w.bundle('CORE1', 'DCSW1') %}
+{{ table(["Device", "In", "Out", "Command", "What the design says"], [
+  ["PC1", "", "eth0", "`PC1:~$ ip route`", "default via " ~ v10.vip],
+  ["ACC1", w.short(w.port('ACC1', 'PC1')), w.short(w.port('ACC1', 'CORE1')), "`ACC1# show mac address-table dynamic vlan 10`", v10.vmac ~ ", the address of the HSRP gateway, on the uplink to CORE1"],
+  ["CORE1", w.short(w.port('CORE1', 'ACC1')) ~ ", Vlan10", core2, "`CORE1# show ip route " ~ web ~ "`", (w.lab.subnet_of(web).net4 | string) ~ " by OSPF through " ~ core2],
+  ["DCSW1", w.bundle('DCSW1', 'CORE1'), "Vlan50, " ~ w.short(w.port('DCSW1', 'WEB1')), "`DCSW1# show ip arp " ~ web ~ "`", "the MAC address of WEB1 on Vlan50"],
+  ["WEB1", "eth0", "", "`DCSW1# show mac address-table interface " ~ w.port('DCSW1', 'WEB1') ~ "`", "the same MAC address on the port of WEB1"],
+]) }}
+
+Then follow the way back with `DCSW1# show ip route {{ w.net('HQ', 10).net4.network_address }}`. It can take the other core: that is normal, and it is the reason why a capture on one link may show only one direction. For a long path, `PC1:~$ traceroute -n {{ web }}` prints the routers on the way in one step.
+
+## Compare configurations
+
+Many devices of this lab have a twin with the same role. If one works and the other does not, the difference is short.
+
+| Twins | Role | Differences that belong to the design |
+| --- | --- | --- |
+| ACC1 and ACC2 | Access switches of the offices | VLAN 30 on ACC1 and VLAN 40 on ACC2, the hosts on the ports, the management address |
+| CORE1 and CORE2 | Core switches and gateways | The addresses that end in .2 and .3, the HSRP, VRRP, OSPF and spanning-tree priorities, the port to WLC1 on CORE1 |
+| BR1-R1 and BR1-R2 | Routers of Branch-1 | The WAN neighbour, the addresses, the VRRP priorities, the two halves of the DHCP ranges, the router ID |
+
+Collect the running configurations of both, then compare the files. The play prints the name of the run, which replaces `<run>`:
+
+```console
+labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml -e collect_target=ACC1,ACC2
+labadmin@ANSIBLE1:~/lab$ diff backup/<run>/ACC1.cfg backup/<run>/ACC2.cfg
+```
+
+For one port, `ACC1# show running-config interface Ethernet0/2` on both switches is faster. The same comparison works in time: a backup from before the change against the configuration of today.
+
+> **Try first.** In a real network the last good backup is the best tool you have. In this lab it is the answer: the golden configuration differs from a faulted device by the fault only. Use it after you have written down your cause, to check yourself.
+
+## First commands by layer
+
+Two or three commands for each layer are enough to decide whether to stay there. The last column gives the section of the *Command Reference* that explains the output.
+
+{{ table(["Layer", "Question", "Commands", "Command Reference"], w.layer_rows()) }}
+
+## Read ping and traceroute
+
+IOS prints one character for each echo request. These characters matter in this lab:
+
+{{ table(["Ping", "Meaning", "Next step"], w.rows('ping')) }}
+
+The pattern `.!!!!` is normal for the first ping to a new neighbour: the first packet waits for ARP and is lost.
+
+{{ table(["Traceroute", "Meaning", "Next step"], w.rows('trace')) }}
+
+## Habits that save time
+
+{% for h in w.d.habits %}
+- {{ h }}
+{% endfor %}

@@ -1,0 +1,62 @@
+{% set groups, silent = w.senders() %}
+{% set s = c.syslog('CORE2') %}
+# Syslog: messages and severity
+
+A device writes a message when something changes. The message often names the interface and the minute, so it is the fastest way to the right place. This chapter covers blueprint leaf 5.6 and gives the first command for the messages that this lab can produce.
+
+## Read a message
+
+SYSLOG1 writes one line for each message. Example, sent by CORE2. On **SYSLOG1**, SAMPLE (not captured from a device):
+
+```text
+2026-12-15T10:02:11+00:00 {{ s.source_ip }} {{ s.facility }}.err %LINK-3-UPDOWN: Interface Ethernet1/0, changed state to down
+```
+
+| Part | Here | Meaning |
+| --- | --- | --- |
+| Time | `2026-12-15T10:02:11+00:00` | When SYSLOG1 received the message |
+| Sender | `{{ s.source_ip }}` | The source address. `logging source-interface {{ s.source }}` makes it the loopback address of CORE2, whatever path the message takes |
+| Facility | `{{ s.facility }}` | A label for sorting. The device sets it with `logging facility` |
+| Severity name | `err` | The severity as the server prints it |
+| Source in IOS | `LINK` | The part of IOS that reports. Do not mix it up with the facility |
+| Severity | `3` | 0 is the most urgent, 7 the least |
+| Mnemonic | `UPDOWN` | A short name for the event. Search for it when you look for help |
+| Text | `Interface Ethernet1/0, ...` | What happened, and where |
+
+In the log of the device itself (`show logging`) the sender, the facility and the severity name are missing: they are added on the way to the server.
+
+## Severity levels
+
+{{ table(heads.severity, w.severity_rows()) }}
+
+A smaller number is more urgent. A level in a command means this level and all smaller numbers: `logging trap notifications` sends levels 0 to 5 and keeps level 6 on the device.
+
+The same message can go to three places, each with its own limit. The buffer of the device keeps levels 0 to 6 (`logging buffered`), the console shows levels 0 to 4 (`logging console`), and SYSLOG1 receives what `logging trap` allows.
+
+## What each device sends
+
+{{ table(heads.sender, w.sender_rows()) }}
+
+SYSLOG1 files each message three times in `/var/log/lab`: in `all.log`, in one file for each sender such as `host-{{ s.source_ip }}.log`, and in one file for each facility such as `facility-{{ s.facility }}.log`. The provider routers {{ silent | join(', ') }} keep their messages to themselves: the company does not manage them.
+
+A message that is missing on SYSLOG1 is evidence too. First compare its severity with the table above. Then send a test message and look for it on the server:
+
+```console
+CORE2# send log 5 TEST from CORE2
+SYSLOG1:/# grep TEST /var/log/lab/all.log
+```
+
+## Messages and first commands
+
+The table is sorted by severity. The command is the first one to type on the device that sent the message. Replace the words in angle brackets.
+
+{{ table(heads.message, w.message_rows()) }}
+
+## Rules for reading a log
+
+- **Start with the first message of the event, not with the last.** One lost link can produce ten messages. The oldest one is closest to the cause.
+- **Severity is not importance.** `%LINK-3-UPDOWN` on a user port is normal every morning. `%OSPF-5-ADJCHG` with a neighbour that goes down can be the outage.
+- **Compare the times.** The mail says "since this morning", and the log says when. Check the clock of the device with `show clock` before you trust it.
+- **Filter.** `show logging | include OSPF` shows one subject on a device. `grep` on SYSLOG1 shows it for all devices.
+- **Look for changes.** `%SYS-5-CONFIG_I` names the user, the address and the minute of every configuration change. In a ticket it can also show which device the inject play changed. Use it as you would at work.
+- **Silence proves nothing until you test it.** A device that logs nothing can be healthy, or its messages do not arrive.

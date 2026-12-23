@@ -11,14 +11,18 @@ Subset:
   | a | b |             tables with a header row; `---:` right-aligns a column; `\\|` is a literal pipe
   ```ios|console|text   configuration, device or host commands, SAMPLE output
   > **Note.** text      callout (first bold word = kind: Note, Important, Try first)
+  > **From:** sender    a mail (S5-3, the ticket symptoms): header lines `**Name:** ...`, numbered items and
+                        paragraphs stay separate paragraphs
   ![caption](file.png)  figure
   <!-- pagebreak -->    the next heading starts a new page; other comments are ignored
+  <!-- widths 1 3 -->   shares of the text width for the columns of the next table, for forms with empty cells (S5-3)
   <!-- unnumbered -->   the chapter that starts at the next # heading carries no numbers (a front chapter, S5-2)
 Inline: **bold**, *italic*, `code`, [text](url or #anchor), <https://...>, <br> (line break inside a table cell).
 """
 import re
 
 KINDS = ("Note", "Important", "Try first")
+MAIL = "Mail"
 FENCES = ("ios", "console", "text")
 TEXT_WIDTH = 9638          # A4, 2 cm side margins, in DXA (1/1440 inch)
 CELL_MARGIN = 85
@@ -83,12 +87,29 @@ def split_row(line):
     return [c.strip().replace("\\|", "|") for c in cells]
 
 
+def sections(text):
+    """{level-2 heading: body} of a module document, without its title, notice and GENERATED comment."""
+    out, name, body, fence = {}, None, [], False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            fence = not fence
+        if not fence and line.startswith("## "):
+            if name:
+                out[name] = "\n".join(body).strip("\n")
+            name, body = line[3:].strip(), []
+        elif name:
+            body.append(line)
+    if name:
+        out[name] = "\n".join(body).strip("\n")
+    return out
+
+
 LIST_RE = re.compile(r"^(?P<pad> *)(?P<mark>[-*]|\d+\.) +(?P<text>.*)$")
 
 
 def parse(text, name="guide"):
     """[block] of one Markdown document. Blocks: h, p, li, lic, table, code, note, img."""
-    out, para, page, bare = [], [], False, False
+    out, para, page, bare, shares = [], [], False, False, None
     lines = text.splitlines()
     i, listid, last_num, li_indent = 0, 0, {}, []
 
@@ -116,6 +137,11 @@ def parse(text, name="guide"):
             continue
         if s.startswith("<!--"):
             flush()
+            m = re.fullmatch(r"<!-- widths((?: \d+)+) -->", s)
+            if m:
+                shares = [int(x) for x in m[1].split()]
+                if not next((x for x in lines[i + 1:] if x.strip()), "").strip().startswith("|"):
+                    raise GuideError(f"{name}:{i + 1}: a widths comment stands directly before a table")
             while "-->" not in lines[i]:
                 i += 1
             if "pagebreak" in s:
@@ -153,12 +179,21 @@ def parse(text, name="guide"):
             if any(len(r) != n for r in rows):
                 raise GuideError(f"{name}:{i}: table rows with different column counts under {rows[0]}")
             out.append(table(rows[0], rows[2:], ["r" if c.endswith(":") else "l" for c in rows[1]]))
+            if shares:
+                try:
+                    out[-1]["cols"] = share_widths(out[-1]["head"], out[-1]["rows"], shares)
+                except GuideError as exc:
+                    raise GuideError(f"{name}:{i}: {exc}") from exc
+                shares = None
             continue
         if s.startswith(">"):
             flush()
-            paras, cur = [], []
+            paras, cur, mail = [], [], bool(re.match(r"^> ?\*\*From:\*\* \S", s))
             while i < len(lines) and lines[i].strip().startswith(">"):
                 t = lines[i].strip()[1:].strip()
+                if mail and cur and re.match(r"\*\*[A-Z][a-z]+:\*\* |\d+\. ", t):
+                    paras.append(" ".join(cur))
+                    cur = []
                 if t:
                     cur.append(t)
                 elif cur:
@@ -167,9 +202,12 @@ def parse(text, name="guide"):
                 i += 1
             if cur:
                 paras.append(" ".join(cur))
+            if mail:
+                out.append({"t": "note", "kind": MAIL, "paras": [runs(p) for p in paras]})
+                continue
             m = re.match(r"^\*\*(" + "|".join(KINDS) + r")\.\*\* ", paras[0])
             if not m:
-                raise GuideError(f"{name}:{i}: a callout starts with **Note.**, **Important.** or **Try first.**")
+                raise GuideError(f"{name}:{i}: a callout starts with **Note.**, **Important.**, **Try first.** or **From:** (a mail)")
             out.append({"t": "note", "kind": m[1], "paras": [runs(p) for p in paras]})
             continue
         m = re.match(r"^!\[(?P<cap>[^\]]+)\]\((?P<src>[^)]+)\)$", s)
@@ -276,6 +314,19 @@ def table(head, body, align):
     heads = [runs(c, b=1) for c in head]
     rows = [[runs(c) for c in r] for r in body]
     return {"t": "table", "head": heads, "rows": rows, "align": align, "cols": col_widths(heads, rows)}
+
+
+def share_widths(heads, rows, shares, width=TEXT_WIDTH):
+    """Fixed column shares (`<!-- widths ... -->`); a column must hold its longest unbreakable word."""
+    if len(shares) != len(heads):
+        raise GuideError(f"{len(shares)} widths for {len(heads)} columns")
+    cols = [width * x // sum(shares) for x in shares]
+    cols[-1] += width - sum(cols)
+    for k, c in enumerate(cols):
+        need = max(longest_word(r[k]) for r in [heads] + rows) * TABLE_PT * 20 * 1.03 + 2 * CELL_MARGIN
+        if need > c:
+            raise GuideError(f"column {k + 1} ({plain(heads[k])}) is too narrow: {c} for a word of {int(need)}")
+    return cols
 
 
 def col_widths(heads, rows, width=TEXT_WIDTH):
