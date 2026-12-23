@@ -67,9 +67,13 @@ def load(root, gid):
     """Document model of one guide: meta, numbered blocks per chapter, table of contents without pages."""
     base = root / SRC / gid
     meta = yaml.safe_load((base / "guide.yml").read_text(encoding="utf-8"))
-    blocks = []
+    blocks, lists = [], {}
     for p in sorted(base.glob("*.md")):
-        blocks += mddoc.parse(p.read_text(encoding="utf-8"), f"{gid}/{p.name}")
+        part = mddoc.parse(p.read_text(encoding="utf-8"), f"{gid}/{p.name}")
+        for b in part:
+            if "list" in b:         # the parser counts the numbered lists per file; Word restarts the numbers per list ID
+                b["list"] = lists.setdefault((p.name, b["list"]), len(lists) + 1)
+        blocks += part
     if not blocks or blocks[0]["t"] != "h" or blocks[0]["level"] != 1:
         raise DocsError(f"{gid}: the first block must be a chapter heading")
     mddoc.number(blocks)
@@ -181,6 +185,19 @@ def to_pdf(data, name):
         return pdf.read_bytes()
 
 
+def pack(data):
+    """The same PDF with its objects in compressed streams (a tagged PDF of LibreOffice is mostly structure objects)."""
+    try:
+        import pikepdf
+    except ImportError as exc:
+        raise DocsError("pikepdf missing: run `make docs-tools`") from exc
+    out = io.BytesIO()
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        pdf.save(out, object_stream_mode=pikepdf.ObjectStreamMode.generate, compress_streams=True, recompress_flate=True,
+                 deterministic_id=True)
+    return out.getvalue()
+
+
 def pdf_pages(data):
     """Text of every page."""
     r = subprocess.run([tool("pdftotext"), "-layout", "-", "-"], input=data, capture_output=True)
@@ -248,6 +265,7 @@ def build(root, gid):
         pages = got
     else:
         raise DocsError(f"{gid}: page numbers do not settle")
+    pdf = pack(pdf)
     dist = root / DIST
     dist.mkdir(parents=True, exist_ok=True)
     (dist / f"{gid}.docx").write_bytes(docx)

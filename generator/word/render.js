@@ -38,9 +38,9 @@ const none = { style: D.BorderStyle.NONE, size: 0, color: "auto" };
 const line = (color, size = 4) => ({ style: D.BorderStyle.SINGLE, size, color });
 
 // ---------------------------------------------------------------- inline runs
-function textRun(r, extra = {}) {
+function textRun(r, { code = "CodeInline", ...extra } = {}) {
   const o = { text: r.s, bold: r.b ? true : undefined, italics: r.i ? true : undefined, ...extra };
-  if (r.c) o.style = "CodeInline";
+  if (r.c) o.style = code;
   return new D.TextRun(o);
 }
 
@@ -91,7 +91,7 @@ function cell(rs, w, align, head) {
       style: head ? "TableHead" : "TableText",
       keepNext: head ? true : undefined,
       alignment: align === "r" ? D.AlignmentType.RIGHT : undefined,
-      children: inline(rs),
+      children: inline(rs, { code: "CodeTable" }),
     })],
   });
 }
@@ -269,6 +269,7 @@ const doc = new D.Document({
     },
     characterStyles: [
       { id: "CodeInline", name: "Code Inline", basedOn: "DefaultParagraphFont", quickFormat: true, run: { font: MONO, size: 20, color: "17324D" } },
+      { id: "CodeTable", name: "Code Table", basedOn: "CodeInline", quickFormat: true, run: { font: MONO, size: 17, color: "17324D" } },
       { id: "IndexLink", name: "Index Link", basedOn: "DefaultParagraphFont", run: { color: INK } },
     ],
     paragraphStyles: [
@@ -293,7 +294,7 @@ const doc = new D.Document({
   },
   numbering: {
     config: [
-      { reference: "headings", levels: [lvl(0, "%1", 567, 567), lvl(1, "%1.%2", 737, 737), lvl(2, "%1.%2.%3", 851, 851)] },
+      { reference: "headings", levels: [lvl(0, "%1", 680, 680), lvl(1, "%1.%2", 851, 851), lvl(2, "%1.%2.%3", 964, 964)] },
       { reference: "steps", levels: [lvl(0, "%1.", 425, 425), lvl(1, "%2.", 850, 425)] },
       { reference: "bullets", levels: [
         { level: 0, format: D.LevelFormat.BULLET, text: "\u2022", alignment: D.AlignmentType.LEFT, style: { paragraph: { indent: { left: 425, hanging: 283 } } } },
