@@ -2,9 +2,41 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S5-1 Lab Guide, first package of Stage 5 — 2026-12-23
+
+**Status**: done; pull request open. Gates 53 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G52 and G53), self-test 126/126, yamllint and ansible-lint clean, two builds byte-identical. The guide is generated from configurations that pass the offline gates; nothing in it is proven in CML, and the guide says so on its first page of text.
+
+**Done**
+- `docs/dist/01-Lab-Guide.docx` (833 KiB) and `.pdf` (1.9 MB): 252 pages, title page, contents with page numbers, numbered headings, header with the chapter, footer with version and page, tables with repeated header rows, three figures.
+- Content: 1 About, 2 Topology, 3 Addressing, 4 Import and boot, 5 Working with the lab, 6 to 10 the 24 modules by exam domain (goal, devices and links, start state, tasks, success criteria, configuration walkthrough, verification, common mistakes), 11 Capstone, 12 Blueprint coverage (52 leaves with module, tickets, captures, Ansible and AI-Ops exercises).
+- Sources in `docs/src/01-Lab-Guide/` (36 Markdown files, `guide.yml`, figures), written by `generator/guides.py` and `generator/figures.py` (D-265 to D-267). New text: goals and 120 common mistakes in `generator/templates/guides/01-Lab-Guide/modules.yml`.
+- Shared pipeline for S5-2 to S5-5 (D-264, D-268, D-269): `make docs-tools` once per sandbox, then `make build docs`. Details for the next package are below.
+- Gates G52 (sources) and G53 (rendered files), nine self-test faults, Node in CI (D-270). R43, R44.
+- Two wording fixes in the solutions of M15 and M19. The CML files and the inventory (0.17.0) did not change (D-271): no new import.
+
+**Decisions**: D-264 … D-271 in DECISIONS.md.
+
+**Open issues**
+- Nothing of Stages 2 to 4 is proven in CML yet (R43). After each fix loop run `make build docs` and send the new files.
+- The .docx was checked with the schema validator and in LibreOffice, not in Microsoft Word (none in the sandbox). Page numbers in the contents can be off by a page in Word (R44).
+- The capstone solution is not printed: 2,326 lines in `labs/capstone/solution.md`.
+
+**How S5-2 to S5-5 use the pipeline**
+1. Put templates in `generator/templates/guides/<guide>/` with `guide.yml.j2` (title, subtitle, date, facts, notices; copy the one of the Lab Guide) and write `docs/src/<guide>/` from `generator/guides.py` (`guide_docs`, `SRC_DIRS`).
+2. `python generator/docs.py` renders every folder of `docs/src/` that has a `guide.yml`; `docs/dist/manifest.json` gets one entry per guide.
+3. Add the content checks of the guide next to G52; G53 checks every guide in the manifest.
+4. The Markdown subset and its limits are in the docstring of `generator/mddoc.py`; an unknown construct stops the render.
+
+**Exact next steps**
+1. Owner: review and merge the S5-1 pull request; read one module of the guide and say whether depth and style fit, before four more documents use it.
+2. S5-2 Command Reference (`02-Command-Reference.docx`).
+3. Owner: the CML tests of Stage 2, Stage 3 and Stage 4 are still open, in this order.
+
+**How the owner tests this**: no CML test for this package. Open the .docx in Word: the contents must show page numbers, a click on an entry must jump to the heading, and tables that cross a page must repeat their header row. The guide itself is the script for the open CML tests: chapter 4 for the Stage 2 test, then any three modules for Stage 3.
+
 ## S4-5 AI-Ops, last package of Stage 4 — 2026-12-23
 
-**Status**: done; pull request open. Gates 51 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G51), self-test 117/117, yamllint and ansible-lint clean, two builds byte-identical. Nothing ran in CML: exercise X01 ran with the real Ansible and `sanitize.py` against simulated devices, and the AI answers are written for the exercises (SAMPLE).
+**Status**: done; merged (PR 17). Gates 51 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G51), self-test 117/117, yamllint and ansible-lint clean, two builds byte-identical. Nothing ran in CML: exercise X01 ran with the real Ansible and `sanitize.py` against simulated devices, and the AI answers are written for the exercises (SAMPLE).
 
 **Done**
 - `ai-ops/agentic-ai.md` (leaf 5.1): script, assistant and agent; the loop observe, reason, act with the tools of this lab; one case played by hand (T15, where the right action is no change); guardrails and where each one is enforced; levels of autonomy and the content of an approval request; the audit log and the records an agent cannot change; risks; six questions with answers.

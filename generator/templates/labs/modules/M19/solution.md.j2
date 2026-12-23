@@ -28,7 +28,7 @@ DNS1 is a final answer.
 | {{ c.addr('WEB1') }} PTR | {{ d.ptr(c.addr('WEB1')) }} | reverse lookup (logs, traceroute names, mail server checks) |
 
 A user who opens `http://portal.{{ z }}/` needs the CNAME and then the A or AAAA record; a mail server that sends to
-`user@{{ z }}` needs the MX record, then the A or AAAA record of {{ d.rec('@', 'MX')[0].split()[1] }}.
+`user@{{ z }}` needs the MX record, then the A or AAAA record of `{{ d.rec('@', 'MX')[0].split()[1].rstrip('.') }}`.
 
 ## Task 3: the error types
 

@@ -7,11 +7,14 @@ Exit code 1 if any injected fault is not caught. The repository itself is never 
 """
 import argparse
 import copy
+import hashlib
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -250,6 +253,40 @@ def _edit(path, old, new):
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+# Guide faults (S5-1): a command that does not exist, an unexplained command, a wrong walkthrough, a lost section, a missing
+# leaf, a leftover file reference; a source newer than the Word file, a Word file edited by hand, a wrong page number.
+GUIDE = "docs/src/01-Lab-Guide"
+
+
+def f_guidecmd(r): _edit(r / GUIDE / "06-M01-interfaces-and-cables.md", "`ACC1# show interfaces status` separates", "`ACC1# show interface-states` separates")
+def f_guidewhy(r): _edit(r / GUIDE / "09-M22-layer2-security.md", "| `ip arp inspection trust` |", "| `ip arp inspection trusted` |")
+def f_guidesol(r): _edit(r / GUIDE / "08-M16-hsrp-vrrp.md", "\n standby 10 priority 110\n", "\n standby 10 priority 100\n")
+def f_guidesec(r): _edit(r / GUIDE / "10-M24-snmp-syslog.md", "### Common mistakes", "### Mistakes")
+def f_guideleaf(r): _edit(r / GUIDE / "12-blueprint-coverage.md", "| 3.2.c | ", "| 3.2.x | ")
+def f_guideref(r): _edit(r / GUIDE / "08-M14-routing-table-static-routes.md", "See Verification, 2 to 5.", "See `solution.md`.")
+def f_wordstale(r): _edit(r / GUIDE / "01-about.md", "a running company network", "a finished company network")
+def f_wordpage(r): _manifest(r, lambda e: e["toc"].update({k: v + 1 for k, v in e["toc"].items() if k.startswith("m24-")}))
+
+
+def _manifest(r, fn):
+    path = r / "docs" / "dist" / "manifest.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    fn(data["01-Lab-Guide"])
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def f_wordedit(r):
+    """Someone corrects a word in Word, saves, and even updates the hash in the manifest."""
+    path = r / "docs" / "dist" / "01-Lab-Guide.docx"
+    with zipfile.ZipFile(path) as z:
+        parts = {n: z.read(n) for n in z.namelist()}
+    parts["word/document.xml"] = parts["word/document.xml"].replace(b"Common mistakes", b"Frequent mistakes", 1)
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, data in parts.items():
+            z.writestr(n, data)
+    _manifest(r, lambda e: e.update(docx=hashlib.sha256(path.read_bytes()).hexdigest()))
+
+
 FILE_CASES = [
     ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
     ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
@@ -274,6 +311,9 @@ FILE_CASES = [
     ("aikey", f_aikey, "G51"), ("aipublic", f_aipublic, "G51"), ("aiprivate", f_aiprivate, "G51"), ("aibest", f_aibest, "G51"),
     ("aiproof", f_aiproof, "G51"), ("aifix", f_aifix, "G51"), ("aihtml", f_aihtml, "G51"), ("aijudge", f_aijudge, "G51"),
     ("aicover", f_aicover, "G51"), ("airoute", f_airoute, "G50:X01"),
+    ("guidecmd", f_guidecmd, "G52"), ("guidewhy", f_guidewhy, "G52"), ("guidesol", f_guidesol, "G52"), ("guidesec", f_guidesec, "G52"),
+    ("guideleaf", f_guideleaf, "G52"), ("guideref", f_guideref, "G52"),
+    ("wordstale", f_wordstale, "G53"), ("wordpage", f_wordpage, "G53"), ("wordedit", f_wordedit, "G53"),
 ]
 
 CASES = [
@@ -300,7 +340,9 @@ def check(name, fn, target, base, scratch):
     """Inject one fault into its own scratch copy: (caught, first problem line of the gate)."""
     gid, _, runs = target.partition(":")        # "G50:A02" runs only that part of G50
     dst = scratch / name
-    shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__"))
+    shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"))
+    if gid == "G53":        # the Word renderer needs its packages; every other case saves the copy
+        (dst / "generator" / "word" / "node_modules").symlink_to(ROOT / "generator" / "word" / "node_modules")
     if (name, fn, target) in FILE_CASES:
         fn(dst)
     else:

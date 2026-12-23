@@ -39,6 +39,7 @@ import tickets  # noqa: E402
 import aiops  # noqa: E402
 import automation  # noqa: E402
 import captures  # noqa: E402
+import guides  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 DESIGN_FILES = [
@@ -851,6 +852,8 @@ def render_lab_files(lab):
         files.update(automation.automation_docs(lab, env, model.ROOT, files))
     if lab.data.get("aiops"):                   # S4-5: AI-Ops drills and exercise (ai-ops/*.md; sanitize.py is hand-written)
         files.update(aiops.aiops_docs(lab, env, model.ROOT, files))
+    # S5-1: Markdown sources of the Word guides (docs/src/); make docs renders them to docs/dist/
+    files.update(guides.guide_docs(lab, env, model.ROOT, files, st_meta, lld_context(lab)))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)
@@ -862,14 +865,14 @@ def write_lab_files(lab, root):
     """Write configs/ and cml/ under root and remove stale generated files there."""
     root = Path(root)
     files = render_lab_files(lab)
-    dirs = list(LAB_DIRS) + list(startstates.STATE_DIRS) + [f"labs/{m['dir']}/start-state" for m in lab.data.get("modules", [])]
+    dirs = list(LAB_DIRS) + list(guides.SRC_DIRS) + list(startstates.STATE_DIRS) + [f"labs/{m['dir']}/start-state" for m in lab.data.get("modules", [])]
     for d in dirs:
         base = root / d
         if base.is_dir():
             for f in sorted(base.rglob("*"), reverse=True):
                 rel = str(f.relative_to(root))
-                if f.is_file() and rel not in files:
-                    f.unlink()
+                if f.is_file() and rel not in files and not (rel.startswith("docs/src/") and f.suffix == ".png"):
+                    f.unlink()          # the figures drawn by make docs stay
                 elif f.is_dir() and not any(f.iterdir()):
                     f.rmdir()
     for rel, text in files.items():

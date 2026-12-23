@@ -1,0 +1,3 @@
+# Only for `make docs` (generator/docs.py): packs the PDF of LibreOffice (6.3 MB -> 2.0 MB for the Lab Guide, tags kept).
+# The gates and CI do not need it.
+pikepdf==10.18.5

@@ -1,0 +1,12 @@
+{
+  "name": "ccna-v2-lab-word-renderer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renders the Markdown guides of docs/src/ to Word (called by generator/docs.py)",
+  "license": "UNLICENSED",
+  "main": "render.js",
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "docx": "9.7.1"
+  }
+}

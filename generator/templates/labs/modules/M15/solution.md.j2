@@ -34,8 +34,8 @@ but send no hellos, so no host can form an adjacency there.
 
 The process first (router ID, passive interfaces, default origination), then the interface commands: an interface
 command alone would start the process with an automatic router ID. The OSPFv3 lines of the same interfaces are part of
-task 4; `restore` below shows every missing line of each block, OSPFv2 and OSPFv3 together, so tasks 3 and 4 are typed
-in one pass per router. `network <address> <wildcard> area 0` under the process is the equivalent of the interface
+task 4; the blocks below show every missing line, OSPFv2 and OSPFv3 together, so tasks 3 and 4 are typed in one pass
+per router. `network <address> <wildcard> area 0` under the process is the equivalent of the interface
 command for OSPFv2 (OSPFv3 only has the interface command).
 
 {% for r in routers %}

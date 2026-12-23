@@ -1,0 +1,70 @@
+# Lab topology
+
+The lab is one fictional company, Example Corp, with a headquarters, two branches and a teleworker. Two providers connect them to a small Internet with its own DNS and web server. All names use the reserved domains `{{ g.lab.meta.domain }}` and `{{ g.lab.meta.public_domain }}`, and all public addresses come from the documentation ranges.
+
+## Sites
+
+| Site | Nodes | What you practise there |
+| --- | --- | --- |
+{% set teaches = {
+  'INTERNET': 'Two providers with static routing, public DNS and web, a DHCP lease from a provider',
+  'HQ': 'Everything that needs scale: VLANs and trunks, EtherChannel, spanning tree, gateway redundancy, OSPF, DHCP relay, NAT, access lists, AAA, layer 2 security, wireless and the servers',
+  'BR1': 'Dynamic routing with two routers: OSPF point-to-point links, VRRP, split-scope DHCP, floating static backup',
+  'BR2': 'Static routing only: default, network, host and floating routes, router on a stick, a DHCP client on the WAN, local Internet access with PAT',
+  'SOHO': 'A teleworker router with PAT, a DHCP server and an IPsec tunnel to headquarters',
+  'INFRA': 'WAN impairment on one link: delay, jitter and loss'} %}
+{% set label = {'INTERNET': 'Providers and Internet', 'HQ': 'Headquarters', 'BR1': 'Branch-1', 'BR2': 'Branch-2', 'SOHO': 'Teleworker', 'INFRA': 'WAN emulator'} %}
+{% for s in g.lld.sites if s.id in teaches %}
+| {{ label[s.id] }} | {{ g.site_nodes(s.id) }} | {{ teaches[s.id] }} |
+{% endfor %}
+
+## Sites, providers and WAN links
+
+![Sites, providers and WAN links. Blue frames are licence-counted Cisco devices; the small number in a box is Loopback0 or the main address.](figures/sites-and-wan.png)
+
+Interface names are shortened in the figures: E0/0 is `Ethernet0/0`, Gi2 is `GigabitEthernet2`, Po1 is `Port-channel1`.
+
+- **Branch-1** has two routers with one WAN link each. Both links run OSPF. The link of BR1-R2 passes through WAN-EMU1, which adds delay and jitter.
+- **Branch-2** has one router with static routing only: a private link to EDGE2 for company traffic and its own Internet link to ISP2.
+- **The teleworker** reaches the company through an IPsec tunnel from SOHO1 to EDGE2.
+- **Out-of-band network**: EXT-NAT1 and OOB-SW1 give the Ubuntu servers a way to download packages at first boot. Lab traffic never uses it, so it is not in the figures.
+
+## Headquarters
+
+![Headquarters: edge, core, data centre and access, with the hosts of each switch.](figures/headquarters.png)
+
+- **Core.** CORE1 and CORE2 are the gateways of the user VLANs. Each VLAN has one active gateway and one STP root, and both are the same switch (section 3.6).
+- **Data centre.** DCSW1 routes the server VLAN and connects to both cores with layer 3 port-channels. HV1 is a hypervisor on a layer 2 port-channel.
+- **Access.** Each access switch has a trunk to both cores, so spanning tree blocks one of the two paths per VLAN.
+
+## Branch LANs
+
+![Branch LANs: router on a stick in both branches, two gateways in Branch-1.](figures/branch-lans.png)
+
+## Cisco devices
+
+| Device | Site | Platform | Task in the lab |
+| --- | --- | --- | --- |
+{% for n in g.lab.nodes if g.lab.counted(n) %}
+| {{ n.name }} | {{ n.site }} | {{ n.platform }} | {{ g.function(n) }} |
+{% endfor %}
+
+Platforms: `iol` runs the IOL router image, `iol-l2` the IOL switch image, `cat9800cl` is the Catalyst 9800-CL wireless controller and `wireless-ap` the CML access point.
+
+## Servers, hosts and helpers
+
+| Node | Site | Platform | Task in the lab |
+| --- | --- | --- | --- |
+{% for n in g.lab.nodes if not g.lab.counted(n) %}
+| {{ n.name }} | {{ n.site }} | {{ n.platform }} | {{ g.function(n) }} |
+{% endfor %}
+
+## Cabling
+
+All {{ g.links }} links of the lab. The same list is in `design/cabling.csv`.
+
+| Link | From | To | Purpose |
+| --- | --- | --- | --- |
+{% for r in g.cabling() %}
+| {{ r.id }} | {{ r.a }} | {{ r.b }} | {{ g.md(r.purpose) }} |
+{% endfor %}
