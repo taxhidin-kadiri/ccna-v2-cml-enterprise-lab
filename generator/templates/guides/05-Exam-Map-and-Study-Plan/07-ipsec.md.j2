@@ -1,0 +1,83 @@
+{% set s, e = c.ip4('SOHO1', 'Ethernet0/0'), c.ip4('EDGE2', 'Ethernet0/0') %}
+# IPsec VPNs
+
+Objective 4.5 asks you to describe IPsec remote-access and site-to-site VPNs, with the protocols and the two modes. You do not have to configure one in the exam topics. The lab has a working tunnel (beyond v2.0), because it is easier to describe something that you have seen.
+
+Module M20 (Lab Guide section {{ w.lg('M20 IPsec VPN concepts') }}) belongs to this chapter.
+
+## What IPsec protects
+
+A packet on the Internet passes routers that you do not own. IPsec adds five services to it:
+
+<!-- widths 18 28 32 22 -->
+{{ table(["Service", "Question", "How", "In the lab"], x.rows('ipsec', 'services')) }}
+
+A **security association** (SA) is the agreement of both peers about algorithms and keys. An SA for data works in one direction, so a tunnel always has at least two. The number SPI in each packet tells the receiver which SA to use.
+
+## IKE, ESP and AH
+
+<!-- widths 20 22 42 16 -->
+{{ table(["Protocol", "Number", "Task", "In the lab"], x.rows('ipsec', 'protocols')) }}
+
+ESP and AH are IP protocols, not ports. A question that offers "TCP 50" is a trap. An access list in the path must permit UDP 500, UDP 4500 and ESP.
+
+NAT needs port numbers, and ESP has none. If the peers detect NAT between them, they put ESP into UDP 4500. This is called NAT traversal.
+
+## Tunnel mode and transport mode
+
+Both modes use ESP. The difference is what stands behind the ESP header.
+
+![A packet of the SOHO LAN without IPsec, with ESP in transport mode and with ESP in tunnel mode](figures/ipsec-packets.png)
+
+<!-- widths 24 34 42 -->
+{{ table(["Question", "Transport mode", "Tunnel mode"], x.rows('ipsec', 'modes')) }}
+
+In the lab a packet grows by 62 to 77 bytes: 20 bytes for the new IPv4 header, 8 for the ESP header, 16 for the start value of AES-CBC, 2 to 17 for padding and trailer, 16 for the integrity value. This is why a tunnel needs a smaller MTU than the link below it.
+
+## Site-to-site and remote access
+
+<!-- widths 20 38 42 -->
+{{ table(["Question", "Site-to-site", "Remote access"], x.rows('ipsec', 'types')) }}
+
+Choose with one question: **does a network need the tunnel, or a person?** An office with ten PCs and a printer gets a site-to-site tunnel. A person who works from home on Monday and from a train on Tuesday gets remote access.
+
+## How the tunnel comes up
+
+<!-- widths 18 50 32 -->
+{{ table(["Step", "What happens", "What you see"], x.rows('ipsec', 'steps')) }}
+
+IKEv1 is older and calls its steps phase 1 (main or aggressive mode) and phase 2 (quick mode). The idea is the same: first a safe channel between the peers, then the keys for the data.
+
+## The tunnel of the lab
+
+{{ table(["Value", "SOHO1", "EDGE2"], x.tunnel_rows()) }}
+
+The names of the two addresses are important: the **outer** addresses {{ s }} and {{ e }} are public and travel in the new IP header. The **inner** addresses belong to the PC and the server and are encrypted.
+
+{{ x.ref.sample('M20-SOHO1-02') }}
+
+| Line | What it tells you |
+| --- | --- |
+| `current_peer {{ e }} port 500` | The other gateway. Port 4500 would mean NAT in the path |
+| `#pkts encaps`, `#pkts encrypt` | Packets that this router encrypted and sent |
+| `#pkts decaps`, `#pkts decrypt` | Packets that came back and could be decrypted |
+| `in use settings ={Tunnel, }` | Tunnel mode |
+
+{{ x.ref.sample('M20-EDGE2-01') }}
+
+`READY` means that IKE is done: the peers know each other and have keys.
+
+## When a tunnel does not work
+
+Work from the outside to the inside: the path between the public addresses, then IKE, then the IPsec SAs, then the routes.
+
+<!-- widths 34 36 30 -->
+{{ table(["What you see", "Likely cause", "First command"], x.rows('ipsec', 'faults')) }}
+
+## IPsec questions
+
+The answers are in section [9.3](#answers-ipsec-questions).
+
+{% for q in x.questions('ipsec') %}
+{{ loop.index }}. {{ q.q }}
+{% endfor %}

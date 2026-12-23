@@ -28,6 +28,7 @@ import importlib.metadata
 import importlib.util
 import ipaddress
 import json
+import math
 import os
 import platform
 import re
@@ -44,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import cmdref  # noqa: E402
 import docs  # noqa: E402
+import examplan  # noqa: E402
 import golden  # noqa: E402
 import guides  # noqa: E402
 import iossim  # noqa: E402
@@ -5016,6 +5018,331 @@ def g_solutions(lab):
         f"text, {n['sample']} output blocks labelled SAMPLE, {n_link} links"])
 
 
+# =========================================================================== document 05 (S5-5)
+MAP_HEAD = "| Leaf | Topic | Learn: Lab Guide | Look up: Command Reference | Practise |"
+STEP_HEAD = "| No | Work | Leaves | Minutes | Done |"
+OWN_CHAPTER = {"1.5": "6", "1.6": "5", "4.5": "7", "5.1": "8", "5.2": "8"}      # leaf or objective -> chapter of document 05
+
+
+def plan_book():
+    """(texts, blocks) of document 05, or (None, problem)."""
+    texts = {p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / examplan.BASE).glob("*.md"))}
+    if not texts:
+        return None, f"{examplan.BASE}: no sources: run make build"
+    try:
+        return texts, [b for c in docs.load(ROOT, examplan.GUIDE)["chapters"] for b in c["blocks"]]
+    except (docs.DocsError, mddoc.GuideError, ValueError) as exc:
+        return None, str(exc)
+
+
+def one_line(text):
+    return " ".join(re.sub(r"[`*>|\\]", " ", text.replace("<br>", " ")).split())
+
+
+def exercise_leaves(lab):
+    """{exercise: leaves} read from the documents of the exercises: tickets, captures, Ansible, X01."""
+    out = {}
+    for path in [*sorted((ROOT / "tickets").glob("T*/ticket.md")), *sorted((ROOT / "labs").glob("captures/C*/README.md")), *sorted((ROOT / "labs").glob("ansible/A*/README.md")),
+                 ROOT / "ai-ops" / "assisted-troubleshooting.md"]:
+        text = path.read_text(encoding="utf-8")
+        eid = re.search(r"(?m)^# ([TCAX]\d\d)\b", text)
+        rows = table_rows(text, "| Blueprint leaf | Topic |")
+        if not eid or not rows:
+            raise ValueError(f"{path.relative_to(ROOT)}: no exercise ID or no table of the blueprint leaves")
+        out[eid[1]] = [r[0] for r in rows]
+    return out
+
+
+@gate("G57", "Docs", "Exam Map and Study Plan: 52 leaves with their sections and exercises, weights of the exam topics, readiness checklist, values of the lab, "
+                     "calculated numbers, the drills of ai-ops with answers only in chapter 9")
+def g_exammap(lab):
+    texts, blocks = plan_book()
+    if texts is None:
+        return result([blocks])
+    try:
+        other = {g: [b for c in docs.load(ROOT, g)["chapters"] for b in c["blocks"] if b["t"] == "h"] for g in ("01-Lab-Guide", cmdref.GUIDE)}
+        leaves_of = exercise_leaves(lab)
+    except (docs.DocsError, mddoc.GuideError, ValueError) as exc:
+        return result([str(exc)])
+    lg, mod_leaf, ref_leaf, ref_syntax = guide_index(other)
+    probs, n_link = ticket_links(blocks)
+    p2, n = book_rules(lab, examplan.BASE, texts, lg)
+    probs += p2
+    chapter = lambda k: "\n".join(t for name, t in texts.items() if int(name[:2]) in (k if isinstance(k, tuple) else (k,)))      # noqa: E731
+    heads = {b["num"]: b["title"] for b in blocks if b["t"] == "h" and b.get("num")}
+    for num, want in (("3.5", "Calendar"), ("8.1", "Agentic AI in short"), ("8.2", "Prompts"), ("8.3", "Prompt drills"), ("8.4", "Reviews of AI answers")):
+        if heads.get(num) != want:                          # numbers that the steps and the title page print without a link
+            probs.append(f"section {num} is {heads.get(num)!r}, the study plan means {want!r}")
+    # --- the exam map
+    cap = {x for s in next(m for m in lab.data["modules"] if m.get("capstone"))["capstone"]["score"] for x in s["leaves"]}
+    rows, want = table_rows(chapter(2), MAP_HEAD), []
+    for leaf in lab.leaf:
+        own = OWN_CHAPTER.get(leaf) or OWN_CHAPTER.get(leaf.rsplit(".", 1)[0])
+        learn = "<br>".join([", ".join(mod_leaf.get(leaf, []))] * (leaf in mod_leaf) + [f"chapter {own} here"] * bool(own))
+        do = [x for x, ls in leaves_of.items() if leaf in ls]
+        do += [f"P01 to P{lab.data['aiops']['prompts']:02d}"] * (leaf == "5.2") + [f"R01 to R{lab.data['aiops']['reviews']:02d}"] * (leaf in ("5.1", "5.2")) + ["CAP"] * (leaf in cap)
+        want.append([leaf, lab.leaf[leaf]["title"], learn, ", ".join(ref_leaf.get(leaf, [])), ", ".join(do) or "in the module"])
+    have = [r[:2] + [re.sub(r"\[(\d+)\]\(#[^)]+\)", r"\1", r[2])] + r[3:] for r in rows]
+    probs += [f"exam map: {h} instead of {w}" for w, h in zip(want, have) if w != h][:8]
+    if [r[0] for r in rows] != list(lab.leaf):
+        probs.append(f"exam map: {len(rows)} rows, {len(lab.leaf)} leaf items in the order of the blueprint expected")
+    doms = {int(float(d["id"])): d for d in lab.bp["domains"]}
+    split = {k: [x for x in lab.leaf if x[0] == str(k)] for k in doms}
+    mods = {r["module_id"]: split_ids(r["leaf_ids"]) for r in read_csv("modules.csv") if r["module_id"][0] == "M"}
+    want = [[f"{k}. {d['title']}", f"{d['weight']} %", str(len(split[k])), str(sum(1 for ls in mods.values() if set(ls) & set(split[k]))),
+             str(sum(1 for x, ls in leaves_of.items() if x[0] == "T" and set(ls) & set(split[k])))] for k, d in doms.items()]
+    rows = table_rows(chapter(2), "| Domain | Weight | Leaf items | Modules | Tickets | Share of the plan |")
+    if [r[:5] for r in rows] != want or not 98 <= sum(int(r[5].split()[0]) for r in rows) <= 102:
+        probs.append(f"weight table: {rows} instead of {want}")
+    verbs = {r[0].strip("*").lower(): split_ids(r[4]) for r in table_rows(chapter(2), "| Verb | Leaf items | What it asks for | How to train it | Topics |")}
+    if verbs != {v: [k for k, x in lab.leaf.items() if x["verb"] == v] for v in {x["verb"] for x in lab.leaf.values()}}:
+        probs.append("verb table: the topics do not match the verbs of the blueprint")
+    # --- readiness checklist: every leaf once, no exercise that the plan needs unsolved
+    rows = table_rows(chapter(4), "| Leaf | I can ... | Proof, without notes | 1st | 2nd |")
+    if [r[0] for r in rows] != list(lab.leaf) or any(len(r[1]) < 20 or len(r[2]) < 20 for r in rows):
+        probs.append(f"readiness checklist: {len(rows)} complete rows, one for each of the {len(lab.leaf)} leaf items expected")
+    probs += [f"readiness checklist {r[0]}: {m[0]} gives an exercise of the plan away" for r in rows for m in re.finditer(r"\b[TAX]\d\d\b", r[2])]
+    points = {k: 2 * len(v) for k, v in split.items()}
+    res = [r[2] for r in table_rows(chapter(4), "| Domain | Weight | Points possible | 80 % | 1st | 2nd |")]
+    if res != [str(x) for x in [*points.values(), sum(points.values())]]:
+        probs.append(f"readiness result: points {res}, expected {points}")
+    # --- commands without a prompt
+    rules = [x for xs in ref_syntax.values() for x in xs]
+    shows = [(k, span.replace("\\|", "|")) for k in range(1, 8) for span in re.findall(r"`(show [^`]+)`", outside_fences(chapter(k)))]
+    probs += [f"chapter {k}: `{span}` has no syntax row in the Command Reference" for k, span in shows if not any(x.fits(cmdref.tokens(span, x.host)) for x in rules)]
+    # --- values of the lab: WLANs, the tunnel
+    wl = lab.data["wireless"]
+    rows = {r[0].strip("`"): r for r in table_rows(chapter(6), "| SSID | Security | Authentication | VLAN | Access point | Radio |")}
+    for x in wl["wlans"] + wl["standalone"]:
+        r = rows.pop(x["ssid"], [""] * 6)
+        auth = "802.1X with EAP" if "Enterprise" in x["security"] else "SAE" if "WPA3" in x["security"] else "PSK"
+        radio = f"{x['band']}, channel {x['channel']}" if x.get("band") else "set by WLC1"
+        if r[1:] != [x["security"], auth, str(x["vlan"]), ", ".join(x.get("aps") or [x["ap"]]), radio]:
+            probs.append(f"chapter 6: {x['ssid']} is {r}, the inventory says otherwise")
+    probs += [f"chapter 6: SSID {x} is not in the inventory" for x in rows]
+    tun = {r[0]: r[1:] for r in table_rows(chapter(7), "| Value | SOHO1 | EDGE2 |")}
+    for col, dev in enumerate(("SOHO1", "EDGE2")):
+        tree = {h: [x for x, _ in kids] for h, kids in startstates.tree(golden_cfg(dev))}
+        val = lambda name: re.sub("`", "", (tun.get(name) or ["", ""])[col])      # noqa: B023, E731
+        t0 = tree["interface Tunnel0"]
+        src = next(x.split()[-1] for x in t0 if x.startswith("tunnel source "))
+        inner = ipaddress.ip_interface(val("Address of Tunnel0") or "0.0.0.0/32")
+        nets = [f"ip route {i.network_address} {i.netmask} Tunnel0" for i in map(ipaddress.ip_network, val("Networks behind the tunnel").split("<br>")) if val("Networks behind the tunnel")]
+        good = (f"ip address {inner.ip} {inner.netmask}" in t0 and f"tunnel destination {val('Outer address of the peer')}" in t0
+                and any(x.startswith(f"ip address {val('Outer address of this router')} ") for x in tree[f"interface {src}"])
+                and nets and set(nets) == {h for h in tree if h.startswith("ip route ") and h.endswith(" Tunnel0")})
+        alg = re.findall(r"`([^`]+)`", " ".join((tun.get("IKEv2 proposal") or [""])[0:1] + (tun.get("Transform set") or [""])[0:1]))
+        ike = next(v for h, v in tree.items() if h.startswith("crypto ikev2 proposal "))
+        ts = next(h for h in tree if h.startswith("crypto ipsec transform-set "))
+        if not good or len(alg) != 6 or not set(alg[:3]) <= set(ike) or not ts.endswith(f" {alg[3]} {alg[4]}") or alg[5] not in tree[ts]:
+            probs.append(f"chapter 7: the tunnel values of {dev} are not those of its golden configuration")
+    # --- calculated numbers
+    calc, sums = chapter((5, 6, 9)), 0
+    for a, b, c, d in re.findall(r"(\d+) dBm \+ (\d+) dBi - (\d+) dB = (\d+) dBm", calc) + [(a, c, b, d) for a, b, c, d in re.findall(r"(\d+) dBm - (\d+) dB \+ (\d+) dBi = (\d+) dBm", calc)]:
+        sums += 1
+        if int(a) + int(b) - int(c) != int(d):
+            probs.append(f"EIRP: {a} + {b} - {c} is not {d} dBm")
+    for a, b, d in re.findall(r"(-\d+)(?: dBm)? - \((-\d+)(?: dBm)?\) = (\d+) dB", calc):
+        sums += 1
+        if int(a) - int(b) != int(d):
+            probs.append(f"SNR: {a} - ({b}) is not {d} dB")
+    for a, b in re.findall(r"(\d+) dBm[|, a-z]+([\d.]+) mW", calc):
+        sums += 1
+        if abs(float(b) - 10 ** (int(a) / 10)) > 0.006 * float(b):
+            probs.append(f"{a} dBm is {10 ** (int(a) / 10):.3g} mW, not {b} mW")
+    for r in table_rows(chapter(6), "| Distance | Channel 6 (2.4 GHz) | Channel 36 (5 GHz) | Channel 37 (6 GHz) |"):
+        for cell, mhz in zip(r[1:], (2437, 5180, 6135)):
+            sums += 1
+            loss = 20 * math.log10(4 * math.pi * int(r[0].split()[0]) * mhz * 1e6 / 299792458)
+            if abs(int(cell.split()[0]) - loss) > 0.6:
+                probs.append(f"free-space loss at {r[0]} and {mhz} MHz is {loss:.1f} dB, not {cell}")
+    if sums < 24:
+        probs.append(f"only {sums} calculations found in chapters 6 and 9: a table or an example is missing")
+    # --- questions and cases have an answer; the drills and reviews are those of ai-ops; no answer before chapter 9
+    ans = chapter(9)
+    for k, title, name in ((6, "Wireless questions", "wireless questions"), (7, "IPsec questions", "IPsec questions")):
+        asked = len(re.findall(r"(?m)^\d+\. ", md_section(chapter(k), f"## {title}")))
+        got = [r[0] for r in table_rows(md_section(ans, f"## Answers: {name}"), "| No | Answer |")]
+        if not asked or got != [str(x) for x in range(1, asked + 1)]:
+            probs.append(f"chapter 9: {len(got)} answers to {asked} {name}")
+    cases = [re.findall(rf"(?m)^### {w} (\d: .+)$", t) for w, t in (("Case", chapter(5)), ("Answer", md_section(ans, "## Answers: client cases")))]
+    if not cases[0] or cases[0] != cases[1]:
+        probs.append(f"chapter 9: the client cases {cases[1]} do not match {cases[0]}")
+    ai, front = one_line(chapter(8)), one_line(chapter((1, 2, 3, 4, 5, 6, 7, 8)))
+    drills_md, reviews_md = ((ROOT / "ai-ops" / f"{x}.md").read_text(encoding="utf-8") for x in ("prompt-drills", "output-reviews"))
+    seen = [0, 0]
+    for m in re.finditer(r"(?s)\n### (P\d\d) ([^\n]+)\n(.*?)<details><summary>Answer P\d\d</summary>\n\n\*\*([A-D])\*\* is the best prompt\.\n(.*?)</details>", drills_md):
+        pid, title, body, letter, why = m.groups()
+        seen[0] += 1
+        opts = re.findall(r"(?s)\n\*\*([A-D])\*\*\n\n(.*?)(?=\n\*\*[A-D]\*\*\n|\Z)", body)
+        page = re.search(rf"(?s)\n### {pid} {re.escape(title)}\n(.*?)(?=\n### |\n## |\Z)", chapter(8))
+        table = {r[0]: one_line(r[1]) for r in table_rows(page[1], "|  | Prompt |")} if page else {}
+        if table != {k: one_line(v) for k, v in opts} or len(opts) != 4:
+            probs.append(f"chapter 8: {pid} is not the drill of ai-ops/prompt-drills.md")
+        reply = re.search(rf"(?s)\n### Answer {pid}: ([A-D])\n(.*?)(?=\n### |\n## |\Z)", ans)
+        reasons = {k: one_line(v) for k, v in re.findall(r"- \*\*([A-D])\*\*(?: \(best\))?: (.*)", why)}
+        got = {r[0].strip("*"): one_line(r[1]).removeprefix("Best. ") for r in table_rows(reply[2], "|  | Why |")} if reply else {}
+        if not reply or reply[1] != letter or got != reasons:
+            probs.append(f"chapter 9: the answer to {pid} is not {letter} with the reasons of ai-ops/prompt-drills.md")
+        probs += [f"{pid}: the reason for {k} stands before chapter 9" for k, v in reasons.items() if v in front]
+    for m in re.finditer(r"(?s)\n## (R\d\d) ([^\n]+)\n(.*?)<details><summary>Review R\d\d</summary>\n(.*?)</details>", reviews_md):
+        rid, title, body, reply = m.groups()
+        seen[1] += 1
+        page = re.search(rf"(?s)\n### {rid} {re.escape(title)}\n(.*?)(?=\n### |\n## |\Z)", chapter(8))
+        claims = [one_line(x) for x in re.findall(r"(?m)^> \d+\. (.*)$", body.split("### The answer of the assistant", 1)[-1])]
+        got = [one_line(r[1]) for r in table_rows(page[1], "| No | Statement | Verdict | Proof |")] if page else []
+        if not claims or got != claims:
+            probs.append(f"chapter 8: {rid} is not the review of ai-ops/output-reviews.md")
+        verdicts = [r[:3] for r in table_rows(reply, "| Statement | Verdict | Why |")]
+        mine = re.search(rf"(?s)\n### Review {rid} [^\n]+\n(.*?)(?=\n### |\n## |\Z)", ans)
+        if not mine or table_rows(mine[1], "| No | Verdict | Why |") != verdicts:
+            probs.append(f"chapter 9: the verdicts of {rid} are not those of ai-ops/output-reviews.md")
+        probs += [f"{rid}: the verdict on statement {v[0]} stands before chapter 9" for v in verdicts if one_line(v[2]) in ai]
+    if seen != [lab.data["aiops"]["prompts"], lab.data["aiops"]["reviews"]]:
+        probs.append(f"ai-ops has {seen[0]} drills and {seen[1]} reviews that this gate can read")
+    return result(sorted(set(probs)), info=[
+        f"{len(lab.leaf)} leaf items with sections of both guides and their exercises; {len(shows)} show commands without a prompt have a syntax row; {sums} calculations repeated; "
+        f"{seen[0]} drills and {seen[1]} reviews equal to ai-ops, answers in chapter 9 only; {n['cmd']} device and {n['lin']} host commands, {n['sample']} output blocks labelled SAMPLE, "
+        f"{n['addr']} addresses in the plan, {n_link} links"])
+
+
+def plan_minutes(lab):
+    """{exercise of the plan: minutes} from the documents of the exercises and the values of plan.yml."""
+    m = yaml.safe_load((ROOT / "generator" / "templates" / examplan.TEMPLATE / "plan.yml").read_text(encoding="utf-8"))
+    mins, out = m["minutes"], {}
+    for path in sorted((ROOT / "labs").glob("M[0-9][0-9]-*/README.md")):
+        mid = path.parent.name[:3]
+        n = len(re.findall(r"(?m)^\d+\. \*\*", md_section(path.read_text(encoding="utf-8"), "## Tasks")))
+        out[mid] = mins["module"]["read"] + n * mins["module"]["task"] + mins["module"]["check"] + (mins["chapter"] if mid in m["chapters"] else 0)
+    for r in re.findall(r"(?m)^\| \[(T\d\d)\]\([^)]*\) .* \| L\d \| (\d+) \|", (ROOT / workbook.BASE / "08-progress.md").read_text(encoding="utf-8")):
+        out[r[0]] = int(r[1]) + mins["ticket"]
+    for path in [*sorted((ROOT / "labs").glob("ansible/A*/README.md")), ROOT / "ai-ops" / "assisted-troubleshooting.md"]:
+        text = path.read_text(encoding="utf-8")
+        out[re.search(r"(?m)^# ([AX]\d\d)", text)[1]] = int(re.search(r"Plan about (\d+) minutes", text)[1])
+    for path in (ROOT / "labs").glob("captures/C*/README.md"):
+        out[path.parent.name[:3]] = mins["capture"]
+    times = dict(re.findall(r"(?m)^\| \[([a-z-]+)\.md\]\([^)]*\) \| .* \| (\d+) min \|", (ROOT / "ai-ops" / "README.md").read_text(encoding="utf-8")))
+    out["P01"], out["R01"], out["agentic"] = int(times["prompt-drills"]), int(times["output-reviews"]), int(times["agentic-ai"])
+    for r in re.findall(r"(?m)^\| (\d) \| [^|]+ \| (\d+) min \|", (ROOT / "labs" / "capstone" / "README.md").read_text(encoding="utf-8")):
+        out[f"CAP{r[0]}"] = int(r[1]) + (mins["capstone_start"] if r[0] == "1" else 0)
+    return m, out
+
+
+@gate("G58", "Docs", "Study plan: every module, ticket, capture, Ansible and AI exercise and capstone phase once, after the modules that teach it; minutes and sums right; "
+                     "with an exam date the calendar holds every step on a study day before the exam (PENDING without the date)")
+def g_studyplan(lab):
+    texts, blocks = plan_book()
+    if texts is None:
+        return result([blocks])
+    text, probs = texts["03-study-plan.md"], []
+    title = yaml.safe_load((ROOT / examplan.BASE / "guide.yml").read_text(encoding="utf-8"))
+    plan, minutes = plan_minutes(lab)
+    leaves_of = exercise_leaves(lab)
+    lg = {b["title"]: b["num"] for c in docs.load(ROOT, "01-Lab-Guide")["chapters"] for b in c["blocks"] if b["t"] == "h" and b.get("num")}
+    mods = [r for r in read_csv("modules.csv") if r["module_id"][0] == "M"]
+    names = {r["module_id"]: r["title"] for r in mods}
+    teach = {leaf: r["module_id"] for r in mods for leaf in split_ids(r["leaf_ids"])}
+    # --- the steps
+    rows = table_rows(text, STEP_HEAD)
+    if [r[0] for r in rows] != [str(k) for k in range(1, len(rows) + 1)]:
+        probs.append("the steps are not numbered 1, 2, 3 ...")
+    at, total = {}, 0
+    for r in rows:
+        no, work, mins = int(r[0]), r[1], int(r[3])
+        total += mins
+        m = re.match(r"(?:Module|Capture|Ansible|Exercise|Tickets?|Reviews|Prompt drills|Capstone phase) (\w\d\d|\d)(?: and (T\d\d)| to ([PR]\d\d))?", work)
+        ids = [x for x in m.groups() if x and not re.match(r"[PR]", x)] if m else []
+        if m and re.match(r"[PR]", m[1]):
+            ids = [f"{m[1][0]}{k:02d}" for k in range(1, int(m[3][1:]) + 1)] if m[3] else []
+            want = minutes[m[1]]
+        elif work.startswith("Capstone phase"):
+            ids = [f"CAP{m[1]}"]
+            want = minutes[ids[0]]
+        else:
+            want = sum(minutes.get(x, 0) for x in ids)
+        if ids and mins != want:
+            probs.append(f"step {no}: {mins} minutes, the exercises need {want}")
+        for x in ids:
+            if x in at:
+                probs.append(f"{x} is in the steps {at[x]} and {no}")
+            at[x] = no
+        if ids and ids[0][0] == "M" and f"Module {ids[0]} {names[ids[0]]} (Lab Guide {lg.get(ids[0] + ' ' + names[ids[0]])})" not in work:
+            probs.append(f"step {no}: title or Lab Guide section of {ids[0]} is wrong")
+        if ids and ids[0] == "X01":
+            at[lab.data["aiops"]["exercise"]["ticket"]] = no
+    need = set(names) | set(leaves_of) | {f"CAP{k}" for k in (1, 2, 3)}
+    need |= {f"P{k:02d}" for k in range(1, lab.data["aiops"]["prompts"] + 1)} | {f"R{k:02d}" for k in range(1, lab.data["aiops"]["reviews"] + 1)}
+    probs += [f"{x} is in no step" for x in sorted(need - set(at))] + [f"{x} is in a step, but not in the lab" for x in sorted(set(at) - need)]
+    probs += [f"step {at[x]}: {x} comes before module {teach[leaf]}, which teaches {leaf}" for x, ls in leaves_of.items() if x in at for leaf in ls
+              if leaf in teach and at.get(teach[leaf], 0) > at[x]]
+    for rid, tid in re.findall(r"(?m)^## (R\d\d) .*\n\nTicket (T\d\d)", (ROOT / "ai-ops" / "output-reviews.md").read_text(encoding="utf-8")):
+        if at.get(rid, 0) <= at.get(tid, 999):
+            probs.append(f"review {rid} comes before its ticket {tid}")
+    # --- sums, week plan, pace, shorter plan
+    hours = round(total / 60)
+    for where, have in (("chapter 3", text), ("title page", title["facts"]["Study plan"])):
+        m = re.search(r"(\d+) steps(?: and needs|,) about (\d+) hours", have)
+        if not m or (int(m[1]), int(m[2])) != (len(rows), hours):
+            probs.append(f"{where}: must say {len(rows)} steps and {hours} hours")
+    for part in re.split(r"(?m)^### Part ", text)[1:]:
+        mine = [int(r[3]) for r in table_rows(part, STEP_HEAD)]
+        if f"\n{len(mine)} steps, {round(sum(mine) / 60)} hours.\n" not in part:
+            probs.append(f"part {part[0]}: {len(mine)} steps, {round(sum(mine) / 60)} hours")
+    pace = table_rows(text, "| Weeks until the exam | 3 days a week | 4 days a week | 5 days a week | 6 days a week |")
+    for r in pace:
+        for days, cell in zip((3, 4, 5, 6), r[1:]):
+            per = 10 * math.ceil(total / (int(r[0]) * days) / 10)
+            if cell != f"{per} minutes" + (" (too much)" if per > plan["day_limit"] else ""):
+                probs.append(f"pace table: {r[0]} weeks with {days} days are {per} minutes, not {cell}")
+    short = table_rows(text, "| Order | What | How to shorten it | You save |")
+    again = {"REPEAT1": plan["minutes"]["repeat"], "REPEAT2": plan["minutes"]["repeat"]}
+    want = [sum({**minutes, **again}.get(x, 0) for x in c["drop"]) for c in plan["cut"]]
+    if [r[3] for r in short] != [f"{x} minutes" for x in want] or f"saves {round(sum(want) / 60)} hours" not in text:
+        probs.append(f"shorter plan: the rows save {want} minutes")
+    if not pace:
+        probs.append("the pace table is missing")
+    weeks = table_rows(text, "| Week | " + " | ".join(f"{k} weeks" for k in plan["week_plans"]) + " |")
+    exam, facts = plan["exam_date"], title["facts"]["Exam date"]
+    if exam is None:
+        for col, k in enumerate(plan["week_plans"], start=1):
+            spans = [tuple(map(int, re.match(r"(\d+) to (\d+)<br>", r[col]).groups())) for r in weeks if r[col]]
+            if len(spans) != k or [x for a, b in spans for x in range(a, b + 1)] != list(range(1, len(rows) + 1)):
+                probs.append(f"the plan for {k} weeks does not hold every step once")
+        if "The exam date is not set yet" not in text or not facts.startswith("Not set yet") or table_rows(text, "| Week | Date | Steps | Work | Minutes | Done |"):
+            probs.append("without an exam date the book must say so and must not print a calendar")
+        return result(probs, pending=True, info=[f"exam_date in generator/templates/{examplan.TEMPLATE}/plan.yml is not set: the calendar is missing. Everything else is checked: {len(rows)} steps, {total} minutes, "
+                                                f"{len(at)} exercises once and after their modules"])
+    # --- the calendar
+    days = table_rows(text, "| Week | Date | Steps | Work | Minutes | Done |")
+    long = f"{exam.day} {exam:%B} {exam.year}"
+    if exam < plan["first_exam_day"] or facts != long or f"**{exam:%A}, {long}**" not in text:
+        probs.append(f"the exam date {exam} is before the first day of version 2.0, or the book prints another one")
+    last, seen, per_week = plan["edition"], [], {}
+    for r in days[:-2]:
+        m = re.match(r"(\w{3}) (\d+) (\w{3})$", r[1])
+        day = next((d for d in (last + datetime.timedelta(days=k) for k in range(1, 370)) if f"{d.day} {d:%b}" == f"{m[2]} {m[3]}"), None) if m else None
+        if day is None or f"{day:%a}" != m[1] or day > exam - datetime.timedelta(days=2):
+            probs.append(f"calendar: {r[1]} is no study day between {last} and the exam")
+            break
+        last = day
+        per_week.setdefault(day.isocalendar()[:2], []).append(day)
+        a, _, b = r[2].partition(" to ")
+        mine = list(range(int(a), int(b or a) + 1))
+        seen += mine
+        if r[4] != str(sum(int(rows[x - 1][3]) for x in mine)):
+            probs.append(f"calendar: {r[1]} says {r[4]} minutes")
+        ids = set(re.findall(r"\b[MTCAX]\d\d\b", " ".join(rows[x - 1][1] for x in mine if not rows[x - 1][1].startswith("Second pass"))))
+        if not ids - {"T14"} <= set(re.findall(r"\b[MTCAX]\d\d\b", r[3])):
+            probs.append(f"calendar: {r[1]} does not name all of {sorted(ids)}")
+    if seen != list(range(1, len(rows) + 1)):
+        probs.append("the calendar does not hold every step once and in order")
+    if max(map(len, per_week.values()), default=0) > 6:
+        probs.append("the calendar has a week without a free day")
+    if len(days) < 3 or f"{exam:%a} {exam.day} {exam:%b}" not in days[-1][1] or "**Exam**" not in days[-1][3]:
+        probs.append("the last row of the calendar must be the exam")
+    return result(probs, info=[f"exam on {exam}: {len(rows)} steps, {total} minutes on {len(days) - 2} study days from {days[0][1] if days else '-'} to {last}; {len(at)} exercises once and after their modules"])
+
+
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
      "G01 G02 G03 G04 G05 G06 G07 G08 G09 G40"),
@@ -5027,7 +5354,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53 G54 G55 G56"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53 G54 G55 G56 G57 G58"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 
@@ -5089,7 +5416,7 @@ def write_report(path, stage, lab, results):
         f"Generated by `generator/validate.py --stage {stage}` on {datetime.date.today().isoformat()} "
         f"from inventory/lab.yml v{lab.meta['inventory_version']}.",
         "",
-        f"**Result: {counts['PASS']} PASS / {counts['FAIL']} FAIL / {counts['PENDING']} PENDING (REF-EXPORT.yaml) / "
+        f"**Result: {counts['PASS']} PASS / {counts['FAIL']} FAIL / {counts['PENDING']} PENDING (a missing input, see the gate) / "
         f"{counts['N/A']} N/A.**",
         "",
         f"Totals: {t['nodes']} nodes, {t['counted']} counted (limit {lab.limits['counted_limit']}), "

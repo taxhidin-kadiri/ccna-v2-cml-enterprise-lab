@@ -1,0 +1,239 @@
+# Tables, questions and cases of chapters 5 to 7 of document 05. Jinja facts: x = exam plan, w = workbook helpers, c = module context.
+clients:
+  ladder:                      # [question, test, what to look at when it fails]
+    - ["Is the link up?", "Look at the port light and at `ip link`. Wireless: is the client associated?", "Cable, switch port, `shutdown`, err-disabled port. Wireless: SSID, key, signal"]
+    - ["Is the address right?", "`ip address`: an address of {{ w.net('HQ', 10).net4 }}", "DHCP server, relay, VLAN of the port"]
+    - ["Does the gateway answer?", "`ping -c 4 {{ w.net('HQ', 10).gw4 }}`", "VLAN, trunk, SVI, HSRP, port security"]
+    - ["Does another subnet answer?", "`ping -c 4 {{ c.addr('WEB1') }}`", "Routing in both directions, access lists"]
+    - ["Does the name work?", "`nslookup intranet.corp.example`", "DNS server address of the client, DNS server, record"]
+    - ["Does the application answer?", "Open the intranet page in a browser, or test the TCP port", "Service on the server, access lists for the port, proxy of the client"]
+  wired:                       # [question, Windows, macOS, Linux]; several commands in one cell are separated by |
+    - ["Link, speed, duplex", "`Get-NetAdapter` (PowerShell)", "`ifconfig en0`", "`ip link`|`ethtool eth0`"]
+    - ["Address, mask, gateway", "`ipconfig /all`", "`ifconfig en0`|`networksetup -getinfo Wi-Fi`", "`ip address`|`ip route`"]
+    - ["DHCP server and lease", "`ipconfig /all`", "`ipconfig getpacket en0`", "`networkctl status eth0`|`nmcli device show eth0`"]
+    - ["Renew the lease", "`ipconfig /release`|`ipconfig /renew`", "`sudo ipconfig set en0 DHCP`", "`sudo dhclient -r eth0`|`sudo dhclient eth0`"]
+    - ["Routing table", "`route print`", "`netstat -rn`|`route -n get default`", "`ip route`|`ip -6 route`"]
+    - ["DNS servers in use", "`ipconfig /all`", "`scutil --dns`", "`cat /etc/resolv.conf`|`resolvectl status`"]
+    - ["Ask the DNS server", "`nslookup NAME`", "`nslookup NAME`|`dig NAME`", "`nslookup NAME`|`dig NAME`"]
+    - ["Clear the DNS cache", "`ipconfig /flushdns`", "`sudo dscacheutil -flushcache`|`sudo killall -HUP mDNSResponder`", "`resolvectl flush-caches`"]
+    - ["Reachability", "`ping ADDRESS`", "`ping -c 4 ADDRESS`", "`ping -c 4 ADDRESS`"]
+    - ["Path", "`tracert -d ADDRESS`", "`traceroute -n ADDRESS`", "`traceroute -n ADDRESS`"]
+    - ["Neighbours, IPv4", "`arp -a`", "`arp -a`", "`ip neigh`"]
+    - ["Neighbours, IPv6", "`netsh interface ipv6 show neighbors`", "`ndp -a`", "`ip -6 neigh`"]
+    - ["Test one TCP port", "`Test-NetConnection NAME -Port 80` (PowerShell)", "`nc -vz NAME 80`", "`nc -vz NAME 80`"]
+    - ["Open connections", "`netstat -ano`", "`netstat -an`", "`ss -tun`"]
+  wireless:
+    - ["Connection now: SSID, signal, security", "`netsh wlan show interfaces`", "`sudo wdutil info`", "`wpa_cli status`|`iw dev wlan0 link`"]
+    - ["Networks in range, with channel", "`netsh wlan show networks mode=bssid`", "`system_profiler SPAirPortDataType`", "`sudo iw dev wlan0 scan`|`nmcli device wifi list`"]
+    - ["Saved networks", "`netsh wlan show profiles`", "`networksetup -listpreferredwirelessnetworks en0`", "`wpa_cli list_networks`|`nmcli connection show`"]
+    - ["Forget a network", "`netsh wlan delete profile name=\"SSID\"`", "`sudo networksetup -removepreferredwirelessnetwork en0 SSID`", "`nmcli connection delete SSID`"]
+    - ["Connect again", "`netsh wlan disconnect`|`netsh wlan connect name=\"SSID\"`", "`networksetup -setairportpower en0 off`|`networksetup -setairportpower en0 on`", "`wpa_cli reassociate`"]
+    - ["Bands and security of the adapter", "`netsh wlan show drivers`", "`system_profiler SPAirPortDataType`", "`iw list`"]
+    - ["Report for the support", "`netsh wlan show wlanreport`", "`sudo wdutil diagnose`", "`journalctl -u wpa_supplicant`"]
+  signs:                       # [what you see, meaning, next step]
+    - ["Address 169.254.x.x", "The client got no answer from a DHCP server and chose an address itself", "Check link and VLAN of the port first, then the relay and the pool"]
+    - ["Address from another subnet", "The port is in the wrong VLAN, or a second DHCP server answers", "Compare the DHCP server in the lease with the plan"]
+    - ["Right address, no gateway", "The pool sends no router option, or a manual setting is not complete", "Compare with a neighbour in the same VLAN"]
+    - ["The mask differs from the neighbour", "The client looks for remote hosts in its own subnet. Some destinations work, others do not", "Correct the mask in the pool or on the client"]
+    - ["`Destination host unreachable` from the own address", "Nobody answered the ARP request in the own subnet", "Ping the gateway, then read the ARP table"]
+    - ["`Request timed out`", "The packet left the client and no answer came back", "Trace the path. Think of the way back and of access lists"]
+    - ["DNS answers `NXDOMAIN` or `Non-existent domain`", "The server works and does not know the name", "Check the spelling, then which DNS server the client asks"]
+    - ["DNS request times out", "The DNS server is not reachable, or the address of the server is wrong", "Ping the DNS server by its address"]
+    - ["100 Mb/s and half duplex", "One side has fixed values, the other negotiates", "Set both sides to automatic and read the error counters of the switch port"]
+    - ["Signal below about -75 dBm, or below about 40 % in Windows", "The client is too far away, or something absorbs the signal", "Compare next to the access point"]
+    - ["The client asks for the key again and again", "The key or the user name is wrong", "Forget the network and connect again"]
+    - ["Connected, without Internet", "The wireless part works", "Continue with the gateway and DNS, as for a wired client"]
+  wlan:                        # [value, in the lab, when it is wrong]
+    - ["Network name (SSID)", "`{{ x.wlan('CORP-WIFI').ssid }}`", "The client does not find the network. Capital letters count"]
+    - ["Security type", "{{ x.wlan('CORP-WIFI').security }}", "The client refuses the network or never shows it as usable. An old adapter without WPA3 cannot join a network that allows only WPA3"]
+    - ["Key or user", "User name and password, checked by RADIUS1", "The client associates, then stops and asks again. The log of the RADIUS server names the user"]
+    - ["Band", "The band of the access point radio", "An adapter with 2.4 GHz only never sees a 5 GHz network such as `CORP-AP2`"]
+  wcl: |
+    bssid=02:00:00:00:00:01
+    ssid={{ x.wlan('CORP-WIFI').ssid }}
+    pairwise_cipher=CCMP
+    group_cipher=CCMP
+    key_mgmt=WPA2/IEEE 802.1X/EAP
+    wpa_state=COMPLETED
+    ip_address={{ x.host_in(60, 100) }}
+  cases:
+    - title: "A PC after a move"
+      system: "Windows, `ipconfig /all`"
+      story: "A user moved to another desk and has no network. The light of the port is on."
+      output: |
+        Ethernet adapter Ethernet:
+           Description . . . . . . . . . . . : Gigabit Network Connection
+           DHCP Enabled. . . . . . . . . . . : Yes
+           Autoconfiguration IPv4 Address. . : 169.254.x.x(Preferred)
+           Subnet Mask . . . . . . . . . . . : 255.255.0.0
+           Default Gateway . . . . . . . . . :
+      answer: "Wrong value: the address 169.254.x.x. The client asked for a lease and got no answer. The link is up, so the fault is in the VLAN of the port, the trunk, the relay or the server."
+      next: "On the access switch `show interfaces status`: compare the VLAN of the port with the old desk. Then `ipconfig /renew`."
+    - title: "Only the own subnet works"
+      system: "macOS, `networksetup -getinfo Ethernet`"
+      story: "The user reaches the printer beside the desk, but no server. The IP settings were typed by hand."
+      output: |
+        Manual Configuration
+        IP address: {{ x.host_in(10, 212) }}
+        Subnet mask: 255.255.255.0
+        Router: {{ x.host_in(10, 254) }}
+      answer: "Wrong value: the router {{ x.host_in(10, 254) }}. The gateway of VLAN 10 is {{ w.net('HQ', 10).gw4 }}. The own subnet needs no gateway, so it works."
+      next: "Set the configuration to DHCP, then `ping -c 4 {{ w.net('HQ', 10).gw4 }}`."
+    - title: "The web page does not open"
+      system: "macOS, three commands in a row"
+      story: "The network team says that everything is fine."
+      output: |
+        % nslookup intranet.corp.example
+        Address: {{ c.addr('WEB1') }}
+        % ping -c 1 {{ c.addr('WEB1') }}
+        1 packets transmitted, 1 packets received, 0.0% packet loss
+        % nc -vz intranet.corp.example 80
+        nc: connectx to intranet.corp.example port 80 (tcp) failed: Connection refused
+      answer: "Name, address and path are right. `Connection refused` comes from the server itself: no program listens on TCP port 80. An access list would rather give a timeout or an administratively prohibited message."
+      next: "Ask the owner of the server to check the web service. Test from a second client to be sure."
+    - title: "Slow in the meeting room"
+      system: "Windows, `netsh wlan show interfaces`"
+      story: "Video calls break up in one meeting room. At the desk they work."
+      output: |
+        SSID                   : CORP-WIFI
+        Radio type             : 802.11n
+        Authentication         : WPA2-Enterprise
+        Channel                : 6
+        Receive rate (Mbps)    : 13
+        Signal                 : 28%
+        State                  : connected
+      answer: "Wrong value: the signal of 28 %, and with it the receive rate of 13 Mb/s. The client is connected, the security is right. This is a coverage problem, not a configuration of the client."
+      next: "`netsh wlan show networks mode=bssid`: is another access point stronger, or is a 5 GHz network in range? Then a survey of the room."
+    - title: "The guest cannot join"
+      system: "Linux, `wpa_cli status`, five times in a row"
+      story: "A visitor typed the key from a sheet of paper. The network name appears in the list."
+      output: |
+        ssid={{ x.wlan('GUEST-WIFI').ssid }}
+        key_mgmt=WPA2-PSK
+        wpa_state=4WAY_HANDSHAKE
+      answer: "The client stays in the 4-way handshake: network name, band and security type are right, but the key is not the same on both sides."
+      next: "Forget the network, type the key again, and compare it with the setting of the WLAN."
+    - title: "File copies are slow in one direction"
+      system: "Linux, `ethtool eth0`"
+      story: "The ping works. Large copies are very slow, and the switch port counts late collisions."
+      output: |
+        Speed: 100Mb/s
+        Duplex: Half
+        Auto-negotiation: on
+        Link detected: yes
+      answer: "Wrong value: `Duplex: Half`. The switch side has fixed values and does not negotiate, so the client falls back to half duplex. One side sends while the other one is sending."
+      next: "On the switch `show interfaces status`: a value without the prefix `a-` is fixed. Set speed and duplex to automatic on both sides."
+
+wireless:
+  bands:                       # [band, 20 MHz channels, strong side, weak side, use it for]
+    - ["2.4 GHz", "3 without overlap: 1, 6, 11", "Reaches far, goes through walls better", "Crowded: Bluetooth, microwave ovens, every neighbour", "Old and simple devices such as sensors"]
+    - ["5 GHz", "Up to 25. The number depends on the country", "Many channels, wide ones are possible", "Shorter range. Part of the band has radar rules (DFS)", "Normal clients in an office"]
+    - ["6 GHz", "59 in the USA, 24 in the European Union", "Clean band without old devices", "Shortest range. Needs Wi-Fi 6E or later, and WPA3 or OWE", "New clients, high density"]
+  widths:                      # [width, effect]
+    - ["20 MHz", "Most channels, longest range, lowest rate", "2.4 GHz always. 5 GHz with many access points close together"]
+    - ["40 MHz", "About twice the rate, half the channels", "5 GHz in a normal office"]
+    - ["80 MHz", "About four times the rate, a quarter of the channels", "5 GHz with few access points, 6 GHz"]
+    - ["160 MHz", "Highest rate, almost no choice of channels", "6 GHz, single rooms"]
+  effects:                     # [name, what happens, example, result]
+    - ["Absorption", "Material takes energy from the wave", "Walls of concrete, water, people", "Weaker signal behind it"]
+    - ["Reflection", "The wave bounces off a surface", "Metal, coated glass, lift doors", "Holes in the coverage, several paths"]
+    - ["Multipath", "The same signal arrives on several paths at different times", "Long corridors, halls", "Copies cancel or distort each other. 802.11n and later use the paths with several antennas (MIMO)"]
+    - ["Scattering", "A rough surface sends the wave in many directions", "Shelves, trees, wire mesh", "Lower quality of the signal"]
+    - ["Refraction", "The wave bends when it enters another material", "Glass, layers of air outdoors", "The beam misses its target on long links"]
+    - ["Diffraction", "The wave bends around an edge", "Pillars, corners", "A weak signal in the shadow"]
+  security:                    # [name, authentication, encryption, protected management frames, judgement]
+    - ["WEP", "One static key", "RC4", "no", "Broken. Never use it"]
+    - ["WPA", "PSK or 802.1X", "TKIP with RC4", "no", "Outdated. Never use it"]
+    - ["WPA2-Personal", "PSK with a 4-way handshake", "AES-CCMP", "optional", "Acceptable with a long key. A recorded handshake can be attacked offline"]
+    - ["WPA2-Enterprise", "802.1X with EAP", "AES-CCMP", "optional", "Good. One login for each user"]
+    - ["WPA3-Personal", "SAE", "AES-CCMP", "required", "Better than PSK: no offline attack, and old traffic stays secret when the key leaks"]
+    - ["WPA3-Enterprise", "802.1X with EAP", "AES-CCMP, or GCMP-256 in 192-bit mode", "required", "Best choice for a company"]
+    - ["OWE (Enhanced Open)", "none", "AES-CCMP", "required", "For open guest networks: encrypted, but anybody may join"]
+  roles:                       # 802.1X
+    - ["Supplicant", "The client", "WCL1"]
+    - ["Authenticator", "The device that opens or closes the way in", "WLC1, for the access point AP1"]
+    - ["Authentication server", "Checks the user and answers with accept or reject", "RADIUS1"]
+  interference:                # [kind, cause, sign in a survey, repair]
+    - ["Co-channel", "Access points and clients on the same channel share the air time. They wait for each other", "Several neighbours on your channel, high utilisation, normal noise", "Other channels, less transmit power, more 5 GHz"]
+    - ["Adjacent-channel", "Channels that overlap in part. The devices do not understand each other and send at the same time", "A neighbour on channel 3, 4, 8 or 9, many retries", "Only 1, 6 and 11 in the 2.4 GHz band"]
+    - ["Non-Wi-Fi", "Microwave ovens, Bluetooth, cameras, cordless phones", "High noise without Wi-Fi neighbours, often at certain hours", "Find and remove the source, or change the band"]
+    - ["Radar (DFS)", "The access point must leave the channel when it detects radar", "The channel changes by itself, clients reconnect", "Channels without DFS, for example 36 to 48"]
+    - ["Hidden node", "Two clients hear the access point but not each other", "Collisions although the signal of both clients is good", "Less distance, RTS/CTS, more access points"]
+  questions:
+    - q: "Three access points stand in one row and use the 2.4 GHz band. Which channels do you give them, and why not 1, 4 and 7?"
+      a: "1, 6 and 11. Channels are 5 MHz apart and 20 MHz wide, so they need a distance of five numbers. Channels 1, 4 and 7 overlap and cause adjacent-channel interference."
+    - q: "An access point sends with 14 dBm, its antenna has 6 dBi and the cable loses 2 dB. Calculate the EIRP in dBm and in mW."
+      a: "14 dBm + 6 dBi - 2 dB = {{ 14 + 6 - 2 }} dBm, about {{ x.mw(18) }} mW."
+    - q: "A client reads an RSSI of -72 dBm and a noise floor of -90 dBm. Calculate the SNR. Is it enough for voice?"
+      a: "-72 dBm - (-90 dBm) = {{ -72 + 90 }} dB. The usual target for voice is -67 dBm and 25 dB, so it is not enough. Data works, voice will break up."
+    - q: "The power of an access point goes from 100 mW to 25 mW. How many dB are that?"
+      a: "Two times half: 3 dB + 3 dB = 6 dB less, from {{ x.dbm(100) }} dBm to {{ x.dbm(25) }} dBm."
+    - q: "Which network of the lab resists an offline attack on its key, and why?"
+      a: "`CORP-AP2` with WPA3-SAE. SAE proves on both sides that the key is known without sending anything that can be tested offline. `CORP-WIFI` has no shared key at all, because each user logs in with 802.1X."
+    - q: "A company wants one login for each employee, and a leaver must lose access at once. Which security do you choose?"
+      a: "WPA2-Enterprise or WPA3-Enterprise with 802.1X and a RADIUS server. With a shared key you would have to change the key on every device."
+    - q: "Users report bad Wi-Fi every day between 12:00 and 13:00 beside the kitchen. The survey shows high noise and no neighbours. What is it, and what do you do?"
+      a: "Non-Wi-Fi interference, probably a microwave oven. Move the clients to 5 GHz."
+    - q: "An access point changes its 5 GHz channel twice a day and all its clients lose the connection for a moment. What is the reason?"
+      a: "It uses a DFS channel and detects radar. Give it a channel without DFS, for example 36 to 48."
+    - q: "Why can a wider channel make a full office slower?"
+      a: "There are fewer channels, so more access points share the same one and wait for each other. A wider channel also collects more noise: 3 dB for each doubling."
+    - q: "A new network uses the 6 GHz band with WPA2-Personal. What is wrong?"
+      a: "6 GHz allows only WPA3 or OWE, with protected management frames. WPA2 is not allowed there."
+
+ipsec:
+  services:                    # [service, question it answers, how, in the lab]
+    - ["Confidentiality", "Can somebody read the data?", "Encryption with a symmetric key", "`{{ x.crypto('ipsec') }}`"]
+    - ["Integrity", "Did somebody change the data?", "Hash with a key (HMAC)", "`{{ x.crypto('hmac') }}`"]
+    - ["Authentication", "Is it the right peer?", "Pre-shared key or certificate", "`{{ x.crypto('auth') }}`"]
+    - ["Anti-replay", "Is it an old packet, sent again?", "Sequence number in each ESP packet", "On by default"]
+    - ["Key exchange", "How do both sides get the same key?", "Diffie-Hellman: the key itself never crosses the network", "`{{ x.crypto('group') }}`"]
+  protocols:                   # [name, number, task, in the lab]
+    - ["IKE (version 1 or 2)", "UDP 500. Behind NAT UDP 4500", "Authenticates the peers and negotiates the keys. Carries no user data", "IKEv2"]
+    - ["ESP", "IP protocol 50", "Encrypts the data and protects it against changes", "Yes, for all user data"]
+    - ["AH", "IP protocol 51", "Protects against changes, also the IP header. Does not encrypt. Does not work through NAT", "No"]
+  modes:                       # [question, transport mode, tunnel mode]
+    - ["What is protected", "The payload of the packet", "The complete original packet"]
+    - ["IP header in front", "The original one", "A new one, with the addresses of the two VPN gateways"]
+    - ["What an observer sees", "The real source and destination", "Only the two gateways"]
+    - ["Used between", "Two hosts, or two routers that protect their own GRE tunnel", "Two gateways for the networks behind them, or a user and a gateway"]
+    - ["Size", "Smaller", "20 bytes more for the new IPv4 header"]
+    - ["In the lab", "No", "Yes: `{{ x.crypto('mode') }}` in the transform set"]
+  types:                       # [question, site-to-site, remote access]
+    - ["Connects", "Two networks", "One user device with a network"]
+    - ["Ends of the tunnel", "Two routers or firewalls", "A client program and a router or firewall"]
+    - ["Users", "Notice nothing. No program on their PC", "Start the client and log in, often with a second factor"]
+    - ["Up", "Always, or when traffic needs it", "When the user connects"]
+    - ["Addresses", "Fixed public addresses, usually on both sides", "The user comes from any address and gets an inner address from a pool"]
+    - ["Protocols", "IPsec with IKEv2", "IPsec with IKEv2, or TLS"]
+    - ["Authentication", "Pre-shared key or certificates of the devices", "User name, certificate, second factor"]
+    - ["In the lab", "SOHO1 to EDGE2, for the whole SOHO LAN", "Not built. REMOTE1 would run a VPN client"]
+  steps:                       # [step, what happens, what you see]
+    - ["1. IKE_SA_INIT", "Both routers agree on algorithms and exchange their Diffie-Hellman values. From here on the messages are encrypted", "UDP 500 in a capture"]
+    - ["2. IKE_AUTH", "Both routers prove who they are, here with the pre-shared key. The first pair of IPsec SAs comes up in the same exchange", "`show crypto ikev2 sa`: `READY`"]
+    - ["3. User data", "ESP packets in both directions. Each direction has its own SA with its own SPI", "`show crypto ipsec sa`: the counters grow"]
+    - ["4. New keys", "Before the lifetime ends the routers negotiate new keys. The users notice nothing", "New SPI values"]
+  faults:                      # [what you see, likely cause, first command]
+    - ["No IKEv2 SA at all", "The peers do not reach each other, or UDP 500 is blocked", "`ping` from public address to public address"]
+    - ["The SA never gets to `READY`", "Different keys, or an identity that does not match", "`show crypto ikev2 sa` on both sides"]
+    - ["IKEv2 SA is `READY`, the tunnel interface is down", "The transform sets differ", "`show crypto ipsec sa`"]
+    - ["Encapsulated packets grow, decapsulated stay at 0", "The way back is missing: route or access list on the other side", "`show ip route static` on the other router"]
+    - ["Both counters stay at 0", "No traffic goes into the tunnel, because the route is missing", "`show ip route static`"]
+    - ["Small packets work, large copies stop", "The IPsec headers make the packet too large for the path", "`ping` with the size and the DF bit"]
+  questions:
+    - q: "Which protocol encrypts the user data, and which one negotiates the keys?"
+      a: "ESP (IP protocol 50) encrypts the user data. IKE (UDP 500, behind NAT UDP 4500) authenticates the peers and negotiates the keys."
+    - q: "Why does nobody use AH through a NAT device?"
+      a: "AH protects the IP header as well. NAT changes an address in this header, so the check at the other end fails."
+    - q: "A capture on the Internet shows packets from {{ c.ip4('SOHO1', 'Ethernet0/0') }} to {{ c.ip4('EDGE2', 'Ethernet0/0') }} with IP protocol 50. What can you say about the PC and the server that talk to each other?"
+      a: "Nothing about their addresses, ports or data: tunnel mode hides the original packet. You see only the two gateways, the sizes and the times."
+    - q: "Two routers already have a GRE tunnel and want to encrypt it. Which mode saves 20 bytes, and why is that possible?"
+      a: "Transport mode. The GRE packet already has the public addresses of the two routers in its IP header, so no second header is needed."
+    - q: "An employee works from hotels. The company wants a login with a second factor. Which VPN type fits?"
+      a: "Remote access. The address of the hotel is not known in advance, one device needs the network, and a user can log in with a second factor."
+    - q: "How many IPsec SAs does one tunnel with traffic in both directions need, and why?"
+      a: "Two. An SA works in one direction only. Each one has its own SPI and its own keys."
+    - q: "On SOHO1 the encapsulated packets grow and the decapsulated packets stay at 0. Is the encryption the problem?"
+      a: "Probably not. SOHO1 encrypts and sends, but nothing comes back. Look at EDGE2: does it count decapsulated packets, and does it have the route to {{ c.net4('SOHO1', 'Ethernet0/1') }} through the tunnel?"
+    - q: "What does Diffie-Hellman do, and what does it not do?"
+      a: "It gives both sides the same secret over an open network. It does not prove who the other side is. For that you need the pre-shared key or a certificate."

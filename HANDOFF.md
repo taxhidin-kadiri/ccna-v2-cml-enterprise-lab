@@ -2,9 +2,38 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S5-5 Exam Map and Study Plan — 2026-12-23
+
+**Status**: complete except for the calendar, which needs the exam date of the owner; pull request open. It is merged without the date, because the plans for 6, 8 and 12 weeks make the book usable now; the calendar follows as a small pull request. Gates 57 PASS / 0 FAIL / 1 PENDING / 0 N/A (`reports/validation-stage5.md`, new G57 and G58; PENDING is G58, because the exam date is missing), self-test 180/180, yamllint and ansible-lint clean, two builds byte-identical.
+
+**Done**
+- `docs/dist/05-Exam-Map-and-Study-Plan.docx` (277 KiB) and `.pdf` (573 KiB): 65 pages.
+- Chapter 2: the exam in short, weights, verbs, and each of the 52 leaf items with its sections in documents 01 and 02 and its exercises.
+- Chapter 3: 86 steps, about 91 hours, in six parts; pace table for 6 to 16 weeks; what to leave out when time is short; the last week and the exam day. Without a date section 3.5 has plans for 6, 8 and 12 weeks, with a date it has a calendar.
+- Chapter 4: readiness checklist, two columns for points, a proof for each leaf item, result table and weekly check.
+- Chapters 5 to 8: client commands for Windows, macOS and Linux with six cases; wireless principles with calculations; IPsec VPNs with the values of the lab tunnel; agentic AI, 20 prompt drills and five reviews. Chapter 9 has all answers, chapter 10 the sources.
+- Written by `generator/examplan.py` from `plan.yml`, `readiness.yml`, `concepts.yml`, the inventory and `ai-ops/`. Gates G57 (content) and G58 (plan, minutes, order, calendar) with 20 self-test faults.
+- The calendar was tested in scratch copies with 3 February, 15 March and 30 June 2027; a date before version 2.0 starts (20 January 2027) stops the build, as intended.
+- Documents 01 to 04, the CML files and the inventory (0.17.0) did not change (D-306): no new import.
+
+**Decisions**: D-298 … D-306 in DECISIONS.md.
+
+**Open issues**
+- The exam date of the owner is missing (D-298). Until it is in, G58 stays PENDING and section 3.5 has week plans. Never fill in a guessed date.
+- The minutes of the plan are estimates (R49). Facts of the exam can change (R48).
+- Nothing of Stages 2 to 5 is proven in CML yet (R43). Checked with the schema validator and in LibreOffice, not in Microsoft Word (R44).
+
+**Exact next steps**
+1. Owner: name the exam date. Stage 6 does not wait for it.
+2. When the date is in, on a new branch from main: write it into `exam_date:` of `generator/templates/guides/05-Exam-Map-and-Study-Plan/plan.yml`, and set `edition:` to the day of the new edition. Run `make build docs`, look at section 3.5, run `make selftest` and `make validate` (expected 58 PASS / 0 FAIL / 0 PENDING), add an entry here, open a pull request.
+3. Stage 6 Packaging. It needs the author name for the README and the choice of licence from the owner.
+4. Owner: the CML tests of Stage 2, Stage 3 and Stage 4 are still open, in this order.
+
+**How the owner tests this**: no CML test for this package alone. Open the .docx in Word: contents with page numbers, tables of chapter 2, checklist of chapter 4, both figures in chapters 6 and 7. Fill in the first column of the checklist on paper before the first study day.
+
 ## S5-4 Troubleshooting Solutions — 2026-12-23
 
-**Status**: done; pull request open. Gates 56 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G56), self-test 160/160, yamllint and ansible-lint clean, two builds byte-identical. The answers passed the offline gates; no ticket has been injected in CML yet, and chapter 1 says so.
+**Status**: merged (PR 21). Gates 56 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G56), self-test 160/160, yamllint and ansible-lint clean, two builds byte-identical. The answers passed the offline gates; no ticket has been injected in CML yet, and chapter 1 says so.
 
 **Done**
 - `docs/dist/04-Troubleshooting-Solutions.docx` (180 KiB) and `.pdf` (770 KiB): 130 pages.

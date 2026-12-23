@@ -1,0 +1,61 @@
+# Answers
+
+Look here only after you have written your own answer.
+
+## Answers: client cases
+{% for q in x.cases() %}
+
+### Answer {{ loop.index }}: {{ q.title }}
+
+{{ q.answer }}
+
+**Next command:** {{ q.next }}
+{% endfor %}
+
+## Answers: wireless questions
+
+<!-- widths 6 94 -->
+{{ table(["No", "Answer"], x.answer_list('wireless')) }}
+
+## Answers: IPsec questions
+
+<!-- widths 6 94 -->
+{{ table(["No", "Answer"], x.answer_list('ipsec')) }}
+
+## Answers: prompt drills
+{% for p in x.prompts %}
+
+### Answer {{ p.id }}: {{ p.answer }}
+
+<!-- widths 6 94 -->
+{{ table(["", "Why"], x.answer_rows(p)) }}
+
+**Remember:** {{ p.habit }}
+{% endfor %}
+
+### Your result
+
+{{ table(["Component", "Drills", "Right, 1st", "Right, 2nd"], x.drill_rows()) }}
+
+17 of {{ x.prompts | length }} right answers are a good result. Fewer than four right answers in one component mean that you should read its explanations again.
+
+## Answers: reviews
+{% for r in x.reviews %}
+
+### Review {{ r.id }} {{ r.title }}
+
+<!-- widths 6 18 76 -->
+{{ table(["No", "Verdict", "Why"], x.verdict_rows(r)) }}
+
+The repair you can approve. On **{{ r.fix.device }}**, configuration:
+
+```ios
+configure terminal
+{{ x.fix_lines(r) }}
+end
+```
+
+Check it with `{{ r.fix.check }}`: {{ r.fix.expect }}.
+
+**Remember:** {{ r.lesson }}
+{% endfor %}

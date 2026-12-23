@@ -214,6 +214,15 @@ Format: ID, decision, reason, source. Newest at the bottom. Conflicts between so
 | D-295 | S5 | `show ip route <address>` never shows the default route: without a more specific route IOS prints `% Network not in table` or `% Subnet not in table`. Corrected in the solution of T04, in M20 (solution and verification, now with `show ip route 0.0.0.0`) and in section 3.1 of the Command Reference. | The old text would have sent a reader to look for a line that IOS does not print. Sources below. | G45, G47, G54 |
 | D-296 | S5 | The score of ten points for each ticket (cause 4, proof 3, repair 2, time 1) is a suggestion of the book. | Neither the exam nor the brief gives a scale; cause and proof are what the book trains. | - |
 | D-297 | S5 | The inventory stays at 0.17.0, although the SAMPLE of a counter in T23 changed. | The CML files are identical, so the owner does not have to import again. | - |
+| D-298 | S5 | The exam date is one value, `exam_date` in `plan.yml`. While it is `null`, the book prints the steps, a pace table and plans for 6, 8 and 12 weeks, and gate G58 is PENDING. A date before 3 February 2027 stops the build. | The owner has not named a date, and a guess would give a calendar that nobody can follow. Everything else is ready, and one line completes the plan. | G58, tested with four dates in scratch copies |
+| D-299 | S5 | The exam map is computed: exercises from the practice lists of the inventory, section numbers from documents 01 and 02. | A matrix that is kept by hand goes out of date with the next section or ticket. | G57 |
+| D-300 | S5 | The plan has the modules in their order, each followed by the exercises that need nothing later. M14 and M15 come twice. Exercise X01 replaces ticket T14, because it solves the same fault. | Practice works best while the topic is fresh. Domain 3 has 20 % of the exam but only three modules, 13 % of the time without the second passes and 17 % with them. | G58 |
+| D-301 | S5 | The minutes of modules and captures are estimates in `plan.yml`; tickets, Ansible, X01 and the capstone keep their own times. The calendar takes 3 to 6 study days a week, the fewest that keep the average below 120 minutes, and keeps the last two days free. Above 150 minutes the book prints a warning. | No one has done the plan yet, so the book calls the minutes estimates and shows how to correct them. | G58 |
+| D-302 | S5 | A proof in the readiness checklist names no ticket, capture or Ansible exercise. The limit of 80 % for each domain is a suggestion of the book. | A checklist that is filled in on the first day would give the exercises away. Cisco does not publish a passing score. | G57 |
+| D-303 | S5 | Two figures explain a principle and not a site: the 2.4 GHz channels, and a packet in transport and tunnel mode. The packet has the addresses of the SOHO tunnel of the lab. | The brief asks for wireless principles and an IPsec explainer, and both are hard to follow in text only. | page check |
+| D-304 | S5 | Chapter 8 and its answers are cut from `ai-ops/`, not written again. The answers stand in chapter 9, away from the drills. Client output in the cases is written for the exercise and labelled SAMPLE. | One source for each drill, and nobody reads an answer by accident. | G57 |
+| D-305 | S5 | Facts about the exam come only from cisco.com and pearsonvue.com, with the day on which they were read. Two pieces of advice (ten minutes for a performance-based question, no way back) come from reports of candidates, and the book says so. | Cisco does not publish these two points. | R48, sources below |
+| D-306 | S5 | The inventory stays at 0.17.0. | Nothing that goes into CML changed, so the owner does not have to import again. | - |
 
 ## Sources used in Stage 0
 - Official exam topics: `200-301_CCNA_v2.0_Exam_Topics_PDF.pdf` (3 pages, created 14 May 2026), sha256 `5f0bf00d2d459c1f2b52c54c9680fd7c5bb261b6842641a1f445fb0a0ca9923e`. The PDF itself is not stored in this repository.
@@ -359,3 +368,16 @@ The pages were read on 2026-12-23. The method and the tables are original text a
 The pages were read on 2026-12-23. The answers are original text about this lab; no text is copied.
 - `show ip route <address>` does not fall back to the default route: Cisco Community, threads 3333977 and 1050902: https://community.cisco.com/t5/switching/ip-route-0-0-0-0-and-show-ip-route-results/m-p/3333977 and https://community.cisco.com/t5/routing/default-root-and-show-ip-route-x-x-x-x/m-p/1050902
 - Output of `show ip route` for a prefix that is not in the table: Cisco document 7112: https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/7112-26.html
+
+## Sources used in Stage 5 (S5-5)
+The pages were read on 2026-12-23. The text of the guide is original; no text is copied.
+- Exam: dates of versions 1.1 and 2.0, length, price, languages, kinds of questions: https://www.cisco.com/go/ccna
+- Rules (waiting time, ID, passing score, score report): https://www.cisco.com/site/us/en/learn/training-certifications/exams/policies.html
+- Online exam: https://www.pearsonvue.com/us/en/cisco/onvue.html
+- Windows wireless commands and report: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-wlan and https://support.microsoft.com/en-us/help/4000462
+- macOS `wdutil` and `ipconfig`: https://keith.github.io/xcode-man-pages/wdutil.8.html and https://keith.github.io/xcode-man-pages/ipconfig.8.html; end of `airport`: https://developer.apple.com/forums/thread/749274
+- 6 GHz, security: Cisco document 220712: https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/220712-configure-and-verify-wi-fi-6e-wlan-layer.html
+- 6 GHz, channels: Cisco document 220526: https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9166-series-access-points/220526-configure-and-verify-wi-fi-6e-band-opera.html
+- 6 GHz, path loss and migration: Cisco document 223061: https://www.cisco.com/c/en/us/support/docs/wireless/catalyst-9800-series-wireless-controllers/223061-migrate-to-wi-fi-7-and-6ghz.html
+- WPA3, SAE, OWE: https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/17-15/config-guide/b_wl_17_15_cg/m_wpa3.html
+- IPsec: RFC 4301, RFC 4302, RFC 4303, RFC 7296 and RFC 3948: https://www.rfc-editor.org/

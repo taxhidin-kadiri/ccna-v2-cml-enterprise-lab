@@ -1,0 +1,52 @@
+# Exam map
+
+The exam has five domains with {{ lab.leaf | length }} leaf items. A leaf item is the smallest topic with its own number, for example 2.1.c. This chapter shows the exam in short, then every leaf item with the places where you learn it, look it up and practise it.
+
+## The exam in short
+
+| Fact | Value |
+| --- | --- |
+| Name | 200-301 CCNA, version 2.0 |
+| First day of version 2.0 | {{ x.human(x.d.first_exam_day) }}. Until 2 February 2027 you take version 1.1, which has other topics |
+| Length | 120 minutes |
+| Kinds of questions | Multiple choice, drag and drop, and performance-based questions (you work on simulated devices) |
+| Languages | English and Japanese |
+| Price | 300 US dollars, plus tax |
+| Where | At a Pearson VUE test centre or online with OnVUE |
+| Conditions | No exam and no course is required before it |
+| Result | Pass or fail, online within 48 hours. The report shows a result for each domain |
+| Passing score | Cisco does not publish it, and it can change |
+| After a fail | Wait five calendar days. They begin on the day after the exam |
+| Validity | Three years |
+
+Cisco can change these facts at any time. The addresses of the pages are in chapter [10](#sources).
+
+> **Note.** The exam topics are a guide, not a promise. Cisco says that related topics can appear. This book therefore marks topics outside the list with the words "beyond v2.0".
+
+## Weight and work
+
+The weight says how much of the exam a domain takes. The last column says how much of the plan in chapter [3](#study-plan) it takes.
+
+<!-- widths 36 10 12 12 14 16 -->
+{{ table(["Domain", "Weight", "Leaf items", "Modules", "Tickets", "Share of the plan"], x.domain_rows()) }}
+
+A ticket can belong to two or three domains, so the column with the tickets adds up to more than {{ w.tickets | length }}. Two domains differ from their weight on purpose. Switching gets more time, because routing and services stand on it: a trunk without its VLAN looks like a routing fault. IP routing has only three modules for a fifth of the exam. The plan therefore repeats M14 and M15.
+
+## The verbs
+
+Each topic starts with a verb. The verb tells you what the question can ask for, and so how to study.
+
+<!-- widths 15 8 25 32 20 -->
+{{ table(["Verb", "Leaf items", "What it asks for", "How to train it", "Topics"], x.verb_rows()) }}
+
+{{ x.hands_on() }} of the {{ lab.leaf | length }} leaf items have a verb that needs a device: configure, troubleshoot, diagnose, interpret, manage, validate or use. Reading alone is not enough for them.
+{% for k, d in x.domain.items() %}
+
+<!-- pagebreak -->
+## Domain {{ k }}: {{ d.title }}
+
+Weight {{ d.weight }} %. {{ x.text(x.d.domains[k]) }}
+
+<!-- widths 8 30 18 20 24 -->
+{{ table(heads.map, x.map_rows(k)) }}
+{% endfor %}
