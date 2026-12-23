@@ -43,3 +43,6 @@ ansible/state/
 # collect_show and backup_config output (password hashes, lab output)
 ansible/evidence/
 ansible/backup/
+# sanitize.py results of the AI-Ops exercise (the map holds real addresses)
+ai-ops/*.map
+ai-ops/x01-*

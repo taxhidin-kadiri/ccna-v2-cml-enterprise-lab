@@ -29,8 +29,8 @@ jobs:
       - name: Generated files are up to date
         run: |
           make build
-          git diff --exit-code -- design/ configs/ cml/ services/ ansible/ docs/ labs/
-          test -z "$(git status --porcelain -- design/ configs/ cml/ services/ ansible/ docs/ labs/)"
+          git diff --exit-code -- design/ configs/ cml/ services/ ansible/ docs/ labs/ tickets/ ai-ops/
+          test -z "$(git status --porcelain -- design/ configs/ cml/ services/ ansible/ docs/ labs/ tickets/ ai-ops/)"
       - name: Determinism
         run: make determinism
       - name: Gate self-test (injected faults must FAIL)
