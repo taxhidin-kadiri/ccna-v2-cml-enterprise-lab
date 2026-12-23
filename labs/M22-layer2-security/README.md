@@ -91,7 +91,8 @@ Back to golden at any time: `ansible-playbook playbooks/module_start.yml -e modu
    port-security violation modes.
 3. **Secure ACC1.** Configure the two RA guard policies, the uplink trust and the host-port settings (port security,
    storm control, DHCP rate limit, RA guard), err-disable recovery, then turn on DHCP snooping and DAI for the planned
-   VLANs.
+   VLANs. Renew the leases of the DHCP clients in the DAI VLANs at once: DAI drops the ARP of a client that has no
+   binding yet.
 4. **Secure the other switches.** Do the same on ACC2, ACC3, BR1-SW1 and BR2-SW1, with the differences of the table
    (no option 82 at the branches, DAI only where the hosts use DHCP).
 5. **Prove the protection.** Read the snooping bindings and the DAI status, repeat the ROGUE1 tests of task 1 and find

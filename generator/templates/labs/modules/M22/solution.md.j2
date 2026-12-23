@@ -46,6 +46,48 @@ between.
 ACC3's AP2 trunk port (Ethernet0/3) carries several WLAN VLANs and gets no port security (a standalone AP bridges many
 client MAC addresses). Unused ports stay shut down in the parking VLAN 998 and need nothing else.
 
+**Renew the DHCP clients of the DAI VLANs.** DAI compares every ARP packet of a DAI VLAN with the DHCP snooping bindings, and DHCP snooping learns a binding only
+from a DHCP exchange it sees. In the start state snooping was off, so the clients still hold leases that no switch
+recorded (lease time 1 day, first renewal after 12 hours): from the moment `ip arp inspection vlan` is on, their ARP
+is dropped and they lose their gateway. Renew the lease of each DHCP client of a DAI VLAN at its console right after
+its switch, then check that the binding table lists it. The same applies whenever a switch loses its bindings: a
+reload, or the way back to golden from this module's start state (`labs/LAB-STATES.md`).
+
+| Switch | DAI VLANs | DHCP clients to renew |
+| --- | --- | --- |
+{% set rn = namespace(renew=[]) %}
+{% for sw in ['ACC1', 'ACC2', 'ACC3', 'BR1-SW1', 'BR2-SW1'] %}
+{% set dai = c.lines(sw, '^ip arp inspection vlan ')[0].split()[-1].split(',') %}
+{% set ns = namespace(hosts=[]) %}
+{% for r in c.links_of([sw]) if r.b_addr == 'DHCP' %}
+{% set blk = c.block(sw, 'interface ' ~ r.a_if) %}
+{% set acc = c.grep(blk, '^ switchport access vlan ') %}
+{% set voice = c.grep(blk, '^ switchport voice vlan ') %}
+{% if acc and acc[0].split()[-1] in dai %}
+{% set ns.hosts = ns.hosts + [r.b] %}
+{% set rn.renew = rn.renew + [(r.b, 'eth0')] %}
+{% endif %}
+{% if voice and voice[0].split()[-1] in dai %}
+{% set rn.renew = rn.renew + [(r.b, 'eth0.' ~ voice[0].split()[-1])] %}
+{% endif %}
+{% endfor %}
+| {{ sw }} | {{ dai | join(', ') }} | {{ ns.hosts | join(', ') if ns.hosts else 'no wired DHCP client; wireless clients behind the standalone AP renew when they reconnect' }} |
+{% endfor %}
+
+```console
+{% for host, nic in rn.renew %}
+{% if c.node(host).role == 'validation' %}
+{{ host }}:~# udhcpc -i {{ nic }} -n -q
+{% else %}
+{{ host }}:~$ sudo udhcpc -i {{ nic }} -n -q
+{% endif %}
+{% endfor %}
+ACC1# show ip dhcp snooping binding
+```
+
+Every renewed client appears in the binding table of its switch (`verify.md` section 2); a client that does not appear
+cannot use the network until it renews.
+
 ## Task 5: proving the protection
 
 The commands and the expected lines are in `verify.md` sections 2 to 5. ROGUE1's spoofed ARP is dropped at ACC2

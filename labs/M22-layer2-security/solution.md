@@ -601,6 +601,45 @@ end
 ACC3's AP2 trunk port (Ethernet0/3) carries several WLAN VLANs and gets no port security (a standalone AP bridges many
 client MAC addresses). Unused ports stay shut down in the parking VLAN 998 and need nothing else.
 
+**Renew the DHCP clients of the DAI VLANs.** DAI compares every ARP packet of a DAI VLAN with the DHCP snooping bindings, and DHCP snooping learns a binding only
+from a DHCP exchange it sees. In the start state snooping was off, so the clients still hold leases that no switch
+recorded (lease time 1 day, first renewal after 12 hours): from the moment `ip arp inspection vlan` is on, their ARP
+is dropped and they lose their gateway. Renew the lease of each DHCP client of a DAI VLAN at its console right after
+its switch, then check that the binding table lists it. The same applies whenever a switch loses its bindings: a
+reload, or the way back to golden from this module's start state (`labs/LAB-STATES.md`).
+
+| Switch | DAI VLANs | DHCP clients to renew |
+| --- | --- | --- |
+| ACC1 | 10, 20 | PC1, PC2, PHONE1 |
+| ACC2 | 10, 20, 40 | PC3, PC4, PHONE2, GUEST1, V6HOST1, ROGUE1 |
+| ACC3 | 60, 70 | no wired DHCP client; wireless clients behind the standalone AP renew when they reconnect |
+| BR1-SW1 | 10, 20 | BR1-PC1, BR1-PC2, BR1-PHONE1 |
+| BR2-SW1 | 10 | BR2-PC1, BR2-PC2 |
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+PC2:~$ sudo udhcpc -i eth0 -n -q
+PHONE1:~$ sudo udhcpc -i eth0 -n -q
+PHONE1:~$ sudo udhcpc -i eth0.20 -n -q
+PC3:~$ sudo udhcpc -i eth0 -n -q
+PC4:~$ sudo udhcpc -i eth0 -n -q
+PHONE2:~$ sudo udhcpc -i eth0 -n -q
+PHONE2:~$ sudo udhcpc -i eth0.20 -n -q
+GUEST1:~$ sudo udhcpc -i eth0 -n -q
+V6HOST1:~$ sudo udhcpc -i eth0 -n -q
+ROGUE1:~# udhcpc -i eth0 -n -q
+BR1-PC1:~$ sudo udhcpc -i eth0 -n -q
+BR1-PC2:~$ sudo udhcpc -i eth0 -n -q
+BR1-PHONE1:~$ sudo udhcpc -i eth0 -n -q
+BR1-PHONE1:~$ sudo udhcpc -i eth0.20 -n -q
+BR2-PC1:~$ sudo udhcpc -i eth0 -n -q
+BR2-PC2:~$ sudo udhcpc -i eth0 -n -q
+ACC1# show ip dhcp snooping binding
+```
+
+Every renewed client appears in the binding table of its switch (`verify.md` section 2); a client that does not appear
+cannot use the network until it renews.
+
 ## Task 5: proving the protection
 
 The commands and the expected lines are in `verify.md` sections 2 to 5. ROGUE1's spoofed ARP is dropped at ACC2

@@ -82,7 +82,8 @@ The module starts when the playbook prints `MODULE-START PASS`.
    port-security violation modes.
 3. **Secure ACC1.** Configure the two RA guard policies, the uplink trust and the host-port settings (port security,
    storm control, DHCP rate limit, RA guard), err-disable recovery, then turn on DHCP snooping and DAI for the planned
-   VLANs.
+   VLANs. Renew the leases of the DHCP clients in the DAI VLANs at once: DAI drops the ARP of a client that has no
+   binding yet.
 4. **Secure the other switches.** Do the same on ACC2, ACC3, BR1-SW1 and BR2-SW1, with the differences of the table
    (no option 82 at the branches, DAI only where the hosts use DHCP).
 5. **Prove the protection.** Read the snooping bindings and the DAI status, repeat the ROGUE1 tests of task 1 and find
@@ -485,6 +486,45 @@ end
 ACC3's AP2 trunk port (Ethernet0/3) carries several WLAN VLANs and gets no port security (a standalone AP bridges many
 client MAC addresses). Unused ports stay shut down in the parking VLAN 998 and need nothing else.
 
+**Renew the DHCP clients of the DAI VLANs.** DAI compares every ARP packet of a DAI VLAN with the DHCP snooping bindings, and DHCP snooping learns a binding only
+from a DHCP exchange it sees. In the start state snooping was off, so the clients still hold leases that no switch
+recorded (lease time 1 day, first renewal after 12 hours): from the moment `ip arp inspection vlan` is on, their ARP
+is dropped and they lose their gateway. Renew the lease of each DHCP client of a DAI VLAN at its console right after
+its switch, then check that the binding table lists it. The same applies whenever a switch loses its bindings: a
+reload, or the way back to golden from this module's start state (chapter 5).
+
+| Switch | DAI VLANs | DHCP clients to renew |
+| --- | --- | --- |
+| ACC1 | 10, 20 | PC1, PC2, PHONE1 |
+| ACC2 | 10, 20, 40 | PC3, PC4, PHONE2, GUEST1, V6HOST1, ROGUE1 |
+| ACC3 | 60, 70 | no wired DHCP client; wireless clients behind the standalone AP renew when they reconnect |
+| BR1-SW1 | 10, 20 | BR1-PC1, BR1-PC2, BR1-PHONE1 |
+| BR2-SW1 | 10 | BR2-PC1, BR2-PC2 |
+
+```console
+PC1:~$ sudo udhcpc -i eth0 -n -q
+PC2:~$ sudo udhcpc -i eth0 -n -q
+PHONE1:~$ sudo udhcpc -i eth0 -n -q
+PHONE1:~$ sudo udhcpc -i eth0.20 -n -q
+PC3:~$ sudo udhcpc -i eth0 -n -q
+PC4:~$ sudo udhcpc -i eth0 -n -q
+PHONE2:~$ sudo udhcpc -i eth0 -n -q
+PHONE2:~$ sudo udhcpc -i eth0.20 -n -q
+GUEST1:~$ sudo udhcpc -i eth0 -n -q
+V6HOST1:~$ sudo udhcpc -i eth0 -n -q
+ROGUE1:~# udhcpc -i eth0 -n -q
+BR1-PC1:~$ sudo udhcpc -i eth0 -n -q
+BR1-PC2:~$ sudo udhcpc -i eth0 -n -q
+BR1-PHONE1:~$ sudo udhcpc -i eth0 -n -q
+BR1-PHONE1:~$ sudo udhcpc -i eth0.20 -n -q
+BR2-PC1:~$ sudo udhcpc -i eth0 -n -q
+BR2-PC2:~$ sudo udhcpc -i eth0 -n -q
+ACC1# show ip dhcp snooping binding
+```
+
+Every renewed client appears in the binding table of its switch (Verification, 2); a client that does not appear
+cannot use the network until it renews.
+
 #### Task 5: proving the protection
 
 The commands and the expected lines are in Verification, 2 to 5. ROGUE1's spoofed ARP is dropped at ACC2
@@ -569,6 +609,9 @@ MacAddress          IpAddress        Lease(sec)  Type           VLAN  Interface
 52:54:00:00:00:01   10.10.10.100     86321       dhcp-snooping   10    Ethernet0/2
 Total number of bindings: 1
 ```
+
+A client without a binding has not renewed its lease since snooping started; until it does, DAI drops its ARP (renewal
+step in the configuration walkthrough, task 4).
 
 On **BR1-SW1**:
 
