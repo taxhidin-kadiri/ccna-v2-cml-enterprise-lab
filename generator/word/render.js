@@ -47,7 +47,8 @@ function textRun(r, { code = "CodeInline", ...extra } = {}) {
 function inline(rs, extra = {}) {
   const out = [];
   for (const r of rs) {
-    if (r.href) {
+    if (r.br) out.push(new D.TextRun({ break: 1 }));
+    else if (r.href) {
       const kid = textRun(r, { ...extra, style: "Hyperlink" });
       out.push(r.href.startsWith("#")
         ? new D.InternalHyperlink({ anchor: r.href.slice(1), children: [kid] })
@@ -150,6 +151,7 @@ function image(b) {
   ];
 }
 
+const numbering = (e) => (e.num ? `${e.num}  ${e.title}` : e.title);
 const HEADINGS = [D.HeadingLevel.HEADING_1, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3, D.HeadingLevel.HEADING_4];
 
 function render(blocks) {
@@ -160,6 +162,7 @@ function render(blocks) {
       out.push(new D.Paragraph({
         heading: HEADINGS[b.level - 1],
         pageBreakBefore: b.page && b.level > 1 ? true : undefined,
+        ...(b.level < 4 && !b.num ? { numbering: false, indent: { left: 0, hanging: 0 } } : {}),     // unnumbered chapter
         children: [new D.Bookmark({ id: b.id, children: inline(b.runs) })],
       }));
     } else if (b.t === "p") {
@@ -232,8 +235,8 @@ function toc() {
   return [
     new D.Paragraph({ style: "TocTitle", children: [new D.TextRun({ text: "Contents" })] }),
     new D.TableOfContents("Contents", {
-      hyperlink: true, headingStyleRange: "1-2", beginDirty: false,
-      cachedEntries: model.toc.map((e) => ({ title: `${e.num}  ${e.title}`, level: e.level, href: e.id, page: e.page })),
+      hyperlink: true, headingStyleRange: `1-${model.toc_levels}`, beginDirty: false,
+      cachedEntries: model.toc.map((e) => ({ title: numbering(e), level: e.level, href: e.id, page: e.page })),
     }),
   ];
 }
@@ -284,6 +287,7 @@ const doc = new D.Document({
       pstyle("TocTitle", { size: 40, bold: true, color: NAVY }, { spacing: { before: 0, after: 220 }, keepNext: true }),
       { id: "TOC1", name: "toc 1", basedOn: "Normal", next: "Normal", run: { bold: true, size: 21 }, paragraph: { spacing: { before: 110, after: 20, line: 240 } } },
       { id: "TOC2", name: "toc 2", basedOn: "Normal", next: "Normal", run: { size: 20 }, paragraph: { spacing: { before: 0, after: 10, line: 236, lineRule: "auto" }, indent: { left: 284 } } },
+      ...(model.toc_levels > 2 ? [{ id: "TOC3", name: "toc 3", basedOn: "Normal", next: "Normal", run: { size: 18, color: GREY }, paragraph: { spacing: { before: 0, after: 0, line: 210, lineRule: "auto" }, indent: { left: 851 } } }] : []),
       { id: "Header", name: "header", basedOn: "Normal", run: { size: 17, color: GREY }, paragraph: { spacing: { before: 0, after: 0 } } },
       { id: "Footer", name: "footer", basedOn: "Normal", run: { size: 17, color: GREY }, paragraph: { spacing: { before: 0, after: 0 } } },
       { id: "Subtitle", name: "Subtitle", basedOn: "Normal", quickFormat: true, run: { font: BODY, size: 28, color: GREY }, paragraph: { spacing: { before: 0, after: 60 } } },
@@ -307,7 +311,7 @@ const doc = new D.Document({
     { properties: { page, type: D.SectionType.NEXT_PAGE }, headers: { default: header("Contents") }, footers: { default: footer() }, children: toc() },
     ...model.chapters.map((c) => ({
       properties: { page, type: D.SectionType.NEXT_PAGE },
-      headers: { default: header(`${c.num}  ${c.title}`) }, footers: { default: footer() },
+      headers: { default: header(numbering(c)) }, footers: { default: footer() },
       children: render(c.blocks),
     })),
   ],

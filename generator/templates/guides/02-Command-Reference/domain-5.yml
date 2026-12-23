@@ -1,0 +1,280 @@
+# Command Reference, domain 5 (S5-2). Read by generator/cmdref.py; the format is described in generator/README.md.
+title: Network Management and Automation
+intro: >-
+  ANSIBLE1 is the management host of the lab. Its folder `~/lab` holds the inventory, the playbooks, the evidence and the
+  AI-Ops tools. NMS1 polls the devices with SNMP, SYSLOG1 collects their messages.
+sections:
+- id: "5.1"
+  title: Agentic AI in network operations
+  entries:
+  - key: evidence
+    title: Collect evidence for an AI assistant
+    leaves: ["5.1"]
+    dev: [ANSIBLE1]
+    intro: >-
+      An AI agent may read, a person decides and changes. The playbook `collect_show.yml` enforces the first half: it
+      accepts show and dir commands only and stores each output in a file that you can check later.
+    cmds:
+    - [host, "ansible-playbook playbooks/collect_show.yml [-e <variable>]...", "Run show commands on several devices and keep every output in `~/lab/evidence`. `collect_target` names the devices, `collect_set` or `collect_commands` the commands, `collect_label` the folder", "collect_set=ospf .*before"]
+    - [host, "cat evidence/<file>", "Read the output of one device, or INDEX.txt, the list of what was collected", "INDEX"]
+    order: >-
+      Collect before the change, let a person approve the change, then collect again and compare.
+    conf:
+    - console:
+      - "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml -e collect_set=ospf -e collect_target=EDGE1,BR1-R1 -e collect_label=before"
+      - "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml -e collect_set=ospf -e collect_target=EDGE1,BR1-R1 -e collect_label=after"
+      - "labadmin@ANSIBLE1:~/lab$ diff -r -I '^# ' -x INDEX.txt evidence/*-before evidence/*-after"
+      lead: "Evidence around a change of OSPF:"
+    verify:
+    - {s: "diff [-r] [-u | -ru] [-I <pattern>] [-x <file>] <file> <file>", host: true, shows: "Lines that differ between two files or folders; `-I` ignores the comment lines with the time", run: "labadmin@ANSIBLE1:~/lab$ diff -r -I '^# ' -x INDEX.txt evidence/*-before evidence/*-after", look: "only the lines the change should alter"}
+    trouble:
+    - ["The playbook refuses the command", "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml -e collect_target=CORE1 -e '{\"collect_commands\": [\"show clock\"]}'", "It accepts only commands that start with show or dir, like this one. That is the guard rail, not a fault"]
+    - ["The answer of the AI does not fit the network", "EDGE2# show ip route 10.22.0.0", "Check every claim against the device before you act. The device is the truth, the answer is a proposal"]
+- id: "5.2"
+  title: Prompts for generative AI
+  entries:
+  - key: sanitize
+    title: Remove secrets before you ask
+    leaves: ["5.2"]
+    dev: [ANSIBLE1]
+    intro: >-
+      Classify the data first: a configuration contains keys, users and public addresses. `sanitize.py` replaces them with
+      placeholders and can put the originals back into the answer. The four parts of a good prompt (data, persona,
+      instructions, output format) are practised in `ai-ops/prompt-drills.md`.
+    cmds:
+    - [host, "python3 ai-ops/sanitize.py --map <file> <file>... > <file>", "Replace secrets and public addresses in the outputs, and remember the pairs in the map file", "sanitize"]
+    - [host, "echo <text> | python3 ai-ops/sanitize.py --restore <file>", "Put the original values back into a sentence of the answer"]
+    - [host, "rm <file>", "Delete the map file at the end: it contains the originals"]
+    order: >-
+      Never copy raw output into a prompt. Clean it, check it, read it once yourself, then use it.
+    conf:
+    - console:
+      - "labadmin@ANSIBLE1:~/lab$ python3 ai-ops/sanitize.py --map ai-ops/x01.map evidence/<run>-ai/EDGE1.txt evidence/<run>-ai/EDGE2.txt > ai-ops/x01-clean.txt"
+      - "labadmin@ANSIBLE1:~/lab$ python3 ai-ops/sanitize.py --check ai-ops/x01-clean.txt"
+      - "labadmin@ANSIBLE1:~/lab$ echo $?"
+      lead: "Clean two outputs and check the result:"
+    verify:
+    - {s: "python3 ai-ops/sanitize.py --check <file>", host: true, shows: "Whether anything sensitive is left", run: "labadmin@ANSIBLE1:~/lab$ python3 ai-ops/sanitize.py --check ai-ops/x01-clean.txt", look: "no finding"}
+    - {s: "echo $?", host: true, shows: "Exit status of the last command", run: "labadmin@ANSIBLE1:~/lab$ echo $?", look: "0 means clean, 1 means that something was found"}
+    - {s: "cat ai-ops/<file>", host: true, shows: "The text you are about to send", run: "labadmin@ANSIBLE1:~/lab$ cat ai-ops/x01-clean.txt", look: "placeholders such as SECRET-1 and PUBLIC-IPV4-1, no key and no public address"}
+    trouble:
+    - ["The check reports a finding", "labadmin@ANSIBLE1:~/lab$ cat ai-ops/x01-clean.txt", "The line stands in the report. Clean the original again; do not edit the clean file by hand"]
+    - ["The tool leaves a name or a place in the text", "labadmin@ANSIBLE1:~/lab$ cat ai-ops/x01-clean.txt", "It cannot judge free text such as descriptions and banners. Read the file and remove them yourself"]
+- id: "5.3"
+  title: Management approaches
+  entries:
+  - key: approaches
+    title: Device by device or from one place
+    leaves: ["5.3"]
+    dev: [ANSIBLE1, CORE1]
+    intro: >-
+      The lab shows three ways to manage a device: its own command line, a controller (WLC1 for the access points), and
+      automation from ANSIBLE1 with the configuration kept as code in a repository. A cloud-managed network adds a
+      dashboard at the provider; the lab has none.
+    cmds:
+    - [host, "ansible <pattern> --list-hosts", "Which devices a pattern selects, without a connection to any of them", "site_hq:&switches"]
+    - [host, "ansible-inventory --graph <name>", "Groups and devices of the inventory as a tree"]
+    order: >-
+      A pattern joins groups: `site_hq:&switches` means both, `cisco:!site_internet` means without. Put it in single quotes,
+      because the shell reads `!` and `&` itself.
+    conf:
+    - console:
+      - "labadmin@ANSIBLE1:~/lab$ ansible-inventory --graph site_hq"
+      - "labadmin@ANSIBLE1:~/lab$ ansible 'site_hq:&switches' --list-hosts"
+      lead: "See what you are about to touch:"
+    verify:
+    - {s: "show version", shows: "Software release, uptime and image of one device", run: "CORE1# show version", look: "IOS XE 17.x and the uptime"}
+    - {s: "cat ansible.cfg", host: true, shows: "Settings of the automation: inventory file, connections, time-outs", run: "labadmin@ANSIBLE1:~/lab$ cat ansible.cfg", look: "inventory = inventory/hosts.yml"}
+    trouble:
+    - ["A change on the command line disappears after some time", "CORE1# show logging | include CONFIG", "Another system owns the configuration: a controller or a playbook replaced it. Change the source, not the device"]
+    - ["A pattern selects no host or too many", "labadmin@ANSIBLE1:~/lab$ ansible 'site_hq:&switches' --list-hosts", "Group names are written in lower case. Check the name in the inventory tree"]
+- id: "5.4"
+  title: SNMP
+  entries:
+  - key: snmp
+    title: SNMP agent on the devices
+    leaves: ["5.4"]
+    dev: [CORE1, EDGE1]
+    intro: >-
+      NMS1 reads values from the devices (polling, UDP 161) and receives their traps (UDP 162). SNMPv3 with authentication
+      and encryption is the normal way; the SNMPv2c community exists to show the difference.
+    cmds:
+    - [config, "snmp-server community <community> RO <acl>", "", "CORE1"]
+    - [config, "snmp-server group <name> v3 priv access <acl>", "", "CORE1"]
+    - [config, "snmp-server user <user> <name> v3 auth sha <password> priv aes 128 <password>", "", "CORE1"]
+    - [config, "snmp-server location <text>", "", "CORE1"]
+    - [config, "snmp-server contact <text>", "", "CORE1"]
+    - [config, "snmp-server enable traps {snmp | config}", "", "CORE1 .*config"]
+    - [config, "snmp-server host <ip> version 2c <community>", "", "CORE1"]
+    order: >-
+      Write access list 20 first: it says who may ask. The group must exist before the user. Do not remove the user line
+      by its passwords: IOS does not show it in the configuration.
+    conf:
+    - {dev: CORE1, with: "^access-list 20"}
+    verify:
+    - {s: "show snmp", shows: "Contact, location and packet counters of the agent", run: "CORE1# show snmp", look: "input packets grow when NMS1 asks"}
+    - {s: "show snmp user", shows: "SNMPv3 users with their protocols and group", chk: M24-CORE1-02}
+    - {s: "show snmp group", shows: "Groups with their security level and views", run: "CORE1# show snmp group", look: "NETOPS, security model v3 priv"}
+    - {s: "show running-config | include <text>", shows: "The SNMP lines (without the user)", chk: M24-CORE1-01}
+    samples: [M24-CORE1-02]
+    trouble:
+    - ["NMS1 gets no answer from one device", ["EDGE2# show access-lists 20", "EDGE2# show snmp"], "The access list does not permit NMS1, the community or user differs, or the agent is off"]
+    - ["Polling works, no traps arrive", ["CORE1# show running-config | include ^snmp-server", "SYSLOG1:/# tail -n 3 /var/log/lab/facility-local7.log"], "The lines `snmp-server host` and `snmp-server enable traps` must both be there"]
+  - key: snmp-client
+    title: SNMP queries from NMS1
+    leaves: ["5.4"]
+    dev: [NMS1]
+    intro: >-
+      `snmpget` reads one value, `snmpwalk` reads a whole branch. The file `/root/.snmp/snmp.conf` on NMS1 holds the SNMPv3 user, so
+      the plain commands already use authentication and encryption. Use numbers, not names, for the objects.
+    cmds:
+    - [host, "snmpget [-v2c -c <community>] <host> <oid>...", "Read single values: 1.3.6.1.2.1.1.5.0 is the device name (sysName). With `-v2c` the request uses the community", "^NMS1 +snmpget 10"]
+    - [host, "snmpwalk [-v2c -c <community>] <host> <oid>", "Read everything below an object, here the system branch"]
+    verify:
+    - {s: "snmpget [-v2c -c <community>] <host> <oid>...", host: true, shows: "Object, type and value", run: "NMS1:/# snmpget 10.0.0.3 1.3.6.1.2.1.1.5.0", look: "STRING: \"CORE1.corp.example\""}
+    - {s: "snmpwalk [-v2c -c <community>] <host> <oid>", host: true, shows: "Description, uptime, contact, name and location of the device", run: "NMS1:/# snmpwalk 10.0.0.1 1.3.6.1.2.1.1", look: "one line per object"}
+    trouble:
+    - ["`Timeout: No Response`", ["NMS1:/# snmpget -v2c -c LabOnly-RO-2027 10.0.0.2 1.3.6.1.2.1.1.5.0", "EDGE2# show access-lists 20"], "If SNMPv2c answers and SNMPv3 does not, the user is the fault. If neither answers, look at the access list, the path and the address of NMS1"]
+    - ["`Unknown Object Identifier`", "NMS1:/# snmpwalk 10.0.0.1 1.3.6.1.2.1.1", "You used a name. NMS1 loads no MIB files, so write the object as numbers"]
+- id: "5.5"
+  title: Configuration management with Ansible
+  entries:
+  - key: adhoc
+    title: Ansible ad-hoc commands
+    leaves: ["5.5"]
+    dev: [ANSIBLE1]
+    intro: >-
+      One line asks many devices the same question. The module `ios_command` only reads, `ios_config` changes the
+      configuration, `ios_facts` collects data.
+    cmds:
+    - [host, "ansible <pattern> -m <module> -a <arguments> [-e <variable>] [--check]", "Run one module on all devices of the pattern. `--check` shows what `ios_config` would change and changes nothing", "CORE1,EDGE1 .*brief"]
+    - [host, "ansible-doc <module>", "Documentation of a module with all options, on ANSIBLE1 itself"]
+    order: >-
+      Read first, then run the change with `--check`, then without it. `wait_for` turns a question into a test: the task
+      fails when the text is not in the output.
+    conf:
+    - console:
+      - "labadmin@ANSIBLE1:~/lab$ ansible CORE1,EDGE1 -m cisco.ios.ios_command -a \"commands='show ip interface brief'\""
+      - "labadmin@ANSIBLE1:~/lab$ ansible EDGE2 -m cisco.ios.ios_command -a \"commands='show crypto ikev2 sa' wait_for='result[0] contains READY'\""
+      - "labadmin@ANSIBLE1:~/lab$ ansible CORE1 -m cisco.ios.ios_config -a \"parents='interface Loopback0' lines='description M23 managed by Ansible'\" --check"
+      lead: "A question, a test and a dry run:"
+    verify:
+    - {s: "show running-config interface <interface>", shows: "What the change left on the device", run: "ACC1# show running-config interface Ethernet0/2", look: "the lines of the port profile and nothing else"}
+    - {s: "show clock", shows: "The smallest question for a connection test", run: "CORE1# show clock", look: "UTC time without a leading `*` or `.` when NTP is synchronised"}
+    trouble:
+    - ["`UNREACHABLE` with `Authentication failed`", ["ADMIN1:~$ ssh netadmin@10.0.0.3", "CORE1# show tacacs"], "The credentials in the inventory do not fit. Log in by hand with the same user"]
+    - ["`UNREACHABLE` with a time-out", ["labadmin@ANSIBLE1:~/lab$ ping -c 3 10.10.50.22", "CORE1# show access-lists 10"], "No path, a wrong port, or the VTY access list denies ANSIBLE1"]
+    - ["`FAILED` with `Invalid input detected`", "labadmin@ANSIBLE1:~/lab$ ansible-doc cisco.ios.ios_command", "The connection works and the device refused the command. Type it on the device to find the wrong word"]
+    - ["`changed` appears at every run of `ios_config`", "CORE1# show running-config interface Vlan10", "The line is written in another way than IOS stores it. Copy it from the running configuration, with full keywords"]
+  - key: playbooks
+    title: Playbooks for modules and tickets
+    leaves: ["5.5"]
+    dev: [ANSIBLE1]
+    intro: >-
+      The playbooks prepare and check the exercises. Each one ends with PASS or FAIL and writes a report in
+      `~/lab/reports`.
+    cmds:
+    - [host, "cd ~/lab", "Go to the working folder of ANSIBLE1; the commands of this chapter start there"]
+    - [host, "ansible-playbook playbooks/module_start.yml -e module=<name>", "Bring all devices into the start state of a module; `golden` restores the finished network", "module=M08"]
+    - [host, "ansible-playbook playbooks/module_verify.yml -e module=<name>", "Check your solution", "module=M08"]
+    - [host, "ansible-playbook playbooks/ticket_inject.yml -e ticket=<name>", "Put the fault of a ticket into the golden network", "ticket=T08"]
+    - [host, "ansible-playbook playbooks/ticket_verify.yml -e ticket=<name>", "Check your repair", "ticket=T08"]
+    - [host, "ansible-playbook playbooks/ticket_restore.yml -e ticket=<name>", "Undo the ticket, solved or not", "ticket=T08"]
+    order: >-
+      Run them in `~/lab`, one after the other. One module from start to end:
+    conf:
+    - console:
+      - "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_start.yml -e module=M08"
+      - "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_verify.yml -e module=M08"
+      - "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_start.yml -e module=golden"
+      lead: "On ANSIBLE1:"
+    verify:
+    - {s: "ansible-playbook playbooks/verify_golden.yml", host: true, shows: "Every feature of the finished network", run: "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml", look: "VERIFY-GOLDEN PASS; WARN lines are best effort"}
+    - {s: "cat state/<file>", host: true, shows: "Which state the lab is in now", run: "labadmin@ANSIBLE1:~/lab$ cat state/lab-state.yml", look: "golden, or the module you started"}
+    trouble:
+    - ["`module_start` stops on one device", ["labadmin@ANSIBLE1:~/lab$ cat state/lab-state.yml", "ADMIN1:~$ ssh netadmin@10.0.0.3"], "The device is not reachable or refuses the login. Repair it, then start the module again; a second run does no harm"]
+    - ["`ticket_inject` refuses to start", "labadmin@ANSIBLE1:~/lab$ cat state/lab-state.yml", "The lab is not golden. Restore it first"]
+  - key: backup
+    title: Backups with Ansible
+    leaves: ["5.5", "4.2"]
+    dev: [ANSIBLE1, SFTP1]
+    intro: >-
+      `backup_config.yml` saves the running configuration of many devices on SFTP1 and on ANSIBLE1, with checksums. Compare
+      two backups to find a change nobody announced (drift).
+    cmds:
+    - [host, "ansible-playbook playbooks/backup_config.yml [-e <variable>]...", "Save the configurations. `backup_target` names the devices, `backup_protocol` is scp or sftp, `backup_label` names the folder", "backup_label=scp"]
+    - [host, "ls <file>", "List the backups", "ANSIBLE1"]
+    conf:
+    - console:
+      - "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/backup_config.yml -e backup_target=ACC1 -e backup_label=good"
+      - "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/backup_config.yml -e backup_target=ACC1 -e backup_label=check"
+      - "labadmin@ANSIBLE1:~/lab$ diff -u backup/*-good/sftp1/ACC1.cfg backup/*-check/sftp1/ACC1.cfg"
+      lead: "Two backups of ACC1 and their differences:"
+    verify:
+    - {s: "cat reports/<file>", host: true, shows: "Report of a playbook run: device, size and result", run: "labadmin@ANSIBLE1:~/lab$ cat reports/backup_config-<run>-scp.txt", look: "PASS for every device"}
+    trouble:
+    - ["One device has no backup file", ["labadmin@ANSIBLE1:~/lab$ cat reports/backup_config-<run>-scp.txt", "labadmin@SFTP1:~$ ls -ld /srv/lab/backups"], "The report names the reason. Frequent ones: the SCP server is off, the folder is not writable, the device cannot reach SFTP1"]
+    - ["The comparison shows differences after every backup", "labadmin@ANSIBLE1:~/lab$ diff -u backup/*-good/sftp1/ACC1.cfg backup/*-check/sftp1/ACC1.cfg", "Lines with the time of the last change always differ. Look at the other lines"]
+  - key: probes
+    title: Service tests the playbooks run
+    leaves: ["5.5"]
+    dev: [ANSIBLE1]
+    intro: >-
+      `verify_golden.yml` also tests the servers from ANSIBLE1. You see these commands in the reports; you rarely type them.
+    cmds:
+    - [host, "ping -c <number> -W <seconds> <destination>", "Reachability of every subnet, with a short waiting time"]
+    - [host, "curl -s -m <seconds> <url>", "Fetch a page of a web server and give up after some seconds"]
+    - [host, "timeout <seconds> bash -c <script>", "Open a TCP port to see whether the service listens, for example port 49 of TACACS1", "10.10.50.49"]
+    - [host, "bash -c <script>", "Several small commands in one step, here the state of the service software on ANSIBLE1"]
+    - [host, "sshpass -p <password> ssh [-o <variable>]... <user>@<host> <script>", "Run one command on a Linux server with the lab-only password"]
+    - [host, "install [-d] -m <mode> -o <user> -g <name> <file>...", "Create a folder or copy a file with the right owner and rights: how the tickets break and repair SFTP1 and DNS1", "SFTP1"]
+    - [host, "cat /var/lib/lab-bootstrap.status", "Has the first boot of the server finished?"]
+    verify:
+    - {s: "ansible-playbook playbooks/verify_golden.yml", host: true, shows: "The result of every test", run: "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml", look: "PASS for the areas DNS, web, mail, syslog and TACACS+"}
+    trouble:
+    - ["Tests of one server fail, its ping works", ["labadmin@ANSIBLE1:~/lab$ ping -c 3 10.10.50.80", "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml"], "The node runs, the service does not. Read the console of the server; an Ubuntu node may still be in its first boot"]
+- id: "5.6"
+  title: Syslog
+  entries:
+  - key: syslog
+    title: Send messages to the syslog server
+    leaves: ["5.6"]
+    dev: [CORE1, EDGE1, ACC1]
+    intro: >-
+      A message reads `%FACILITY-SEVERITY-MNEMONIC: text`. Severity 0 is the worst, 7 is debugging. The routers and core
+      switches send up to level 6, the access switches up to level 5, to SYSLOG1 on UDP 514. The facility (local0 to
+      local7) in the packet only sorts the messages on the server.
+    cmds:
+    - [config, "logging host <ip>", "", "CORE1"]
+    - [config, "logging trap <severity>", "", "ACC1"]
+    - [config, "logging facility <name>", "", "EDGE1"]
+    - [config, "logging source-interface <interface>", "", "CORE1"]
+    - [config, "login on-failure log", ""]
+    - [config, "login on-success log", ""]
+    - [exec, "send log <severity> <text>", "Write a test message with a chosen severity: the quickest way to test the whole path", "send log 4 M24 warning CORE1"]
+    order: >-
+      Set level, facility and source first, the server last: sending starts with `logging host`.
+    conf:
+    - {dev: CORE1, only: "^logging (fac|trap|source|host)|^login"}
+    - {dev: ACC1, only: "^logging (fac|trap|source|host)"}
+    verify:
+    - {s: "show logging", shows: "The line `Trap logging` with level and server, then the buffer", chk: T37-ACC1-01}
+    - {s: "show running-config | include <text>", shows: "The logging lines", chk: M24-EDGE1-02}
+    - {s: "tail -n <number> /var/log/lab/<file>", host: true, shows: "The last lines of a log file on the server: one file per device and one per facility", run: "SYSLOG1:/# tail -n 3 /var/log/lab/host-10.0.0.3.log", look: "the newest messages of CORE1 with facility and severity"}
+    - {s: "grep <pattern> /var/log/lab/<file>", host: true, shows: "All messages with a text, across the devices", run: "SYSLOG1:/# grep M24 /var/log/lab/all.log", look: "your test message, with the address of the sender"}
+    samples: [T37-CORE1-01]
+    trouble:
+    - ["The device logs locally, the server receives nothing", ["EDGE2# show logging", "EDGE2# ping 10.10.50.51 source Loopback0", "SYSLOG1:/# tail -n 3 /var/log/lab/host-10.0.0.2.log"], "`logging host` is missing or wrong, or the server has no way back to the source address"]
+    - ["Some messages arrive, others do not", ["ACC1# show logging", "ACC1# send log 6 M24 info ACC1"], "`logging trap` is a limit: level notifications (5) sends 0 to 5 and keeps informational messages on the device"]
+    - ["The messages arrive under another address or in another file", "EDGE1# show running-config | include ^logging", "The source interface or the facility differs from what the server expects"]
+    after: |-
+      Severity levels, from the worst to the least urgent:
+
+      | Number | Name | Example in this lab |
+      | --- | --- | --- |
+      | 0 to 2 | emergencies, alerts, critical | `%SPANTREE-2-BLOCK_BPDUGUARD` closes a port |
+      | 3 | errors | `%LINK-3-UPDOWN` |
+      | 4 | warnings | `%PM-4-ERR_DISABLE`, `%CDP-4-NATIVE_VLAN_MISMATCH` |
+      | 5 | notifications | `%OSPF-5-ADJCHG`, `%LINEPROTO-5-UPDOWN`, `%SYS-5-CONFIG_I` |
+      | 6 | informational | `%SEC-6-IPACCESSLOGP` |
+      | 7 | debugging | output of debug commands |

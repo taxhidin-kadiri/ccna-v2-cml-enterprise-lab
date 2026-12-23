@@ -2,9 +2,35 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S5-2 Command Reference — 2026-12-23
+
+**Status**: done; pull request open. Gates 54 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G54), self-test 136/136, yamllint and ansible-lint clean, two builds byte-identical. The book comes from configurations that pass the offline gates; nothing in it is proven in CML, and its first chapter says so.
+
+**Done**
+- `docs/dist/02-Command-Reference.docx` (179 KiB) and `.pdf` (897 KiB): 114 pages, 79 entries, 458 commands (237 configuration, 114 show and EXEC, 107 Linux and Ansible).
+- Each entry: blueprint leaves and use in this topology; commands with mode, syntax, effect on a named device and the devices that use them; configuration block to paste; verification with the value to look for; troubleshooting (symptom, command that reveals it, cause and repair). 37 SAMPLE outputs come from the checks of the modules and tickets.
+- Front chapter: modes and prompts, placeholders, table by symptom, table by blueprint leaf (52 of 52). Chapters 1 to 5 are the exam domains and section 3.3 is objective 3.3; chapter 6 holds supporting commands; chapter 7 is the index of all commands with the modules that practise them.
+- Sources `docs/src/02-Command-Reference/`, written by `generator/cmdref.py` from the registry `generator/templates/guides/02-Command-Reference/domain-N.yml` (D-272 to D-277). Format of the registry: `generator/README.md`.
+- Gate G54 and ten self-test faults. Renderer: unnumbered chapter, contents with three levels, line breaks in cells; PDFs stay when the .docx did not change (D-278). The Lab Guide files are unchanged.
+- The CML files and the inventory (0.17.0) did not change (D-279): no new import.
+
+**Decisions**: D-272 … D-279 in DECISIONS.md.
+
+**Open issues**
+- Nothing of Stages 2 to 5 is proven in CML yet (R43). The syntax lines show the forms of this lab, not every option of IOS XE (R45).
+- After each fix loop or a new command in any exercise: a new command without a row in the registry stops the build and names the command; add the row, then `make build docs`.
+- Checked with the schema validator and in LibreOffice, not in Microsoft Word (R44).
+
+**Exact next steps**
+1. S5-3 Troubleshooting Workbook (`03-Troubleshooting-Workbook.docx`): troubleshooting method, syslog severity table and all 40 tickets without answers (the answers are S5-4). It can point to the entries of this book by section number.
+2. Owner: read one entry (for example 3.3.1 Neighbor adjacencies) and say whether depth and style fit.
+3. Owner: the CML tests of Stage 2, Stage 3 and Stage 4 are still open, in this order.
+
+**How the owner tests this**: no CML test for this package. Open the .docx in Word: contents with page numbers, a click on a section number jumps to the entry, long tables repeat their header row. During the CML tests keep the book open: paste a block, run the command of the Verify table and compare.
+
 ## S5-1 Lab Guide, first package of Stage 5 — 2026-12-23
 
-**Status**: done; pull request open. Gates 53 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G52 and G53), self-test 126/126, yamllint and ansible-lint clean, two builds byte-identical. The guide is generated from configurations that pass the offline gates; nothing in it is proven in CML, and the guide says so on its first page of text.
+**Status**: done; merged (PR 18). Gates 53 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage5.md`, new G52 and G53), self-test 126/126, yamllint and ansible-lint clean, two builds byte-identical. The guide is generated from configurations that pass the offline gates; nothing in it is proven in CML, and the guide says so on its first page of text.
 
 **Done**
 - `docs/dist/01-Lab-Guide.docx` (833 KiB) and `.pdf` (1.9 MB): 252 pages, title page, contents with page numbers, numbered headings, header with the chapter, footer with version and page, tables with repeated header rows, three figures.

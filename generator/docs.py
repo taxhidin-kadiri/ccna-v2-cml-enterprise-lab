@@ -85,11 +85,12 @@ def load(root, gid):
         if b["t"] == "h" and b["level"] == 1:
             chapters.append({"num": b["num"], "title": b["title"], "blocks": []})
         chapters[-1]["blocks"].append(b)
+    levels = meta.pop("contents_levels", 2)
     toc = [{"level": b["level"], "num": b["num"], "title": b["title"], "id": b["id"], "page": ""}
-           for b in blocks if b["t"] == "h" and b["level"] <= 2]
+           for b in blocks if b["t"] == "h" and b["level"] <= levels]
     meta["facts"] = [[k, mddoc.runs(str(v))] for k, v in meta["facts"].items()]
     meta["notices"] = [mddoc.runs(n) for n in meta["notices"]]
-    return {"meta": meta, "base": str(base), "chapters": chapters, "toc": toc}
+    return {"meta": meta, "base": str(base), "chapters": chapters, "toc": toc, "toc_levels": levels}
 
 
 # ------------------------------------------------------------------ model -> .docx
@@ -267,6 +268,15 @@ def build(root, gid):
     manifest = read_manifest(root)
     fig = figures(root, gid, manifest.get(gid, {}).get("figures", {}))
     model = load(root, gid)
+    old, dist = manifest.get(gid), root / DIST
+    if old:                 # same Word file as before: keep its PDF (LibreOffice writes other bytes every time)
+        pdf = dist / f"{gid}.pdf"
+        docx = render_docx(model, old["toc"])
+        if sha(docx) == old["docx"] and pdf.is_file() and sha(pdf.read_bytes()) == old["pdf"]:
+            (dist / f"{gid}.docx").write_bytes(docx)
+            old.update(source=source_hash(root, gid), figures=fig)
+            (root / MANIFEST).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            return old["pages"], len(docx), pdf.stat().st_size
     pages = {}
     for _ in range(4):
         docx = render_docx(model, pages)
@@ -281,7 +291,6 @@ def build(root, gid):
     if blank_pages(text):
         raise DocsError(f"{gid}: blank pages {blank_pages(text)}")
     pdf = pack(pdf)
-    dist = root / DIST
     dist.mkdir(parents=True, exist_ok=True)
     (dist / f"{gid}.docx").write_bytes(docx)
     (dist / f"{gid}.pdf").write_bytes(pdf)

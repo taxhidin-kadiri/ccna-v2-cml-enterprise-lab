@@ -11,6 +11,7 @@ import re
 import yaml
 
 import capstone
+import cmdref
 import figures
 import golden
 import mddoc
@@ -20,7 +21,7 @@ import startstates
 SRC = "docs/src"
 LAB_GUIDE = "01-Lab-Guide"
 TEMPLATE_DIR = "guides"
-SRC_DIRS = (f"{SRC}/{LAB_GUIDE}",)          # stale generated files here are deleted by make build (the .png figures stay)
+SRC_DIRS = (f"{SRC}/{LAB_GUIDE}", cmdref.BASE)          # stale generated files here are deleted by make build (the .png figures stay)
 MODULE_SECTIONS = ("Goal", "Devices and links", "Start state", "Tasks", "Success criteria", "Configuration walkthrough",
                    "Verification", "Common mistakes")
 
@@ -471,5 +472,5 @@ def lab_guide(lab, env, root, files, meta, lld):
 
 
 def guide_docs(lab, env, root, files, meta, lld):
-    """{repo path: text} of every guide source; the S5-2 to S5-5 guides join here."""
-    return lab_guide(lab, env, root, files, meta, lld)
+    """{repo path: text} of every guide source; the S5-3 to S5-5 guides join here."""
+    return {**lab_guide(lab, env, root, files, meta, lld), **cmdref.sources(lab, env, root, files, meta)}

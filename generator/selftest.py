@@ -287,6 +287,34 @@ def f_wordedit(r):
     _manifest(r, lambda e: e.update(docx=hashlib.sha256(path.read_bytes()).hexdigest()))
 
 
+# Command Reference faults (S5-2): a command without a syntax row, a command in the wrong mode, an example no device has, a wrong
+# number of devices, a block line without the command that enters its mode, a leaf without its entry, a symptom table lost,
+# a link to the wrong section, an unexplained index row, a command nobody added to the registry (a new line in a configuration).
+CMDREF = "docs/src/02-Command-Reference"
+
+
+def _row(r, name, start):
+    """Delete the table row that starts with this text."""
+    path = r / CMDREF / name
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    keep = [x for x in lines if not x.startswith(start)]
+    if len(keep) != len(lines) - 1:
+        raise SystemExit(f"selftest: {len(lines) - len(keep)} rows start with {start!r} in {path}")
+    path.write_text("".join(keep), encoding="utf-8")
+
+
+def f_refrow(r): _row(r, "1-7.md", "| `ip helper-address <ip>` |")
+def f_refmode(r): _edit(r / CMDREF / "2-1.md", "| `switchport mode trunk` | interface |", "| `switchport mode trunk` | global |")
+def f_refexample(r): _edit(r / CMDREF / "3-4.md", "`standby 10 priority 110`: ", "`standby 10 priority 120`: ")
+def f_refcount(r): _edit(r / CMDREF / "6-1.md", "| WLC1 |", "| WLC1; 2 devices in all |")
+def f_refblock(r): _edit(r / CMDREF / "3-3.md", "router ospf 1\n router-id 10.0.0.3\n", " router-id 10.0.0.3\n")
+def f_refleaf(r): _edit(r / CMDREF / "4-7.md", "**Blueprint leaf 4.7.d.**", "**Outside the blueprint leaves.**")
+def f_refsymptom(r): _edit(r / CMDREF / "5-4.md", "#### Troubleshoot", "#### Notes")
+def f_reflink(r): _edit(r / CMDREF / "00-about.md", "[2.5.5](#", "[2.5.4](#")
+def f_refindex(r): _row(r, "7-index.md", "| `ntp master <number>` |")
+def f_refnew(r): _edit(r / "configs/golden/CORE1.cfg", "\nip routing\n", "\nip routing\nip multicast-routing\n")
+
+
 FILE_CASES = [
     ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
     ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
@@ -313,6 +341,9 @@ FILE_CASES = [
     ("aicover", f_aicover, "G51"), ("airoute", f_airoute, "G50:X01"),
     ("guidecmd", f_guidecmd, "G52"), ("guidewhy", f_guidewhy, "G52"), ("guidesol", f_guidesol, "G52"), ("guidesec", f_guidesec, "G52"),
     ("guideleaf", f_guideleaf, "G52"), ("guideref", f_guideref, "G52"),
+    ("refrow", f_refrow, "G54"), ("refmode", f_refmode, "G54"), ("refexample", f_refexample, "G54"), ("refcount", f_refcount, "G54"),
+    ("refblock", f_refblock, "G54"), ("refleaf", f_refleaf, "G54"), ("refsymptom", f_refsymptom, "G54"), ("reflink", f_reflink, "G54"),
+    ("refindex", f_refindex, "G54"), ("refnew", f_refnew, "G54"),
     ("wordstale", f_wordstale, "G53"), ("wordpage", f_wordpage, "G53"), ("wordedit", f_wordedit, "G53"),
 ]
 

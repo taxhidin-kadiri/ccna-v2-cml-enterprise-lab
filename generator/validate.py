@@ -42,6 +42,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
+import cmdref  # noqa: E402
 import docs  # noqa: E402
 import golden  # noqa: E402
 import guides  # noqa: E402
@@ -2304,6 +2305,7 @@ MODULE_COMMANDS = [
     (r"^show users$", None),
     (r"^show ip ssh$", r"^ip ssh version 2$"),
     (r"^dir (unix|flash|bootflash):$", None),
+    (r"^show file systems$", None),   # S5-2: the playbooks read it (labstate.py)
     (r"^copy (running-config|startup-config|scp:|sftp:|unix:\S+) (scp:|sftp:|unix:\S+)$", None),
     (r"^show ip nat statistics$", r"^ip nat inside source "),
     (r"^clear ip nat translation \*$", r"^ip nat inside source "),
@@ -4169,7 +4171,7 @@ def g_word(lab):
         if heads != [(b["level"], b["title"]) for b in blocks if b["t"] == "h"]:
             probs.append(f"{gid}.docx: the headings are not the headings of the source")
         pages = manifest[gid]["toc"]
-        toc = [text_of_p(p) for p in paras if re.fullmatch(r"TOC[12]", style(p))]
+        toc = [text_of_p(p) for p in paras if re.fullmatch(r"TOC[1-3]", style(p))]
         want = [f"{e['num']}{e['title']}{pages.get(e['id'])}" for e in model_["toc"]]
         if [re.sub(r"\s", "", t) for t in toc] != [re.sub(r"\s", "", t) for t in want]:
             probs.append(f"{gid}.docx: the table of contents does not list the {len(want)} headings with their pages")
@@ -4196,6 +4198,246 @@ def g_word(lab):
     return result(probs, info=info)
 
 
+# =========================================================================== Command Reference (S5-2)
+CMDREF_PARTS = ("Commands", "Configure", "Verify", "Troubleshoot")
+CMDREF_LINUX = LINUX_COMMANDS | AIOPS_LINUX | {"cd"}
+
+
+def cmdref_corpus():
+    """[(mode, command, device, interface, file, golden)] read from the files on disk, apart from cmdref.corpus(): the
+    configuration trees, every command at a prompt in the documents, and the check commands of the playbooks."""
+    out = []
+
+    def walk(nodes, mode, dev, ctx, rel):
+        for line, kids in nodes:
+            out.append((mode, line, dev, ctx, rel, rel.startswith("configs/golden/")))
+            if kids:
+                walk(kids, cmdref.header_mode(line), dev, line if line.startswith("interface ") else ctx, rel)
+
+    cfgs = [p for d in ("golden", "base") for p in sorted((ROOT / "configs" / d).glob("*.cfg"))]
+    for p in cfgs + sorted((ROOT / "labs").glob("*/start-state/*.cfg")):
+        walk(startstates.tree(p.read_text(encoding="utf-8")), "config", p.stem, "", p.relative_to(ROOT).as_posix())
+    prompts = {v[1]: k for k, v in cmdref.MODES.items()}
+    mds = [p for d in ("labs", "tickets", "ai-ops") for p in sorted((ROOT / d).rglob("*.md"))] + [ROOT / golden.BOOT_DOC]
+    for p in mds:
+        text, rel = p.read_text(encoding="utf-8"), p.relative_to(ROOT).as_posix()
+        for ln in text.splitlines():
+            for s in [ln.strip()] + [x.replace("\\|", "|") for x in SPAN_RE.findall(ln)]:
+                m = re.match(r"^([A-Z][A-Z0-9-]*)(\([\w+-]+\))?# (\S.*)$", s)
+                if m and not m[3].startswith("<") and m[3] not in cmdref.FRAME and m[3] not in cmdref.DELIBERATE:
+                    out.append((prompts.get(f"{m[2] or ''}#"), m[3], m[1], "", rel, False))
+                m = re.match(r"^(?:[a-z]\w*@)?([A-Za-z][A-Za-z0-9-]*):(?:~|/)\S*[#$] (?:sudo )?([^<\s].*)$", s)
+                if m:
+                    out.append(("host", m[2], m[1].upper(), "", rel, False))
+    for name in ("golden_devices", "lab_states", "tickets", "netops"):
+        p = ROOT / "ansible" / "playbooks" / "vars" / f"{name}.yml"
+        if p.is_file():
+            out += [("exec", c.strip("'\""), "", "", p.relative_to(ROOT).as_posix(), False)
+                    for c in re.findall(r"(?m)^\s*(?:- )?(?:cmd: )?['\"]?((?:show|clear|dir|copy) [^'\"\n{}]+?)['\"]?$", p.read_text(encoding="utf-8"))]
+    return out
+
+
+def argv_lists(o):
+    """Every `argv: [...]` in the variables of the playbooks."""
+    if isinstance(o, dict):
+        return ([o["argv"]] if isinstance(o.get("argv"), list) else []) + [a for v in o.values() for a in argv_lists(v)]
+    return [a for v in o for a in argv_lists(v)] if isinstance(o, list) else []
+
+
+def cmdref_entries(texts):
+    """[{file, num, title, id, lead, parts: {part: text}}] of the numbered chapters, in the order of the book."""
+    out = []
+    for name, text in texts.items():
+        for m in re.finditer(r"(?ms)^### (.+?)\n(.*?)(?=^#{1,3} |\Z)", text):
+            body = re.split(r"(?m)^#### (.+)$", m[2])
+            out.append({"file": name, "title": m[1], "lead": body[0].strip(), "order": body[1::2], "parts": dict(zip(body[1::2], body[2::2]))})
+    return out
+
+
+@gate("G54", "Docs", "Command Reference: every command of the configurations, labs, tickets and playbooks has a syntax row in its mode; "
+                     "examples, device counts and blocks are golden; 52 leaves; verify and troubleshoot rows; links and index complete")
+def g_cmdref(lab):
+    from types import SimpleNamespace
+    base = ROOT / cmdref.BASE
+    texts = {p.name: p.read_text(encoding="utf-8") for p in sorted(base.glob("*.md"))}
+    if not texts:
+        return result([f"{cmdref.BASE}: no sources: run make build"])
+    probs = []
+    span = lambda c: c[1:-1].replace("\\|", "|") if len(c) > 2 and c[0] == c[-1] == "`" else None      # noqa: E731
+    # --- outline, links, and the rules every generated document follows
+    try:
+        blocks = [b for c in docs.load(ROOT, cmdref.GUIDE)["chapters"] for b in c["blocks"]]
+    except (docs.DocsError, mddoc.GuideError, ValueError) as exc:
+        return result([str(exc)])
+    heads = {b["id"]: b for b in blocks if b["t"] == "h"}
+    n_link = 0
+    for r in mddoc.all_runs(blocks):
+        if r.get("href", "").startswith("#") and re.match(r"\d", r["s"]):
+            n_link += 1
+            if heads[r["href"][1:]]["num"] != r["s"].split(",")[0]:
+                probs.append(f"the link {r['s']} goes to {heads[r['href'][1:]]['num']} {heads[r['href'][1:]]['title']}")
+    denv = {**doc_env(lab, [m["id"] for m in lab.data["modules"]], ticket_ids(lab), CMDREF_LINUX), "reasons": False}
+    n = {"cmd": 0, "lin": 0, "sample": 0, "adhoc": 0, "addr": 0, "ws": 0}
+    n_span = 0
+    for name, text in texts.items():
+        rel = f"{cmdref.BASE}/{name}"
+        p2, cnt = doc_problems(lab, rel, text, denv)
+        probs += p2 + playbook_option_problems(rel, text)
+        for k in n:
+            n[k] += cnt[k]
+        p2, k = span_problems(lab, rel, text, denv)
+        probs += p2
+        n_span += k
+        probs += [f"{rel}: leftover {m[0]!r}" for m in re.finditer(r"\{\{|\{%|\[\[|\]\]|Placeholder:|TODO|spec §\d+|\bG\d\d\b|\bStage \d", outside_fences(text))]
+    # --- the entries: complete, and every leaf where it belongs
+    entries = cmdref_entries({k: v for k, v in texts.items() if re.match(r"\d-\d", k)})
+    nums = {b["title"]: b["num"] for b in blocks if b["t"] == "h" and b["level"] == 3}
+    cfg_rows, run_rows, by_leaf = [], [], {}
+    trees = {p.stem: startstates.tree(p.read_text(encoding="utf-8")) for p in (ROOT / "configs" / "golden").glob("*.cfg")}
+    for e in entries:
+        e["num"] = nums.get(e["title"], "?")
+        at = f"{e['num']} {e['title']}"
+        m = re.match(r"\*\*(?:Blueprint lea(?:f|ves) ([\d., a-z]+)\.|Outside the blueprint leaves\.)\*\* \S", e["lead"])
+        if not m:
+            probs.append(f"{at}: the first paragraph must name the blueprint leaves")
+            continue
+        for leaf in (m[1] or "").split(", ") if m[1] else []:
+            by_leaf.setdefault(leaf, []).append(e["num"])
+            if leaf not in lab.leaf:
+                probs.append(f"{at}: unknown leaf {leaf}")
+        if [p for p in CMDREF_PARTS if p in e["parts"]] != e["order"] or not {"Verify", "Troubleshoot"} <= set(e["order"]):
+            probs.append(f"{at}: parts must be, in order: {', '.join(CMDREF_PARTS)}; Verify and Troubleshoot are required")
+            continue
+        for r in table_rows(e["parts"].get("Commands", ""), "| " + " | ".join(cmdref.CONFIG_HEAD) + " |"):
+            cfg_rows.append((e, r))
+        ver = table_rows(e["parts"]["Verify"], "| " + " | ".join(cmdref.VERIFY_HEAD) + " |")
+        tro = table_rows(e["parts"]["Troubleshoot"], "| " + " | ".join(cmdref.TROUBLE_HEAD) + " |")
+        if not ver or not tro or any(len(r) != 3 or min(map(len, r)) < 4 for r in ver + tro):
+            probs.append(f"{at}: Verify and Troubleshoot need complete rows")
+            continue
+        run_rows += [(e, r) for r in ver] + [(e, [None, "", x]) for r in tro for x in re.findall(r"`[^`]+`", r[1])]
+        # configuration blocks: every line stands in golden, in the same section
+        for lang, lines, before in md_blocks(e["parts"].get("Configure", "")):
+            dev = (re.findall(r"On \*\*([A-Z0-9-]+)\*\*", before) or [""])[-1]
+            level = [trees.get(dev, [])]
+            for ln in lines[1:-1] if lang == "ios" else []:
+                depth = len(ln) - len(ln.lstrip())
+                kids = next((k for x, k in level[min(depth, len(level) - 1)] if x == ln.strip()), None)
+                if kids is None:
+                    probs.append(f"{at}: {dev}: `{ln.strip()}` is not in this place of the golden configuration")
+                    break
+                level = level[:depth + 1] + [kids]
+    missing = [x for x in lab.leaf if x not in by_leaf]
+    probs += [f"leaf {x} has no entry" for x in missing]
+    for r, (leaf, info_) in zip(table_rows(texts.get("00-about.md", ""), "| Leaf | Topic of the exam blueprint | Entries |"), lab.leaf.items()):
+        if r[0] != leaf or r[1] != info_["title"] or re.findall(r"\[([\d.]+)\]", r[2]) != by_leaf.get(leaf):
+            probs.append(f"the leaf table is wrong for {leaf}")
+    if len(table_rows(texts.get("00-about.md", ""), "| Leaf | Topic of the exam blueprint | Entries |")) != len(lab.leaf):
+        probs.append(f"the leaf table must have {len(lab.leaf)} rows")
+    for obj in sorted({re.match(r"\d\.\d", x)[0] for x in lab.leaf}):
+        if not any(v.startswith(obj + ".") for x in lab.leaf if x.startswith(obj) for v in by_leaf.get(x, [])):
+            probs.append(f"section {obj} has no entry for its objective")
+    # --- printed syntax: the rows as a reader sees them, against the files on disk
+    rows, bad = [], set()
+    for e, r in cfg_rows + run_rows:
+        text, mode = (span(r[0]), cmdref.MODE_KEY.get(r[1])) if len(r) == 4 else (span(r[0]) if r[0] else None, None)
+        if len(r) == 3:
+            m = re.match(r"^`((?:[^`]|\\`)+)`", r[2])
+            cmd = m[1].replace("\\|", "|") if m else ""
+            pm = re.match(r"^(\S+?)(?:# |:\S*[#$] (?:sudo )?)(.+)$", cmd)
+            if not pm:
+                probs.append(f"{e['num']}: {r[2][:60]!r} is not a command at a prompt")
+                continue
+            mode = "exec" if re.match(r"^\S+?# ", cmd) and ":" not in cmd.split("#")[0] else "host"
+            if text is None:
+                rows.append((None, SimpleNamespace(mode=mode, toks=cmdref.tokens(pm[2], mode == "host"), cmd=cmd), e))
+                continue
+        if not text or not mode:
+            probs.append(f"{e['num']}: {r[:2]}: a row needs a command and a mode of the mode table")
+            continue
+        syn = SimpleNamespace(mode=mode, syntax=cmdref.Syntax(text, mode == "host"))
+        rows.append((syn, None, e))
+        if len(r) == 3 and not syn.syntax.fits(cmdref.tokens(pm[2], mode == "host")):
+            probs.append(f"{e['num']}: `{cmd}` does not follow the syntax `{text}`")
+    syntax = [s for s, _, _ in rows if s]
+    for _, u, e in rows:
+        if u and not cmdref.fits(syntax, u):
+            probs.append(f"{e['num']}: `{u.cmd}` has no syntax row in this book")
+    corpus, seen, hits = cmdref_corpus(), {}, {}
+    for mode, cmd, dev, ctx, rel, gold in corpus:
+        key = (mode, cmd)
+        if key not in seen:
+            use = SimpleNamespace(mode=mode, toks=cmdref.tokens(cmd, mode == "host")) if mode else None
+            seen[key] = cmdref.fits(syntax, use) if use else []
+            if not seen[key] and key not in bad:
+                bad.add(key)
+                probs.append(f"`{cmd}` ({cmdref.MODES[mode][0] if mode else 'unknown mode'}, {rel}) has no syntax row")
+        for s in seen[key] if gold else []:
+            hits.setdefault((s.mode, s.syntax.text), {}).setdefault(dev, set()).add((ctx, cmd))
+    # --- the example and the devices of every command row
+    listing = "\n".join(p.read_text(encoding="utf-8").replace("\\|", "|") for d in ("labs", "tickets", "ai-ops", "ansible/playbooks", "docs/IMPORT-AND-BOOT.md")
+                        for p in ([ROOT / d] if (ROOT / d).is_file() else sorted((ROOT / d).rglob("*"))) if p.suffix in (".md", ".yml", ".cfg", ".txt"))
+    for p in sorted((ROOT / "ansible" / "playbooks" / "vars").glob("*.yml")):      # probes are argument lists there
+        listing += "\n".join([""] + [shlex.join(map(str, a)) for a in argv_lists(yaml.safe_load(p.read_text(encoding="utf-8")))])
+    n_ex = 0
+    for e, r in cfg_rows:
+        text, mode, at = span(r[0]), cmdref.MODE_KEY.get(r[1]), f"{e['num']} {r[0]}"
+        m = re.match(r"^`((?:[^`])+)`: ", r[2])
+        shown = m[1].replace("\\|", "|") if m else text
+        if not mode or ("<" in shown and shown == text):
+            continue
+        n_ex += 1
+        if not cmdref.Syntax(text, mode == "host").fits(cmdref.tokens(shown, mode == "host")):
+            probs.append(f"{at}: the example `{shown}` does not follow the syntax")
+        m = re.match(r"^([A-Z][A-Z0-9-]*)(?: (\S+?))?(?:; (\d+) (?:devices|hosts) in all)?$", r[3])
+        if m and m[1] in lab.node and mode not in ("exec", "host"):
+            found = hits.get((mode, text), {})
+            here = found.get(m[1], set())
+            if (f"interface {m[2]}" if m[2] else None, shown) not in {(c[0] if m[2] else None, c[1]) for c in here}:
+                probs.append(f"{at}: {m[1]} {m[2] or ''} has no line `{shown}`")
+            if int(m[3] or 1) != len(found):
+                probs.append(f"{at}: {m[3] or 1} devices printed, {len(found)} have it")
+        elif m and m[1] in lab.node:
+            files_ = sorted((ROOT / "configs" / "golden" / m[1]).glob("*"))
+            if not any(shown in p.read_text(encoding="utf-8") for p in files_):
+                probs.append(f"{at}: the files of {m[1]} have no line `{shown}`")
+        elif shown not in listing:
+            probs.append(f"{at}: `{shown}` is in no lab, ticket or playbook")
+    # --- index, modes, placeholders, numbers of the title page
+    index = texts.get(max(texts), "")
+    want = {}
+    for e, r in cfg_rows:
+        want.setdefault((r[0], r[1]), []).append(e["num"])
+    for e, r in run_rows:
+        if r[0]:
+            pre = re.match(r"^`(\S+?)(#|:)", r[2])
+            want.setdefault((r[0], "Linux shell" if pre and pre[2] == ":" else "privileged EXEC"), []).append(e["num"])
+    have = {(r[0], r[1]): r[2] for r in table_rows(index, "| Command | Mode | Section | Practised in |")}
+    for part, mode in (("## Show and EXEC commands", "privileged EXEC"), ("## Commands on Linux hosts and in Ansible", "Linux shell")):
+        have.update({(r[0], mode): r[1] for r in table_rows(md_section(index, part), "| Command | Section | Practised in |")})
+    for k in sorted(set(want) ^ set(have)):
+        probs.append(f"the index {'lacks' if k in want else 'has a row nobody explains:'} {k[0]} ({k[1]})")
+    for k in set(want) & set(have):
+        if re.findall(r"\[([\d.]+)\]", have[k]) != list(dict.fromkeys(want[k])):
+            probs.append(f"the index names the wrong sections for {k[0]}")
+    about = texts.get("00-about.md", "")
+    if [r[0] for r in table_rows(about, "| Mode | Prompt | How to enter it |")] != [v[0] for v in cmdref.MODES.values()]:
+        probs.append("the mode table does not list every mode")
+    holders = {h for s in syntax for h in re.findall(r"<[a-z0-9-]+>", s.syntax.text)}
+    listed = {span(r[0]) for r in table_rows(about, "| Placeholder | What you type |")}
+    probs += [f"placeholder {h} is not explained" for h in sorted(holders - listed)] + [f"placeholder {h} is not used" for h in sorted(listed - holders)]
+    n_cfg = sum(1 for k in want if k[1] not in ("privileged EXEC", "Linux shell"))
+    n_exec, n_host = (sum(1 for k in want if k[1] == x) for x in ("privileged EXEC", "Linux shell"))
+    title = (base / "guide.yml").read_text(encoding="utf-8")
+    if f"{n_cfg} configuration, {n_exec} show and EXEC, {n_host} Linux and Ansible commands" not in title:
+        probs.append(f"the title page must say {n_cfg} configuration, {n_exec} show and EXEC, {n_host} Linux and Ansible commands")
+    return result(sorted(set(probs)), info=[
+        f"{len(entries)} entries for {len(by_leaf)} leaves; {n_cfg} configuration, {n_exec} show and EXEC, {n_host} host commands, all in the index; "
+        f"{len(seen)} different commands in {len({c[4] for c in corpus})} files on disk, each with a syntax row in its mode; {n_ex} examples found in the "
+        f"generated files; {n['cmd']} device and {n['lin']} host commands, {n_span} commands in the text, {n['sample']} output blocks labelled SAMPLE, "
+        f"{n_link} numbered links"])
+
+
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
      "G01 G02 G03 G04 G05 G06 G07 G08 G09 G40"),
@@ -4207,7 +4449,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53 G54"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 

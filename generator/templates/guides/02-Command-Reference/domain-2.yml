@@ -1,0 +1,439 @@
+# Command Reference, domain 2 (S5-2). Read by generator/cmdref.py; the format is described in generator/README.md.
+title: Switching and Network Access
+intro: >-
+  The switches of the lab are IOL-L2 nodes. Most lines of their configuration describe a port, so this chapter follows
+  the port: its type (2.1), what is plugged in (2.2), who the neighbour is (2.3), how to test the path (2.4) and
+  how spanning tree treats it (2.5).
+sections:
+- id: "2.1"
+  title: Interfaces, trunks, port-channels and SVIs
+  entries:
+  - key: port-types
+    title: Switch ports and routed ports
+    leaves: ["2.1.a"]
+    dev: [CORE1, DCSW1, EDGE1]
+    intro: >-
+      A port of a layer 3 switch is a switch port by default. `no switchport` turns it into a routed port that takes an
+      address like a router interface. CORE1 has both: Ethernet1/0 goes down to ACC1, Ethernet0/2 up to DCSW1.
+    cmds:
+    - [config, "interface <interface>", "", "CORE1 .*Ethernet0/2"]
+    - [if, "no switchport", ""]
+    - [if, "ip mtu <number>", "Largest IPv4 packet the interface sends without fragmentation. No golden interface has it: the default of 1500 bytes is the same on every link"]
+    order: >-
+      Enter `no switchport` before the address: a switch port refuses `ip address`. The command removes the layer 2
+      settings of the port.
+    conf:
+    - {dev: DCSW1, at: [Port-channel1, Port-channel2], with: "^(description|ip address)"}
+    verify:
+    - {s: "show interfaces <interface> switchport", shows: "Administrative and operational mode, access VLAN, voice VLAN, native VLAN, allowed VLANs", chk: M10-ACC1-01}
+    - {s: "show ip interface brief", shows: "Routed ports show an address here, switch ports show `unassigned`", run: "DCSW1# show ip interface brief", look: "Port-channel1 and Port-channel2 with a /30 address"}
+    samples: [M10-ACC1-01]
+    trouble:
+    - ["`ip address` is rejected on a switch port", "DCSW1# show interfaces Ethernet1/2 switchport", "The line `Switchport: Enabled` explains it. Enter `no switchport` first, or put the address on an SVI"]
+    - ["Small packets pass, large ones do not", ["EDGE1# ping 10.10.50.80 source Loopback0 repeat 5 size 1500 df-bit", "BR1-R1# show ip interface Ethernet0/0"], "The MTU differs along the path. Compare the MTU lines of both ends of each link"]
+  - key: vlans
+    title: VLANs
+    leaves: ["2.1.b", "2.2.a"]
+    dev: [ACC1, CORE1]
+    intro: >-
+      The VLAN plan is the same everywhere: 10 users, 20 voice, 30 printers and IoT, 99 management, 998 parking, 999
+      native. Headquarters adds 40 guests, 50 servers, 60 and 70 wireless, and 900 for the OSPF transit segment.
+    cmds:
+    - [config, "vlan <vlan>", "", "ACC1 .*10"]
+    - [vlan, "name <name>", "", "ACC1"]
+    - [config, "vtp mode transparent", ""]
+    order: >-
+      Create the VLAN on every switch between the two ends. A trunk forwards only VLANs that exist on the switch.
+    conf:
+    - {dev: ACC1}
+    verify:
+    - {s: "show vlan brief", shows: "Every VLAN with its name, state and access ports", chk: T22-CORE2-02}
+    trouble:
+    - ["A port is in the right VLAN and has no connectivity", ["ACC1# show vlan brief", "ACC1# show interfaces Ethernet0/2 switchport"], "`Access Mode VLAN: 10 (Inactive)`: the VLAN does not exist on this switch. Create it"]
+    - ["An SVI stays down", ["CORE1# show vlan brief", "CORE1# show ip interface brief"], "The VLAN is missing, or no active port or trunk carries it"]
+  - key: trunks
+    title: 802.1Q trunks
+    leaves: ["2.1.b"]
+    dev: [ACC1, CORE1]
+    intro: >-
+      Every link between switches is a static trunk with the unused VLAN 999 as native VLAN and a short list of allowed
+      VLANs. DTP is off, so both ends must be configured.
+    cmds:
+    - [if, "switchport trunk encapsulation dot1q", ""]
+    - [if, "switchport mode trunk", ""]
+    - [if, "switchport trunk native vlan <vlan>", ""]
+    - [if, "switchport trunk allowed vlan <vlan-list>", ""]
+    - [if, "switchport trunk allowed vlan {add | remove} <vlan-list>", "Change the list by one VLAN and leave the rest as it is", "add"]
+    - [if, "switchport nonegotiate", ""]
+    order: >-
+      Set the encapsulation first: IOL-L2 also offers ISL and refuses trunk mode until you choose. To add a VLAN later,
+      always type `add`: without it the command replaces the whole list and cuts every other VLAN.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/0], with: "^description"}
+    verify:
+    - {s: "show interfaces trunk", shows: "Four blocks: mode and native VLAN, allowed VLANs, VLANs that exist, VLANs that forward", chk: M08-BR2-SW1-01}
+    samples: [M08-BR2-SW1-01]
+    trouble:
+    - ["One VLAN fails between two switches, the others work", ["ACC3# show interfaces trunk", "CORE1# show interfaces trunk"], "The VLAN is missing in the second block (allowed) or in the third (it does not exist). Compare both ends and use `allowed vlan add`"]
+    - ["The port is not in the list at all", ["ACC1# show interfaces Ethernet0/0 switchport", "CORE1# show interfaces trunk"], "The port runs as an access port. With `switchport nonegotiate` nothing is negotiated, so set trunk mode on both ends"]
+    - ["`%CDP-4-NATIVE_VLAN_MISMATCH` in the log", ["ACC1# show interfaces trunk", "CORE2# show interfaces trunk"], "The native VLAN differs. Untagged frames then change the VLAN on the way. Set VLAN 999 on both ends"]
+  - key: subif
+    title: Trunk to a router with subinterfaces
+    leaves: ["2.1.b"]
+    dev: [BR1-R1, BR2-R1]
+    intro: >-
+      The branch routers have one cable to the switch and one subinterface per VLAN (router on a stick). The number of the
+      subinterface equals the VLAN ID by convention only; the tag comes from the `encapsulation` line.
+    cmds:
+    - [subif, "encapsulation dot1Q <vlan>", ""]
+    order: >-
+      Enter `encapsulation dot1Q` before the address: a subinterface without a tag refuses `ip address`. The physical
+      interface has no address and must not be shut down.
+    conf:
+    - {dev: BR1-R1, at: [Ethernet0/1, Ethernet0/1.10, Ethernet0/1.20], with: "^(description|ip address|no ip address|no shutdown)"}
+    verify:
+    - {s: "show interfaces <interface>", shows: "The line `Encapsulation 802.1Q Virtual LAN, Vlan ID` of a subinterface", run: "BR2-R1# show interfaces Ethernet0/2.30", look: "Vlan ID 30, line protocol up"}
+    trouble:
+    - ["All VLANs of a branch are down at once", ["BR2-R1# show ip interface brief", "BR2-SW1# show interfaces trunk"], "The physical interface is down or shut down, or the switch side is not a trunk"]
+    - ["Hosts of one VLAN do not reach their gateway", ["BR2-R1# show interfaces Ethernet0/2.30", "BR2-SW1# show interfaces trunk"], "The tag of the subinterface differs from the VLAN of the hosts, or the trunk does not allow it"]
+  - key: etherchannel
+    title: LACP port-channels
+    leaves: ["2.1.c"]
+    dev: [CORE1, DCSW1]
+    intro: >-
+      Port-channel1 and Port-channel2 are layer 3 bundles between the core switches and DCSW1, Port-channel10 is a layer 2
+      trunk to HV1. CORE1, CORE2 and HV1 start the negotiation (active), DCSW1 answers on the layer 3 bundles (passive).
+    cmds:
+    - [if, "channel-group <group> mode active", "", "CORE1"]
+    - [if, "channel-group <group> mode passive", "", "DCSW1"]
+    order: >-
+      For a layer 3 bundle enter `no switchport` on the members and on the port-channel. Give the address to the
+      port-channel only. For a layer 2 bundle, trunk settings must be equal on the port-channel and on every member.
+    conf:
+    - {dev: CORE1, at: [Port-channel2, Ethernet0/2, Ethernet0/3], with: "^(description|no switchport|ip address|no ip address|no shutdown)"}
+    verify:
+    - {s: "show etherchannel summary", shows: "Each bundle with its flags: R layer 3, S layer 2, U in use, P bundled member", chk: M09-DCSW1-01}
+    - {s: "show interfaces <interface> etherchannel", shows: "LACP details of one member or of the bundle: mode, partner, age", run: "CORE1# show interfaces Port-channel2 etherchannel", look: "two ports, protocol LACP"}
+    - {s: "show lacp neighbor", shows: "System ID, mode and port of the LACP partner", run: "CORE1# show lacp neighbor", look: "DCSW1 as partner with flag P (passive) on both ports"}
+    samples: [M09-DCSW1-01]
+    trouble:
+    - ["The members show (I) or (s) and the bundle shows (SD) or (RD)", ["CORE1# show etherchannel summary", "DCSW1# show lacp neighbor"], "No LACP answer: both ends are passive, or one end has no channel-group. At least one end must be active"]
+    - ["One member shows (s), the other (P)", ["CORE1# show interfaces Ethernet0/3 etherchannel", "CORE1# show running-config interface Ethernet0/3"], "The settings of this member differ from the bundle (layer 2 or 3, allowed VLANs, speed). Make them equal"]
+    - ["The bundle is up, but one VLAN does not pass", ["DCSW1# show interfaces trunk", "DCSW1# show running-config interface Port-channel10"], "Change trunk settings on the port-channel, not on a member: the members follow it"]
+  - key: svi
+    title: Switch virtual interfaces and IP routing
+    leaves: ["2.1.d"]
+    dev: [CORE1, DCSW1]
+    intro: >-
+      An SVI is the routed interface of a VLAN on a switch. CORE1, CORE2 and DCSW1 route between their SVIs; the access
+      switches have one SVI in VLAN 99 for management and do not route.
+    cmds:
+    - [config, "ip routing", ""]
+    - [config, "no ip routing", "Pure layer 2 switch: it does not forward between VLANs and needs a default gateway", "ACC1"]
+    order: >-
+      An SVI comes up when its VLAN exists and at least one port or trunk with this VLAN is up and forwarding.
+    conf:
+    - {dev: CORE1, at: [Vlan30], with: "^(description|ip address|no shutdown)"}
+    verify:
+    - {s: "show ip interface <interface>", shows: "State, address and options of the SVI", chk: M08-CORE1-01}
+    - {s: "show ip route connected", shows: "Networks of the interfaces that are up", run: "DCSW1# show ip route connected", look: "10.10.50.0/24 on Vlan50 and the two port-channel links"}
+    trouble:
+    - ["The SVI is up/down or down/down", ["CORE1# show vlan brief", "CORE1# show interfaces trunk"], "The VLAN is missing or no trunk carries it"]
+    - ["Hosts reach their gateway, but no other VLAN", ["CORE1# show ip route connected", "DCSW1# show ip route"], "The switch does not route (`ip routing` missing), or the other side has no route back"]
+- id: "2.2"
+  title: Edge ports for endpoints
+  intro: >-
+    Every type of endpoint has its own port profile in the lab. The entries below show the lines that differ. All edge
+    ports also have PortFast and BPDU guard ([[stp-guards]]) and the security features of 4.7.
+  entries:
+  - key: edge-access
+    title: Desktops, printers and IoT appliances
+    leaves: ["2.2.a"]
+    dev: [ACC1]
+    intro: >-
+      PC1 and PC2 are in VLAN 10, the printer PRN1 and the sensor IOT1 in VLAN 30. Each port is an access port with one
+      untagged VLAN.
+    cmds:
+    - [if, "switchport mode access", ""]
+    - [if, "switchport access vlan <vlan>", "", "Ethernet0/2"]
+    order: >-
+      Set the mode as well as the VLAN. With the VLAN alone the port can still become a trunk when a switch is plugged in.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/2, Ethernet1/1], with: "^description"}
+    verify:
+    - {s: "show interfaces <interface> switchport", shows: "Operational mode and access VLAN", chk: M10-ACC1-02}
+    - {s: "show vlan brief", shows: "All access ports, sorted by VLAN", run: "ACC1# show vlan brief", look: "Et0/2, Et0/3 and Et1/0 in VLAN 10, Et1/1 and Et1/2 in VLAN 30"}
+    trouble:
+    - ["The host gets an address of a wrong subnet, or none", ["ACC1# show interfaces Ethernet0/2 switchport", "ACC1# show mac address-table interface Ethernet0/2"], "The port is in a wrong VLAN. Correct it, then renew the lease on the host"]
+    - ["The port is up, the switch learns no MAC address", ["ACC1# show mac address-table interface Ethernet1/0", "ACC1# show port-security interface Ethernet1/1"], "The host is silent, or port security drops its frames. Send a ping from the host and look again"]
+  - key: edge-ap
+    title: Wireless access points
+    leaves: ["2.2.b"]
+    dev: [ACC3]
+    intro: >-
+      AP1 works with the controller: it tunnels the client traffic to WLC1, so an access port in VLAN 99 is enough. AP2
+      works alone and puts each SSID into a VLAN itself, so it needs a trunk with VLANs 60, 70 and 99.
+    order: >-
+      Compare the two ports. The commands are explained in [[edge-access]] and [[trunks]].
+    conf:
+    - {dev: ACC3, at: [Ethernet0/2, Ethernet0/3], with: "^(description|switchport (mode|access|trunk|nonegotiate))"}
+    verify:
+    - {s: "show interfaces <interface> switchport", shows: "Port of the controller-based access point", chk: M10-ACC3-01}
+    - {s: "show interfaces trunk", shows: "Trunk of the standalone access point", chk: M10-ACC3-02}
+    trouble:
+    - ["AP1 does not join WLC1", ["ACC3# show interfaces Ethernet0/2 switchport", "CORE1# show interfaces trunk"], "The port must be in VLAN 99, and VLAN 99 must pass on the whole path to WLC1"]
+    - ["Clients of one SSID of AP2 have no network, the other SSID works", "ACC3# show interfaces trunk", "The VLAN of that SSID is not allowed on the trunk"]
+  - key: edge-voice
+    title: IP phones
+    leaves: ["2.2.c"]
+    dev: [ACC1]
+    intro: >-
+      One port serves two devices: the phone sends tagged frames in VLAN 20, the PC behind it sends untagged frames in
+      VLAN 10. PHONE1 is a Linux host with the subinterface eth0.20, because CML has no phone image.
+    cmds:
+    - [if, "switchport voice vlan <vlan>", ""]
+    order: >-
+      Keep the port in access mode: `switchport voice vlan` adds the tagged VLAN without making the port a trunk.
+    conf:
+    - {dev: ACC1, at: [Ethernet1/0], with: "^(description|switchport (mode|access)|switchport port-security maximum)"}
+    verify:
+    - {s: "show interfaces <interface> switchport", shows: "The line `Voice VLAN`", chk: T23-ACC2-01}
+    trouble:
+    - ["The PC works, the phone has no address", ["ACC1# show interfaces Ethernet1/0 switchport", "ACC1# show mac address-table interface Ethernet1/0"], "The voice VLAN is missing or wrong on the port. The MAC table must show the phone in VLAN 20"]
+    - ["The phone works and the PC is blocked", "ACC1# show port-security interface Ethernet1/0", "The maximum is too low: a phone can appear in both VLANs, and the PC needs one more address"]
+  - key: edge-appliance
+    title: Virtualised hosts and network appliances
+    leaves: ["2.2.d", "2.2.e"]
+    dev: [CORE1, DCSW1]
+    intro: >-
+      HV1 and WLC1 send traffic of several VLANs, so their ports are trunks. They do not run spanning tree, so the ports
+      are edge ports all the same. The commands are explained in [[trunks]], [[etherchannel]] and [[portfast]].
+    conf:
+    - {dev: CORE1, at: [Ethernet2/0], with: "^(description|switchport|spanning-tree)"}
+    - {dev: DCSW1, at: [Port-channel10], with: "^(description|switchport|spanning-tree)"}
+    verify:
+    - {s: "show interfaces trunk", shows: "VLANs on the trunk to WLC1", chk: M10-CORE1-01}
+    - {s: "show etherchannel summary", shows: "State of the bundle to HV1", chk: T24-DCSW1-02}
+    trouble:
+    - ["All virtual machines are unreachable, HV1 is up", ["DCSW1# show interfaces trunk", "DCSW1# show mac address-table dynamic vlan 50"], "VLAN 50 is not allowed on Port-channel10. The MAC table shows which VLANs arrive"]
+    - ["The wireless clients lose the network when CORE1 fails", "CORE1# show interfaces trunk", "Expected: WLC1 has one link, to CORE1 only. The lab accepts this single point of failure"]
+- id: "2.3"
+  title: Network documentation with CDP and LLDP
+  entries:
+  - key: cdp-lldp
+    title: Neighbour discovery and port descriptions
+    leaves: ["2.3"]
+    dev: [ACC1, CORE1]
+    intro: >-
+      CDP and LLDP report what is really connected, the description says what somebody typed. When the two differ, the
+      description is wrong. Between Cisco devices CDP is enough; the Linux servers speak LLDP only.
+    cmds:
+    - [if, "description <text>", "Says what is on the other end of the cable. It changes nothing, but every search for a fault starts here", "ACC1 .*0/0"]
+    - [subif, "description <text>", "The same for a subinterface: VLAN number and name", "BR1-R1"]
+    - [config, "lldp run", "", "CORE1"]
+    - [if, "no cdp enable", "", "EDGE1"]
+    - [if, "no lldp transmit", "", "EDGE1"]
+    - [if, "no lldp receive", "", "EDGE1"]
+    order: >-
+      CDP is on by default, LLDP is off. On the links to the provider both are off, because they describe the device to
+      whoever listens.
+    conf:
+    - {dev: EDGE1, at: [Ethernet0/0], only: "lldp"}
+    verify:
+    - {s: "show cdp neighbors", shows: "Neighbour, local port, platform and remote port", run: "ACC1# show cdp neighbors", look: "CORE1 on Eth 0/0 and CORE2 on Eth 0/1"}
+    - {s: "show cdp neighbors [<interface>] detail", shows: "Management address, software and native VLAN of the neighbour", run: "CORE2# show cdp neighbors detail", look: "ACC3 behind Ethernet1/2 with its management address"}
+    - {s: "show lldp neighbors", shows: "LLDP neighbours, the Linux servers included", run: "DCSW1# show lldp neighbors", look: "DNS1 on Et1/2, DNS2 on Et1/3"}
+    - {s: "show lldp", shows: "Whether LLDP runs, and its timers", run: "DCSW1# show lldp", look: "Status: ACTIVE"}
+    - {s: "show interfaces description", shows: "State and description of every interface", chk: M11-ACC1-01}
+    - {s: "show running-config | include lldp", shows: "LLDP lines of the configuration", run: "DCSW1# show running-config | include lldp", look: "`lldp run`"}
+    - {s: "show running-config | include hostname", shows: "The name this device sends to its neighbours", run: "ACC1# show running-config | include hostname", look: "`hostname ACC1`"}
+    - {s: "lldpcli show neighbors", host: true, shows: "The switch and the port a Linux server is plugged into", run: "labadmin@DNS1:~$ lldpcli show neighbors", look: "SysName DCSW1.corp.example, PortID Et1/2"}
+    samples: [M11-ACC1-01]
+    trouble:
+    - ["The description names another device than CDP does", ["ACC1# show cdp neighbors", "ACC1# show interfaces description"], "Trust CDP and correct the description. Check the far end too, both sides are often wrong together"]
+    - ["A server does not appear in the list", ["DCSW1# show lldp", "labadmin@DNS1:~$ lldpcli show neighbors"], "LLDP is not enabled on the switch, or lldpd does not run on the server. CDP never shows the servers"]
+    - ["A neighbour is missing although the link is up", ["EDGE1# show cdp neighbors", "EDGE1# show running-config interface Ethernet0/0"], "Discovery is off on that port on purpose (provider link), or the entry is older than the hold time"]
+- id: "2.4"
+  title: Test layer 2 and layer 3 connectivity
+  entries:
+  - key: ping
+    title: Ping, extended ping and traceroute
+    leaves: ["2.4"]
+    dev: [EDGE1, CORE1]
+    intro: >-
+      A ping from a router uses the address of the outgoing interface as source. Choose the source yourself, or you test
+      another path than your users take.
+    cmds:
+    - [exec, "ping <destination> [repeat <number>] [size <number>]", "Five echo requests, or as many and as large as you say", "EDGE2 .*repeat 200"]
+    - [exec, "ping <destination> source <interface> [repeat <number>] [size <number>] [df-bit]", "Extended ping: the source decides which way the answer comes back; `df-bit` forbids fragmentation and so measures the MTU", "size 1500 df-bit"]
+    - [exec, "traceroute <destination> [source <interface>]", "One line per router on the way", "203.0.113.80"]
+    - [exec, "clear ip arp <ip>", "Forget one ARP entry, so the device has to ask again"]
+    - [host, "arping -U -s <ip> -I <dev> -c <number> <ip>", "Unsolicited ARP from a host: module M22 uses it to imitate an attacker"]
+    verify:
+    - {s: "ping <destination> [repeat <number>] [size <number>]", shows: "`!` is an answer, `.` a timeout, `U` an unreachable message, `M` a packet that needs fragmentation", chk: M12-CORE1-01}
+    - {s: "show ip arp [<ip>]", shows: "IPv4 address, MAC address, age and interface", run: "CORE1# show ip arp 10.10.30.20", look: "the MAC address of IOT1 on Vlan30; `Incomplete` means that nobody answered"}
+    samples: [M12-CORE1-01]
+    trouble:
+    - ["`.....` and a success rate of 0 percent", ["CORE1# show ip route 10.10.50.80", "CORE1# show ip arp 10.10.50.80"], "No answer arrives. Check the route there, the ARP entry in the last network, and the route back to the source"]
+    - ["`U.U.U`", "EDGE1# traceroute 10.22.30.10", "A router on the way has no route or an access list denies the packet. The last line of the traceroute names it"]
+    - ["`.!!!!`", "CORE1# show ip arp", "Normal: the first packet is lost while ARP resolves the address"]
+    - ["The ping works, the application does not", ["EDGE1# ping 10.10.50.80 source Loopback0 repeat 5 size 1500 df-bit", "CORE1# show ip access-lists GUEST-IN"], "Test with large packets, then look for an access list that permits ICMP but not the port of the application"]
+    - ["The traceroute repeats the same two routers", ["EDGE1# show ip route 10.23.0.0", "EDGE2# show ip route 10.23.0.0"], "A routing loop: each router points to the other. Correct the wrong next hop"]
+  - key: mac-table
+    title: MAC address table
+    leaves: ["2.4"]
+    dev: [ACC1, DCSW1]
+    intro: >-
+      The table shows behind which port a switch has last seen a host, and in which VLAN. Follow a MAC address from switch
+      to switch to find the real port of a host.
+    verify:
+    - {s: "show mac address-table dynamic vlan <vlan>", shows: "All learned addresses of one VLAN", run: "ACC1# show mac address-table dynamic vlan 10", look: "PC1 and PC2 on their ports, the gateway 0000.0c9f.f00a on the uplink"}
+    - {s: "show mac address-table address <mac>", shows: "The port of one address", run: "ACC1# show mac address-table address 0000.0c9f.f00a", look: "the uplink to the active HSRP router"}
+    - {s: "show mac address-table interface <interface>", shows: "Addresses on one port", run: "ACC2# show mac address-table interface Ethernet0/2", look: "one address in VLAN 10"}
+    trouble:
+    - ["The host is not in the table", ["ACC2# show interfaces Ethernet0/2", "ACC2# show mac address-table interface Ethernet0/2"], "It has sent nothing for five minutes, or the port is closed. Send a ping from the host first"]
+    - ["The address moves between two ports", ["DCSW1# show logging | include MACFLAP", "DCSW1# show spanning-tree summary"], "Two hosts use the same MAC address, or there is a loop. Look for a port without spanning tree protection"]
+    - ["The address is in an unexpected VLAN", "DCSW1# show interfaces Ethernet1/3 switchport", "The access VLAN of the port is wrong, or the host tags its frames"]
+  - key: log
+    title: Read the log of a device
+    leaves: ["2.4", "5.6"]
+    dev: [CORE1, ACC1]
+    intro: >-
+      The local buffer keeps the last messages of the device. Filter it by the facility name in the message, for example
+      OSPF, HSRP or SPANTREE. How messages reach SYSLOG1 is in [[syslog]].
+    cmds:
+    - [config, "logging buffered <number> <severity>", ""]
+    - [config, "logging console <severity>", ""]
+    conf:
+    - {dev: CORE1}
+    verify:
+    - {s: "show logging", shows: "Logging settings, counters and the buffer", chk: T37-CORE1-01}
+    - {s: "show logging | include <text>", shows: "Only the lines with this text; the search is case-sensitive", run: "CORE1# show logging | include OSPF", look: "the last adjacency changes with their time"}
+    trouble:
+    - ["The log is empty or too short", "ACC1# show logging", "The buffer level is too low or the buffer is small and overwritten. The lab uses 64000 bytes at level informational"]
+    - ["You need the time of a change", "CORE1# show logging | include HSRP", "Compare the time stamps on both devices. They are useful only when the clocks agree ([[clock]])"]
+  - key: capture
+    title: Read a packet capture
+    leaves: ["2.4"]
+    dev: [workstation]
+    intro: >-
+      CML records a link into a file, and `tshark` prints the fields you choose. The exercises C01 to C10 in
+      `labs/captures/` use it on your own computer; NMS1 can also capture on its own interface.
+    cmds:
+    - [host, "tshark -r <file> [-o <variable>] [-Y <pattern>] -T fields -E <variable> [-e <name>]...", "Read a capture file, keep the packets that match the display filter, print one column per `-e` field. `-o` passes a setting, here the TACACS+ key", "C02.*arp"]
+    - [host, "tshark -i <dev> -f <pattern> -c <number> -O <name>", "Capture live on an interface with a capture filter, stop after that many packets, show one protocol in detail"]
+    order: >-
+      The first field list is a good start for most questions: who sends to whom, in which order.
+    verify:
+    - {s: "show interfaces <interface>", shows: "Packet counters: confirm that traffic really passes the link you capture", run: "CORE1# show interfaces Port-channel2", look: "input and output packets grow while you test"}
+    trouble:
+    - ["The capture is empty", ["CORE1# show interfaces Port-channel2", "CORE1# show standby brief"], "The traffic takes another link. Find the active gateway and the real path first, then capture there"]
+    - ["The answer packets are missing", "EDGE1# show ip route 10.10.50.80", "The way back is different. Capture at the source, or on both links"]
+- id: "2.5"
+  title: Rapid PVST+
+  intro: >-
+    CORE1 is the root bridge for VLANs 10, 30, 70, 99, 900, 998 and 999, CORE2 for 20, 40 and 60. The same switch is the active
+    gateway of these VLANs, so traffic takes the short way.
+  entries:
+  - key: stp-root
+    title: Root bridge and priority
+    leaves: ["2.5.a"]
+    dev: [CORE1, CORE2]
+    intro: >-
+      The lowest bridge ID wins: first the priority, then the MAC address. Set the priority yourself, or the oldest switch
+      with the lowest MAC address can become root.
+    cmds:
+    - [config, "spanning-tree mode rapid-pvst", ""]
+    - [config, "spanning-tree extend system-id", ""]
+    - [config, "spanning-tree vlan <vlan-list> priority <number>", "", "CORE1 .*24576"]
+    order: >-
+      The priority is a multiple of 4096. The lab uses 24576 for the primary root and 28672 for the secondary one; every
+      other switch keeps 32768.
+    conf:
+    - {dev: CORE1}
+    - {dev: CORE2}
+    verify:
+    - {s: "show spanning-tree vlan <vlan>", shows: "Root ID, own bridge ID, and role and state of every port", chk: M13-CORE2-01}
+    - {s: "show spanning-tree summary", shows: "Mode, the VLANs this switch is root for, global options", run: "CORE1# show spanning-tree summary", look: "rapid-pvst mode, root bridge for VLANs 10, 30, 70, 99, 900, 998, 999"}
+    samples: [M13-CORE2-01]
+    trouble:
+    - ["An access switch is the root", ["ACC1# show spanning-tree vlan 10", "CORE1# show spanning-tree vlan 10"], "The core switch has no priority line for this VLAN. All traffic between the cores then crosses the access switch"]
+    - ["The root ID shows a priority like 24586", "CORE1# show spanning-tree vlan 10", "Correct: 24576 plus the VLAN ID 10 (extended system ID)"]
+  - key: stp-roles
+    title: Port roles and states
+    leaves: ["2.5.b"]
+    dev: [ACC1]
+    intro: >-
+      Every switch except the root has one root port per VLAN: the port with the lowest cost to the root. An alternate port
+      blocks and takes over in well under a second. ACC1 reaches CORE1 on Ethernet0/0 (root port in VLAN 10) and blocks
+      Ethernet0/1.
+    verify:
+    - {s: "show spanning-tree vlan <vlan>", shows: "Role (Root, Desg, Altn) and state (FWD, LRN, BLK) of each port", run: "ACC1# show spanning-tree vlan 10", look: "Et0/0 Root FWD, Et0/1 Altn BLK, the host ports Desg FWD with type Edge"}
+    - {s: "show spanning-tree interface <interface> detail", shows: "Cost, designated bridge, timers, guards and BPDU counters of one port", run: "ACC1# show spanning-tree interface Ethernet0/1 detail", look: "alternate blocking, BPDUs received grow"}
+    trouble:
+    - ["A port stays in BLK with the type `*ROOT_Inc` or `*LOOP_Inc`", ["CORE1# show spanning-tree interface Ethernet1/0 detail", "CORE1# show logging | include SPANTREE"], "A guard works: see [[stp-guards]]"]
+    - ["Traffic of one VLAN takes the long way", ["ACC1# show spanning-tree vlan 20", "CORE2# show vrrp brief"], "The root of the VLAN and its active gateway are on different switches. Align the priorities"]
+    - ["The network is slow and the MAC table changes all the time", ["ACC1# show interfaces Ethernet0/2", "ACC1# show spanning-tree summary"], "A loop on a port without BPDUs. Unplug the last cable that was added, then add BPDU guard and storm control"]
+  - key: portfast
+    title: PortFast
+    leaves: ["2.5.c"]
+    dev: [ACC1, CORE1]
+    intro: >-
+      A port with PortFast forwards at once. Without it a new host waits about 30 seconds, long enough for its DHCP client
+      to give up.
+    cmds:
+    - [if, "spanning-tree portfast", "", "ACC1"]
+    - [if, "spanning-tree portfast trunk", "", "CORE1"]
+    order: >-
+      Use it only where no switch can be connected, and always together with BPDU guard.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/2], with: "bpduguard"}
+    verify:
+    - {s: "show spanning-tree interface <interface> detail", shows: "The line about the portfast edge mode", chk: M13-ACC2-01}
+    samples: [M13-ACC2-01]
+    trouble:
+    - ["DHCP works only at the second try after the link comes up", ["ACC1# show spanning-tree vlan 10", "PC1:~$ sudo udhcpc -i eth0 -n -q"], "PortFast is missing on the host port: compare the type column, it must say `P2p Edge`"]
+    - ["PortFast is configured on a trunk and has no effect", "CORE1# show interfaces Ethernet0/0 switchport", "On a trunk the command needs the keyword `trunk`"]
+  - key: stp-guards
+    title: Root guard, loop guard and BPDU guard
+    leaves: ["2.5.d"]
+    dev: [CORE1, ACC1]
+    intro: >-
+      The three guards belong to different ports. Root guard: downlinks of the core switches. Loop guard: uplinks of the
+      access switches. BPDU guard: every host port.
+    cmds:
+    - [if, "spanning-tree guard root", "", "CORE1"]
+    - [if, "spanning-tree guard loop", "", "ACC1"]
+    - [if, "spanning-tree bpduguard enable", "", "ACC1"]
+    order: >-
+      Do not combine root guard and loop guard on one port: the second command replaces the first.
+    conf:
+    - {dev: CORE1, at: [Ethernet1/0], with: "^description"}
+    - {dev: ACC1, at: [Ethernet0/0, Ethernet0/2], with: "^description"}
+    verify:
+    - {s: "show spanning-tree interface <interface> detail", shows: "Which guard is active on the port", chk: M13-CORE1-01}
+    trouble:
+    - ["A host port is err-disabled, the log says `BLOCK_BPDUGUARD`", ["ACC2# show interfaces status err-disabled", "ACC2# show logging | include SPANTREE"], "Somebody connected a switch or a bridge. Remove it first, then recover the port ([[errdisable]])"]
+    - ["A downlink is root-inconsistent", ["CORE1# show logging | include SPANTREE", "CORE1# show spanning-tree vlan 10"], "The switch behind it announces a better bridge ID. Correct its priority; the port recovers by itself"]
+    - ["An uplink is loop-inconsistent", "ACC1# show spanning-tree interface Ethernet0/1 detail", "BPDUs stopped arriving on a blocked port: a one-way link or a filter. The port recovers when BPDUs return"]
+  - key: errdisable
+    title: Error-disabled ports and their recovery
+    leaves: ["2.5.d", "4.7.e"]
+    dev: [ACC1]
+    intro: >-
+      BPDU guard and port security (mode shutdown) close a port. In this lab the switch opens it again after 300 seconds
+      and closes it once more if the cause is still there.
+    cmds:
+    - [config, "errdisable recovery cause {bpduguard | psecure-violation}", "", "ACC1 .*bpdu"]
+    - [config, "errdisable recovery interval <seconds>", ""]
+    order: >-
+      To open a port by hand, remove the cause and enter `shutdown` and `no shutdown` on the interface.
+    conf:
+    - {dev: ACC1}
+    verify:
+    - {s: "show interfaces status err-disabled", shows: "Closed ports with the reason", run: "ACC1# show interfaces status err-disabled", look: "an empty list on a healthy switch"}
+    - {s: "show errdisable recovery", shows: "Which causes recover automatically, the interval and the time left", chk: T27-ACC1-02}
+    samples: [T27-ACC1-02]
+    trouble:
+    - ["The port opens and closes every five minutes", ["ACC1# show interfaces status err-disabled", "ACC1# show logging | include PSECURE"], "The recovery works, but the cause is still there. The reason column says which feature closed the port"]
+    - ["The port never recovers", "ACC1# show errdisable recovery", "The cause is not in the list, or its timer is Disabled. Open the port by hand"]

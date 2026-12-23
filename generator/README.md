@@ -1,0 +1,44 @@
+# Notes for editing the generator
+
+Every published file is generated. Change `inventory/lab.yml`, a template in `generator/templates/` or a module in `generator/`, then run `make build docs validate`. The docstring at the top of each Python file says what it writes.
+
+## Guides (`docs/src/`, `docs/dist/`)
+
+| Step | File | Result |
+| --- | --- | --- |
+| 1 | `generator/guides.py` (Lab Guide), `generator/cmdref.py` (Command Reference) | Markdown sources and `guide.yml` in `docs/src/<guide>/` |
+| 2 | `generator/mddoc.py` | document model; the docstring lists the Markdown subset, and anything else stops the render |
+| 3 | `generator/word/render.js`, `generator/docs.py` | `docs/dist/<guide>.docx`, `.pdf` and one entry in `docs/dist/manifest.json` |
+
+`make docs` needs the Python environment of the repository (pikepdf) and `make docs-tools` once. Options of a guide:
+
+- `contents_levels` in `guide.yml.j2`: heading levels in the table of contents (default 2; the Command Reference uses 3).
+- `<!-- unnumbered -->` before a `#` heading: the chapter carries no number. The Command Reference uses it for its first chapter, so that section 3.3 is exam objective 3.3.
+- `<br>` in a table cell: a line break.
+
+`make docs` keeps the existing PDF when the new .docx is identical, because LibreOffice writes other bytes on every run.
+
+## Registry of the Command Reference (`templates/guides/02-Command-Reference/domain-N.yml`)
+
+Write only what cannot be looked up: syntax, meaning, symptoms. Devices, examples, configuration blocks and expected values come from the generated files. File 6 holds the commands outside the 52 leaves.
+
+| Key of an entry | Content |
+| --- | --- |
+| `key`, `title`, `leaves` | name for `[[key]]` references, heading, blueprint leaf IDs (empty in file 6) |
+| `dev` | devices to prefer for the examples, in this order |
+| `intro`, `order`, `after` | text at the top, before the configuration blocks and at the end |
+| `cmds` | rows `[mode, syntax, effect, example]`. The mode is a key of `MODES` in `cmdref.py`. An empty effect takes the reason from `generator/modules.py`. `example` is an optional pattern that picks the line to show, tested against `device context command` |
+| `conf` | blocks to paste: `{dev, at, only, with, note}` cuts the lines of this entry out of the golden configuration (`at` = interfaces, `only` = pattern of the block header, `with` = pattern of extra lines); `{console, lead, note}` prints lines at a prompt |
+| `verify` | rows `{s: syntax, shows: meaning}` plus `chk: <check ID>` (command and expected value from the inventory) or `run` and `look`; `host: true` for a Linux command |
+| `samples` | check IDs whose SAMPLE output is printed |
+| `trouble` | rows `[symptom, command or list of commands with prompt, cause and repair]` |
+
+Syntax rows are matched against the commands, so they are checked and not only printed: `<name>` is a placeholder from `PLACEHOLDERS`, `[ ]` is optional, `{a | b}` is a choice, `...` repeats. The build stops when
+
+- a command of the configurations, modules, tickets, captures, Ansible or AI-Ops exercises, playbooks or boot guide has no row,
+- a row matches no command, or an example or a trouble command does not match a row,
+- a blueprint leaf has no entry.
+
+A command that only tickets use gets no example, and a trouble row must not name the device and the fault of a ticket: both would give the answer away.
+
+Gate G54 reads the finished Markdown and repeats these checks with its own parser.
