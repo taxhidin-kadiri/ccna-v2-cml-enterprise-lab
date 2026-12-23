@@ -38,9 +38,11 @@ def not_read_only(plan):
 
 
 def _message(res):
-    """First useful line of a failed module result."""
-    text = " ".join(str(res.get("stderr") or res.get("msg") or "no output").split())
-    return text[:160]
+    """Text of a failed module result for a report line: an IOS error without the echoed command, never a password."""
+    text = str(res.get("stderr") or res.get("msg") or "no output").replace("\\r", " ").replace("\\n", " ")
+    ios_error = re.search(r"%\s?(Error|Invalid|Incomplete|Ambiguous)[^%]*", text)
+    text = re.sub(r"\s\S+#['\"]*$", "", " ".join((ios_error[0] if ios_error else text).split()))     # without the prompt
+    return re.sub(r"://([^:@/\s]+):[^@\s]+@", r"://\1:***@", text)[:160]
 
 
 def _command_text(res):

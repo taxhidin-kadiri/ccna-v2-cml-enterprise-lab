@@ -39,6 +39,12 @@ OPENS_MODE = re.compile(r"^(interface|router ospf|ipv6 router ospf|line|vlan|ip 
 OPENS_SUBMODE = re.compile(r"^(vrrp \d+ address-family|address-family)\b")
 INVALID = "              ^\n% Invalid input detected at '^' marker.\n"
 RUN_MARKER = re.compile(r"\b\d{8}T\d{6}Z\b")
+MARKER_GLOB = "[0-9]" * 8 + "T" + "[0-9]" * 6 + "Z"
+# `<run>` in a documented path: the folder it is in, the text before the marker and the label behind it.
+RUN_PATH = re.compile(r"(?P<dir>evidence|backups|backup|reports)/(?P<pre>[\w-]*)<run>(?P<label>[\w-]*)")
+RESULT_HEAD = re.compile(r"^\S+ \| (SUCCESS|CHANGED|FAILED!|UNREACHABLE!)")
+# Lines of the simulation itself: the cryptography package warns about DSA on every start of ansible.
+NOISE = re.compile(r"CryptographyDeprecationWarning|from cryptography\.")
 
 
 def loopback(addr):
@@ -74,7 +80,7 @@ class SimDevice:
     def __init__(self, name, config, logins, files, fs="unix:"):
         self.name = name
         self.golden = startstates.canon(startstates.tree(config))
-        self.config = startstates.tree(config)
+        self.config = shown(startstates.tree(config))
         self.logins = logins                # {user: password}
         self.outputs = {}                   # {command: text} in golden
         self.fault_outputs = {}             # {command: text} while a device of the lab differs from golden
@@ -199,14 +205,14 @@ class SimDevice:
         if text is None:
             return f"%Error opening {path} (No such file or directory)\n"
         with self.lock:
-            self.config = startstates.tree(text)
+            self.config = shown(startstates.tree(text))
         return "Total number of passes: 1\nRollback Done\n"
 
     def _differences(self, a, b, ask=None):
         texts = [self._file(a), self._file(b)]
         if None in texts:
             return f"%Error opening {a if texts[0] is None else b} (No such file or directory)\n"
-        flat = [{(p, ln) for p, ln in _paths(startstates.tree(t))} for t in texts]
+        flat = [{(p, ln) for p, ln in _paths(shown(startstates.tree(t)))} for t in texts]
         if startstates.canon(startstates.tree(texts[0])) == startstates.canon(startstates.tree(texts[1])):
             return "!Contextual Config Diffs:\n!No changes were found\n"
         out = ["!Contextual Config Diffs:"]
@@ -218,6 +224,11 @@ class SimDevice:
                 last = parent
                 out.append(f" {sign}{line}" if parent else f"{sign}{line}")
         return "\n".join(out) + "\n"
+
+
+def shown(tree):
+    """The tree without `no shutdown`: IOS accepts the line and never shows it, so a later `shutdown` is a new line."""
+    return [(ln, shown(ch)) for ln, ch in tree if ln != "no shutdown"]
 
 
 def _paths(tree, parent=""):
@@ -569,18 +580,24 @@ class SimLab:
         inv.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
         ssh_config = self.work / "ssh_config"
         ssh_config.write_text(f"Host {self.sftp1.address}\n  HostName 127.0.0.1\n  Port {self.sftp_port}\n"
-                              f"  UserKnownHostsFile {self.work}/known_hosts\n  LogLevel ERROR\n", encoding="utf-8")
+                              f"  UserKnownHostsFile {self.work}/known_hosts\n  StrictHostKeyChecking accept-new\n"
+                              "  LogLevel ERROR\n", encoding="utf-8")
         bindir = self.work / "bin"
         bindir.mkdir()
         for tool in ("ssh", "scp", "sftp"):
             path = bindir / tool
-            path.write_text(f'#!/bin/sh\nexec {shutil.which(tool)} -F {ssh_config} "$@"\n', encoding="utf-8")
+            # a tool the reader types asks for the password; here sshpass answers, as the playbooks do with SSHPASS
+            real = f'{shutil.which(tool)} -F {ssh_config} "$@"'
+            path.write_text(f'#!/bin/sh\n[ -n "$SSHPASS" ] && exec {real}\nexec sshpass -p {self.sftp1.login[1]} {real}\n',
+                            encoding="utf-8")
             path.chmod(0o755)
         venv = str(Path(sys.executable).parent)
         self.env = {"PATH": f"{bindir}:{venv}:/usr/bin:/bin:/usr/sbin", "HOME": str(self.home), "LC_ALL": "C.UTF-8",
                     "LANG": "C.UTF-8", "ANSIBLE_NOCOLOR": "1", "ANSIBLE_LOCALHOST_WARNING": "false",
                     "ANSIBLE_DEPRECATION_WARNINGS": "false", "COLUMNS": "80",
                     "ANSIBLE_COLLECTIONS_PATH": os.environ.get("ANSIBLE_COLLECTIONS_PATH", "")}
+        # faster tasks on localhost, same results: no interpreter discovery and no temporary module files
+        self.env.update(ANSIBLE_PIPELINING="true", ANSIBLE_PYTHON_INTERPRETER=sys.executable)
         if not self.env["ANSIBLE_COLLECTIONS_PATH"]:
             del self.env["ANSIBLE_COLLECTIONS_PATH"]
 
@@ -594,11 +611,115 @@ class SimLab:
         return RUN_MARKER.sub("<run>", text)
 
     def run(self, cmd, timeout=240):
-        """(exit status, normalised standard output) of a shell command typed in ~/lab on ANSIBLE1."""
+        """(exit status, normalised standard output, error output) of a shell command typed in ~/lab on ANSIBLE1."""
         cp = subprocess.run(["bash", "-c", f"(exit {self.status}); {cmd}"], cwd=self.cwd, env=self.env, capture_output=True,
                             text=True, timeout=timeout, stdin=subprocess.DEVNULL)
         self.status = cp.returncode
-        return cp.returncode, self.normal(cp.stdout), self.normal(cp.stderr)
+        err = "\n".join(ln for ln in cp.stderr.splitlines() if not NOISE.search(ln))
+        return cp.returncode, self.normal(cp.stdout), self.normal(err)
+
+    def with_run(self, text):
+        """The documented text with `<run>` replaced by the marker of the newest matching run."""
+        def newest(m):
+            base = self.sftp1.home if m["dir"] == "backups" else self.cwd
+            hits = sorted(p.name for p in (base / m["dir"]).glob(f"{m['pre']}{MARKER_GLOB}{m['label']}*")
+                          if m["label"] or not p.name[len(m["pre"]) + 16:].startswith("-"))
+            if not hits:
+                raise LookupError(f"no run matches {m[0]}")
+            return f"{m['dir']}/{m['pre']}{hits[-1][len(m['pre']):len(m['pre']) + 16]}{m['label']}"
+        return RUN_PATH.sub(newest, text)
+
+    def type_line(self, line):
+        """Run one documented console line, whatever node its prompt names: (exit status or None, output)."""
+        m = re.match(r"^\w+@(?P<host>[A-Z0-9]+):(?P<cwd>~\S*)\$ (?P<cmd>.+)$", line)
+        if m and m["host"] == "ANSIBLE1":
+            rc, out, err = self.run(self.with_run(m["cmd"]))
+            return rc, f"{err}\n{out}"
+        if m and m["host"] == "SFTP1":
+            cwd = self.sftp1.home / self.with_run(m["cwd"]).removeprefix("~").lstrip("/")
+            cp = subprocess.run(["bash", "-c", self.with_run(m["cmd"])], cwd=cwd, capture_output=True, text=True, timeout=60)
+            return cp.returncode, self.normal(cp.stdout + cp.stderr)
+        m = re.match(r"^(?P<dev>[A-Z0-9-]+)# (?P<cmd>.+)$", line)
+        if m and m["dev"] in self.devices:
+            # the documents tell the reader to press Enter, except for the password question
+            out = self.devices[m["dev"]].execute(self.with_run(m["cmd"]),
+                                                 lambda prompt: self.sftp1.login[1] if "assword" in prompt else "")
+            return None, self.normal(out)
+        raise LookupError(f"no simulated node for the prompt of {line!r}")
+
+    def play(self, blocks):
+        """Type every console line of a document in order and compare the output with the SAMPLE block that follows.
+        blocks: (language, lines, text before) of its code blocks. Returns (problems, commands, SAMPLE lines)."""
+        probs, typed, n_cmd, n_lines = [], [], 0, 0
+        for lang, lines, _ in blocks:
+            if lang == "console":
+                for line in (x for x in lines if x.strip()):
+                    try:
+                        rc, out = self.type_line(line)
+                    except (LookupError, OSError, subprocess.TimeoutExpired) as exc:
+                        return probs + [f"`{line[:110]}`: {exc}"], n_cmd, n_lines
+                    n_cmd += 1
+                    if typed and "echo $?" in line:
+                        typed[-1] = (*typed[-1][:2], None)          # the document shows the exit status itself
+                    typed.append((line, out, rc))
+            elif lang == "text":
+                n_lines += len(lines)
+                output = "\n".join(out for _, out, _ in typed)
+                prob = sample_problem(lines, output)
+                if not typed:
+                    probs.append(f"SAMPLE without a command before it: {lines[0][:80]}")
+                elif prob:
+                    probs.append(f"`{typed[-1][0][:110]}`: {prob}")
+                shown = any(re.search(r"FAIL|^\s+msg: ", x) for x in lines)
+                for line, out, rc in typed:
+                    if rc and not shown and not re.search(r"\$ diff ", line):
+                        probs.append(f"`{line[:110]}` ends with exit status {rc}: {last_message(out)}")
+                typed = []
+        for line, out, rc in typed:
+            if rc:
+                probs.append(f"`{line[:110]}` ends with exit status {rc}: {last_message(out)}")
+        return probs, n_cmd, n_lines
+
+
+def last_message(output):
+    """The most useful line of a failed command."""
+    lines = [ln.strip() for ln in output.splitlines() if ln.strip()]
+    return next((ln for ln in lines if re.search(r"ERROR|msg:|FAIL", ln)), lines[-1] if lines else "no output")[:200]
+
+
+def _squeeze(line):
+    return " ".join(line.split())
+
+
+def _chunks(lines):
+    """Lines split before every result header of an ad-hoc command: hosts answer in any order."""
+    out = [[]]
+    for line in lines:
+        if RESULT_HEAD.match(line):
+            out.append([])
+        out[-1].append(line)
+    return [c for c in out if c]
+
+
+def _missing(want, have):
+    """First SAMPLE line that does not follow in the output (a SAMPLE may leave lines out, never add or change one)."""
+    rest = iter(have)
+    for line in want:
+        rx = re.compile(re.escape(line).replace(re.escape("<n>"), r"\d+"))
+        if not any(rx.fullmatch(x) for x in rest):
+            return line
+    return None
+
+
+def sample_problem(sample, output):
+    """None when every SAMPLE line appears in the output in the same order; `<n>` stands for a number."""
+    have = _chunks([_squeeze(x) for x in output.splitlines() if x.strip()])
+    for chunk in _chunks([_squeeze(x) for x in sample if x.strip()]):
+        same = [c for c in have if c[0] == chunk[0]] if RESULT_HEAD.match(chunk[0]) else [[x for c in have for x in c]]
+        misses = [_missing(chunk, c) for c in same] or [chunk[0]]
+        if all(misses):
+            return f"the SAMPLE line {misses[-1][:110]!r} is not in the output (or not in this order)"
+    return None
 
 
 def merge_lines(first, second):

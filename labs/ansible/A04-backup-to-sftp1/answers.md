@@ -55,8 +55,8 @@ SAMPLE, the report of the run:
 backup_config run <run>-upload over sftp
 files: SFTP1 10.10.50.22:backups/<run>-upload/
 RESULT DEVICE   SENT BY  LINES  NOTE
-PASS   ISP1     ansible1 <n>  equals the running configuration
 PASS   CORE1    ansible1 <n>  equals the running configuration
+PASS   ISP1     ansible1 <n>  equals the running configuration
 BACKUP-CONFIG PASS: 2 of 2 configuration(s) on SFTP1, read back and compared
 ```
 

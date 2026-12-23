@@ -196,6 +196,7 @@
         content: "{% for r in bk_sums.results %}{{ r.stat.checksum }}  {{ r.item }}.cfg\n{% endfor %}"
         dest: "{{ bk_local }}/SHA256SUMS"
         mode: "0640"
+      when: bk_sums.results | length > 0
 
     - name: Store the checksum list next to the files on SFTP1
       ansible.builtin.command:

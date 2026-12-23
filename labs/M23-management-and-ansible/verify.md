@@ -191,28 +191,59 @@ On **ANSIBLE1**:
 
 ```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml
+```
+
+SAMPLE (sandbox run against simulated CORE1 and EDGE1; gate G50 repeats it), the end of the run:
+
+```text
+TASK [Show the result and where the files are] *********************************
+ok: [localhost] =>
+    msg:
+    - 'collect_show run <run>: command list'
+    - RESULT DEVICE   COMMANDS CONFIG NOTE
+    - PASS   CORE1    4/4      yes
+    - PASS   EDGE1    4/4      yes
+    - 'COLLECT-SHOW PASS: 2 of 2 device(s) complete'
+    - 'evidence: /home/labadmin/lab/evidence/<run>'
+    - 'backup: /home/labadmin/lab/backup/<run>'
+PLAY RECAP *********************************************************************
+```
+
+`<run>` is the UTC start time of the run, for example `20270115T101502Z`. In the recap, `localhost` is ANSIBLE1 itself: it
+plans the run and writes the index, and only the middle play contacts the devices. Each evidence file starts with
+`# CORE1 (10.0.0.3), collect_show.yml run <run>`, then every command as `CORE1# <command>` followed by its output.
+
+```console
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml -e collect_target='site_hq:&switches'
-labadmin@ANSIBLE1:~/lab$ ls evidence/ backup/
+labadmin@ANSIBLE1:~/lab$ cat evidence/<run>/INDEX.txt
+```
+
+SAMPLE (sandbox run), the last line of the index:
+
+```text
+COLLECT-SHOW PASS: 6 of 6 device(s) complete
+```
+
+Copy the backups of the last run to SFTP1 (scp asks for the password of the lab user):
+
+```console
 labadmin@ANSIBLE1:~/lab$ scp -r backup/<run> labadmin@10.10.50.22:backups/
 labadmin@SFTP1:~$ ls backups/<run>
 ```
 
-SAMPLE (sandbox run against simulated CORE1 and EDGE1), the end of the first run:
+SAMPLE (sandbox run), the files on SFTP1:
 
 ```text
-TASK [Show where the files are] ************************************************
-ok: [CORE1] =>
-    msg:
-    - 'evidence: /home/labadmin/lab/evidence/20261215T101502Z/CORE1.txt'
-    - 'backup: /home/labadmin/lab/backup/20261215T101502Z/CORE1.cfg'
-PLAY RECAP *********************************************************************
-CORE1                      : ok=6    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
-EDGE1                      : ok=4    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+ACC1.cfg
+ACC2.cfg
+ACC3.cfg
+CORE1.cfg
+CORE2.cfg
+DCSW1.cfg
 ```
 
-CORE1 has two tasks more than EDGE1: the run marker and the directories are `run_once` tasks, which run on the first
-host of the play only. Each evidence file starts with `# CORE1 (10.0.0.3), collect_show.yml run <run>`, then every
-command as `CORE1# <command>` followed by its output.
+`playbooks/backup_config.yml` does this copy for every device and checks it: exercise
+[A04](../ansible/A04-backup-to-sftp1/README.md).
 
 ## Automated check (module_verify)
 

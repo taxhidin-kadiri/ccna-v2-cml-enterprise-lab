@@ -78,22 +78,26 @@ so it also removes lines nobody declared.
 
 ## Task 6: the playbook
 
-| Part of `playbooks/collect_show.yml` | What it does |
+`playbooks/collect_show.yml` has three plays:
+
+| Part of the playbook | What it does |
 | --- | --- |
-| `hosts: "{{ collect_target \| default('CORE1,EDGE1') }}"` | the target pattern; `-e collect_target=site_hq` changes it |
+| play 1, `hosts: localhost` | plans the run on ANSIBLE1: checks the options, chooses the devices (`collect_target`, default CORE1 and EDGE1) and their commands, and refuses anything that is not a show or dir command |
+| `ansible.builtin.set_fact` | one UTC run marker for every device of the run |
+| `ansible.builtin.file` | creates `evidence/<run>/` and `backup/<run>/` on ANSIBLE1 |
+| `ansible.builtin.add_host` | puts the chosen devices into a group for the next play |
+| play 2, `hosts: collect_hosts` | the only play that contacts devices, up to ten at a time (`forks`) |
 | `gather_facts: false` | network devices run no Python; facts come from `cisco.ios.ios_facts` when needed |
-| `vars: collect_commands` | the show commands; `-e '{"collect_commands": ["show ip route"]}'` replaces the list |
-| `ansible.builtin.set_fact` with `run_once: true` | one UTC run marker for every device of the run |
-| `ansible.builtin.file` with `delegate_to: localhost` | creates `evidence/<run>/` and `backup/<run>/` on ANSIBLE1, not on the device |
-| `cisco.ios.ios_command` with `register: collect_out` | runs the commands; the output is in `collect_out.stdout` |
+| `cisco.ios.ios_command` with `register: collect_out` | runs the commands; `failed_when: false` keeps the play going when IOS rejects one, and the report counts it |
 | `ansible.builtin.copy` with `content:` and `delegate_to: localhost` | writes `evidence/<run>/<device>.txt`: each command and its output |
 | `cisco.ios.ios_config` with `backup: true` and `backup_options` | writes `backup/<run>/<device>.cfg` |
-| `ansible.builtin.debug` | prints where the files are |
+| play 3, `hosts: localhost` | writes `INDEX.txt`, prints the result and ends with `COLLECT-SHOW PASS` or FAIL (`ansible.builtin.assert`) |
 
-The play only reads the devices: rerun it as often as you like. Copy a run to SFTP1 with
+The plays only read the devices: rerun them as often as you like. Copy a run to SFTP1 with
 `scp -r backup/<run> labadmin@10.10.50.22:backups/` (the lab user's `~/backups` is `/srv/lab/backups`).
 Ad-hoc commands suit one quick question; a playbook is the better tool for a task you repeat: it is a file you can
-review, version and rerun, and it can combine modules (here: show output, files on ANSIBLE1 and backups).
+review, version and rerun, and it can combine modules (here: show output, files on ANSIBLE1 and backups). The evidence sets
+and more daily work with Ansible: [labs/ansible](../ansible/README.md).
 
 ## Task 7: infrastructure as code
 

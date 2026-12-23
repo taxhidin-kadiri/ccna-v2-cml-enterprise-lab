@@ -11,3 +11,7 @@ ansible-lint==26.11.1
 ansible==15.1.0
 # Packet crafting for gate G48: builds the frames the capture answer keys read (S4-3, DECISIONS.md D-240).
 scapy==2.8.0
+# Gate G50 (S4-4, DECISIONS.md D-249): the playbooks run against simulated devices. ansible-pylibssh is the SSH client
+# ANSIBLE1 uses too (network_cli over libssh); paramiko provides the simulated SSH servers.
+ansible-pylibssh==1.4.0
+paramiko==5.1.0

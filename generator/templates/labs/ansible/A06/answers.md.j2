@@ -16,7 +16,7 @@ This page shows the fault of {{ t }}. Work on the ticket first.
 ### Step 2: a second ticket is refused
 
 {% call a.run(c, ["ansible-playbook playbooks/ticket_inject.yml -e ticket=T11", "cat state/lab-state.yml"], 'the start of the message, then the recorded state') %}
-    msg: 'Not golden: ACC3 ({{ t }}). Restore first: ticket_restore.yml -e ticket=<that ticket>,
+    msg: 'Not golden: ACC3={{ t }}. Restore first: ticket_restore.yml -e ticket=<that ticket>,
 ACC3: {{ t }}
 {% endcall %}
 

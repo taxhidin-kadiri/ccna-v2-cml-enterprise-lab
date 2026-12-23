@@ -25,7 +25,9 @@ import argparse
 import csv
 import datetime
 import importlib.metadata
+import importlib.util
 import ipaddress
+import json
 import os
 import platform
 import re
@@ -41,6 +43,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build  # noqa: E402
 import golden  # noqa: E402
+import iossim  # noqa: E402
 import model  # noqa: E402
 import refexport  # noqa: E402
 import servicecheck  # noqa: E402
@@ -2122,7 +2125,6 @@ def g_bootdoc(lab):
 
 
 def load_plugin():
-    import importlib.util
     spec = importlib.util.spec_from_file_location("golden_filters", ROOT / "ansible" / "playbooks" / "filter_plugins" / "golden.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -2755,7 +2757,6 @@ def g_modules(lab):
 
 
 def load_labstate():
-    import importlib.util
     spec = importlib.util.spec_from_file_location("labstate_filters",
                                                   ROOT / "ansible" / "playbooks" / "filter_plugins" / "labstate.py")
     mod = importlib.util.module_from_spec(spec)
@@ -3466,6 +3467,292 @@ def g_captures(lab):
                                f"({n_rows} lines, tshark {version}); {n_bpf} capture filters keep all {n_frames} synthetic frames"])
 
 
+# S4-4: sections of the Ansible exercises, in order
+ANSIBLE_README_SECTIONS = ("## Blueprint", "## Files and targets", "## Before you start", "## Steps", "## Questions",
+                           "## Restore", "## Success criteria")
+ANSIBLE_ANSWER_SECTIONS = ("## Walkthrough", "## Answers", "## Exam lesson")
+ANSIBLE_CLI_OPTIONS = {"--syntax-check", "--check", "--diff", "--limit", "-l", "-v"}
+# Addresses the exercises use on purpose because no node has them (documentation range 192.0.2.0/24)
+ANSIBLE_UNUSED = {"192.0.2.51", "192.0.2.99"}
+
+
+def inventory_groups():
+    """{group or host: set of hosts} of ansible/inventory/hosts.yml."""
+    data = yaml.safe_load((ROOT / "ansible" / "inventory" / "hosts.yml").read_text(encoding="utf-8"))
+    out = {}
+
+    def walk(name, node):
+        node = node or {}
+        hosts = set(node.get("hosts") or {})
+        for g, sub in (node.get("children") or {}).items():
+            hosts |= walk(g, sub)
+        out[name] = hosts
+        out.update({h: {h} for h in hosts})
+        return hosts
+
+    for top, node in data.items():
+        walk(top, node)
+    return out
+
+
+def pattern_hosts(pattern, groups):
+    """Hosts of an Ansible pattern: `a,b` and `a:b` are a union, `&b` an intersection, `!b` a difference."""
+    parts = re.split(r"[,:]", pattern)
+    hosts = set().union(*(groups[p] for p in parts if p[0] not in "&!"))
+    for p in parts:
+        if p[0] == "&":
+            hosts &= groups[p[1:]]
+        elif p[0] == "!":
+            hosts -= groups[p[1:]]
+    return hosts
+
+
+def playbook_option_problems(rel, text):
+    """Every `-e name=` of a documented ansible-playbook command must be a variable of that playbook."""
+    probs = []
+    for m in re.finditer(r"(?m)^\S+@ANSIBLE1:\S*\$ ansible-playbook playbooks/(\S+\.yml)(.*)$", text):
+        path = ROOT / "ansible" / "playbooks" / m[1]
+        if not path.is_file():
+            continue                # doc_problems reports it
+        body = path.read_text(encoding="utf-8")
+        for sub in re.findall(r"import_playbook: (\S+)", body):
+            body += (path.parent / sub).read_text(encoding="utf-8")
+        try:
+            words = shlex.split(m[2])
+        except ValueError as exc:
+            probs.append(f"{rel}: `{m[0][:90]}`: {exc}")
+            continue
+        for i, w in enumerate(words):
+            if w == "-e" and i + 1 < len(words):
+                names = json.loads(words[i + 1]) if words[i + 1].startswith("{") else [words[i + 1].split("=", 1)[0]]
+                probs += [f"{rel}: {m[1]} has no option {n}" for n in names if not re.search(rf"\b{re.escape(n)}\b", body)]
+            elif w.startswith("-") and w != "-e" and w not in ANSIBLE_CLI_OPTIONS:
+                probs.append(f"{rel}: ansible-playbook option {w} is not one the documents use")
+    return probs
+
+
+@gate("G49", "Docs", "Ansible exercises: brief topics; every evidence set and ad-hoc command fits the golden configuration of "
+                     "its devices; documents complete; options, devices and addresses exist; output SAMPLE; coverage rows")
+def g_automation(lab):
+    import automation
+    try:
+        reg = automation.registry(lab)
+    except automation.AutomationError as exc:
+        return result([f"inventory automation: {exc}"])
+    if not reg:
+        return result([], na=True, info=["no Ansible exercise in the inventory yet"])
+    probs = []
+    ready = [x for x in reg["exercises"] if x["status"] == "ready"]
+    have = {x["topic"] for x in ready}
+    probs += [f"no ready Ansible exercise for the S4-4 brief topic {title!r}"
+              for topic, title in automation.BRIEF_TOPICS.items() if topic not in have]
+    # --- evidence sets: the generated vars file, every command on every device of its set
+    vars_path = ROOT / automation.VARS
+    sets = (yaml.safe_load(vars_path.read_text(encoding="utf-8")) or {}).get("netops_sets", {}) if vars_path.is_file() else {}
+    n_set = 0
+    for s in reg["sets"]:
+        devs = (sets.get(s["id"]) or {}).get("devices") or {}
+        if not devs:
+            probs.append(f"evidence set {s['id']}: no device in {automation.VARS} (run make build)")
+        used = {c for cmds in devs.values() for c in cmds}
+        probs += [f"evidence set {s['id']}: `{c['cmd']}` fits no device" for c in s["commands"] if c["cmd"] not in used]
+        for dev, cmds in devs.items():
+            n_set += len(cmds)
+            probs += [f"evidence set {s['id']}: {p}" for p in
+                      (module_command_problem(dev, c, golden_cfg(dev)) for c in cmds) if p]
+    # --- ad-hoc cookbook: options, hosts, the IOS command on every host, all five domains
+    hosts, groups = ansible_inventory_names()
+    members = inventory_groups()
+    for h in reg["adhoc"]:
+        bad = adhoc_problems(shlex.split(h["line"]), hosts, groups)
+        probs += [f"{h['id']}: {p}" for p in bad]
+        if not bad:
+            targets = pattern_hosts(h["target"], members)
+            if not targets:
+                probs.append(f"{h['id']}: {h['target']} matches no device")
+            for dev in sorted(targets):
+                probs += [f"{h['id']}: {p}" for p in
+                          (module_command_problem(dev, c, golden_cfg(dev)) for c in h.get("commands") or []) if p]
+    domains = {leaf.split(".")[0] for h in reg["adhoc"] for leaf in h["leaves"]}
+    probs += [f"the ad-hoc cookbook has no command for domain {d}" for d in "12345" if d not in domains]
+    # --- documents
+    denv = doc_env(lab, [m["id"] for m in startstates.registry(lab, ROOT)], ticket_ids(lab))
+    denv["known"] = set(denv["known"]) | ANSIBLE_UNUSED
+    denv["inv_hosts"] = set(denv["inv_hosts"]) | {"SITE_HQ"}      # A02: a pattern without a host, on purpose
+    matrix = {m["leaf_id"]: m for m in read_csv("coverage-matrix.csv") or []}
+
+    def read(rel):
+        p = ROOT / rel
+        if not p.is_file():
+            probs.append(f"{rel} missing: run make build")
+            return ""
+        text = p.read_text(encoding="utf-8")
+        probs.extend(doc_problems(lab, rel, text, denv)[0] + link_problems(rel, text) + playbook_option_problems(rel, text))
+        return text
+
+    index, cookbook = read(automation.INDEX), read(automation.COOKBOOK)
+    for h in reg["adhoc"]:
+        if cookbook and f"### {h['id']} {h['ask']}\n" not in cookbook:
+            probs.append(f"{automation.COOKBOOK}: {h['id']} missing")
+    probs += [f"{automation.INDEX}: evidence set {s['id']} missing" for s in reg["sets"] if index and f"| `{s['id']}` |" not in index]
+    n_q = 0
+    for x in ready:
+        base = f"{automation.OUT_DIR}/{x['dir']}"
+        if index and f"]({x['dir']}/README.md)" not in index:
+            probs.append(f"{automation.INDEX}: no link to {base}/README.md")
+        if not (ROOT / "generator" / "templates" / automation.TEMPLATE_DIR / x["id"] / "README.md.j2").is_file():
+            probs.append(f"{x['id']} is ready but has no templates in generator/templates/{automation.TEMPLATE_DIR}/{x['id']}/")
+            continue
+        readme, answers = read(f"{base}/README.md"), read(f"{base}/answers.md")
+        if not readme or not answers:
+            continue
+        for d, text, secs in (("README.md", readme, ANSIBLE_README_SECTIONS), ("answers.md", answers, ANSIBLE_ANSWER_SECTIONS)):
+            pos = [text.find(h + "\n") for h in secs]
+            if -1 in pos or pos != sorted(pos):
+                probs.append(f"{base}/{d}: sections must be, in order: {', '.join(secs)}")
+        for leaf in x["leaves"]:
+            if not re.search(rf"^\| {re.escape(leaf)} \|", md_section(readme, "## Blueprint"), re.M):
+                probs.append(f"{base}/README.md: leaf {leaf} missing from the Blueprint section")
+            if f"{x['id']} " not in matrix.get(leaf, {}).get("hands_on_task", ""):
+                probs.append(f"{x['id']}: coverage-matrix.csv row {leaf} must name {x['id']} in hands_on_task")
+        questions = re.findall(r"(?m)^(\d+)\. ", md_section(readme, "## Questions"))
+        answered = re.findall(r"(?m)^### (\d+)\. ", md_section(answers, "## Answers"))
+        n_q += len(questions)
+        if not questions or questions != [str(i) for i in range(1, len(questions) + 1)] or answered != questions:
+            probs.append(f"{base}: questions {', '.join(questions) or 'none'} but answers {', '.join(answered) or 'none'} "
+                         "(one `### N.` answer per question, in order)")
+        for dev, itf in sorted(adhoc_shut(answers, "shutdown") - adhoc_shut(answers, "no shutdown")):
+            probs.append(f"{base}/answers.md: shuts {dev} {itf} and does not enable it again")
+    return result(probs, info=[f"{len(ready)} exercises, {n_q} questions; {len(reg['sets'])} evidence sets ({n_set} device commands); "
+                               f"{len(reg['adhoc'])} ad-hoc commands on golden configurations of all 5 domains"])
+
+
+def adhoc_shut(text, word):
+    """{(device, interface)} an ad-hoc ios_config command sets to `word` (shutdown or no shutdown)."""
+    return set(re.findall(rf"ansible (\S+) -m cisco\.ios\.ios_config -a \"parents='interface (\S+)' lines='{word}'\"", text))
+
+
+def netops_verdict_problems():
+    """backup_verify of the filter plugin must reject a changed, a missing and an empty file on SFTP1."""
+    spec = importlib.util.spec_from_file_location("netops", ROOT / "ansible" / "playbooks" / "filter_plugins" / "netops.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rows = [{"host": "CORE1", "sender": "device", "ok": True, "note": ""}]
+    good = "Building configuration...\n\nCurrent configuration : 99 bytes\n!\nhostname CORE1\n!\nend\n"
+    cases = [("the same configuration", {"CORE1": "!\nhostname CORE1\nend\n"}, True),
+             ("a changed line", {"CORE1": "hostname CORE2\n"}, False), ("no file", {}, False), ("an empty file", {"CORE1": ""}, False)]
+    return [f"filter backup_verify: {what} must be {'accepted' if want else 'rejected'}"
+            for what, remote, want in cases if mod.backup_verify(rows, {"CORE1": good}, remote)[0]["ok"] is not want]
+
+
+def automation_faults(sim):
+    """The FAIL verdicts of the playbooks: they must report what is wrong and end with an error."""
+    probs = netops_verdict_problems()
+    sim.sftp1.up = False                    # the devices cannot open a session to SFTP1; ANSIBLE1 still can
+    play = "ansible-playbook playbooks/"
+    cases = [
+        ("a device without SSH", play + "collect_show.yml -e collect_set=l2 -e collect_target=ACC1,ACC2", 2,
+         ["- PASS ACC1 3/3 yes", "- FAIL ACC2 0 no no SSH login from ANSIBLE1", "COLLECT-SHOW FAIL: 1 of 2 device(s) complete"]),
+        ("the beta device without SSH", play + "collect_show.yml -e collect_set=logs -e collect_target=ACC1,WLC1", 0,
+         ["- WARN WLC1 0 no no SSH login from ANSIBLE1", "COLLECT-SHOW PASS: 1 of 2 device(s) complete"]),
+        ("a command that is not a show command", play + "collect_show.yml -e '{\"collect_commands\": [\"reload\"]}'", 2,
+         ["Not a show or dir command: reload"]),
+        ("a device that cannot reach SFTP1", play + "backup_config.yml -e backup_target=CORE1", 2,
+         ["FAIL CORE1 device 0 copy to SFTP1 failed", "BACKUP-CONFIG FAIL: 0 of 1 configuration(s)"]),
+    ]
+    for what, cmd, want_rc, want in cases:
+        rc, out, _ = sim.run(cmd)
+        text = " ".join(out.split())
+        if rc != want_rc:
+            probs.append(f"{what}: exit status {rc}, expected {want_rc}")
+        probs += [f"{what}: the report has no {w!r}" for w in want if w not in text]
+    for dev in sim.devices.values():
+        if "reload" in dev.commands:
+            probs.append(f"{dev.name} received the refused command")
+        if not dev.is_golden():
+            probs.append(f"{dev.name}: a read-only playbook changed the configuration")
+    return probs, len(cases), 0
+
+
+def cookbook_runs(sim, entries):
+    """Every ad-hoc command of the cookbook: exit status 0 and one result per matched device."""
+    probs = []
+    members = inventory_groups()
+    for h in entries:
+        rc, out, err = sim.run(h["line"])
+        got = set(re.findall(r"(?m)^(\S+) \| (?:SUCCESS|CHANGED)", out))
+        want = pattern_hosts(h["target"], members)
+        if rc or got != want:
+            probs.append(f"{h['id']} `{h['line'][:100]}`: exit status {rc}; "
+                         + (f"no result from {', '.join(sorted(want - got))}: " if want - got else "")
+                         + iossim.last_message(out + err))
+        if h.get("check") and re.search(r"(?m)^\S+ \| CHANGED", out):
+            probs.append(f"{h['id']}: the golden configuration of a device lacks the line this check asks for")
+    return probs, len(entries), 0
+
+
+@gate("G50", "Docs", "Ansible runs: every command of the answer keys and of the ad-hoc cookbook works on simulated devices and "
+                     "prints its SAMPLE; ticket inject, repair, verify and restore; playbooks report failures as FAIL")
+def g_automation_runs(lab):
+    import concurrent.futures
+
+    import automation
+    reg = automation.registry(lab)
+    if not reg:
+        return result([], na=True, info=["no Ansible exercise in the inventory yet"])
+    missing = [t for t in ("sshpass", "ssh", "scp", "sftp", "ansible-playbook")
+               if not (shutil.which(t) or (Path(sys.executable).parent / t).is_file())]
+    for mod in ("paramiko", "pylibsshext"):
+        if importlib.util.find_spec(mod) is None:
+            missing.append(mod)
+    if missing:
+        return result([f"{', '.join(missing)} missing: run make deps and make service-tools"])
+    outputs = iossim.sample_outputs(lab)
+    samples = golden.build(lab)[1]["devices"]
+    jobs = {}
+    for x in reg["exercises"]:
+        path = ROOT / automation.OUT_DIR / x["dir"] / "answers.md"
+        if x["status"] == "ready" and path.is_file():
+            blocks = list(md_blocks(path.read_text(encoding="utf-8")))
+            jobs[x["id"]] = (lambda sim, b=blocks: sim.play(b),
+                             {"ticket": x.get("ticket"), "changed": automation.changed_sample(lab, samples, x)})
+    m23 = next((m for m in lab.data["modules"] if m["id"] == "M23"), None)
+    path = ROOT / "labs" / m23["dir"] / "verify.md" if m23 else None
+    if path and path.is_file():             # module M23 documents collect_show.yml too
+        section = md_section(path.read_text(encoding="utf-8"), "## 6. Playbook (task 6)")
+        jobs["M23"] = (lambda sim, b=list(md_blocks(section)): sim.play(b), {})
+    half = (len(reg["adhoc"]) + 1) // 2
+    jobs["cookbook 1"] = (lambda sim: cookbook_runs(sim, reg["adhoc"][:half]), {})
+    jobs["cookbook 2"] = (lambda sim: cookbook_runs(sim, reg["adhoc"][half:]), {})
+    jobs["faults"] = (automation_faults, {"down": ("ACC2", "WLC1")})
+    only = os.environ.get("AUTOMATION_RUNS")            # self-test and debugging: some of the runs
+    if only:
+        jobs = {k: v for k, v in jobs.items() if k in only.split(",")}
+
+    def known(dev, cmd):
+        return module_command_problem(dev, cmd, golden_cfg(dev)) is None
+
+    def play(name):
+        fn, kwargs = jobs[name]
+        with iossim.SimLab(lab, ROOT, tmp / name.replace(" ", "-"), outputs, known, **kwargs) as sim:
+            return fn(sim)
+
+    probs, n_cmd, n_lines = [], 0, 0
+    with tempfile.TemporaryDirectory(prefix="g50-") as tmpdir:
+        tmp = Path(tmpdir)
+        for name in jobs:
+            (tmp / name.replace(" ", "-")).mkdir()
+        # the longest run (the ticket, A06) starts first
+        order = sorted(jobs, key=lambda k: (not k.startswith("A"), -int(k[1:]) if k.startswith("A") else 0))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(max(os.cpu_count() or 2, 2), 6)) as pool:
+            for name, out in zip(order, pool.map(play, order)):
+                p2, a, b = out
+                probs += [f"{name}: {p}" for p in p2]
+                n_cmd, n_lines = n_cmd + a, n_lines + b
+    return result(probs, info=[f"{'only ' + only + ': ' if only else ''}{len(jobs)} runs on simulated devices: {n_cmd} commands, "
+                               f"{n_lines} SAMPLE lines found in their output; ansible-core {versions()[4][1]}"])
+
+
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
      "G01 G02 G03 G04 G05 G06 G07 G08 G09 G40"),
@@ -3477,7 +3764,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 
@@ -3498,18 +3785,34 @@ def versions():
         ("ansible-lint", pkg("ansible-lint")),
         ("ansible (bundles cisco.ios)", pkg("ansible")),
         ("scapy (G48 synthetic frames)", pkg("scapy")),
+        ("ansible-pylibssh (G50 SSH client of the playbooks)", pkg("ansible-pylibssh")),
+        ("paramiko (G50 simulated SSH servers)", pkg("paramiko")),
     ] + servicecheck.tool_versions()
 
 
+# Gates that mostly wait for their own processes: they run beside the others (S4-4, D-250).
+BACKGROUND = {"G50"}
+
+
+def run_gate(gid):
+    """(status, details) of one gate; a crashing gate is a failing gate."""
+    fn = next(g[3] for g in GATES if g[0] == gid)
+    try:
+        return fn(model.load() if gid in BACKGROUND else run.lab)
+    except Exception as exc:
+        return "FAIL", [f"gate crashed: {type(exc).__name__}: {exc}"]
+
+
 def run(stage):
-    lab = model.load()
+    import concurrent.futures
+    run.lab = lab = model.load()
+    order = sorted(GATES, key=lambda g: g[0])
     out = []
-    for gid, area, title, fn in sorted(GATES, key=lambda g: g[0]):
-        try:
-            status, details = fn(lab)
-        except Exception as exc:  # a crashing gate is a failing gate
-            status, details = "FAIL", [f"gate crashed: {type(exc).__name__}: {exc}"]
-        out.append((gid, area, title, status, details))
+    with concurrent.futures.ProcessPoolExecutor(max_workers=len(BACKGROUND)) as pool:
+        later = {g[0]: pool.submit(run_gate, g[0]) for g in order if g[0] in BACKGROUND and len(order) > 1}
+        for gid, area, title, _ in order:
+            status, details = later[gid].result() if gid in later else run_gate(gid)
+            out.append((gid, area, title, status, details))
     return lab, out
 
 
@@ -3548,7 +3851,7 @@ def write_report(path, stage, lab, results):
             lines.append("")
     lines += ["## Tool versions", "", "| Tool | Version |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in versions()]
-    lines += ["", "## Commands", "", "```text", "make deps", "make service-tools   # Ubuntu packages for gates G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan) and G48 (tshark, tcpdump)", "make build", "make lint", "make determinism",
+    lines += ["", "## Commands", "", "```text", "make deps", "make service-tools   # Ubuntu packages for gates G41 (named, syslog-ng, dnsmasq, nginx, freeradius, sshd, cloud-init, netplan), G48 (tshark, tcpdump) and G50 (sshpass)", "make build", "make lint", "make determinism",
               "make selftest   # injects known faults into a scratch copy; each must make its gate FAIL",
               f"make validate   # python generator/validate.py --stage {stage} --report {path}", "```", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8", newline="\n")

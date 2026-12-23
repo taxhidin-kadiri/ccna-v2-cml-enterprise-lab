@@ -2,15 +2,17 @@
 """Self-test of the spec §9 gates: inject one known fault per case into a scratch
 copy of the repository and confirm that the expected gate FAILs.
 
-Usage: python generator/selftest.py [--keep]
+Usage: python generator/selftest.py [--only <case,case>] [--jobs <n>]
 Exit code 1 if any injected fault is not caught. The repository itself is never changed.
 """
 import argparse
 import copy
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
@@ -96,6 +98,12 @@ def _cap(d, cid): return next(c for c in d["captures"] if c["id"] == cid)
 def m_capbpf(d): _cap(d, "C04")["points"][0]["bpf"] = "udp port 1985"
 def m_capif(d): _cap(d, "C02")["points"][0]["interface"] = "Ethernet9/0"
 def m_captopic(d): d["captures"].remove(_cap(d, "C08"))
+# Ansible exercise faults (S4-4, G49, G50): no exercise for the backup topic of the brief, an HSRP command sent to an
+# access switch, a condition that golden never meets.
+def _adhoc(d, hid): return next(h for h in d["automation"]["adhoc"] if h["id"] == hid)
+def m_autotopic(d): d["automation"]["exercises"] = [x for x in d["automation"]["exercises"] if x["topic"] != "backup"]
+def m_autotarget(d): _adhoc(d, "H16")["target"] = "CORE1,ACC1"
+def m_autowait(d): _adhoc(d, "H14")["wait_for"] = "result[0] contains LOADING"
 
 
 # Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
@@ -200,6 +208,19 @@ def f_capcover(dst): _edit(dst / "design/coverage-matrix.csv",
                            "; captures (S4-3): C06 decode TACACS+ authentication, authorization and accounting with the lab key", "")
 
 
+# Ansible exercise faults (S4-4). G49: an evidence set with a command IOS does not know, a playbook option that does not
+# exist, an interface that stays shut, a coverage row that no longer names its exercise. G50: a SAMPLE the playbook does
+# not print, a report that calls a failed device PASS, a rollback that is never run.
+def f_autovars(dst): _edit(dst / "ansible/playbooks/vars/netops.yml", "- show standby brief", "- show standby breif")
+def f_autoopt(dst): _edit(dst / "labs/ansible/A03-evidence-before-after/answers.md", "-e collect_label=before", "-e collect_lable=before")
+def f_autoshut(dst): _edit(dst / "labs/ansible/A03-evidence-before-after/answers.md", "lines='no shutdown'", "lines='description WAN'")
+def f_autocover(dst): _edit(dst / "design/coverage-matrix.csv", "A05 find a port that lost port security by comparing two backups", "")
+def f_autosample(dst): _edit(dst / "labs/ansible/A02-read-failed-runs/answers.md", "FAIL   CORE1    1/2", "FAIL   CORE1    2/2")
+def f_autoverdict(dst): _edit(dst / "ansible/playbooks/filter_plugins/netops.py", "\"WARN\" if host in (best_effort or []) else \"FAIL\"",
+                              "\"WARN\"")
+def f_autorollback(dst): _edit(dst / "labs/ansible/A05-drift-and-rollback/answers.md", "ACC1# configure replace unix:rollback.cfg force\n", "")
+
+
 def _edit(path, old, new):
     text = path.read_text(encoding="utf-8")
     if old not in text:
@@ -225,6 +246,9 @@ FILE_CASES = [
     ("tkmatrix", f_tkmatrix, "G47"), ("tkboxdoc", f_tkboxdoc, "G47"), ("tkacldoc", f_tkacldoc, "G47"),
     ("capsample", f_capsample, "G48"), ("capfield", f_capfield, "G48"), ("caprestore", f_caprestore, "G48"),
     ("capcover", f_capcover, "G48"),
+    ("autovars", f_autovars, "G49"), ("autoopt", f_autoopt, "G49"), ("autoshut", f_autoshut, "G49"),
+    ("autocover", f_autocover, "G49"), ("autosample", f_autosample, "G50:A02"), ("autoverdict", f_autoverdict, "G50:faults"),
+    ("autorollback", f_autorollback, "G50:A05"),
 ]
 
 CASES = [
@@ -242,39 +266,44 @@ CASES = [
     ("tkfix", m_tkfix, "G47"), ("tkcheck", m_tkcheck, "G47"), ("tknoop", m_tknoop, "G47"), ("tkcmd", m_tkcmd, "G47"),
     ("tkbox", m_tkbox, "G47"), ("tkseq", m_tkseq, "G47"), ("tkpre", m_tkpre, "G47"),
     ("capbpf", m_capbpf, "G48"), ("capif", m_capif, "G48"), ("captopic", m_captopic, "G48"),
+    ("autotopic", m_autotopic, "G49"), ("autotarget", m_autotarget, "G49"), ("autowait", m_autowait, "G50:cookbook 2"),
 ]
+
+
+def check(name, fn, target, base, scratch):
+    """Inject one fault into its own scratch copy: (caught, first problem line of the gate)."""
+    gid, _, runs = target.partition(":")        # "G50:A02" runs only that part of G50
+    dst = scratch / name
+    shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__"))
+    if (name, fn, target) in FILE_CASES:
+        fn(dst)
+    else:
+        d = copy.deepcopy(base)
+        fn(d)
+        (dst / "inventory" / "lab.yml").write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
+    env = {**os.environ, "AUTOMATION_RUNS": runs} if runs else None
+    out = subprocess.run([sys.executable, str(dst / "generator" / "validate.py"), "--only", gid],
+                         capture_output=True, text=True, check=False, env=env).stdout
+    shutil.rmtree(dst, ignore_errors=True)
+    line = next((x for x in out.splitlines() if x.startswith(gid)), "")
+    first = next((x.strip() for x in out.splitlines() if x.strip().startswith("- ")), "")
+    return " FAIL " in f" {line} ", first
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--keep", action="store_true", help="keep the scratch directory")
+    ap.add_argument("--only", help="comma-separated case names")
+    ap.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 4), help="cases that run at the same time")
     args = ap.parse_args()
     base = yaml.safe_load((ROOT / "inventory" / "lab.yml").read_text(encoding="utf-8"))
-    scratch = Path(tempfile.mkdtemp(prefix="selftest-"))
+    cases = [c for c in CASES + FILE_CASES if not args.only or c[0] in args.only.split(",")]
     caught = 0
-    try:
-        for name, fn, gid in CASES + FILE_CASES:
-            dst = scratch / name
-            shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__"))
-            if (name, fn, gid) in FILE_CASES:
-                fn(dst)
-            else:
-                d = copy.deepcopy(base)
-                fn(d)
-                (dst / "inventory" / "lab.yml").write_text(yaml.safe_dump(d, sort_keys=False), encoding="utf-8")
-            out = subprocess.run([sys.executable, str(dst / "generator" / "validate.py"), "--only", gid],
-                                 capture_output=True, text=True, check=False).stdout
-            line = next((x for x in out.splitlines() if x.startswith(gid)), "")
-            first = next((x.strip() for x in out.splitlines() if x.strip().startswith("- ")), "")
-            ok = " FAIL " in f" {line} "
+    with tempfile.TemporaryDirectory(prefix="selftest-") as tmp, ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for (name, _, target), (ok, first) in zip(cases, pool.map(lambda c: check(*c, base, Path(tmp)), cases)):
             caught += ok
-            print(f"{'CAUGHT' if ok else 'MISSED'} {name:9} {gid}: {first[:110]}")
-    finally:
-        if not args.keep:
-            shutil.rmtree(scratch, ignore_errors=True)
-    total = len(CASES) + len(FILE_CASES)
-    print(f"{caught}/{total} injected faults caught")
-    return 0 if caught == total else 1
+            print(f"{'CAUGHT' if ok else 'MISSED'} {name:12} {target}: {first[:110]}", flush=True)
+    print(f"{caught}/{len(cases)} injected faults caught")
+    return 0 if caught == len(cases) else 1
 
 
 if __name__ == "__main__":

@@ -25,7 +25,8 @@ apart from the message alone.
 2. **A wrong login.** Run `show clock` on CORE1 with `-e ansible_password=wrong`.
 3. **A command IOS does not know.** Run `show ip ospf neighbour` (with a `u`) on CORE1.
 4. **A condition that is not met.** Run `show ip ospf neighbor` on CORE1 and wait for a neighbour 192.0.2.99, one try.
-5. **A pattern without a host.** Run `show clock` on `CORE9`, then print the exit status.
+5. **A pattern without a host.** Run `show clock` on the group `SITE_HQ` (typed in capitals), then print the exit
+   status.
 6. **The same causes in a playbook.** Run `collect_show.yml` for CORE1 with the list `show clock` and
    `show ip ospf neighbour`, and read `INDEX.txt` of the run.
 

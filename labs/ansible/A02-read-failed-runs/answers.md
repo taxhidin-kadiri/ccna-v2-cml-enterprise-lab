@@ -80,14 +80,14 @@ CORE1 | FAILED! =>
 ### Step 5: no host matches
 
 ```console
-labadmin@ANSIBLE1:~/lab$ ansible CORE9 -m cisco.ios.ios_command -a "commands='show clock'"
+labadmin@ANSIBLE1:~/lab$ ansible SITE_HQ -m cisco.ios.ios_command -a "commands='show clock'"
 labadmin@ANSIBLE1:~/lab$ echo $?
 ```
 
 SAMPLE, the two warnings go to the error output, then the exit status:
 
 ```text
-[WARNING]: Could not match supplied host pattern, ignoring: CORE9
+[WARNING]: Could not match supplied host pattern, ignoring: SITE_HQ
 [WARNING]: No hosts matched, nothing to do
 0
 ```
@@ -132,7 +132,8 @@ logs whether it was asked at all.
 
 ### 4. The silent pattern
 
-It is the only step with exit status 0. A job with a typing error in the pattern does nothing and reports success every
+It is the only step with exit status 0. Host and group names are case-sensitive: `SITE_HQ` is not the group
+`site_hq`. A job with such a typing error does nothing and reports success every
 night. The playbooks of this lab check their target first and fail when no device matches. For ad-hoc commands, use
 `--list-hosts` first.
 

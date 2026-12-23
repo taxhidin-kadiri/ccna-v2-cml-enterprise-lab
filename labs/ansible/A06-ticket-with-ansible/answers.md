@@ -36,7 +36,7 @@ labadmin@ANSIBLE1:~/lab$ cat state/lab-state.yml
 SAMPLE, the start of the message, then the recorded state:
 
 ```text
-    msg: 'Not golden: ACC3 (T08). Restore first: ticket_restore.yml -e ticket=<that ticket>,
+    msg: 'Not golden: ACC3=T08. Restore first: ticket_restore.yml -e ticket=<that ticket>,
 ACC3: T08
 ```
 
