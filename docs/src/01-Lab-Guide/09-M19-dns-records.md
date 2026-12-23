@@ -102,7 +102,7 @@ DNS1 is a final answer.
 | 10.10.50.80 PTR | intranet.corp.example. | reverse lookup (logs, traceroute names, mail server checks) |
 
 A user who opens `http://portal.corp.example/` needs the CNAME and then the A or AAAA record; a mail server that sends to
-`user@corp.example` needs the MX record, then the A or AAAA record of mail.corp.example..
+`user@corp.example` needs the MX record, then the A or AAAA record of `mail.corp.example`.
 
 #### Task 3: the error types
 

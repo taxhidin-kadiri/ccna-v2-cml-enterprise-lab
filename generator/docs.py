@@ -136,6 +136,9 @@ def normalise(data, date):
     doc = re.sub(r'<w:tab w:val="clear" w:pos="\d+"/><w:tab w:val="right" w:pos="9025" w:leader="dot"/>|'
                  r'<w:tab w:val="clear" w:pos="\d+"/><w:tab w:val="right" w:leader="dot" w:pos="9025"/>',
                  f'<w:tab w:val="right" w:leader="dot" w:pos="{mddoc.TEXT_WIDTH}"/>', doc)
+    # docx-js ends a section with an empty text line of its own, which can fall on a blank page: make it 1 pt high
+    doc = re.sub(r'(?:<w:p><w:pPr><w:pStyle w:val="AfterTable"/></w:pPr></w:p>)?<w:p><w:pPr>(?=<w:sectPr)',
+                 '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>', doc)
     # docx-js gives every bookmark the ID 1: number them (a start and its end are neighbours, never nested)
     count = iter(range(1, 1 << 30))
     doc = re.sub(r'(<w:bookmarkStart [^>]*?w:id=")[^"]*("[^>]*>)(.*?)(<w:bookmarkEnd w:id=")[^"]*(")',
@@ -225,6 +228,11 @@ def heading_pages(model, pages):
     return out
 
 
+def blank_pages(pages):
+    """Numbers of the pages with nothing between the header and the footer (the title page has neither)."""
+    return [i + 1 for i, p in enumerate(pages) if i and sum(1 for ln in p.splitlines() if ln.strip()) < 3]
+
+
 # ------------------------------------------------------------------ figures and manifest
 def read_manifest(root=ROOT):
     p = root / MANIFEST
@@ -274,6 +282,8 @@ def build(root, gid):
         pages = got
     else:
         raise DocsError(f"{gid}: page numbers do not settle")
+    if blank_pages(text):
+        raise DocsError(f"{gid}: blank pages {blank_pages(text)}")
     pdf = pack(pdf)
     dist = root / DIST
     dist.mkdir(parents=True, exist_ok=True)

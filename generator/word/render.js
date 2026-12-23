@@ -96,7 +96,7 @@ function cell(rs, w, align, head) {
   });
 }
 
-function table(b) {
+function table(b, spacer) {
   return [
     new D.Table({
       width: { size: TEXT_W, type: D.WidthType.DXA },
@@ -111,15 +111,15 @@ function table(b) {
         ...b.rows.map((r) => new D.TableRow({ cantSplit: true, children: r.map((c, i) => cell(c, b.cols[i], b.align[i], false)) })),
       ],
     }),
-    new D.Paragraph({ style: "AfterTable", children: [] }),
+    ...(spacer ? [new D.Paragraph({ style: "AfterTable", children: [] })] : []),
   ];
 }
 
-function note(b) {
+function note(b, lead) {
   const [bar, fill] = NOTE[b.kind];
   return b.paras.map((rs, i) => new D.Paragraph({
     style: "Callout",
-    keepNext: i < b.paras.length - 1,
+    keepNext: lead || i < b.paras.length - 1,
     keepLines: true,
     spacing: { before: i === 0 ? 120 : 0, after: i === b.paras.length - 1 ? 200 : 0 },
     shading: { type: D.ShadingType.CLEAR, fill, color: "auto" },
@@ -177,8 +177,8 @@ function render(blocks) {
     } else if (b.t === "lic") {
       out.push(new D.Paragraph({ style: "ListItem", indent: { left: 425 * (b.level + 1) }, spacing: { after: 130 }, children: inline(b.runs) }));
     } else if (b.t === "code") out.push(...codeBlock(b));
-    else if (b.t === "table") out.push(...table(b));
-    else if (b.t === "note") out.push(...note(b));
+    else if (b.t === "table") out.push(...table(b, !next.page));   // a spacer before a page break can fall on a page of its own
+    else if (b.t === "note") out.push(...note(b, next.t === "h" && !next.page));
     else if (b.t === "img") out.push(...image(b));
     else throw new Error("unknown block " + b.t);
   });

@@ -29,6 +29,8 @@ Every module in chapters 6 to 10 has the same eight sections.
 
 Do the tasks before you read the walkthrough. Reading a solution feels like learning, but the exam asks you to do it.
 
+The symptoms in the common mistakes follow from documented protocol and IOS behaviour. They were not observed in this lab, so the exact words on your screen can differ.
+
 ## Conventions
 
 Three kinds of blocks look different on purpose. This is configuration to type, ready to copy. Each block is followed by a table that explains the commands the module has not explained before:
