@@ -229,7 +229,7 @@ def f_autorollback(dst): _edit(dst / "labs/ansible/A05-drift-and-rollback/answer
 # placeholder GitHub does not show, a statement without a verdict, a coverage row. G50: the right route without removing the wrong one.
 TOOL, AI_TPL = "ai-ops/sanitize.py", "generator/templates/ai-ops"
 def f_aikey(dst): _edit(dst / TOOL, r'("SECRET", _rx(r"\bpre-share\s+key\s+TYPE(?P<v>\S+)")),', "")
-def f_aipublic(dst): _edit(dst / TOOL, '"224.0.0.0/4", "240.0.0.0/4")', '"224.0.0.0/4", "240.0.0.0/4", "203.0.113.0/24")')
+def f_aipublic(dst): _edit(dst / TOOL, '"224.0.0.0/4", ', '"224.0.0.0/4", "203.0.113.0/24", ')
 def f_aiprivate(dst): _edit(dst / TOOL, '"0.0.0.0/8", "10.0.0.0/8", ', '"0.0.0.0/8", ')
 def f_aibest(dst): _edit(dst / AI_TPL / "prompt-drills.yml", "  answer: C\n  why:\n    A: The sentence is a wish.",
                          "  answer: A\n  why:\n    A: The sentence is a wish.")

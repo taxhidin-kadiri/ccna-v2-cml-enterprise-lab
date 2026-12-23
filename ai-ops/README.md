@@ -36,7 +36,7 @@ The fictional company of this lab uses four classes. The drills and the exercise
 | Class | Examples | Rule |
 | --- | --- | --- |
 | Public | Cisco documentation, RFCs, a general question, the text of a standard message without its time, device and addresses | any AI tool |
-| Internal | device names, private addresses, VLANs, topology, user names, show output without the items below | only an AI tool the company approved for it, and only the lines the question needs; `sanitize.py --strict` for any other tool |
+| Internal | device names, private addresses, VLANs, topology, user names, show output without the items below | an AI tool the company approved for it, and only the lines the question needs; any other tool gets single lines after `sanitize.py --strict`, with the names removed by hand |
 | Confidential | public addresses, serial numbers, e-mail addresses | only as placeholders (`sanitize.py`), and only to an approved tool |
 | Restricted | passwords, password hashes, shared keys, SNMP communities, private keys, packet captures with payload | never, also not encrypted, not in part and not with the request to forget it |
 

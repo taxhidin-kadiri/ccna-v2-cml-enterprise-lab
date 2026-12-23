@@ -2,9 +2,41 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S4-5 AI-Ops, last package of Stage 4 — 2026-12-23
+
+**Status**: done; pull request open. Gates 51 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G51), self-test 117/117, yamllint and ansible-lint clean, two builds byte-identical. Nothing ran in CML: exercise X01 ran with the real Ansible and `sanitize.py` against simulated devices, and the AI answers are written for the exercises (SAMPLE).
+
+**Done**
+- `ai-ops/agentic-ai.md` (leaf 5.1): script, assistant and agent; the loop observe, reason, act with the tools of this lab; one case played by hand (T15, where the right action is no change); guardrails and where each one is enforced; levels of autonomy and the content of an approval request; the audit log and the records an agent cannot change; risks; six questions with answers.
+- `ai-ops/prompt-drills.md` (leaf 5.2): P01-P20 "select the best prompt", five for each component (data classification, output format, persona, instructions), four options each, a reason for every option.
+- `ai-ops/output-reviews.md`: R01-R05, AI answers on T19, T01, T27, T26 and T08 with 23 numbered statements to judge against the evidence, and the repair to approve.
+- `ai-ops/sanitize.py`: removes passwords, keys, hashes, SNMP communities, certificates, serial numbers, e-mail and public addresses; `--strict` also private addresses, MAC addresses and user names; `--map` and `--restore` bring the addresses back into an answer; `--check` for the last look (D-257, D-258). On ANSIBLE1 in `~/lab/ai-ops/`.
+- `ai-ops/assisted-troubleshooting.md` and `-answers.md`: exercise X01 on T14: collect, clean, prompt, judge six statements on the devices, approve, repair, verify, record, restore (D-261).
+- Generated from the registry `aiops:` in `inventory/lab.yml` (0.17.0) and `generator/templates/ai-ops/` by `generator/aiops.py` (D-256). Gate G51 (D-259, D-260); G50 plays X01; self-test +12 faults; CI also compares `tickets/` and `ai-ops/` after a build.
+- `design/coverage-matrix.csv` rows 2.4, 3.2.b, 5.1 and 5.2; F176-F179; R41, R42, R24.
+
+**Stage 4 exit criteria** (01_STAGE_BRIEFS.md): coverage matrix updated (52 of 52 leaves with a hands-on task, tickets T01-T40, captures C01-C10, Ansible A01-A06 and AI-Ops named in their rows; G31, G32, G47, G48, G49, G51); gates PASS. The gate of the stage, the owner's CML test of 5 tickets, is open.
+
+**Decisions**: D-256 … D-263 in DECISIONS.md.
+
+**Open issues**
+- `sanitize.py` knows formats, not meaning: descriptions, banners and names stay, and a format it does not know can slip through (R41).
+- The golden and base YAML changed (ANSIBLE1 carries the script; user-data about 530 KB, R24): import the new files before you use X01, or copy `ai-ops/sanitize.py` to `~/lab/ai-ops/` by hand.
+- Nothing of Stage 4 is proven in CML yet.
+
+**Exact next steps**
+1. Owner: review and merge the S4-5 pull request. Then all Stage 4 packages are merged.
+2. Stage 5 plan (the five .docx guides).
+3. Owner: the Stage 2 CML test, the Stage 3 gate test (3 modules) and the Stage 4 gate test (5 tickets, for example T01, T08, T14, T27 and T35) are open, in this order.
+
+**How the owner tests this in CML** (with the golden lab from this pull request imported and `verify_golden.yml` passing; on ANSIBLE1 in `~/lab`)
+1. `python3 ai-ops/sanitize.py --help` prints the help. Then `ansible-playbook playbooks/collect_show.yml` and `python3 ai-ops/sanitize.py --strict backup/*/CORE1.cfg | less`: no `LabOnly-` value and no address may be left.
+2. Work through `ai-ops/assisted-troubleshooting.md` (45 minutes); it ends with `TICKET-VERIFY T14 PASS` twice.
+3. Send back: every line of real output that still held a secret after `sanitize.py` (describe the format, not the value), and the output of `show ip route 10.22.0.0` and `ping 10.255.5.1` from EDGE2.
+
 ## S4-4 Ansible exercises (A01-A06) — 2026-12-23
 
-**Status**: done; pull request open. Gates 50 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G49 and G50), self-test 105/105, yamllint and ansible-lint clean, two builds byte-identical. Nothing ran in CML: the playbooks and every documented command ran with the real Ansible against simulated devices, so device behaviour is Expected (F170-F175).
+**Status**: done; merged (PR 16). Gates 50 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G49 and G50), self-test 105/105, yamllint and ansible-lint clean, two builds byte-identical. Nothing ran in CML: the playbooks and every documented command ran with the real Ansible against simulated devices, so device behaviour is Expected (F170-F175).
 
 **Done**
 - `labs/ansible/`: index with the playbook reference (options, evidence sets, folders), `AD-HOC.md` (25 read-only ad-hoc commands sorted by blueprint leaf, all five domains) and 6 exercises with `README.md` and `answers.md`: A01 ad-hoc questions with patterns and conditions, A02 reading failed runs, A03 evidence before and after a change, A04 backups to SFTP1 over SCP and SFTP, A05 drift and rollback from the SFTP1 backup, A06 ticket T08 from inject to restore (D-251, D-255).

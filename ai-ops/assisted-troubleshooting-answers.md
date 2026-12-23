@@ -68,7 +68,7 @@ Ethernet0/3            10.255.5.0      YES NVRAM  up                    up
 ```
 
 The four public addresses are gone, and the private ones, which the question is about, are still there. The device names and private addresses
-are Internal data: this text may go to the approved assistant. For any other tool, use `--strict`.
+are Internal data: this text may go to the approved assistant. For any other tool, use `--strict` and replace the device names by hand.
 
 A prompt with the four components, one of many good ones:
 

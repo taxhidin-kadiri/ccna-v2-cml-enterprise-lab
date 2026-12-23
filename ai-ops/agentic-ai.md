@@ -25,7 +25,7 @@ lab. No AI agent runs in the lab: you play the agent once by hand, because then 
 Generative AI writes the text or the commands inside such a system. The difference on the exam: generative AI answers,
 agentic AI acts.
 
-An agent has four parts: a **model** that reasons, **tools** (show commands, an API, a ticket system), **memory** of what it did
+An agent is usually described with four parts: a **model** that reasons, **tools** (show commands, an API, a ticket system), **memory** of what it did
 in this case, and **guardrails** that limit what it may do.
 
 ## 2. The loop: observe, reason, act
@@ -142,7 +142,7 @@ word afterwards, it asks again. Somebody who only clicks "yes" is not a control:
 
 ## 7. The audit log
 
-The log must let a third person repeat the decision. For the case in section 4:
+The log must let a third person repeat the decision. For the case in section 4 (an example, the times are made up):
 
 | Time | Who | Step | What | Evidence or result |
 | --- | --- | --- | --- | --- |

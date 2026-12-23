@@ -109,6 +109,7 @@ The management VLAN 99 carries the switch SVIs, WLC1, the APs, ADMIN1 and NMS1. 
 - **golden**: everything configured, all checks pass. **base**: same nodes and links; devices have hostname, local admin, console/VTY and management reachability only.
 - **Module start states**: golden minus the module's features, applied to the running golden lab with configure replace from files staged on SFTP1, with an Ansible playbook and a console-paste fallback.
 - **Tickets**: 40 fault injections on the running golden lab (20 with one fault, 14 with two, 6 with three or more); restore is configure replace back to golden.
+- **AI-Ops** (leaves 5.1 and 5.2, [ai-ops/](../ai-ops/README.md)): 20 prompt drills and 5 reviews of AI answers on paper, and one exercise on ticket T14 in the running lab. No AI tool is connected to the lab: `sanitize.py` cleans the evidence, a person carries it to a tool and back, and every change needs a person's approval.
 - **Practice modes** (coverage matrix, 52 leaf rows): 44 CML hands-on, 6 CML + SAMPLE output, 2 concept. The plan has 24 modules plus AI-Ops (concept) and a capstone rebuild from the base YAML ([modules.csv](modules.csv), [ticket-themes.csv](ticket-themes.csv)).
 
 ## 14. Open items for Stage 2

@@ -15,7 +15,7 @@ meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
   inventory_version: "0.17.0"
-  stage: S4-4
+  stage: S4-5
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -4932,7 +4932,7 @@ aiops:
     - {class: Public, data: "Cisco documentation, RFCs, a general question, the text of a standard message without its time, device and addresses",
        rule: "any AI tool"}
     - {class: Internal, data: "device names, private addresses, VLANs, topology, user names, show output without the items below",
-       rule: "only an AI tool the company approved for it, and only the lines the question needs; `sanitize.py --strict` for any other tool"}
+       rule: "an AI tool the company approved for it, and only the lines the question needs; any other tool gets single lines after `sanitize.py --strict`, with the names removed by hand"}
     - {class: Confidential, data: "public addresses, serial numbers, e-mail addresses",
        rule: "only as placeholders (`sanitize.py`), and only to an approved tool"}
     - {class: Restricted, data: "passwords, password hashes, shared keys, SNMP communities, private keys, packet captures with payload",
