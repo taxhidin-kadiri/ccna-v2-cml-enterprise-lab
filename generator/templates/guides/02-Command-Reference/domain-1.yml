@@ -1,0 +1,399 @@
+# Command Reference, domain 1 (S5-2). Read by generator/cmdref.py; the format is described in generator/README.md.
+# cmds: [mode, syntax, what it does (empty = reason from generator/modules.py), pattern that picks the example].
+title: Network Infrastructure and Connectivity
+intro: >-
+  These commands bring up a link, give it an address and hand addresses to the clients behind it. Work from the bottom
+  up: first the interface state (1.1), then the address (1.3 and 1.4), then the DHCP service (1.7).
+sections:
+- id: "1.1"
+  title: Interface and cable issues
+  entries:
+  - key: if-state
+    title: Interface state and error counters
+    leaves: ["1.1"]
+    dev: [ACC1, EDGE2]
+    intro: >-
+      The status line says whether the port has a signal, the counters say whether the frames arrive intact. The
+      Ethernet ports of this lab are virtual: IOL has no cable, no optics and no autonegotiation, so error counters
+      stay at 0 and the faults of a real cable are SAMPLE exercises in module M01.
+    cmds:
+    - [if, "shutdown", "Unused port: keep it administratively down. In modules and tickets it also takes a link down for a test", "Ethernet"]
+    - [if, "no shutdown", "", "Ethernet0/2"]
+    - [exec, "clear counters <interface>", "Set the counters of one interface to 0, so that you see only the errors that happen from now on", "Ethernet0/2"]
+    order: >-
+      Router ports start in shutdown, switch ports start enabled. The golden configuration therefore ends every used port
+      with `no shutdown` and every spare port with `shutdown` in the parking VLAN.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/2, Ethernet1/3], with: "^description"}
+    verify:
+    - {s: "show interfaces <interface>", shows: "Status line, MTU, duplex and speed, load, and the input and output error counters", chk: M01-EDGE2-01}
+    - {s: "show interfaces status", shows: "One line per switch port: name, state, VLAN, duplex, speed", run: "ACC1# show interfaces status", look: "Et0/2 connected in VLAN 10, Et1/3 disabled in VLAN 998"}
+    trouble:
+    - ["The status line says administratively down", "ACC1# show interfaces Ethernet0/2", "Somebody typed `shutdown`. Enter `no shutdown` on the interface"]
+    - ["The status line says down, line protocol down (notconnect)", ["EDGE2# show interfaces Ethernet0/2", "EDGE2# show cdp neighbors"], "No signal from the other end: cable, transceiver, wrong port, or the peer is shut down. Check the peer interface before you change anything here"]
+    - ["The state is err-disabled", "ACC1# show interfaces status err-disabled", "A protection feature closed the port. Remove the cause first, then see [[errdisable]]"]
+    - ["CRC and input errors grow while you test", ["ACC1# clear counters Ethernet0/2", "ACC1# show interfaces Ethernet0/2"], "Frames arrive damaged: replace the cable or the transceiver, and check the distance and the cable type. Counters that do not grow describe an old fault"]
+    - ["Late collisions on one side, CRC errors and runts on the other", "ACC1# show interfaces Ethernet0/2", "Duplex mismatch: set both ends to autonegotiation, or both to the same fixed speed and duplex"]
+- id: "1.2"
+  title: Hypervisors, virtual machines and containers
+  intro: >-
+    HV1 is an Ubuntu server that plays the virtualised host: two network namespaces (vm1 and vm2) stand for virtual
+    machines, the Linux bridge br50 is the virtual switch, and bond0 is the LACP uplink to DCSW1.
+  entries:
+  - key: hv-vms
+    title: Virtual machines on HV1
+    leaves: ["1.2"]
+    dev: [HV1]
+    intro: >-
+      A virtual machine has its own interfaces, addresses and routes. On HV1 every command for a virtual machine names its
+      namespace; the same command without the namespace shows the host itself.
+    cmds:
+    - [host, "ip netns add <ns>", "Create the namespace that stands for the virtual machine vm1"]
+    - [host, "ip netns del <ns>", "Remove the virtual machine with its interfaces, before the boot script builds it again"]
+    - [host, "ip -n <ns> link set <dev> up", "Enable an interface inside the virtual machine"]
+    - [host, "ip -n <ns> address {add | del} <prefix> dev <dev>", "Give the virtual machine its address (`del` removes one)", "address add"]
+    - [host, "ip -n <ns> route add default via <ip>", "Default gateway of the virtual machine: the DCSW1 SVI of VLAN 50"]
+    - [host, "ip netns exec <ns> ping -c <number> [-I <ip>] <destination>", "Ping from inside the virtual machine, not from the host"]
+    order: >-
+      The systemd service `lab-vms.service` of HV1 builds both virtual machines at boot. Type the commands only to repair
+      or to extend them.
+    verify:
+    - {s: "ip netns list", host: true, shows: "The virtual machines that exist", run: "labadmin@HV1:~$ ip netns list", look: "vm1 and vm2"}
+    - {s: "ip -n <ns> [-br] [-4] address show", host: true, shows: "Addresses inside one virtual machine", run: "labadmin@HV1:~$ sudo ip -n vm1 -br address show", look: "vm1-eth0 UP with the address of vm1"}
+    - {s: "uname -r", host: true, shows: "Kernel release: a virtual machine boots its own kernel, a container uses the kernel of its host", run: "TACACS1:/# uname -r", look: "the same release on every container, another one on the HV1 virtual machine"}
+    - {s: "ps", host: true, shows: "Processes: a container runs its service and little else", run: "TACACS1:/# ps", look: "the service and the shell, no full operating system"}
+    trouble:
+    - ["The ping from HV1 works, the virtual machine has no connectivity", ["labadmin@HV1:~$ sudo ip -n vm1 -br address show", "labadmin@HV1:~$ sudo ip netns exec vm1 ping -c 3 10.10.50.1"], "The host has its own address and routes. Test inside the namespace and check its address and default route"]
+    - ["Some clients reach WEB1, others reach a wrong server", ["labadmin@HV1:~$ sudo ip -n vm2 -4 address show", "DCSW1# show ip arp 10.10.50.80"], "Two systems own the same address. Compare the MAC address in the ARP table with the interfaces, then remove the extra address"]
+  - key: hv-bridge
+    title: Virtual switch and LACP bond of HV1
+    leaves: ["1.2", "2.2.d"]
+    dev: [HV1]
+    intro: >-
+      Each virtual machine hangs on the bridge br50 through a veth pair: one end is inside the namespace, the other end is
+      a port of the bridge. Traffic between vm1 and vm2 stays inside the bridge and never reaches DCSW1.
+    cmds:
+    - [host, "ip link add <dev> type veth peer name <dev>", "Create the virtual cable of vm1: vm1-br stays on the host, vm1-eth0 goes into the virtual machine"]
+    - [host, "ip link set <dev> netns <ns>", "Move the inner end of the cable into the virtual machine"]
+    - [host, "ip link set <dev> master <dev>", "Plug the outer end into the bridge br50"]
+    - [host, "ip link set <dev> {up | down}", "Enable or disable a link", "HV1.* vm1-br up"]
+    - [host, "ip link del <dev>", "Delete the virtual cable (both ends)"]
+    verify:
+    - {s: "bridge link [show]", host: true, shows: "Ports of the bridges and their state", run: "labadmin@HV1:~$ bridge link show", look: "bond0.50, vm1-br and vm2-br with master br50 in state forwarding"}
+    - {s: "ip -br link show", host: true, shows: "One line per interface with its state", run: "labadmin@HV1:~$ ip -br link show", look: "bond0, bond0.50 and br50 UP"}
+    - {s: "cat /proc/net/bonding/<dev>", host: true, shows: "LACP state of the bond as the server sees it", run: "labadmin@HV1:~$ cat /proc/net/bonding/bond0", look: "mode 802.3ad, both slave interfaces with MII status up"}
+    - {s: "show mac address-table interface <interface>", shows: "MAC addresses learned on a switch port", chk: M02-DCSW1-01}
+    samples: [M02-DCSW1-01]
+    trouble:
+    - ["Both virtual machines lose everything outside HV1, but reach each other", ["DCSW1# show interfaces trunk", "DCSW1# show etherchannel summary"], "The uplink has the fault, not the bridge: VLAN 50 must be allowed on Port-channel10 and both members must be bundled (P)"]
+    - ["One virtual machine is unreachable, the other works", ["labadmin@HV1:~$ bridge link show", "labadmin@HV1:~$ sudo ip -n vm1 -br address show"], "Its veth end is down or not a port of br50, or the address in the namespace is wrong"]
+- id: "1.3"
+  title: IPv4 addressing and assignment
+  entries:
+  - key: ipv4-addr
+    title: IPv4 addresses on IOS interfaces
+    leaves: ["1.3"]
+    dev: [CORE1, EDGE1, BR1-R1]
+    intro: >-
+      Every site takes its subnets from its own block: 10.10.0.0/16 for Headquarters, 10.21.0.0/16 and 10.22.0.0/16 for the
+      branches. Router links use /30 or /31, loopbacks use /32.
+    cmds:
+    - [if, "ip address <ip> <mask>", "", "Vlan10"]
+    - [subif, "ip address <ip> <mask>", "", "BR1-R1 .*0/1.10"]
+    - [if, "no ip address", "", "CORE2? .*Ethernet"]
+    - [config, "ip default-gateway <ip>", "Gateway of a switch that does not route: its own packets (SSH, TACACS+, syslog) leave through the HSRP address of VLAN 99", "ACC1"]
+    order: >-
+      A new `ip address` replaces the old one. When you change the address of the interface you are logged in through, the
+      session ends, so use the console for that.
+    conf:
+    - {dev: BR1-R1, at: [Ethernet0/0, Ethernet0/1.10], with: "^(description|encapsulation)"}
+    - {dev: ACC1, at: [Vlan99], with: "^description"}
+    verify:
+    - {s: "show ip interface brief", shows: "Address, status and protocol of every interface on one line each", run: "CORE1# show ip interface brief", look: "the SVIs, routed ports and Loopback0 up/up with the addresses of the plan"}
+    - {s: "show ip interface <interface>", shows: "Address with its prefix length, MTU, helper address and access lists of one interface", chk: M03-BR1-R1-01}
+    - {s: "show running-config | include default-gateway", shows: "The gateway a layer 2 switch uses", run: "ACC1# show running-config | include default-gateway", look: "`ip default-gateway {{ c.vip('hq-v99') if c.vip is defined else r.vip('hq-v99') }}`"}
+    samples: [M03-BR1-R1-01]
+    trouble:
+    - ["Hosts reach their own subnet and nothing else", ["CORE1# show ip interface Vlan30", "IOT1:~$ route -n"], "Wrong mask or wrong gateway on one side. The prefix length must be the same on the gateway and on the hosts, and the hosts must use the virtual address .1"]
+    - ["Some hosts of a subnet are reachable from the router, others are not", ["DCSW1# show ip interface Vlan50", "DCSW1# show ip route connected"], "A mask that is too long makes the router look for half of the subnet elsewhere. Compare the connected prefix with the plan"]
+    - ["`% ... overlaps with ...` when you type the address", "CORE1# show ip interface brief", "Another interface already owns that network. Remove the address there or correct the subnet"]
+    - ["A switch cannot be managed from another subnet", ["ACC1# show running-config | include default-gateway", "ACC1# ping 10.10.99.1 repeat 5"], "The switch has no gateway or a wrong one. It needs `ip default-gateway` as long as `no ip routing` is configured"]
+- id: "1.4"
+  title: IPv6 addressing and assignment
+  entries:
+  - key: ipv6-addr
+    title: IPv6 addresses and router advertisements
+    leaves: ["1.4"]
+    dev: [CORE1, BR2-R1]
+    intro: >-
+      User VLANs have a /64 from 2001:db8::/32 and the gateway address fe80::1. Hosts build their own address from the
+      router advertisement (SLAAC). On CORE1 and CORE2 the gateway fe80::1 is an HSRP address, on BR2-R1 it is configured
+      on the subinterface.
+    cmds:
+    - [config, "ipv6 unicast-routing", ""]
+    - [if, "ipv6 address <ipv6-prefix>", "", "Vlan10"]
+    - [subif, "ipv6 address <ipv6> link-local", "", "BR2-R1"]
+    - [subif, "ipv6 address <ipv6-prefix> eui-64", "", "BR2-R1"]
+    - [if, "ipv6 nd prefix <ipv6-prefix> <seconds> <seconds> no-autoconfig", "Advertise the prefix with the valid and the preferred lifetime but without the autonomous flag: hosts must not build an address from it. No golden interface has it"]
+    order: >-
+      Switch IPv6 routing on first. Without `ipv6 unicast-routing` the device takes addresses but sends no router
+      advertisement, so the hosts get no gateway.
+    conf:
+    - {dev: BR2-R1, at: [Ethernet0/2.10], with: "^encapsulation"}
+    - {dev: CORE1, at: [Vlan10], only: "ipv6 unicast"}
+    verify:
+    - {s: "show ipv6 interface <interface>", shows: "Link-local and global addresses, joined groups, router advertisement timers", chk: M04-BR2-R1-01}
+    - {s: "show ipv6 interface <interface> prefix", shows: "The prefixes the interface advertises, with their flags and lifetimes", run: "CORE1# show ipv6 interface Vlan10 prefix", look: "2001:db8:10:10::/64 with the flags L (on-link) and A (autonomous)"}
+    - {s: "ip -6 address show [dev] <dev>", host: true, shows: "IPv6 addresses of a Linux host", run: "PC1:~$ ip -6 address show dev eth0", look: "one fe80:: address and one dynamic address in 2001:db8:10:10::/64"}
+    - {s: "ip -6 route [show default]", host: true, shows: "IPv6 routes of a Linux host", run: "PC1:~$ ip -6 route show default", look: "default via fe80::1, proto ra"}
+    samples: [M04-BR2-R1-01]
+    trouble:
+    - ["Hosts have only a link-local address", ["CORE1# show ipv6 interface Vlan10", "CORE1# show ipv6 interface Vlan10 prefix"], "No router advertisement reaches them, or the prefix lacks the autonomous flag. Check `ipv6 unicast-routing`, `ipv6 nd prefix` lines, and RA guard on the access ports ([[raguard]])"]
+    - ["Hosts have an address but no default route", ["PC1:~$ ip -6 route show default", "CORE1# show standby Vlan10"], "The router does not advertise itself as a gateway. On the core switches the HSRP IPv6 group must be active"]
+    - ["The host address is not in the subnet the other sites route to", ["BR2-R1# show ipv6 interface Ethernet0/2.10", "EDGE2# show ipv6 route static"], "The prefix on the interface has a typing error. Correct the address and wait for the next router advertisement"]
+- id: "1.5"
+  title: Wireless principles
+  intro: >-
+    WLC1 is a Catalyst 9800-CL with one access point (AP1); AP2 is a standalone access point. Wireless nodes are beta in
+    CML {{ r.lab.data.environment.cml_version }}: treat every wireless result as best effort. Radio values such as signal and noise are SAMPLE
+    exercises in module M05, because a simulated radio has no real ones.
+  entries:
+  - key: wlan
+    title: WLANs and their security
+    leaves: ["1.5.c"]
+    dev: [WLC1]
+    intro: >-
+      A WLAN joins an SSID with its security. CORP-WIFI uses WPA2 with 802.1X: every user has an own login that RADIUS1
+      checks. GUEST-WIFI uses one shared key.
+    cmds:
+    - [config, "wlan <name> <number> <ssid>", "Create WLAN profile, WLAN ID and SSID, or enter it again", "CORP"]
+    - [wlan, "security dot1x authentication-list <name>", "802.1X logins of this WLAN go to the method list WLAN-DOT1X, which means RADIUS1"]
+    - [config, "aaa authentication dot1x <name> group <name>", "Method list for 802.1X clients: ask the server group RADGRP"]
+    - [wlan, "no security wpa akm dot1x", "Remove 802.1X key management, the default of a new WLAN"]
+    - [wlan, "security wpa akm psk", "Use a pre-shared key instead (WPA2-Personal)"]
+    - [wlan, "security wpa psk set-key ascii 0 <password>", "The shared key of the guests, typed in clear text (0) and lab-only"]
+    - [wlan, "no shutdown", "Broadcast the WLAN; a new WLAN is shut down"]
+    order: >-
+      The controller refuses to change the security of a WLAN that is enabled. Shut the WLAN down, change it, and end with
+      `no shutdown`.
+    conf:
+    - {dev: WLC1, only: "^wlan|dot1x"}
+    verify:
+    - {s: "show wlan summary", shows: "Every WLAN with its ID, SSID, status and security", run: "WLC1# show wlan summary", look: "CORP-WIFI UP with 802.1x, GUEST-WIFI UP with PSK"}
+    - {s: "wpa_cli status", host: true, shows: "State of a Linux wireless client: SSID, frequency, key management", run: "WCL1:~$ wpa_cli status", look: "wpa_state=COMPLETED, the SSID, key_mgmt with IEEE 802.1X/EAP"}
+    trouble:
+    - ["The SSID is not visible", ["WLC1# show wlan summary", "WLC1# show ap tag summary"], "The WLAN is down, or the access point has a policy tag without this WLAN ([[policy-tag]])"]
+    - ["The client sees the SSID and never completes the connection", ["WCL1:~$ wpa_cli status", "WLC1# show aaa servers"], "Wrong key or wrong login, or RADIUS1 does not answer. The state stays at 4WAY_HANDSHAKE for a wrong key and at ASSOCIATED or ASSOCIATING during a failed 802.1X login"]
+    - ["`WLAN needs to be disabled` or a similar refusal", "WLC1# show wlan summary", "The WLAN is enabled. Enter `shutdown` in the WLAN, change the security, then `no shutdown`"]
+  - key: policy-tag
+    title: Policy profiles and tags
+    leaves: ["1.5.c", "2.2.b"]
+    dev: [WLC1]
+    intro: >-
+      A WLAN says how a client authenticates, a policy profile says where its traffic goes, and the policy tag joins both
+      and is bound to an access point. On WLC1 CORP-WIFI ends in VLAN 60 and GUEST-WIFI in VLAN 70.
+    cmds:
+    - [config, "wireless profile policy <name>", "Create or enter the policy profile of the corporate WLAN", "CORP"]
+    - [wpol, "description <text>", ""]
+    - [wpol, "vlan <vlan>", "Put the clients of this profile in VLAN 60", "60"]
+    - [wpol, "no shutdown", "Enable the profile"]
+    - [config, "wireless tag policy <name>", "Create or enter the policy tag of the Headquarters access points"]
+    - [wtag, "description <text>", ""]
+    - [wtag, "wlan <name> policy <name>", "Clients of this WLAN use this policy profile", "CORP"]
+    - [config, "ap <mac>", "Open the entry of one access point by its Ethernet MAC address (read it in `show ap summary`)"]
+    - [ap, "policy-tag <name>", "Bind the policy tag to the access point; it restarts its CAPWAP connection"]
+    conf:
+    - {dev: WLC1, only: "^wireless (profile|tag)"}
+    verify:
+    - {s: "show wireless tag policy detailed <name>", shows: "WLAN and policy profile pairs of a tag", chk: M05-WLC1-01}
+    - {s: "show ap tag summary", shows: "Tags of every access point and where they come from", run: "WLC1# show ap tag summary", look: "AP1 with the policy tag PT-HQ"}
+    samples: [M05-WLC1-01]
+    trouble:
+    - ["The access point has joined but broadcasts no SSID", "WLC1# show ap tag summary", "It still has the default policy tag. Bind PT-HQ to its MAC address"]
+    - ["Clients connect but get no address", ["WLC1# show wireless tag policy detailed PT-HQ", "ACC3# show interfaces trunk"], "The policy profile puts them in a VLAN that the trunk to WLC1 does not carry, or in a wrong VLAN"]
+  - key: radio
+    title: Controller, country and radio
+    leaves: ["1.5.a", "1.5.b", "1.5.d"]
+    dev: [WLC1]
+    intro: >-
+      The country code decides which channels and power levels the access points may use, so it is the first radio setting
+      of a controller. Plan 2.4 GHz with channels 1, 6 and 11 only; 5 GHz has more channels that do not overlap.
+    cmds:
+    - [config, "wireless country <name>", "Regulatory domain of all access points: it limits the channels and the transmit power"]
+    - [config, "wireless management interface <interface>", "The address the access points build their CAPWAP tunnels to"]
+    - [config, "wireless config vwlc-ssc key-size <number> signature-algo sha256 password 0 <password>", "Self-signed certificate that a virtual controller needs before access points can join"]
+    - [config, "platform console serial", "Console output on the serial port that CML shows"]
+    order: >-
+      Set the country, the management interface and the certificate before the first access point joins.
+    conf:
+    - {dev: WLC1}
+    verify:
+    - {s: "show ap summary", shows: "Joined access points with model, MAC address, mode, address and state", run: "WLC1# show ap summary", look: "one access point, AP1, with an address from the pool HQ-AP-MGMT"}
+    - {s: "ip -4 address show [dev] <dev>", host: true, shows: "IPv4 address of a wireless or wired Linux client", run: "WCL1:~$ ip -4 address show wlan0", look: "an address of VLAN 60, 10.10.60.0/24"}
+    trouble:
+    - ["No access point in the list", ["WLC1# show ap summary", "EDGE1# show ip dhcp pool HQ-AP-MGMT", "ACC3# show interfaces Ethernet0/2 switchport"], "Follow the join in order: port in VLAN 99, DHCP lease with option 43, reachability of WLC1, certificate, country"]
+    - ["Clients are slow although the signal is strong", "WCL1:~$ wpa_cli status", "Interference. Read the frequency: 2412, 2437 and 2462 MHz are channels 1, 6 and 11. Neighbours on the same channel share the air time, neighbours on channels in between disturb it, microwave ovens and cordless devices raise the noise at 2.4 GHz. Move clients to 5 GHz or change the channel"]
+    - ["Clients drop at the edge of the building", "WCL1:~$ wpa_cli status", "Weak signal: walls absorb it and metal reflects it. Move the access point or add one; more power at the access point does not make the client louder"]
+- id: "1.6"
+  title: Client connectivity on Linux, Windows and macOS
+  intro: >-
+    The clients of the lab run Linux. The table at the end of [[client-check]] gives the Windows and macOS commands for the
+    same facts.
+  entries:
+  - key: client-check
+    title: Check a client from the inside out
+    leaves: ["1.6", "1.3"]
+    dev: [PC1]
+    intro: >-
+      Test in the same order every time: own address, gateway, a server in another subnet, a name. The first step that
+      fails shows where to look.
+    cmds:
+    - [host, "ping -c <number> <destination>", "Send that many echo requests; the usual second step after reading the address", "PC1 .*10.10.10.1$"]
+    - [host, "traceroute -n <destination>", "Path to the destination, one line per router, without name lookups"]
+    - [host, "wget {-q -O - | -qO-} <url>", "Fetch a page and print it: proves DNS, routing, NAT and the web server in one step", "health"]
+    order: >-
+      The whole ladder on PC1. Each command tests one layer more than the one before:
+    conf:
+    - console:
+      - "PC1:~$ ip -4 address show eth0"
+      - "PC1:~$ ping -c 3 {{ r.vip('hq-v10') }}"
+      - "PC1:~$ ping -c 3 {{ r.addr('WEB1') }}"
+      - "PC1:~$ nslookup intranet.corp.example"
+      - "PC1:~$ wget -qO- http://intranet.corp.example/health"
+      lead: "On PC1:"
+    verify:
+    - {s: "ip address show [dev <dev>]", host: true, shows: "All addresses of the host", run: "PC4:~$ ip address show dev eth0", look: "inet address and prefix length, state UP"}
+    - {s: "ip -4 address", host: true, shows: "All IPv4 addresses, without IPv6", run: "PC1:~$ ip -4 address", look: "eth0 with an address of 10.10.10.0/24"}
+    - {s: "ip -br address show <dev>", host: true, shows: "Address on one line", run: "PC1:~$ ip -br address show eth0", look: "eth0 UP and the address"}
+    - {s: "ip link show [<dev>]", host: true, shows: "Link state and MAC address", run: "PC1:~$ ip link show eth0", look: "state UP, LOWER_UP"}
+    - {s: "ip route", host: true, shows: "Routes of the host", run: "PC1:~$ ip route", look: "default via {{ r.vip('hq-v10') }} and the connected subnet"}
+    - {s: "cat /etc/resolv.conf", host: true, shows: "DNS servers and search domain the host uses", run: "PC1:~$ cat /etc/resolv.conf", look: "nameserver {{ r.addr('DNS1') }} and {{ r.addr('DNS2') }}, search corp.example"}
+    - {s: "ip neigh [show <ip>]", host: true, shows: "ARP and neighbour table of the host", run: "PC1:~$ ip neigh", look: "the gateway with the virtual MAC address 0000.0c9f.f00a (00:00:0c:9f:f0:0a)"}
+    - {s: "cat /proc/net/arp", host: true, shows: "ARP table on hosts with a small toolset", run: "IOT1:~$ cat /proc/net/arp", look: "the gateway with a complete MAC address"}
+    trouble:
+    - ["`Network unreachable` at once", "PC1:~$ ip route", "No default route. Renew the lease, or add the route on a static host"]
+    - ["The gateway does not answer", ["PC1:~$ ip neigh", "ACC1# show interfaces Ethernet0/2 switchport"], "Access network: wrong VLAN, closed port, port security, or an address of another subnet"]
+    - ["Addresses work, names do not", ["PC1:~$ cat /etc/resolv.conf", "PC1:~$ nslookup intranet.corp.example 10.10.50.53"], "If the second command answers, the client uses a wrong resolver. If not, continue with the server ([[dns-query]])"]
+    - ["Internal servers work, the Internet does not", ["PC1:~$ traceroute -n 10.10.50.80", "EDGE1# show ip nat translations"], "The fault is behind the core: default route, NAT or the provider ([[pat]])"]
+    after: |-
+      The same facts on other systems. These commands run on your own computer, not in the lab:
+
+      | Fact | Linux in the lab | Windows | macOS |
+      | --- | --- | --- | --- |
+      | Address, gateway, DNS | `ip address`, `ip route`, `cat /etc/resolv.conf` | `ipconfig /all` | `ifconfig`, `netstat -rn`, `scutil --dns` |
+      | Renew the lease | `udhcpc` | `ipconfig /release`, `ipconfig /renew` | Network settings, Renew DHCP Lease |
+      | Path | `traceroute` | `tracert` | `traceroute` |
+      | ARP table | `ip neigh` | `arp -a` | `arp -a` |
+      | Wireless state | `wpa_cli status` | `netsh wlan show interfaces` | Option-click the Wi-Fi icon |
+  - key: client-addr
+    title: Give a Linux client its address
+    leaves: ["1.6", "1.3", "1.4"]
+    dev: [PC1, WEB1, ADMIN1, IOT1]
+    intro: >-
+      DHCP clients ask EDGE1 or DHCP-EXT1, servers have a static address in their boot file. A change at the prompt lasts
+      until the next start of the node.
+    cmds:
+    - [host, "udhcpc [-b] -i <dev> [-n] [-q]", "DHCP client: `-b` keeps trying in the background, `-n` gives up without a lease, `-q` exits after the lease", "udhcpc -b"]
+    - [host, "ip address add {<prefix> dev <dev> | dev <dev> <prefix>}", "Static address with its prefix length", "WEB1"]
+    - [host, "ip address del <prefix> dev <dev>", "Remove one address"]
+    - [host, "ip [-4] address flush dev <dev>", "Remove every address of the interface (IPv4 only with `-4`)"]
+    - [host, "ip link set dev <dev> {up | down}", "Enable or disable the interface", "up"]
+    - [host, "ip link set <dev> address <mac>", "Change the MAC address: module M22 uses it to provoke port security"]
+    - [host, "ip link set dev <dev> nomaster", "Take the interface out of a bridge"]
+    - [host, "ip route {add | replace} default via <ip>", "Default gateway of a static host", "WEB1"]
+    - [host, "ip route del default", "Remove the default route (fault drill of module M06)"]
+    - [host, "ip -6 address add {<ipv6-prefix> dev <dev> | dev <dev> <ipv6-prefix>}", "Static IPv6 address", "WEB1"]
+    - [host, "ip -6 route add default via <ipv6> dev <dev>", "IPv6 gateway: a link-local address always needs the interface"]
+    - [host, "ip link add link <dev> name <dev> type vlan id <vlan>", "Tagged subinterface: the phones send their voice traffic in VLAN 20"]
+    - [host, "ip neigh flush dev <dev>", "Empty the ARP table, so the host has to ask again"]
+    - [host, "sysctl -w <variable>", "Accept router advertisements and build an address from them (SLAAC)"]
+    - [host, "ifconfig <dev> <ip> netmask <mask> up", "Address on IOT1, whose small toolset has no `ip` command"]
+    - [host, "route {add | del} default gw <ip>", "Default gateway on IOT1", "add"]
+    order: >-
+      A new lease on PC1, and a static address by hand on a host without DHCP:
+    conf:
+    - console:
+      - "PC1:~$ sudo ip -4 address flush dev eth0"
+      - "PC1:~$ sudo udhcpc -i eth0 -n -q"
+      lead: "On PC1:"
+    verify:
+    - {s: "route -n", host: true, shows: "Routes on IOT1", run: "IOT1:~$ route -n", look: "0.0.0.0 with the gateway {{ r.vip('hq-v30') }}"}
+    trouble:
+    - ["`udhcpc: no lease, failing`", ["PC1:~$ sudo udhcpc -i eth0 -n -q", "CORE1# show ip interface Vlan10"], "No answer from the server: check the VLAN of the port, the relay ([[dhcp-relay]]) and the pool ([[dhcp-server]])"]
+    - ["The client has two addresses", "PC4:~$ ip address show dev eth0", "A static address was added on top of the lease. Remove the one that does not belong"]
+    - ["A static host reaches only its own subnet", "IOT1:~$ route -n", "The gateway is missing or points to an address nobody has"]
+- id: "1.7"
+  title: DHCPv4 client, server and relay
+  entries:
+  - key: dhcp-server
+    title: DHCP server and pools
+    leaves: ["1.7"]
+    dev: [EDGE1, BR1-R1]
+    intro: >-
+      EDGE1 serves Headquarters, BR1-R1 and BR1-R2 share the scopes of Branch-1, BR2-R1 and SOHO1 serve their own LAN, and
+      ISP2 leases the WAN address of BR2-R1. The guests get their addresses from the external server DHCP-EXT1.
+    cmds:
+    - [config, "ip dhcp excluded-address <ip> [<ip>]", "", "10.10.10.1 "]
+    - [config, "ip dhcp pool <name>", "", "HQ-USERS"]
+    - [dhcp, "network <ip> <mask>", "", "HQ-USERS"]
+    - [dhcp, "default-router <ip>", "", "HQ-USERS"]
+    - [dhcp, "dns-server <ip> [<ip>]", "", "HQ-USERS"]
+    - [dhcp, "domain-name <domain>", ""]
+    - [dhcp, "option 43 hex <hex>", ""]
+    - [dhcp, "lease <number>", ""]
+    - [exec, "clear ip dhcp binding *", "Forget all leases: the clients keep their address until they ask again"]
+    order: >-
+      Exclude the addresses of routers and servers before you create the pool, or the server can lease them. The router
+      picks the pool by the relay address, so the name of the pool does not matter.
+    conf:
+    - {dev: EDGE1, only: "10.10.10.1 |10.10.99|HQ-USERS|HQ-AP-MGMT"}
+    verify:
+    - {s: "show ip dhcp pool <name>", shows: "Size of the pool, leased addresses, current range", run: "EDGE1# show ip dhcp pool HQ-USERS", look: "network 10.10.10.0/24 and at least one leased address"}
+    - {s: "show ip dhcp binding", shows: "One line per lease: address, client, expiry", run: "EDGE1# show ip dhcp binding", look: "addresses from .100 upward"}
+    - {s: "show running-config | include excluded", shows: "The excluded ranges", run: "ISP2# show running-config | include excluded", look: "one line, the address of the router itself"}
+    - {s: "show running-config | include option 43", shows: "Controller address for the access points", chk: T38-EDGE1-01}
+    - {s: "show running-config | include default-router", shows: "Gateways of all pools of this router", chk: T39-BR1-R2-01}
+    trouble:
+    - ["No client of one VLAN gets an address", ["EDGE1# show ip dhcp pool HQ-USERS", "CORE1# show ip interface Vlan10"], "If the pool shows no new lease, the request does not arrive: check the relay. If the pool is full, check the excluded ranges"]
+    - ["Clients get an address and reach only their own subnet", "BR1-R1# show running-config | include default-router", "The pool hands out a wrong gateway. It must be the virtual address, not the address of one router"]
+    - ["The server leases an address a server already uses", ["EDGE1# show ip dhcp binding", "EDGE1# show running-config | include excluded"], "The static address is missing in the excluded range"]
+    - ["The access point gets an address but does not find the controller", "EDGE1# show running-config | include option 43", "The hex value is type f1, length 04 and the four bytes of the controller address"]
+  - key: dhcp-relay
+    title: DHCP relay
+    leaves: ["1.7"]
+    dev: [CORE1]
+    intro: >-
+      A DHCP request is a broadcast and stops at the first router. The relay on the gateway sends it as unicast to the
+      server. The users go to EDGE1, the guests to DHCP-EXT1.
+    cmds:
+    - [if, "ip helper-address <ip>", "", "Vlan10"]
+    - [if, "ip dhcp relay information trusted", "", "Vlan10"]
+    order: >-
+      Configure the relay on both core switches: either one can be the gateway. The access switches add option 82 (DHCP
+      snooping), so the relay must be told to trust it.
+    conf:
+    - {dev: CORE1, at: [Vlan10, Vlan40]}
+    verify:
+    - {s: "show ip interface <interface>", shows: "The line `Helper address is`", chk: M07-CORE1-01}
+    - {s: "show running-config interface <interface>", shows: "All lines of one interface, the quickest way to compare two gateways", chk: T25-CORE1-01}
+    samples: [M07-CORE1-01]
+    trouble:
+    - ["One VLAN gets no addresses, the others do", ["CORE1# show ip interface Vlan10", "CORE2# show ip interface Vlan10"], "`Helper address is not set` on the gateway of that VLAN. Add it on both core switches"]
+    - ["The phones get no address, the relay is configured", ["CORE1# show running-config interface Vlan20", "ACC1# show ip dhcp snooping statistics"], "The relay drops requests with option 82. Add `ip dhcp relay information trusted`"]
+    - ["The server receives nothing", "CORE1# ping 10.0.0.1 source Loopback0", "No route to the server, or none back to the VLAN. The answer goes to the address of the SVI, so the server needs a route to that subnet"]
+  - key: dhcp-client
+    title: DHCP client on a router
+    leaves: ["1.7"]
+    dev: [BR2-R1]
+    intro: >-
+      BR2-R1 gets its Internet address from ISP2, as a small office does from its provider.
+    cmds:
+    - [if, "ip address dhcp", ""]
+    conf:
+    - {dev: BR2-R1, at: [Ethernet0/1], with: "^description"}
+    verify:
+    - {s: "show ip interface brief", shows: "The method column says DHCP for a leased address", chk: M07-BR2-R1-01}
+    - {s: "show dhcp lease", shows: "Leases this router holds as a client: server, gateway, timers", run: "BR2-R1# show dhcp lease", look: "Ethernet0/1, an address of 192.0.2.8/29, state Bound"}
+    trouble:
+    - ["The interface has no address", ["BR2-R1# show ip interface brief", "BR2-R1# show dhcp lease", "ISP2# show ip dhcp binding"], "The provider has no free address or the link is down. Restart the client with `shutdown` and `no shutdown` on the interface after the cause is gone"]
+    - ["The router has an address, but the traffic leaves another way", "BR2-R1# show ip route 0.0.0.0", "The DHCP route has administrative distance 254. The static default route must win over the floating one ([[floating]])"]

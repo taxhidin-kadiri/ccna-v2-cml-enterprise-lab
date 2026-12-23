@@ -1,0 +1,598 @@
+# Command Reference, domain 4 (S5-2). Read by generator/cmdref.py; the format is described in generator/README.md.
+title: Network Services and Security
+intro: >-
+  This chapter covers who may log in (4.1), how files reach a device (4.2), the services users depend on (4.3 to 4.5) and
+  the filters on routers and switches (4.6 and 4.7).
+sections:
+- id: "4.1"
+  title: Management access
+  intro: >-
+    The routers and switches of Headquarters ask TACACS1, those of the branches ask RADIUS1. SOHO1 and WLC1 use local users.
+    Every device also has the local user labadmin for the day when no server answers.
+  entries:
+  - key: local-users
+    title: Local users and passwords
+    leaves: ["4.1"]
+    dev: [EDGE1, ISP1]
+    intro: >-
+      A local user is stored on the device itself. `secret` stores a hash, `password` stores a text that anybody can
+      decode. {{ r.lab.data.credentials.notice }}
+    cmds:
+    - [config, "username <user> privilege <number> secret <password>", "Local administrator with the highest privilege level (15). The secret is a lab-only value"]
+    - [config, "enable secret <password>", "Password for privileged EXEC mode, stored as a hash (lab-only value)"]
+    - [config, "service password-encryption", "Hide the clear-text keys in the configuration. This is a weak encoding (type 7), not protection"]
+    - [line, "login local", "Ask for a local user on this line. Used on the provider routers, which have no AAA", "ISP1"]
+    order: >-
+      Create the user before you change the login method, and keep a second session open while you test it.
+    conf:
+    - {dev: ISP1, only: "^(username|enable|service pass|line)"}
+    verify:
+    - {s: "show users", shows: "Who is logged in, on which line and from which address", run: "EDGE1# show users", look: "your own session marked with `*`"}
+    - {s: "show running-config | include <text>", shows: "All configuration lines with this text", chk: M17-EDGE1-02}
+    trouble:
+    - ["The local user is refused although the password is right", ["EDGE1# show running-config | include aaa", "EDGE1# show tacacs"], "With AAA the local users count only when no server answers. The server is up and does not know the user: use a TACACS+ account"]
+    - ["`% Bad secrets` after `enable`", "EDGE1# show users", "Wrong enable secret. A user with privilege level 15 does not need `enable`"]
+  - key: aaa
+    title: AAA method lists
+    leaves: ["4.1"]
+    dev: [EDGE1, BR1-R1]
+    intro: >-
+      A method list says whom to ask, in order. The next method is tried only when the one before gives no answer; a
+      rejected password ends the login.
+    cmds:
+    - [config, "aaa new-model", ""]
+    - [config, "aaa authentication login default group <name> local", "", "EDGE1"]
+    - [config, "aaa authentication login default local", "Default list of SOHO1 and WLC1, which use no server for logins: local users only"]
+    - [config, "aaa authentication login CONSOLE local", ""]
+    - [config, "aaa authorization exec default group <name> local if-authenticated", "", "EDGE1"]
+    - [config, "aaa authorization exec default local", "Take the privilege level from the local user"]
+    - [config, "aaa accounting exec default start-stop group <name>", "", "EDGE1"]
+    - [config, "aaa accounting commands <number> default start-stop group <name>", "", "EDGE1"]
+    - [line, "login authentication <name>", "", "EDGE1"]
+    - [exec, "test aaa group <name> <user> <password> legacy", "Send one login to the servers of the group without opening a session", "TACGRP"]
+    order: >-
+      `aaa new-model` changes the login of every line at once. Have a local user ready, configure the server group next
+      ([[tacacs]] or [[radius]]), then the method lists, and test before you log out.
+    conf:
+    - {dev: EDGE1}
+    verify:
+    - {s: "show running-config | include <text>", shows: "The method lists", chk: M17-EDGE1-01}
+    - {s: "cat /var/log/tacplus-acct.log", host: true, shows: "Accounting records on the TACACS+ server", run: "TACACS1:~# cat /var/log/tacplus-acct.log", look: "start and stop records with user, source address and command"}
+    samples: [M17-EDGE1-01]
+    trouble:
+    - ["Nobody can log in, not even with a local user", ["EDGE1# show running-config | include ^aaa", "EDGE1# show running-config | include login authentication"], "The list ends with a server group and has no `local`. Use the console: its list CONSOLE is local only"]
+    - ["The login works, the prompt is `EDGE1>`", "EDGE1# show running-config | include ^aaa", "Exec authorization is missing, or the server gives this user privilege level 1 (netoper by design)"]
+    - ["The command `test aaa` works, SSH does not", ["EDGE1# show ip ssh", "EDGE1# show running-config | include access-class"], "AAA is fine. Check SSH and the access list on the VTY lines ([[ssh]], [[acl-std]])"]
+  - key: tacacs
+    title: TACACS+ client
+    leaves: ["4.1"]
+    dev: [EDGE1, ACC1]
+    intro: >-
+      TACACS1 (tac_plus) listens on TCP 49. TACACS+ encrypts the whole packet and can authorize and record every command,
+      which is why network teams use it for device administration.
+    cmds:
+    - [config, "tacacs server <name>", ""]
+    - [tacacs, "address ipv4 <ip>", ""]
+    - [tacacs, "key <password>", ""]
+    - [config, "aaa group server tacacs+ <name>", ""]
+    - [sg-tacacs, "server name <name>", ""]
+    - [sg-tacacs, "ip tacacs source-interface <interface>", "", "EDGE1"]
+    order: >-
+      The key and the source address must match the entry on the server. The source interface makes sure that the server
+      always sees the same address.
+    conf:
+    - {dev: EDGE1}
+    verify:
+    - {s: "show tacacs", shows: "Address, port, opened sockets, failed connections and packet counters of each server", chk: T35-CORE2-01}
+    samples: [T35-CORE2-01]
+    trouble:
+    - ["Every login falls back to the local users", ["EDGE1# show tacacs", "EDGE1# ping 10.10.50.80 source Loopback0"], "The server is not reachable: `Failed Connect Attempts` or `Socket Timeouts` grow. Check the route and the source interface"]
+    - ["`test aaa` fails although the user is right", "EDGE1# show tacacs", "If packets are sent and received, the key differs, or the server does not know the source address of this device"]
+  - key: radius
+    title: RADIUS client
+    leaves: ["4.1"]
+    dev: [BR1-R1, WLC1]
+    intro: >-
+      RADIUS1 (FreeRADIUS) listens on UDP 1812 for authentication and 1813 for accounting. RADIUS encrypts only the
+      password. It is also the protocol for 802.1X, so WLC1 needs it for CORP-WIFI.
+    cmds:
+    - [config, "radius server <name>", ""]
+    - [radius, "address ipv4 <ip> auth-port <number> acct-port <number>", ""]
+    - [radius, "key <password>", ""]
+    - [config, "aaa group server radius <name>", ""]
+    - [sg-radius, "server name <name>", ""]
+    - [sg-radius, "ip radius source-interface <interface>", "", "BR1-R1"]
+    order: >-
+      Write both ports: older IOS releases use 1645 and 1646 as default.
+    conf:
+    - {dev: BR1-R1}
+    verify:
+    - {s: "show aaa servers", shows: "State of each RADIUS server and its counters: accept, reject, timeout", run: "BR1-R1# show aaa servers", look: "State: current UP, accepts grow after a login"}
+    trouble:
+    - ["Timeouts grow, no accept and no reject", ["BR1-R1# show aaa servers", "BR1-R1# ping 10.10.50.80 source Loopback0"], "The server does not answer. A wrong key or an unknown client address also looks like this, because the server drops such packets silently"]
+    - ["Rejects grow", ["BR1-R1# show aaa servers", "BR1-R1# test aaa group RADGRP netoper LabOnly-NetOper-2027 legacy"], "The server answers: user name or password is wrong"]
+  - key: ssh
+    title: SSH and the VTY lines
+    leaves: ["4.1"]
+    dev: [EDGE1, CORE1]
+    intro: >-
+      SSH version 2 is the only remote access; Telnet is off everywhere. The lines also close a session that is idle for 15
+      minutes.
+    cmds:
+    - [config, "ip domain name <domain>", "The host name and this domain name the RSA key; it is also the search domain of the device", "corp"]
+    - [config, "crypto key generate rsa general-keys modulus <number>", "Create the RSA key pair. SSH starts when it exists"]
+    - [config, "ip ssh version 2", "Refuse SSH version 1"]
+    - [config, "ip ssh time-out <seconds>", "Time a client has to finish the login"]
+    - [config, "ip ssh authentication-retries <number>", "Wrong passwords per connection"]
+    - [config, "line {con 0 | vty 0 4}", "", "EDGE1 .*vty"]
+    - [line, "transport input ssh", "Accept SSH and nothing else on these lines"]
+    - [line, "exec-timeout <minutes> <seconds>", "End an idle session after 15 minutes"]
+    - [host, "ssh <user>@<host>", "Log in from a Linux host", "netadmin"]
+    order: >-
+      Host name, domain name, key, SSH version, then the lines. The key command runs once and is not stored in the
+      configuration.
+    conf:
+    - {dev: EDGE1, with: "^hostname"}
+    verify:
+    - {s: "show ip ssh", shows: "Version, time-out and retries", chk: M23-CORE1-02}
+    samples: [M23-CORE1-02]
+    trouble:
+    - ["`Connection refused`", ["EDGE1# show ip ssh", "ADMIN1:~$ ssh netadmin@10.0.0.1"], "SSH is disabled because there is no key, or the VTY access list denies your address"]
+    - ["The connection opens, the login fails", ["EDGE1# show logging | include SEC", "EDGE1# show tacacs"], "Wrong user or password, or the server is down and you use a server account"]
+    - ["The connection times out", ["EDGE1# show ip route 10.10.50.53", "EDGE1# show ip interface brief"], "No route back to your address, or a filter on the way drops the packets silently"]
+- id: "4.2"
+  title: Configuration and software files with SCP and SFTP
+  entries:
+  - key: copy
+    title: Copy files with SCP and SFTP
+    leaves: ["4.2"]
+    dev: [CORE1, EDGE1, ANSIBLE1, SFTP1]
+    intro: >-
+      SFTP1 keeps the backups in `/srv/lab/backups`. A device can send its file (copy), or a host can fetch and put files
+      when the SCP server of the device is on. Both use SSH, so nothing crosses the network in clear text. IOL stores
+      files in the file system `unix:`.
+    cmds:
+    - [config, "ip scp server enable", ""]
+    - [exec, "copy running-config {scp: | sftp:}", "Save the running configuration on a server; the device asks for address, user and file name", "scp"]
+    - [exec, "copy <url> unix:<file>", "Fetch a file from the server into the file system of the device"]
+    - [exec, "delete /force unix:<file>", "Delete a file without a question"]
+    - [host, "scp {-O | -r} <file> <user>@<host>:<file>", "Copy from the host to a device or a server. `-O` selects the SCP protocol IOS speaks, `-r` copies a folder", "-O"]
+    - [host, "sftp <user>@<host>", "Interactive session: `ls`, `get`, `put`, `bye`"]
+    - [host, "chown <user>:<user> <file>", "Give the backup folder back to the user who writes into it"]
+    order: >-
+      The SCP server needs AAA exec authorization, so configure [[aaa]] first.
+    conf:
+    - {dev: CORE1}
+    - console:
+      - "CORE1# copy running-config scp:"
+      - "labadmin@ANSIBLE1:~/lab$ scp -O ansible.cfg netadmin@10.0.0.3:unix:ansible.cfg"
+      lead: "A backup started on the device, and a copy started on ANSIBLE1:"
+    verify:
+    - {s: "dir unix:[<file>]", shows: "Files on the device with size and date", run: "CORE1# dir unix:", look: "the file you copied, with a size above 0"}
+    - {s: "show file systems", shows: "File systems of the device; the playbooks read it to find `unix:`, `flash:` or `bootflash:`"}
+    - {s: "ls [{-l | -ld}] <file>", host: true, shows: "Files or folder on the server, with owner and size", run: "labadmin@SFTP1:~$ ls -l /srv/lab/backups", look: "one folder or file per backup, owner labadmin"}
+    - {s: "sha256sum -c <file>", host: true, shows: "Compares every file with its stored checksum", run: "labadmin@SFTP1:~/backups/<run>$ sha256sum -c SHA256SUMS", look: "OK behind every file name"}
+    trouble:
+    - ["`Permission denied` when a device writes to SFTP1", ["labadmin@SFTP1:~$ ls -ld /srv/lab/backups", "CORE1# copy running-config scp:"], "The folder belongs to another user, or the login is wrong. Test the same login with `sftp` from ANSIBLE1"]
+    - ["`scp` to the device fails, SSH works", ["CORE1# show running-config | include scp", "CORE1# show running-config | include ^aaa"], "`ip scp server enable` is missing, the user has a privilege level below 15, or the client uses the SFTP protocol (add `-O`)"]
+    - ["The copy ends, but the file is short", ["CORE1# dir unix:", "labadmin@SFTP1:~$ ls -l /srv/lab/backups"], "Compare both sizes. The file system is full, or the connection broke: copy again"]
+  - key: rollback
+    title: Compare and replace a configuration
+    leaves: ["4.2", "5.5"]
+    dev: [ACC1]
+    intro: >-
+      `configure replace` turns the running configuration into the one in a file and changes only the lines that differ. The
+      lab uses it to load every module start state and to go back to golden.
+    cmds:
+    - [exec, "configure replace unix:<file> force", "Replace the running configuration with the saved one, without a question"]
+    order: >-
+      Look at the differences first. The file must be a complete configuration: lines that are not in the file are removed
+      from the device.
+    conf:
+    - console:
+      - "ACC1# copy scp://labadmin@10.10.50.22/backups/<run>-good/ACC1.cfg unix:rollback.cfg"
+      - "ACC1# show archive config differences unix:rollback.cfg system:running-config"
+      - "ACC1# configure replace unix:rollback.cfg force"
+      lead: "Back to a saved configuration, as in exercise A05:"
+    verify:
+    - {s: "show archive config differences unix:<file> system:running-config", shows: "Lines with `+` exist only in the second file, lines with `-` only in the first", run: "ACC1# show archive config differences unix:rollback.cfg system:running-config", look: "no differences after the replacement"}
+    trouble:
+    - ["Rollback fails or stops in the middle", ["ACC1# show archive config differences unix:rollback.cfg system:running-config", "ACC1# dir unix:"], "The remaining lines show what IOS refused. Correct them by hand, then run the command again"]
+    - ["Your session ends during the replacement", "ACC1# show logging", "The old configuration had another address or login. Use the console for changes to the management path"]
+- id: "4.3"
+  title: NAT and PAT
+  entries:
+  - key: pat
+    title: PAT for the users
+    leaves: ["4.3"]
+    dev: [EDGE1, BR2-R1]
+    intro: >-
+      EDGE1 hides all inside networks behind its own address on Ethernet0/0; EDGE2, BR2-R1 and SOHO1 do the same on their
+      provider links. The port number keeps the sessions apart.
+    cmds:
+    - [if, "ip nat inside", "", "EDGE1 .*0/1"]
+    - [if, "ip nat outside", "", "EDGE1"]
+    - [config, "ip nat inside source list <acl> interface <interface> overload", "", "EDGE1"]
+    - [exec, "clear ip nat translation *", "Drop all dynamic translations; running sessions break"]
+    order: >-
+      Mark the interfaces, write the access list of the inside sources, then join list and interface with `overload`.
+    conf:
+    - {dev: EDGE1, at: [Ethernet0/0, Ethernet0/1], with: "^(ip access-list standard|permit|remark)", only: "nat|NAT"}
+    verify:
+    - {s: "show ip nat translations", shows: "One line per session: inside global and local, outside local and global", run: "EDGE1# show ip nat translations", look: "inside global 198.51.100.2 with different ports"}
+    - {s: "show ip nat statistics", shows: "Inside and outside interfaces, hits and misses, the mapping", chk: T33-EDGE1-01}
+    - {s: "show access-lists <acl>", shows: "The inside sources", chk: T33-EDGE1-02}
+    samples: [T33-EDGE1-01]
+    trouble:
+    - ["No Internet for one site, the others work", ["EDGE1# show access-lists NAT-INSIDE", "EDGE1# show ip nat translations"], "The network of that site is missing in the access list, so its packets leave with a private source address"]
+    - ["The list of translations stays empty", ["EDGE1# show ip nat statistics", "EDGE1# show ip route 0.0.0.0"], "`ip nat inside` or `ip nat outside` is missing on the interface the traffic really uses"]
+    - ["Translations exist, no answers come back", ["EDGE1# show access-lists 120", "EDGE1# ping 203.0.113.80 source Ethernet0/0"], "The inbound access list drops the replies, or the provider has no route"]
+  - key: static-nat
+    title: Static NAT for a published server
+    leaves: ["4.3"]
+    dev: [EDGE1]
+    intro: >-
+      The web server WEB-DMZ has the inside address 10.10.100.80 and answers the Internet as 198.51.100.80.
+    cmds:
+    - [config, "ip nat inside source static <ip> <ip>", ""]
+    order: >-
+      The first address is the inside local one, the second the inside global one. The inbound access list of the outside
+      interface sees the packet before the translation, so it must permit the global address.
+    conf:
+    - {dev: EDGE1}
+    verify:
+    - {s: "show ip nat translations", shows: "The static entry is there even without traffic", run: "EDGE1# show ip nat translations", look: "198.51.100.80 and 10.10.100.80 on one line with `---` in the outside columns"}
+    - {s: "wget {-q -O - | -qO-} <url>", host: true, shows: "The page, seen from the Internet", run: "REMOTE1:~$ wget -q -O - http://198.51.100.80/", look: "the start page of WEB-DMZ"}
+    trouble:
+    - ["The server is not reachable from outside, inside it works", ["EDGE1# show access-lists 120", "EDGE1# show access-lists DMZ-IN"], "Count the hits: 120 must permit 198.51.100.80, DMZ-IN must permit the replies of 10.10.100.80"]
+    - ["The server opens connections with a wrong address", "EDGE1# show ip nat translations", "Local and global address are swapped in the command"]
+- id: "4.4"
+  title: DNS records
+  entries:
+  - key: dns-query
+    title: Ask a DNS server
+    leaves: ["4.4"]
+    dev: [PC1, ANSIBLE1]
+    intro: >-
+      DNS1 and DNS2 answer for corp.example inside, PUB-DNS answers for the Internet. `www.corp.example` has two addresses
+      on purpose: the DMZ address inside, the public address outside.
+    cmds:
+    - [host, "nslookup [-type=<type>] <host> [<ip>]", "Ask the configured resolver, or the server given at the end", "PC1 .*intranet.corp.example$"]
+    - [host, "dig [<option>...] @<ip> {<host> | -x <destination>} [<type>] [<option>...]", "Full answer with status, flags and TTL. `-x` asks for the name of an address (PTR), `+short` prints the value only", "intranet.corp.example A"]
+    order: >-
+      Ask for one record type at a time. The types of the exam topic, all in the zone corp.example:
+    conf:
+    - console:
+      - "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 intranet.corp.example A +noall +answer"
+      - "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 intranet.corp.example AAAA +noall +answer"
+      - "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 portal.corp.example A +noall +answer"
+      - "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 corp.example MX +noall +answer"
+      - "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 corp.example NS +noall +answer"
+      - "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 -x 10.10.50.80 +noall +answer"
+      lead: "On ANSIBLE1, in the order A, AAAA, CNAME, MX, NS, PTR:"
+    verify:
+    - {s: "nslookup [-type=<type>] <host> [<ip>]", host: true, shows: "Server that answered, name and addresses", run: "PC1:~$ nslookup intranet.corp.example", look: "server 10.10.50.53, address 10.10.50.80"}
+    - {s: "dig [<option>...] @<ip> {<host> | -x <destination>} [<type>] [<option>...]", host: true, shows: "The CNAME and the record it points to", run: "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 portal.corp.example A +noall +answer", look: "portal is a CNAME of intranet, followed by the A record"}
+    trouble:
+    - ["Status NXDOMAIN", "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 printer.corp.example A", "The name does not exist: typing error, missing record, or a CNAME without the dot at the end"]
+    - ["Status NOERROR without an answer", "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 tacacs.corp.example AAAA", "The name exists, this record type does not"]
+    - ["The query times out", ["PC1:~$ cat /etc/resolv.conf", "PC1:~$ nslookup intranet.corp.example 10.10.50.53"], "The server is not reachable or does not run. If the second command answers, the client asks a wrong server"]
+    - ["Internal names work, Internet names do not", ["labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 web.example.net", "EDGE1# show access-lists 120"], "DNS1 forwards to PUB-DNS. Check the path to it, and that the edge permits DNS replies"]
+    - ["The same name gives different answers", ["labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 sftp.corp.example A +short", "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.54 sftp.corp.example A +short"], "DNS1 and DNS2 have different versions of the zone ([[dns-server]])"]
+  - key: dns-server
+    title: Zone files on DNS1 and DNS2
+    leaves: ["4.4"]
+    dev: [DNS1, DNS2]
+    intro: >-
+      DNS1 holds the zone file, DNS2 copies the zone. The serial number in the SOA record tells DNS2 that something is new.
+    cmds:
+    - [host, "cat /var/lib/bind/<file>", "Print the zone file"]
+    - [host, "grep [-n] <pattern> /var/lib/bind/<file>", "Find a record in the zone file, with its line number"]
+    - [host, "grep -e <pattern> -e <pattern> -e <pattern> /var/lib/bind/<file>", "Show the CNAME, MX and serial lines together"]
+    - [host, "sed -i <script> <file>", "Replace text in the zone file: here the address, the dot at the end of a name, or the serial number", "serial"]
+    - [host, "rndc reload <domain>", "BIND reads the changed zone file"]
+    - [host, "rndc {refresh | retransfer} <domain>", "DNS2 compares the serial numbers, or copies the zone in any case", "retransfer"]
+    order: >-
+      Change the record, raise the serial number, check the file, reload. Without a higher serial number DNS2 keeps the old
+      zone.
+    conf:
+    - console:
+      - "labadmin@DNS1:~$ sudo named-checkzone corp.example /var/lib/bind/db.corp.example"
+      - "labadmin@DNS1:~$ sudo rndc reload corp.example"
+      - "labadmin@DNS2:~$ sudo rndc refresh corp.example"
+      lead: "After the edit, on DNS1 and then on DNS2:"
+    verify:
+    - {s: "named-checkzone <domain> <file>", host: true, shows: "Syntax check and the serial number", run: "labadmin@DNS1:~$ named-checkzone corp.example /var/lib/bind/db.corp.example", look: "loaded serial, then OK"}
+    - {s: "rndc zonestatus <domain>", host: true, shows: "Serial number and time of the last transfer", run: "labadmin@DNS2:~$ sudo rndc zonestatus corp.example", look: "type secondary, the same serial as DNS1"}
+    trouble:
+    - ["DNS2 answers with the old address", ["labadmin@DNS2:~$ dig @10.10.50.53 corp.example SOA +short", "labadmin@DNS2:~$ dig @10.10.50.54 corp.example SOA +short"], "The serial numbers show it: equal means that nobody raised the number, different means that the transfer failed"]
+    - ["`Transfer failed` from another host", "labadmin@ANSIBLE1:~/lab$ dig @10.10.50.53 corp.example AXFR", "Correct behaviour: only DNS2 may copy the zone"]
+    - ["A CNAME points to `intranet.corp.example.corp.example`", "labadmin@DNS1:~$ cat /var/lib/bind/db.corp.example", "The dot at the end of the target is missing, so BIND adds the zone name"]
+  - key: dns-ios
+    title: DNS client on IOS
+    leaves: ["4.4"]
+    dev: [CORE1, EDGE1]
+    intro: >-
+      Routers and switches ask DNS1 and DNS2 too, so that names work in `ping` and `traceroute`.
+    cmds:
+    - [config, "ip name-server <ip> [<ip>]", ""]
+    - [config, "no ip domain lookup", "Do not look up names: a mistyped command is refused at once and does not wait for DNS. Provider routers and the base lab have it", "INET"]
+    conf:
+    - {dev: CORE1}
+    verify:
+    - {s: "show running-config | include <text>", shows: "The configured servers", run: "CORE1# show running-config | include name-server", look: "`ip name-server 10.10.50.53 10.10.50.54`"}
+    trouble:
+    - ["A mistyped command blocks the console for a while", "CORE1# show running-config | include lookup", "The device takes the word for a host name and asks DNS. Break with Ctrl+Shift+6"]
+    - ["Names do not resolve on the device, clients work", ["CORE1# show running-config | include name-server", "CORE1# ping 10.10.50.53 source Loopback0"], "The name servers are missing or not reachable from this device"]
+- id: "4.5"
+  title: IPsec VPN
+  intro: >-
+    SOHO1 and EDGE2 share a site-to-site tunnel with IKEv2 and a pre-shared key. The commands themselves are beyond v2.0:
+    the exam asks for the protocols and for tunnel and transport mode, and the lab makes them visible.
+  entries:
+  - key: ikev2
+    title: IKEv2 between SOHO1 and EDGE2
+    leaves: ["4.5"]
+    dev: [SOHO1, EDGE2]
+    intro: >-
+      IKEv2 authenticates the two routers and builds the encrypted channel in which they agree on the keys. It uses UDP
+      500, or UDP 4500 when NAT is on the path.
+    cmds:
+    - [config, "crypto ikev2 proposal <name>", ""]
+    - [ike-prop, "encryption aes-cbc-256", ""]
+    - [ike-prop, "integrity sha256", ""]
+    - [ike-prop, "group <group>", ""]
+    - [config, "crypto ikev2 policy <name>", ""]
+    - [ike-pol, "proposal <name>", ""]
+    - [config, "crypto ikev2 keyring <name>", ""]
+    - [ike-key, "peer <name>", ""]
+    - [ike-peer, "address <ip>", ""]
+    - [ike-peer, "pre-shared-key <password>", ""]
+    - [config, "crypto ikev2 profile <name>", ""]
+    - [ike-prof, "match identity remote address <ip> <mask>", ""]
+    - [ike-prof, "authentication {local | remote} pre-share", "", "remote"]
+    - [ike-prof, "keyring local <name>", ""]
+    order: >-
+      From the inside out: proposal, policy, keyring, profile. Both routers need the same algorithms and the same key.
+    conf:
+    - {dev: SOHO1}
+    verify:
+    - {s: "show crypto ikev2 sa", shows: "Peers and state of the IKE security association", chk: M20-EDGE2-01}
+    samples: [M20-EDGE2-01]
+    trouble:
+    - ["No IKEv2 SA", ["SOHO1# ping 192.0.2.2", "SOHO1# show crypto ikev2 sa"], "The peers do not reach each other, or no traffic has started the tunnel. Check the default routes on both sides first"]
+    - ["The SA appears and is deleted at once", ["SOHO1# show logging | include IKEV2", "EDGE2# show crypto ikev2 sa"], "Proposal or key differ. Compare encryption, integrity, group and key on both routers"]
+  - key: ipsec
+    title: IPsec tunnel interface
+    leaves: ["4.5"]
+    dev: [SOHO1, EDGE2]
+    intro: >-
+      Tunnel0 is a static virtual tunnel interface: everything routed into it is encrypted with ESP. Tunnel mode protects
+      the whole original packet and adds a new IP header; transport mode keeps the original header and protects only its
+      content.
+    cmds:
+    - [config, "crypto ipsec transform-set <name> esp-aes 256 esp-sha256-hmac", ""]
+    - [trans, "mode tunnel", ""]
+    - [config, "crypto ipsec profile <name>", ""]
+    - [ipsec, "set transform-set <name>", ""]
+    - [ipsec, "set ikev2-profile <name>", ""]
+    - [if, "tunnel source <interface>", "", "SOHO1"]
+    - [if, "tunnel mode ipsec ipv4", ""]
+    - [if, "tunnel destination <ip>", "", "SOHO1"]
+    - [if, "tunnel protection ipsec profile <name>", ""]
+    order: >-
+      Transform set and profile first, then the tunnel interface, last the static route into the tunnel ([[static-net]]).
+    conf:
+    - {dev: SOHO1, at: [Tunnel0], with: "^(description|ip address)"}
+    verify:
+    - {s: "show interfaces <interface>", shows: "The line protocol of Tunnel0 is up only while the IPsec SAs exist", chk: M20-SOHO1-01}
+    - {s: "show crypto ipsec sa", shows: "Peers, mode, and counters of encrypted and decrypted packets", chk: M20-SOHO1-02}
+    samples: [M20-SOHO1-02]
+    trouble:
+    - ["Tunnel0 is up/down", ["SOHO1# show interfaces Tunnel0", "SOHO1# show crypto ikev2 sa"], "No IPsec SA. Work on IKEv2 first ([[ikev2]])"]
+    - ["Packets are encrypted, none are decrypted", ["SOHO1# show crypto ipsec sa", "EDGE2# show crypto ipsec sa"], "The far side receives nothing or does not route the answer into the tunnel. Compare encaps on one router with decaps on the other"]
+    - ["The tunnel works, large packets fail", "SOHO1# ping 10.10.50.80 source Loopback0 repeat 5 size 1500 df-bit", "ESP adds an outer header, so less than 1500 bytes fit. Test with smaller sizes to find the limit"]
+- id: "4.6"
+  title: IPv4 access lists
+  intro: >-
+    A list is read from the top, the first match decides, and an invisible `deny any` ends it. The lab ends its lists with
+    a visible `deny ... log`, so that you can see what was dropped. IOL links between two IOL nodes get no outbound list:
+    CML {{ r.lab.data.environment.cml_version }} has a known problem there.
+  entries:
+  - key: acl-std
+    title: Standard access lists
+    leaves: ["4.6"]
+    dev: [EDGE1, CORE1]
+    intro: >-
+      A standard list looks at the source address only. List 10 protects the VTY lines, list 20 the SNMP service, and
+      NAT-INSIDE selects the sources for PAT.
+    cmds:
+    - [config, "access-list <number> remark <text>", "", "EDGE1 .*10 "]
+    - [config, "access-list <number> {permit | deny} {<ip> <wildcard> | host <ip> | any} [log]", "", "EDGE1 .*access-list 10 permit 10"]
+    - [config, "ip access-list standard <acl>", "", "EDGE1"]
+    - [std-nacl, "remark <text>", "", "EDGE1"]
+    - [std-nacl, "[<sequence>] {permit | deny} {<ip> <wildcard> | host <ip>}", "", "EDGE1"]
+    - [line, "access-class <acl> in", "", "EDGE1"]
+    order: >-
+      Write the list first and apply it last. On the VTY lines keep your session open and test with a second one.
+    conf:
+    - {dev: EDGE1, only: "access-list 10|line vty"}
+    verify:
+    - {s: "show access-lists <acl>", shows: "Entries with sequence number and hit counter", chk: M21-EDGE1-02}
+    - {s: "show running-config | include access-class", shows: "The list on the VTY lines", chk: M21-CORE1-02}
+    samples: [M21-EDGE1-02]
+    trouble:
+    - ["SSH is refused from one host and works from another", ["EDGE2# show access-lists 10", "EDGE2# show logging | include IPACCESSLOGS"], "The log names the denied address. Check the network and the wildcard mask of the permit line"]
+    - ["The permit line matches one address instead of a network", "EDGE2# show access-lists 10", "The wildcard mask is wrong: a /24 needs 0.0.0.255, not 0.0.0.0 and not 255.255.255.0"]
+  - key: acl-ext
+    title: Extended access lists
+    leaves: ["4.6"]
+    dev: [EDGE1, CORE1]
+    intro: >-
+      An extended list compares protocol, source, destination and port. List 120 filters what the Internet may start,
+      DMZ-IN lets the web server only answer, GUEST-IN keeps guests out of the internal networks.
+    cmds:
+    - [config, "access-list <number> {permit | deny} {tcp | udp} <source> [eq <port>] <target> [eq <port>] [established]", "", "host 198.51.100.80 eq www"]
+    - [config, "access-list <number> {permit | deny} icmp <source> <target> [<name>]", "", "echo-reply"]
+    - [config, "access-list <number> {permit | deny} ip <source> <target> [log]", ""]
+    - [config, "ip access-list extended <acl>", "", "CORE1"]
+    - [ext-nacl, "remark <text>", "", "CORE1"]
+    - [ext-nacl, "[<sequence>] {permit | deny} {tcp | udp} <source> [eq <port>] <target> [eq <port>] [established]", "", "DMZ.*www"]
+    - [ext-nacl, "[<sequence>] {permit | deny} icmp <source> <target> [<name>]", "", "CORE1"]
+    - [ext-nacl, "[<sequence>] {permit | deny} ip <source> <target> [log]", "", "CORE1 .*10.0.0.0"]
+    - [if, "ip access-group <acl> in", "", "EDGE1 .*0/0"]
+    order: >-
+      Put the list close to the source and in the inbound direction. Specific lines come before general ones.
+    conf:
+    - {dev: CORE1, at: [Vlan40], with: "^description"}
+    - {dev: EDGE1, at: [Ethernet0/0], with: "^description", only: "120"}
+    verify:
+    - {s: "show ip access-lists <acl>", shows: "One IPv4 list with its hit counters", chk: M21-CORE1-01}
+    - {s: "show access-lists", shows: "All lists of the device", run: "EDGE1# show access-lists", look: "10, 20, NAT-INSIDE, 120 and DMZ-IN"}
+    - {s: "show ip interface <interface>", shows: "Which list filters the interface, and in which direction", chk: M21-EDGE1-01}
+    samples: [M21-CORE1-01]
+    trouble:
+    - ["Everything stopped after the list was applied", ["CORE1# show ip access-lists GUEST-IN", "CORE1# show ip interface Vlan40"], "No line permits the traffic, so the invisible deny drops it. Remove the list from the interface, correct it, apply it again"]
+    - ["The list has no effect", ["EDGE1# show ip interface Ethernet0/0", "EDGE1# show access-lists 120"], "It is not on this interface, the direction is wrong, or an earlier line permits the traffic. The hit counters show which line matches"]
+    - ["Sessions from inside get no answer", "EDGE1# show access-lists 120", "Replies need a permit too: `established` for TCP, source port 53 for DNS, echo-reply for ping"]
+    - ["The source port and the destination port are swapped", "EDGE1# show access-lists DMZ-IN", "Replies of a web server have source port 80: `eq www` stands behind the source address"]
+  - key: acl-edit
+    title: Change one line of a list
+    leaves: ["4.6"]
+    dev: [EDGE1]
+    intro: >-
+      Every entry has a sequence number, 10, 20, 30 and so on. In list configuration mode you add or remove single lines;
+      `no access-list 120` in global mode deletes the whole list.
+    cmds:
+    - [ext-nacl, "no <sequence>", "Remove the entry with this number"]
+    - [std-nacl, "no <sequence>", "The same for a standard list"]
+    order: >-
+      Numbered lists open with the same command: `ip access-list extended 120`. To correct an entry, remove its number and
+      type the new entry with the same number. New lines without a number go to the end, behind the `deny`, where they
+      never match.
+    verify:
+    - {s: "show access-lists <acl>", shows: "Sequence numbers before and after the change", chk: T34-EDGE1-01}
+    trouble:
+    - ["The new permit line has no hits", "EDGE1# show access-lists 120", "It stands behind a deny that matches first. Give it a lower sequence number"]
+    - ["The whole list is gone", ["EDGE1# show access-lists", "EDGE1# show ip interface Ethernet0/0"], "Somebody typed `no access-list` for one line. An interface with an empty list permits everything: restore the list"]
+- id: "4.7"
+  title: Layer 2 security
+  intro: >-
+    The five features protect the access ports of ACC1, ACC2, ACC3, BR1-SW1 and BR2-SW1. Uplinks are trusted, host ports
+    are not. The order matters: DHCP snooping builds the table that dynamic ARP inspection reads.
+  entries:
+  - key: snooping
+    title: DHCP snooping
+    leaves: ["4.7.a"]
+    dev: [ACC1, BR1-SW1]
+    intro: >-
+      The switch drops DHCP server messages from untrusted ports, so a rogue server reaches nobody. It also writes down
+      which address each port received.
+    cmds:
+    - [config, "ip dhcp snooping", ""]
+    - [config, "ip dhcp snooping vlan <vlan-list>", "", "ACC1"]
+    - [config, "no ip dhcp snooping information option", ""]
+    - [if, "ip dhcp snooping trust", "", "ACC1"]
+    - [if, "ip dhcp snooping limit rate <number>", "", "ACC1"]
+    order: >-
+      Trust the uplinks first, then switch the feature on. In the other order all clients lose DHCP in between.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/0, Ethernet0/2], with: "^description"}
+    verify:
+    - {s: "show ip dhcp snooping", shows: "VLANs, option 82, trusted ports and rate limits", chk: M22-ACC1-01}
+    - {s: "show ip dhcp snooping binding", shows: "MAC address, IP address, lease, VLAN and port of every client", chk: T26-ACC2-02}
+    - {s: "show ip dhcp snooping statistics", shows: "Forwarded and dropped DHCP packets", run: "ACC1# show ip dhcp snooping statistics", look: "drops do not grow while clients renew"}
+    samples: [M22-ACC1-01, T26-ACC2-02]
+    trouble:
+    - ["No client behind the switch gets an address", ["ACC1# show ip dhcp snooping", "ACC1# show ip dhcp snooping statistics"], "The uplink is not trusted, so the offers of the real server are dropped"]
+    - ["Clients of one site get no address, the uplinks are trusted", ["BR1-SW1# show ip dhcp snooping", "BR1-R1# show ip dhcp pool BR1-USERS-A"], "The switch adds option 82 and the router drops such requests. Trust it on the relay, or do not insert it, as in the branches"]
+    - ["A port is err-disabled with the cause dhcp-rate-limit", "ACC1# show interfaces status err-disabled", "More DHCP packets per second than allowed. Find the device that sends them before you raise the limit"]
+  - key: dai
+    title: Dynamic ARP inspection
+    leaves: ["4.7.b"]
+    dev: [ACC1, ACC2]
+    intro: >-
+      The switch compares every ARP packet from an untrusted port with the DHCP snooping bindings. A host that claims the
+      address of the gateway is dropped and logged.
+    cmds:
+    - [config, "ip arp inspection vlan <vlan-list>", "", "ACC1"]
+    - [if, "ip arp inspection trust", "", "ACC1"]
+    order: >-
+      DHCP snooping must run and have bindings first. Renew the leases before you enable the inspection. VLAN 30 of
+      Headquarters is left out, because the printer and the sensor have static addresses and therefore no binding.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/0], with: "^description"}
+    verify:
+    - {s: "show ip arp inspection vlan <vlan>", shows: "Configuration and operation per VLAN", chk: M22-ACC2-01}
+    - {s: "show ip arp inspection interfaces [<interface>]", shows: "Trust state and rate limit per port", chk: T26-ACC2-01}
+    - {s: "show ip arp inspection statistics", shows: "Forwarded and dropped ARP packets per VLAN", run: "ACC2# show ip arp inspection statistics", look: "DHCP drops stay at 0 for normal clients"}
+    trouble:
+    - ["One host has no connectivity, `DHCP_SNOOPING_DENY` in the log", ["ACC2# show logging | include DAI", "ACC2# show ip dhcp snooping binding"], "The host uses a static address and has no binding. Let it use DHCP; an ARP access list is the way for real static hosts"]
+    - ["Nobody behind the switch reaches the gateway", ["ACC2# show ip arp inspection interfaces", "ACC2# show ip arp inspection statistics"], "The uplink is not trusted, so the ARP replies of the gateway are dropped"]
+  - key: storm
+    title: Storm control
+    leaves: ["4.7.c"]
+    dev: [ACC1, ACC3]
+    intro: >-
+      Storm control measures the broadcasts that enter a port and drops what exceeds the level. Host ports have 1 percent,
+      the trunk to AP2 has 5 percent.
+    cmds:
+    - [if, "storm-control broadcast level <percent>", "", "ACC1"]
+    - [if, "storm-control action trap", "", "ACC1"]
+    - [if, "storm-control action shutdown", "Close the port (err-disabled) when the level is exceeded. The lab uses `trap`, which drops the surplus and reports it"]
+    conf:
+    - {dev: ACC1, at: [Ethernet0/2], with: "^description"}
+    verify:
+    - {s: "show storm-control [<interface>]", shows: "Level, current value and state per port", chk: M22-BR2-SW1-01}
+    trouble:
+    - ["DHCP or ARP of a host fails now and then", ["ACC1# show storm-control Ethernet0/1", "ACC1# show logging | include STORM"], "The level is too low for normal broadcasts, or something on the port sends too many. The log names the port"]
+    - ["The port is err-disabled with the cause storm-control", ["ACC1# show interfaces status err-disabled", "ACC1# show running-config interface Ethernet0/2"], "The action is `shutdown`. Find the source of the broadcasts, then open the port ([[errdisable]])"]
+  - key: raguard
+    title: IPv6 RA guard
+    leaves: ["4.7.d"]
+    dev: [ACC1, ACC3]
+    intro: >-
+      RA guard drops router advertisements from host ports, so no host can present itself as IPv6 gateway. The lab has two
+      policies: HOST-PORTS and ROUTER-UPLINKS.
+    cmds:
+    - [config, "ipv6 nd raguard policy <name>", "", "HOST"]
+    - [raguard, "device-role host", ""]
+    - [raguard, "device-role router", ""]
+    - [if, "ipv6 nd raguard attach-policy <name>", "", "ACC1 .*0/2"]
+    order: >-
+      Create the policy with its role before you attach it. A policy without a role behaves like `device-role host`.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/0, Ethernet0/2], with: "^description"}
+    verify:
+    - {s: "show ipv6 nd raguard policy <name>", shows: "Role and the ports that use the policy", chk: M22-ACC3-01}
+    samples: [M22-ACC3-01]
+    trouble:
+    - ["All hosts of a switch lost their IPv6 gateway", ["ACC2# show ipv6 nd raguard policy ROUTER-UPLINKS", "ACC2# show ipv6 nd raguard policy HOST-PORTS"], "An uplink has the host policy. Attach ROUTER-UPLINKS there"]
+    - ["Hosts use a wrong IPv6 gateway", ["PC3:~$ ip -6 route", "ACC2# show ipv6 nd raguard policy HOST-PORTS"], "A rogue router sends advertisements through a port without the policy"]
+  - key: portsec
+    title: Port security
+    leaves: ["4.7.e"]
+    dev: [ACC1]
+    intro: >-
+      Port security limits how many MAC addresses a port accepts. PC ports allow 2 and drop the surplus (restrict), the
+      printer port allows 1 and closes (shutdown), the phone port allows 3.
+    cmds:
+    - [if, "switchport port-security", ""]
+    - [if, "switchport port-security maximum <number>", "", "ACC1 .*0/2"]
+    - [if, "switchport port-security violation {restrict | shutdown}", "", "ACC1 .*restrict"]
+    - [if, "switchport port-security mac-address sticky [<mac>]", "", "ACC1"]
+    - [exec, "clear port-security sticky interface <interface>", "Forget the learned addresses of the port, for example after a printer was replaced"]
+    order: >-
+      Set maximum, violation and sticky first and switch the feature on last with the plain command. The port must be a
+      static access port or a static trunk.
+    conf:
+    - {dev: ACC1, at: [Ethernet0/2, Ethernet1/1], with: "^(description|switchport mode)"}
+    verify:
+    - {s: "show port-security", shows: "Maximum, current addresses, violations and action per port", run: "ACC1# show port-security", look: "violation count 0 on every port"}
+    - {s: "show port-security interface <interface>", shows: "State, mode, last source address", chk: M22-ACC1-02}
+    - {s: "show port-security address", shows: "The secure addresses and how they were learned", chk: T27-ACC1-03}
+    samples: [M22-ACC1-02]
+    trouble:
+    - ["The port is Secure-shutdown", ["ACC1# show port-security interface Ethernet1/1", "ACC1# show logging | include PSECURE"], "Another MAC address appeared. Look at the last source address. After a planned replacement clear the sticky address, then open the port"]
+    - ["The port is up, some hosts behind it do not work", "ACC1# show port-security", "The violation counter grows in restrict mode: more addresses than the maximum"]
+    - ["The limits are configured and nothing is enforced", "ACC1# show port-security interface Ethernet0/2", "`Port Security: Disabled`: the plain command `switchport port-security` is missing"]

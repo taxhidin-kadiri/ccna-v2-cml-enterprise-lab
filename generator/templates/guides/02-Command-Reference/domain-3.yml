@@ -1,0 +1,319 @@
+# Command Reference, domain 3 (S5-2). Read by generator/cmdref.py; the format is described in generator/README.md.
+title: IP Routing
+intro: >-
+  Headquarters and Branch-1 run OSPF in area 0, Branch-2 and the small office use static routes. The two edge routers
+  join the worlds: they hold the static routes and announce a default route into OSPF.
+sections:
+- id: "3.1"
+  title: Read the routing table
+  entries:
+  - key: rib
+    title: Routing table and route lookup
+    leaves: ["3.1"]
+    dev: [CORE1, EDGE1]
+    intro: >-
+      A router takes the longest matching prefix. Only between routes to the same prefix does the administrative distance
+      decide, and only between routes of one protocol the metric.
+    verify:
+    - {s: "show ip route", shows: "All routes, the code letters and the gateway of last resort", run: "CORE1# show ip route", look: "`O*E2 0.0.0.0/0 [110/10]` from EDGE1, C and L lines for the SVIs"}
+    - {s: "show ip route <ip>", shows: "The route the router really uses for one address, with source, distance, metric and next hop", chk: M12-EDGE1-01}
+    - {s: "show ip route {connected | static | ospf}", shows: "Only the routes of one source", run: "CORE1# show ip route ospf", look: "10.21.0.0 networks of Branch-1 with distance 110"}
+    - {s: "show ipv6 route", shows: "The IPv6 table; next hops are link-local addresses for OSPFv3", run: "CORE1# show ipv6 route", look: "`OE2 ::/0` and the prefixes of Branch-1"}
+    - {s: "show ipv6 route <ipv6>", shows: "Lookup of one IPv6 address", chk: T06-BR2-R1-01}
+    - {s: "show ip protocols", shows: "Routing processes, router ID, passive interfaces, distance", chk: M15-CORE1-01}
+    samples: [T17-BR1-R1-01]
+    trouble:
+    - ["`% Network not in table` or `% Subnet not in table`", ["EDGE1# show ip route 10.22.30.10", "EDGE1# show ip route static"], "No route and no default. Find out who should announce the prefix, OSPF or a static route"]
+    - ["The route exists, the traffic still goes elsewhere", "BR2-R1# show ip route 0.0.0.0", "You looked at a shorter prefix. The lookup of the address shows the entry that wins"]
+    - ["The path is not the one you configured", ["BR1-R1# show ip route 0.0.0.0", "BR1-R1# show running-config | include route"], "Another source with a lower administrative distance wins. Compare the first number in the brackets"]
+    after: |-
+      Reading a route line: `O*E2 0.0.0.0/0 [110/10] via 10.255.2.1` means learned by OSPF as external type 2, candidate
+      default, administrative distance 110, metric 10.
+
+      | Source | Code | Administrative distance |
+      | --- | --- | --- |
+      | Connected and local | C, L | 0 |
+      | Static | S | 1, or the number at the end of the command |
+      | OSPF | O, O IA, O E2 | 110 |
+      | Default route learned by DHCP | S | 254 |
+- id: "3.2"
+  title: Static routes
+  intro: >-
+    A static route names the next hop, not the destination router. Always check that the other side has a route back.
+  entries:
+  - key: static-default
+    title: Default routes
+    leaves: ["3.2.a"]
+    dev: [EDGE1, EDGE2, BR2-R1]
+    intro: >-
+      EDGE1 sends unknown destinations to ISP1, EDGE2 and BR2-R1 send them to ISP2. The other Headquarters devices learn
+      the default route through OSPF ([[ospf-default]]).
+    cmds:
+    - [config, "ip route 0.0.0.0 0.0.0.0 <ip>", "", "EDGE1"]
+    - [config, "ipv6 route ::/0 <ipv6>", "", "EDGE1"]
+    conf:
+    - {dev: EDGE1}
+    verify:
+    - {s: "show ip route static", shows: "Static routes; `*` marks the candidate default", chk: M14-EDGE2-01}
+    - {s: "show ipv6 route static", shows: "Static IPv6 routes", chk: M14-BR2-R1-02}
+    samples: [M14-EDGE2-01]
+    trouble:
+    - ["The default route is configured and not in the table", ["BR2-R1# show ip route 0.0.0.0", "BR2-R1# show ip interface brief"], "The next hop is not reachable: the outgoing interface is down or has no address"]
+    - ["Inside works, the Internet does not", ["EDGE1# show ip route 0.0.0.0", "EDGE1# ping 203.0.113.80 source Ethernet0/0"], "If the ping from the outside interface works, the route is good and NAT is the next suspect ([[pat]])"]
+  - key: static-net
+    title: Network routes and host routes
+    leaves: ["3.2.b", "3.2.c"]
+    dev: [EDGE1, EDGE2, BR2-R1]
+    intro: >-
+      A network route covers a whole site (10.22.0.0/16 is Branch-2), a host route covers one address (10.0.0.21/32 is the
+      loopback of BR2-R1). The host route is needed because the loopbacks of all sites share 10.0.0.0/24.
+    cmds:
+    - [config, "ip route <ip> <mask> <ip>", "", "EDGE2 .*10.22"]
+    - [config, "ip route <ip> 255.255.255.255 {<ip> | <interface>}", "", "EDGE2 .*0.21"]
+    - [config, "ip route <ip> <mask> <interface>", "The tunnel is a point-to-point link, so the interface alone is enough as next hop: 10.23.0.0/16 is the small office", "EDGE2 .*10.23"]
+    - [config, "ipv6 route <ipv6-prefix> <ipv6>", "", "EDGE2 .*2001:db8:22::/48"]
+    order: >-
+      Use an interface as next hop only on point-to-point links. On Ethernet the router would have to resolve every
+      destination with ARP.
+    conf:
+    - {dev: EDGE2, only: "10\\.22|10\\.23|10\\.0\\.0|2001:db8:22|2001:db8:0"}
+    - {dev: BR2-R1, only: "10\\.0\\.0\\.0|2001"}
+    verify:
+    - {s: "show ip route <ip>", shows: "The host route wins over the network route", chk: M14-EDGE1-01}
+    - {s: "show running-config | include ip route", shows: "Configured IPv4 routes, also those that are not in the table", run: "EDGE2# show running-config | include ip route", look: "five lines: default, two network routes, two host routes"}
+    trouble:
+    - ["Requests arrive, answers do not come back", ["EDGE2# show ip route 10.22.0.0", "BR2-R1# show ip route static"], "The route back is missing or points to a wrong next hop. Test from the far side with a chosen source address"]
+    - ["Two routers send the packet to each other", ["EDGE1# traceroute 10.22.10.1", "EDGE1# show ip route 10.22.0.0", "EDGE2# show ip route 10.22.0.0"], "One of the next hops is wrong. EDGE1 must point to EDGE2, EDGE2 to BR2-R1"]
+    - ["IPv4 works, IPv6 does not", ["EDGE1# show ipv6 route 2001:db8:22:10::10", "BR2-R1# show ipv6 route static"], "IPv6 needs its own static routes. Compare the prefix length and the next hop"]
+  - key: floating
+    title: Floating static routes
+    leaves: ["3.2.d"]
+    dev: [BR1-R1, BR2-R1]
+    intro: >-
+      A floating route has a higher administrative distance than the route it protects, so it appears only when the better
+      one is gone. BR1-R1 and BR1-R2 protect the OSPF default (110) with distance 250, BR2-R1 protects its static default
+      (1) with distance 200.
+    cmds:
+    - [config, "ip route <ip> <mask> <ip> <ad>", "", "BR1-R1"]
+    - [config, "ipv6 route <ipv6-prefix> <ipv6> <ad>", "", "BR1-R1"]
+    order: >-
+      Choose a distance above the protected route and below 255: a route with distance 255 is never used.
+    conf:
+    - {dev: BR1-R1}
+    - {dev: BR2-R1}
+    verify:
+    - {s: "show running-config | include route", shows: "The floating route while it is asleep: it is in the configuration, not in the table", chk: M14-BR1-R1-01}
+    - {s: "show ip route 0.0.0.0", shows: "Which default route is active now", chk: T10-BR2-R1-02}
+    samples: [M14-BR1-R1-01]
+    trouble:
+    - ["The backup route is active although the main path works", ["BR1-R1# show ip route 0.0.0.0", "BR1-R1# show running-config | include route"], "Its distance is lower than that of the main route. OSPF has 110, so a floating route needs more"]
+    - ["The main link fails and the backup does not take over", ["BR2-R1# show ip route 0.0.0.0", "BR2-R1# show ip interface brief"], "The next hop of the main route is still reachable in the table, or the next hop of the backup is not. A static route sees only its own interface, not a fault further away"]
+- id: "3.3"
+  title: Single-area OSPFv2 and OSPFv3
+  intro: >-
+    OSPFv2 carries IPv4, OSPFv3 carries IPv6. Both use process 1 and area 0 on the same links and take their router ID from
+    Loopback0. Authentication is not part of the exam topic.
+  entries:
+  - key: ospf-adj
+    title: Neighbor adjacencies
+    leaves: ["3.3.a"]
+    dev: [CORE1, EDGE1, BR1-R1]
+    intro: >-
+      Two routers become neighbors when the area, the timers, the subnet and the network type agree. The lab switches OSPF
+      on per interface; passive interfaces are announced but send no hello packets.
+    cmds:
+    - [config, "router ospf <process>", ""]
+    - [if, "ip ospf <process> area <area>", "", "EDGE1 .*Ethernet0/1"]
+    - [router, "passive-interface <interface>", "", "CORE1"]
+    - [if, "ip ospf hello-interval <seconds>", "Hello timer of the interface; the dead timer becomes four times as long. No golden interface has it: every link uses the default of 10 and 40 seconds"]
+    - [exec, "clear ip ospf process", "Restart OSPF: all adjacencies drop and form again. Needed after a change of the router ID"]
+    order: >-
+      Set the router ID first ([[ospf-rid]]), then enable the interfaces. Make every user VLAN passive, so that no host
+      can become an OSPF neighbor.
+    conf:
+    - {dev: EDGE1, at: [Ethernet0/1, Ethernet0/2], with: "^(description|router-id|ip ospf network)"}
+    verify:
+    - {s: "show ip ospf neighbor", shows: "Router ID, priority, state and role, dead timer, address and interface", chk: T01-BR1-R1-02}
+    - {s: "show ip ospf interface brief", shows: "Interfaces in OSPF with area, cost, state and number of neighbors", run: "CORE1# show ip ospf interface brief", look: "the SVIs, Port-channel2 and Loopback0 in area 0; Vl900 with neighbors"}
+    - {s: "show ip ospf interface <interface>", shows: "Timers, network type, DR and BDR of one interface", chk: T18-BR1-R2-01}
+    - {s: "show ip ospf database", shows: "The LSAs of the area: one router LSA per router, one network LSA per DR", run: "CORE1# show ip ospf database", look: "a router link state for each OSPF router ID"}
+    samples: [T01-BR1-R1-02]
+    trouble:
+    - ["The neighbor is not in the list", ["BR1-R1# show ip ospf interface brief", "BR1-R1# show ip ospf interface Ethernet0/0"], "OSPF is not on that interface, the interface is passive, or the subnet, area or timers differ. Compare both ends"]
+    - ["The state stays in EXSTART or EXCHANGE", ["BR1-R1# show ip interface Ethernet0/0", "EDGE1# show ip interface Ethernet0/2"], "The IP MTU differs: small hello packets pass, large database packets do not. Set the same MTU"]
+    - ["The state is 2WAY/DROTHER", "EDGE2# show ip ospf neighbor", "Normal between two routers that are neither DR nor BDR on a broadcast segment"]
+    - ["The adjacency goes up and down", ["BR1-R2# show logging | include OSPF", "BR1-R2# show interfaces Ethernet0/0"], "`Dead timer expired` in the log: hello packets get lost. Look for errors on the link"]
+  - key: ospfv3
+    title: OSPFv3 for IPv6
+    leaves: ["3.3.a"]
+    dev: [CORE1, DCSW1, EDGE1]
+    intro: >-
+      OSPFv3 forms its own adjacencies over link-local addresses. An IPv4 adjacency on a link says nothing about the IPv6
+      one.
+    cmds:
+    - [config, "ipv6 router ospf <process>", ""]
+    - [if, "ipv6 ospf <process> area <area>", "", "DCSW1 .*Port"]
+    - [rtr, "passive-interface <interface>", "", "CORE1"]
+    - [exec, "clear ipv6 ospf process", "Restart OSPFv3, for example after a change of the router ID"]
+    order: >-
+      IPv6 routing must be on and the interface needs an IPv6 address before you add it to OSPFv3.
+    conf:
+    - {dev: DCSW1, at: [Port-channel1, Port-channel2], with: "^(description|router-id|ipv6 (address|ospf network))"}
+    verify:
+    - {s: "show ipv6 ospf neighbor", shows: "Neighbors by router ID; there is no address column", chk: T30-CORE2-01}
+    - {s: "show ipv6 ospf neighbor detail", shows: "Link-local address and options of each neighbor", run: "CORE1# show ipv6 ospf neighbor detail", look: "a fe80:: address for each neighbor"}
+    - {s: "show ipv6 ospf interface brief", shows: "Interfaces, cost, state and neighbors", chk: M15-DCSW1-01}
+    - {s: "show ipv6 ospf interface <interface>", shows: "Timers, network type and DR of one interface", run: "CORE1# show ipv6 ospf interface Vlan900", look: "state DR, priority 255"}
+    - {s: "show ipv6 ospf", shows: "Process, router ID, areas", chk: T30-DCSW1-01}
+    - {s: "show ipv6 route ospf", shows: "Routes learned by OSPFv3", run: "DCSW1# show ipv6 route ospf", look: "the prefixes of the user VLANs and `OE2 ::/0`"}
+    samples: [T30-CORE2-01]
+    trouble:
+    - ["IPv4 routes are there, IPv6 routes are missing", ["DCSW1# show ipv6 ospf neighbor", "DCSW1# show ipv6 ospf interface brief"], "OSPFv3 is not on the interface, or the process has no router ID"]
+    - ["`%OSPFv3-4-NORTRID` in the log, no process runs", "DCSW1# show ipv6 ospf", "No router ID: the device has no IPv4 address to take it from. Set `router-id`"]
+    - ["The adjacency flaps with a message about a duplicate router ID", ["DCSW1# show ipv6 ospf", "CORE1# show ipv6 ospf"], "Two routers use the same ID. Correct it and restart the process"]
+  - key: ospf-default
+    title: Default route in OSPF
+    leaves: ["3.1", "3.3.a"]
+    dev: [EDGE1, EDGE2]
+    intro: >-
+      Both edge routers announce their static default route. EDGE1 has metric 10 and wins, EDGE2 has metric 20 and is the
+      backup.
+    cmds:
+    - [router, "default-information originate metric <number> metric-type 2", ""]
+    - [rtr, "default-information originate", ""]
+    order: >-
+      The router needs a default route of its own. Without one it announces nothing, which is what you want when the
+      provider link fails.
+    conf:
+    - {dev: EDGE1, only: "^(ipv6 )?router ospf|route (0.0.0.0|::/0)"}
+    - {dev: EDGE2, only: "^router ospf"}
+    verify:
+    - {s: "show ip route 0.0.0.0", shows: "Source, metric and next hop of the default route", chk: M14-BR1-R2-01}
+    - {s: "show ip ospf", shows: "The line `It is an autonomous system boundary router`", chk: M15-EDGE2-01}
+    trouble:
+    - ["No router inside has a default route", ["EDGE1# show ip route 0.0.0.0", "EDGE1# show ip ospf"], "The edge router has lost its own default route, or the command is missing"]
+    - ["All traffic uses EDGE2", ["CORE1# show ip route 0.0.0.0", "EDGE1# show ip route static"], "EDGE1 does not announce its default. The metric 20 of EDGE2 is used only then"]
+  - key: ospf-p2p
+    title: Point-to-point networks
+    leaves: ["3.3.b"]
+    dev: [EDGE1, CORE1]
+    intro: >-
+      Ethernet is a broadcast network for OSPF, even with a single router on the other end. On the links between two
+      routers the lab sets point-to-point: no DR election and a faster start.
+    cmds:
+    - [if, "ip ospf network point-to-point", "", "EDGE1"]
+    - [if, "ipv6 ospf network point-to-point", "", "CORE1"]
+    - [if, "ip ospf network broadcast", "Back to the default of an Ethernet interface, with DR and BDR"]
+    order: >-
+      Change both ends. With different types the neighbors can reach FULL and still install no routes.
+    conf:
+    - {dev: CORE1, at: [Port-channel2], with: "^description"}
+    verify:
+    - {s: "show ip ospf interface <interface>", shows: "Network type of the interface", chk: M15-EDGE1-01}
+    samples: [M15-EDGE1-01]
+    trouble:
+    - ["The neighbor is FULL, but its routes are missing", ["BR1-R1# show ip ospf interface Ethernet0/0", "EDGE1# show ip ospf interface Ethernet0/2", "BR1-R1# show ip route ospf"], "The network types differ: one side announces a transit network the other side does not know. Set both to point-to-point"]
+    - ["The neighbor shows FULL/DR on a two-router link", "BR1-R1# show ip ospf neighbor", "This side runs as broadcast. A point-to-point neighbor shows `FULL/  -`"]
+  - key: ospf-dr
+    title: Broadcast networks and the DR election
+    leaves: ["3.3.c"]
+    dev: [CORE1, CORE2, EDGE1]
+    intro: >-
+      VLAN 900 connects four routers in one subnet: EDGE1, EDGE2, CORE1 and CORE2. CORE1 has priority 255 and is the DR,
+      CORE2 has 200 and is the BDR, both edge routers have 0 and never take the role.
+    cmds:
+    - [if, "ip ospf priority <number>", "", "CORE1"]
+    - [if, "ipv6 ospf priority <number>", "", "CORE1"]
+    order: >-
+      The election is not preemptive: a new priority counts only at the next election. Restart OSPF on the DR and the BDR,
+      or take the interface down for a moment.
+    conf:
+    - {dev: CORE1, at: [Vlan900], with: "^(description|ip ospf 1|ipv6 ospf 1)"}
+    - {dev: EDGE1, at: [Ethernet0/1], with: "^(description|ip ospf 1|ipv6 ospf 1)"}
+    verify:
+    - {s: "show ip ospf interface <interface>", shows: "Own state and priority, DR and BDR with their addresses", chk: T31-CORE1-01}
+    - {s: "show ip ospf neighbor", shows: "Role of each neighbor after the slash", run: "EDGE1# show ip ospf neighbor", look: "10.0.0.3 FULL/DR and 10.0.0.4 FULL/BDR on the VLAN 900 interface"}
+    samples: [T31-CORE1-01]
+    trouble:
+    - ["A wrong router is DR", ["CORE1# show ip ospf interface Vlan900", "EDGE1# show ip ospf neighbor"], "It was the first one up, or its priority is higher. Correct the priority, then `clear ip ospf process` on the DR and the BDR"]
+    - ["No router becomes DR and all neighbors stay in 2WAY", "CORE1# show ip ospf neighbor", "Every router on the segment has priority 0"]
+  - key: ospf-rid
+    title: Router ID
+    leaves: ["3.3.d"]
+    dev: [CORE1, EDGE1]
+    intro: >-
+      The router ID names a router in every OSPF table. The lab sets it by hand to the address of Loopback0. Without the
+      command the router takes the highest loopback address when the process starts.
+    cmds:
+    - [router, "router-id <ip>", "", "CORE1"]
+    - [rtr, "router-id <ip>", "", "CORE1"]
+    order: >-
+      A running process keeps its old ID until you restart it.
+    conf:
+    - {dev: CORE1, only: "^(ipv6 )?router ospf"}
+    verify:
+    - {s: "show ip ospf", shows: "The first line names the process and its router ID", chk: M15-EDGE2-01}
+    - {s: "show ip protocols", shows: "Router ID and passive interfaces", chk: M15-CORE1-01}
+    trouble:
+    - ["The new router ID is not used", "CORE1# show ip ospf", "`Reload or use \"clear ip ospf process\" command, for this to take effect`: do that in a quiet moment"]
+    - ["`%OSPF-4-DUP_RTRID` in the log, routes come and go", ["CORE1# show logging | include OSPF", "CORE1# show ip ospf database"], "Two routers have the same ID. Each must use its own loopback address"]
+- id: "3.4"
+  title: Gateway redundancy with HSRP and VRRP
+  intro: >-
+    Hosts know one gateway, the virtual address .1 of their subnet. At Headquarters HSRP protects VLANs 10, 30, 60 and 99,
+    and VRRP protects VLANs 20, 40 and 70. Branch-1 uses VRRP only.
+  entries:
+  - key: hsrp
+    title: HSRP
+    leaves: ["3.4"]
+    dev: [CORE1, CORE2]
+    intro: >-
+      CORE1 has address .2, CORE2 has .3, the virtual address is .1. CORE1 is active for VLANs 10, 30 and 99, CORE2 for
+      VLAN 60. The group number equals the VLAN ID; the IPv6 group adds 1000.
+    cmds:
+    - [if, "standby version 2", ""]
+    - [if, "standby <group> ip <ip>", "", "Vlan10"]
+    - [if, "standby <group> ipv6 <ipv6>", "", "Vlan10"]
+    - [if, "standby <group> priority <number>", "", "CORE1 .*Vlan10 .*standby 10 "]
+    - [if, "standby <group> preempt", "", "CORE1 .*Vlan10"]
+    order: >-
+      Set the version before the IPv6 group: only version 2 supports IPv6. Without `preempt` a router with a higher
+      priority does not take the active role back.
+    conf:
+    - {dev: CORE1, at: [Vlan10], with: "^(description|ip address|ipv6 address)"}
+    verify:
+    - {s: "show standby brief", shows: "One line per group: priority, preemption (P), state, active and standby router, virtual address", chk: M16-CORE2-01}
+    - {s: "show standby [<interface>]", shows: "Virtual MAC address, timers, last state changes", chk: M16-CORE1-01}
+    samples: [M16-CORE2-01, M16-CORE1-01]
+    trouble:
+    - ["Both routers are Active", ["CORE1# show standby brief", "CORE2# show standby brief", "ACC1# show interfaces trunk"], "They do not hear each other: the VLAN is not carried between them, or group, version or virtual address differ"]
+    - ["The state stays Init", ["CORE2# show standby brief", "CORE2# show ip interface brief"], "The SVI is down. HSRP starts when the interface is up"]
+    - ["The wrong router is active after a failure", ["CORE1# show standby Vlan10", "CORE1# show logging | include HSRP"], "Preemption is missing, or the priorities are equal. With equal priorities the higher address wins"]
+    - ["Hosts lose the gateway for some seconds during a failover", ["CORE1# show standby Vlan10", "PC1:~$ ip neigh"], "Normal: the hold time is 10 seconds. The MAC address in the ARP table of the host does not change"]
+  - key: vrrp
+    title: VRRP
+    leaves: ["3.4"]
+    dev: [BR1-R1, BR1-R2]
+    intro: >-
+      VRRP is the open standard. The router with the highest priority is the master, and it takes the role back by itself.
+      At Branch-1, BR1-R1 is master for the users and BR1-R2 for the phones.
+    cmds:
+    - [config, "fhrp version vrrp v3", ""]
+    - [subif, "vrrp <group> address-family {ipv4 | ipv6}", "", "BR1-R1 .*0/1.10 .*ipv4"]
+    - [vrrp, "address <ip> primary", "", "BR1-R1 .*10 "]
+    - [vrrp, "address <ipv6> primary", "Virtual link-local address: the IPv6 gateway of the hosts"]
+    - [vrrp, "priority <number>", "", "BR1-R1 .*0/1.10 .*110"]
+    - [vrrp, "exit-vrrp", ""]
+    order: >-
+      Enter `fhrp version vrrp v3` first, otherwise the interface offers only the old VRRPv2 commands without address
+      families.
+    conf:
+    - {dev: BR1-R1, at: [Ethernet0/1.10], with: "^(encapsulation|ip address|ipv6 address)"}
+    verify:
+    - {s: "show vrrp brief", shows: "One line per group: priority, state, master and virtual address", chk: M16-BR1-R1-01}
+    - {s: "show vrrp", shows: "Virtual MAC address 0000.5e00.01 plus the group, timers, preemption", chk: M16-BR1-R2-01}
+    samples: [M16-BR1-R1-01]
+    trouble:
+    - ["Both routers are MASTER", ["BR1-R1# show vrrp brief", "BR1-R2# show vrrp brief", "BR1-SW1# show interfaces trunk"], "The advertisements do not arrive: the VLAN is missing on a trunk, or group or virtual address differ"]
+    - ["The group is missing in the output", ["BR1-R1# show vrrp brief", "BR1-R1# show running-config interface Ethernet0/1"], "The subinterface is down, or `fhrp version vrrp v3` is missing"]
+    - ["The router with priority 110 is BACKUP", "BR1-R1# show vrrp brief", "The other router has a higher priority, or it owns the virtual address (then its priority is 255)"]

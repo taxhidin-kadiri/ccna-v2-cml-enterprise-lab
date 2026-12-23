@@ -1,0 +1,47 @@
+# Command Reference, supporting commands (S5-2): lines of the configurations that belong to no blueprint leaf.
+title: Supporting commands
+intro: >-
+  Every configuration also contains lines the exam topics do not name. They keep the lab usable and safe. Entries marked
+  "beyond v2.0" are plumbing: you do not need them for the exam.
+sections:
+- id: "6.1"
+  title: Basic device settings
+  entries:
+  - key: base
+    title: Name, banner and console
+    leaves: []
+    dev: [CORE1, EDGE1]
+    intro: >-
+      The first lines of every configuration: who the device is and how its console behaves.
+    cmds:
+    - [config, "hostname <name>", "Name of the device, in the prompt, in CDP and LLDP, and in every log line", "CORE1"]
+    - [config, "banner motd <text>", "Notice before the login. It names no company data; `#` marks the start and the end", "CORE1"]
+    - [line, "logging synchronous", "Print log messages without cutting the command you are typing"]
+    - [line, "transport preferred none", "Do not treat a mistyped word as a host name to connect to"]
+    - [config, "no ip http server", "No web interface without encryption"]
+    - [config, "no ip http secure-server", "No web interface at all. Only WLC1 keeps the encrypted one", "CORE1"]
+    - [config, "ip http secure-server", "HTTPS user interface of the wireless controller"]
+    conf:
+    - {dev: EDGE1, only: "^(hostname|banner|line con|no ip http)"}
+    verify:
+    - {s: "show running-config | include hostname", shows: "The name of the device", run: "EDGE1# show running-config | include hostname", look: "`hostname EDGE1`"}
+    trouble:
+    - ["Log lines appear in the middle of your command", "CORE1# show running-config | include logging", "`logging synchronous` is missing on this line. Ctrl+R prints your input again"]
+  - key: clock
+    title: Clock, time stamps and NTP
+    leaves: []
+    dev: [EDGE1, CORE1]
+    intro: >-
+      NTP is beyond v2.0, but log messages of several devices can be compared only when the clocks agree. EDGE1 is the time
+      source of the lab, all other managed devices follow it.
+    cmds:
+    - [config, "ntp master <number>", ""]
+    - [config, "ntp server <ip>", "", "CORE1"]
+    - [config, "clock timezone UTC 0 0", "Every device shows UTC"]
+    - [config, "service timestamps {log | debug} datetime msec localtime show-timezone", "Date, time with milliseconds and zone in front of every log or debug line", "log"]
+    conf:
+    - {dev: CORE1}
+    verify:
+    - {s: "show clock", shows: "The time. A `*` in front means never set, a `.` means that the NTP server is lost", run: "CORE1# show clock", look: "no sign in front of the time"}
+    trouble:
+    - ["The time of the log lines differs between two devices", ["CORE1# show clock", "EDGE1# show clock"], "One of them is not synchronised. Check the path to EDGE1; after a start NTP needs some minutes"]
