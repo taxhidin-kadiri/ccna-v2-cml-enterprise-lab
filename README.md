@@ -4,7 +4,7 @@
 
 **One reproducible 60-node Cisco Modeling Labs 2.11 lab for hands-on, troubleshooting-heavy practice of all 52 leaf items of the CCNA 200-301 v2.0 blueprint, generated from a single inventory file.**
 
-Author: Taxhidin Kadiri. Status: release candidate 1.0.0-rc (see [CHANGELOG.md](CHANGELOG.md)). All checks that run without CML pass in CI. **The lab has not been booted in CML yet** (see [Testing status](#testing-status)).
+Author: Taxhidin Kadiri. Status: release 1.0.0 after an independent QA audit ([reports/qa-audit.md](reports/qa-audit.md), [CHANGELOG.md](CHANGELOG.md)). All checks that run without CML pass in CI. **The lab has not been booted in CML yet** (see [Testing status](#testing-status)).
 
 ![Topology of the Example Corp lab](design/topology.svg)
 
@@ -49,10 +49,10 @@ Topics outside v2.0 (for example NTP) appear only as plumbing and are labelled "
 | IOL-L2 (`ioll2-xe`) | 8 | yes | switches |
 | Catalyst 9800-CL (`cat9800`) | 1 | yes | wireless controller (beta) |
 | Wireless AP | 2 | yes | access points |
-| Alpine | 19 | no | PCs, phones, IoT, servers |
-| Ubuntu | 5 | no | servers (Ansible, DNS, SFTP, mail, hypervisor host) |
+| Alpine | 19 | no | PCs, phones, printers, IPv6 and guest hosts, mail server, remote user, validation host |
+| Ubuntu | 5 | no | servers (Ansible, two DNS, SFTP, hypervisor host) |
 | Containers (dnsmasq, nginx, FreeRADIUS, TACACS+, syslog-ng, net-tools) | 9 | no | network services |
-| Desktop, Server, WAN Emulator, Wireless Client, Unmanaged Switch, External Connector | 8 | no | clients, impairment, connectivity |
+| Desktop, Server (IoT device), WAN Emulator, Wireless Client (2), Unmanaged Switch, External Connector | 7 | no | admin desktop, IoT device, impairment, wireless clients, out-of-band connectivity |
 
 Licence counting of the containers and APs are documented in [DECISIONS.md](DECISIONS.md) (D-104, D-105, D-129). IOL images ship with CML; Cisco images are not part of this repository. Feature support per image is classified Verified / Expected / Unsupported in [design/feature-support.md](design/feature-support.md). Nothing is classified Verified from a CML run yet.
 
@@ -108,10 +108,9 @@ This project was built with Claude (Anthropic) working as a team of sessions und
 
 ## Roadmap
 
-1. Owner CML tests of Stages 2 to 4 and fixes (fix loop, version 1.0.x).
-2. Independent QA audit (Stage 7), then release 1.0.0.
-3. Calendar in the study plan once the exam date is known.
-4. Later: verify the wireless beta nodes, more tickets from test feedback.
+1. Owner CML tests of Stages 2 to 4 and fixes (fix loop, versions 1.0.x). Release 1.0.0 is the audited state before these tests.
+2. Calendar in the study plan once the exam date is known.
+3. Later: verify the wireless beta nodes; tickets for the weak spots of the audit (host route 3.2.c, PortFast 2.5.c, a DNS record fault in M19); more tickets from test feedback.
 
 ## Disclaimer
 

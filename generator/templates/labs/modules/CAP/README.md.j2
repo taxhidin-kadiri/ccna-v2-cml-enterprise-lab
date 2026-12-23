@@ -44,6 +44,9 @@ golden. They are the lab Internet and the two providers (no company configuratio
 the wireless controller WLC1 (wireless is outside the rebuild). Their links to the company devices come up when the
 company side is rebuilt.
 
+WLC1 also needs its certificate before an access point joins: after the paste run the privileged EXEC step of
+`docs/IMPORT-AND-BOOT.md` section 5.3 on the WLC1 console (wireless is best effort, D-311).
+
 | Device | Platform | Role | Console paste | Lines |
 | --- | --- | --- | --- | ---: |
 {% for g in c.given() %}

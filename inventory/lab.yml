@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.17.0"
-  stage: S4-5
+  inventory_version: "1.0.0"
+  stage: S7-1
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -530,7 +530,7 @@ credentials:
   wlan_psk_ap2_corp: "LabOnly-CorpWiFi-2027"
   wlan_8021x_user: {username: wifi-user1, password: "LabOnly-WiFiUser-2027"}
   linux_user: {username: labadmin, password: "LabOnly-Admin-2027"}
-  wlc_ssc_password: "LabOnly-WlcCert-2027"   # WLC1 self-signed certificate for AP join (wireless config vwlc-ssc, D-144)
+  wlc_ssc_password: "LabOnly-WlcCert-2027"   # WLC1 self-signed certificate for AP join (wireless config vwlc-ssc, privileged EXEC after the first boot, D-144, D-311)
 
 profiles:
   aaa:
@@ -985,7 +985,6 @@ lab_states:
   fs_preference: ["bootflash:", "flash:", "unix:"]   # first one `show file systems` lists (IOL: unix:)
   replace_unsafe:                  # golden lines a configure replace must not re-run (they regenerate keys)
     - "^crypto key generate rsa "
-    - "^wireless config vwlc-ssc "
   settle_seconds: 45               # pause before the second pass that retries unreachable devices
   command_timeout: 120             # configure replace on a large config
   # Only company devices: the provider routers (INET, ISP1, ISP2) cannot reach SFTP1 (no route to 10/8)
@@ -5707,8 +5706,9 @@ nodes:
     vcpus: 4
     ram_reason: "cml-9800: the default 2 vCPU/6 GB Ultra-Low profile does not support local-mode APs; local mode needs 4 vCPU/8 GB"
     known_issue_workaround: >-
-      cml-rn-211: a wiped 9800 can lose its wireless management address and trustpoint;
-      the day-0 config carries the release-notes EEM applet that imports the trustpoint (copied in Stage 2, F60)
+      cml-rn-211: a wiped 9800 can lose its wireless management address and trustpoint; the release notes name an
+      EEM applet in the day-0 configuration "as the reference wireless lab does", whose text is not published, so it is
+      not configured (D-145, F60): after a wipe re-create the certificate in privileged EXEC mode (IMPORT-AND-BOOT 5.3, D-311)
     boot: {wave: 6, order: 1}
     layout: {x: -600, y: -360}
     profiles: {aaa: wlc-local-radius, syslog: wlc, snmp: none, ntp: client, mgmt: company}
