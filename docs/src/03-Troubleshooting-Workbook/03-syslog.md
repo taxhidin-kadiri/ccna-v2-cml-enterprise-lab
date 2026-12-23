@@ -35,7 +35,7 @@ In the log of the device itself (`show logging`) the sender, the facility and th
 | 3 | errors | err | Error condition | `%LINK-3-UPDOWN`: an interface went up or down | all 15 devices |
 | 4 | warnings | warning | Warning condition | `%PM-4-ERR_DISABLE`: a port was closed by a protection feature | all 15 devices |
 | 5 | notifications | notice | Normal, but significant | `%OSPF-5-ADJCHG`: a neighbour was lost or found | all 15 devices |
-| 6 | informational | info | Information only | `%SEC-6-IPACCESSLOGP`: an access list entry with `log` matched | SOHO1, EDGE1, EDGE2, CORE1, CORE2, DCSW1, BR1-R1, BR1-R2, BR2-R1 |
+| 6 | informational | info | Information only | `%SEC-6-IPACCESSLOGP`: an access list entry with `log` matched | 9 of 15 devices (section [3.3](#what-each-device-sends)) |
 | 7 | debugging | debug | Messages for debugging | output of `debug` commands | no device |
 
 A smaller number is more urgent. A level in a command means this level and all smaller numbers: `logging trap notifications` sends levels 0 to 5 and keeps level 6 on the device.
@@ -67,28 +67,29 @@ SYSLOG1:/# grep TEST /var/log/lab/all.log
 
 The table is sorted by severity. The command is the first one to type on the device that sent the message. Replace the words in angle brackets.
 
+<!-- widths 26 28 34 12 -->
 | Message | What it tells you | First command | Command Reference |
 | --- | --- | --- | --- |
 | `%PORT_SECURITY-2-PSECURE_VIOLATION` | A port saw a MAC address that it does not allow | `show port-security interface <interface>` | 4.7.5 |
-| `%SPANTREE-2-BLOCK_BPDUGUARD` | An edge port received a BPDU: a switch or a bridge is connected there | `show interfaces status err-disabled` | 2.5.4, 2.5.5 |
+| `%SPANTREE-2-BLOCK_BPDUGUARD` | An edge port received a BPDU from a switch or a bridge | `show interfaces status err-disabled` | 2.5.4, 2.5.5 |
 | `%SPANTREE-2-ROOTGUARD_BLOCK` | A switch behind this port tries to become the root bridge | `show spanning-tree interface <interface> detail` | 2.5.4 |
 | `%SPANTREE-2-LOOPGUARD_BLOCK` | BPDUs stopped on a port that needs them, so the port blocks | `show spanning-tree interface <interface> detail` | 2.5.4 |
-| `%SPANTREE-2-RECV_PVID_ERR` | A BPDU arrived with the number of another VLAN: the native VLANs of the trunk differ | `show interfaces trunk` | 2.1.3 |
+| `%SPANTREE-2-RECV_PVID_ERR` | The native VLANs at the two ends of the trunk differ | `show interfaces trunk` | 2.1.3 |
 | `%LINK-3-UPDOWN` | The physical state of an interface changed | `show interfaces <interface>` | 1.1.1 |
 | `%STORM_CONTROL-3-SHUTDOWN` | Too much broadcast traffic: storm control closed the port | `show storm-control` | 4.7.3, 2.5.5 |
 | `%PM-4-ERR_DISABLE` | A protection feature closed the port; the text names the reason | `show interfaces status err-disabled`<br>`show errdisable recovery` | 2.5.5 |
 | `%CDP-4-NATIVE_VLAN_MISMATCH` | The neighbour on this trunk uses another native VLAN | `show interfaces trunk`<br>`show cdp neighbors <interface> detail` | 2.1.3, 2.3.1 |
-| `%SW_DAI-4-DHCP_SNOOPING_DENY` | ARP inspection dropped an ARP packet without a matching DHCP binding | `show ip dhcp snooping binding`<br>`show ip arp inspection statistics` | 4.7.2, 4.7.1 |
-| `%IP-4-DUPADDR` | Another device uses an address of this device; the text gives its MAC address | `show ip arp <ip>`<br>`show mac address-table address <mac>` | 1.3.1, 2.4.2 |
+| `%SW_DAI-4-DHCP_SNOOPING_DENY` | ARP inspection dropped a packet: no DHCP binding matches it | `show ip dhcp snooping binding`<br>`show ip arp inspection statistics` | 4.7.2, 4.7.1 |
+| `%IP-4-DUPADDR` | Another device uses the same address; the text gives its MAC | `show ip arp <ip>`<br>`show mac address-table address <mac>` | 1.3.1, 2.4.2 |
 | `%OSPF-4-DUP_RTRID` | Two routers of the area have the same router ID | `show ip ospf`<br>`show ip ospf database` | 3.3.6 |
 | `%LINK-5-CHANGED` | Someone shut an interface down, or enabled it | `show running-config interface <interface>` | 1.1.1 |
-| `%LINEPROTO-5-UPDOWN` | The line protocol changed: the interface can or cannot carry frames | `show interfaces <interface>` | 1.1.1 |
-| `%OSPF-5-ADJCHG` | An OSPF adjacency reached FULL or was lost; the text gives the reason | `show ip ospf neighbor`<br>`show ip ospf interface <interface>` | 3.3.1 |
+| `%LINEPROTO-5-UPDOWN` | The line protocol of an interface went up or down | `show interfaces <interface>` | 1.1.1 |
+| `%OSPF-5-ADJCHG` | An adjacency reached FULL or was lost; the text says why | `show ip ospf neighbor`<br>`show ip ospf interface <interface>` | 3.3.1 |
 | `%HSRP-5-STATECHANGE` | This router took over a gateway address or gave it up | `show standby brief` | 3.4.1 |
-| `%SEC_LOGIN-5-LOGIN_SUCCESS` | Someone logged in; the text gives user and source address | `show logging \| include SEC_LOGIN` | 2.4.3 |
-| `%SYS-5-CONFIG_I` | Someone left configuration mode; the text gives user and source address | `show logging \| include CONFIG_I` | 2.4.3 |
-| `%SEC-6-IPACCESSLOGP` | An extended access list entry with `log` matched a TCP or UDP packet | `show access-lists` | 4.6.2 |
-| `%SEC-6-IPACCESSLOGS` | A standard access list entry with `log` matched; often a refused login or SNMP poll | `show access-lists` | 4.6.1 |
+| `%SEC_LOGIN-5-LOGIN_SUCCESS` | A login worked; the text gives the user and the source | `show logging \| include SEC_LOGIN` | 2.4.3 |
+| `%SYS-5-CONFIG_I` | Someone changed the configuration; the text says who | `show logging \| include CONFIG_I` | 2.4.3 |
+| `%SEC-6-IPACCESSLOGP` | An extended ACL entry with `log` matched a TCP or UDP packet | `show access-lists` | 4.6.2 |
+| `%SEC-6-IPACCESSLOGS` | A standard ACL entry with `log` matched, often a refused login | `show access-lists` | 4.6.1 |
 | `%DHCP-6-ADDRESS_ASSIGN` | An interface of this router got its address by DHCP | `show ip interface brief` | 1.7.3 |
 
 ## Rules for reading a log
@@ -96,6 +97,6 @@ The table is sorted by severity. The command is the first one to type on the dev
 - **Start with the first message of the event, not with the last.** One lost link can produce ten messages. The oldest one is closest to the cause.
 - **Severity is not importance.** `%LINK-3-UPDOWN` on a user port is normal every morning. `%OSPF-5-ADJCHG` with a neighbour that goes down can be the outage.
 - **Compare the times.** The mail says "since this morning", and the log says when. Check the clock of the device with `show clock` before you trust it.
-- **Filter.** `show logging | include OSPF` shows one subject on a device. `grep` on SYSLOG1 shows it for all devices.
-- **Look for changes.** `%SYS-5-CONFIG_I` names the user, the address and the minute of every configuration change. In a ticket it can also show which device the inject play changed. Use it as you would at work.
+- **Filter.** `show logging | include OSPF` shows one subject. `grep` on SYSLOG1 shows it for all devices.
+- **Look for changes.** `%SYS-5-CONFIG_I` names the user, the address and the minute of every configuration change. In a ticket it also shows which device the inject play changed. Use it, as you would at work.
 - **Silence proves nothing until you test it.** A device that logs nothing can be healthy, or its messages do not arrive.

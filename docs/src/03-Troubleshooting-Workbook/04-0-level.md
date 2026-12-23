@@ -2,7 +2,7 @@
 
 # Level 1 tickets: one fault
 
-Each ticket of this chapter has exactly one fault. Practise the method here, not the speed: write one sentence about the cause before you change anything. The tickets follow the order of the exam domains. You can solve them in any order.
+Each ticket of this chapter has exactly one fault. Practise the method here, not the speed: write one sentence about the cause before you change anything. You can solve the tickets in any order. The last column helps you to choose a topic.
 
 | Ticket | Title | Minutes | Blueprint leaves |
 | --- | --- | --- | --- |

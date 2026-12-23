@@ -6,13 +6,7 @@ This workbook trains one skill: to find a fault that you do not know. It holds 4
 
 The answers are not in this book. Document 04, *Troubleshooting Solutions*, has the cause, the evidence, the repair and the exam lesson of every ticket.
 
-| Chapter | Content |
-| --- | --- |
-| [2](#troubleshooting-method) | A method for every fault, one case solved step by step, and five approaches with examples from this lab |
-| [3](#syslog-messages-and-severity) | How to read syslog messages: parts, severity levels, and the first command for each message |
-| [4](#level-1-tickets-one-fault) to [6](#level-3-tickets-three-faults-and) | The tickets, by level |
-| [7](#hints) | Three hints for every ticket, apart from the tickets so that you do not read them by accident |
-| [8](#progress-log) | Your progress log, and the tickets sorted by exam topic |
+Chapter [2](#troubleshooting-method) gives you a method, and chapter [3](#syslog-messages-and-severity) explains the messages that the devices send. The tickets follow in three levels:
 
 | Level | Tickets | Number | Faults in each | Time | Chapter |
 | --- | --- | --- | --- | --- | --- |
@@ -20,7 +14,7 @@ The answers are not in this book. Document 04, *Troubleshooting Solutions*, has 
 | L2 | T21 to T34 | 14 | 2 | 25 minutes | [5](#level-2-tickets-two-related-faul) |
 | L3 | T35 to T40 | 6 | 3 | 25 to 35 minutes, given in the ticket | [6](#level-3-tickets-three-faults-and) |
 
-The times for levels 1 and 2 are a suggestion of this book. The time box of level 3 belongs to the ticket.
+The times for levels 1 and 2 are a suggestion of this book. The time box of level 3 belongs to the ticket. The hints stand in chapter [7](#hints), apart from the tickets, so that you do not read them by accident. Chapter [8](#progress-log) is your progress log.
 
 ## Before the first ticket
 

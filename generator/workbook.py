@@ -21,7 +21,7 @@ BASE = f"docs/src/{GUIDE}"
 LAB_GUIDE_BASE = "docs/src/01-Lab-Guide"
 LEVEL_CHAPTER = OrderedDict([("L1", 4), ("L2", 5), ("L3", 6)])
 HINT_NAMES = ("where to look", "narrow it down", "almost the answer")
-PARTS = ("Scope", "Start", "Evidence to collect", "Done when", "Check and restore", "Your notes", "Topics and reading")
+PARTS = ("Scope", "Start", "Evidence to collect", "Done when", "Your notes", "Check and restore", "Topics and reading")    # the notes start page 2
 FACT_HEAD = ["Level", "Faults", "Time", "Practice", "Manual step"]
 NOTES_HEAD = ["Step", "Your notes"]
 READ_HEAD = ["Leaf", "Topic of the exam blueprint", "Lab Guide", "Command Reference"]
@@ -149,9 +149,9 @@ class Ticket:
     def md(self):
         t = self.t
         facts = table(FACT_HEAD, [[t["level"], str(t["faults"]), f"{self.minutes} minutes", self.practice, "yes" if self.console else "no"]])
-        parts = [self.scope, self.start(), self.evidence, self.done, self.check(), self.notes(), self.reading()]
+        parts = [self.scope, self.start(), self.evidence, self.done, self.notes(), self.check(), self.reading()]
         return "\n\n".join([f"<!-- pagebreak -->\n## {self.title}", facts, self.symptom]
-                           + [f"#### {name}\n\n{body}" for name, body in zip(PARTS, parts)])
+                           + [("<!-- pagebreak -->\n" if name == "Your notes" else "") + f"#### {name}\n\n{body}" for name, body in zip(PARTS, parts)])
 
 
 class Workbook:
@@ -276,7 +276,7 @@ class Workbook:
         rows = []
         for k, (meaning, example) in enumerate(self.d["severity"]):
             devs = [d for (_, trap, _), ds in groups.items() if modules.SEVERITIES.index(trap) >= k for d in ds]
-            who = f"all {total} devices" if len(devs) == total else ", ".join(d for d in (n["name"] for n in self.lab.nodes) if d in devs) or "no device"
+            who = f"all {total} devices" if len(devs) == total else f"{len(devs)} of {total} devices (section [3.3](#what-each-device-sends))" if devs else "no device"
             rows.append([str(k), modules.SEVERITIES[k], SYSLOG_NAMES[k], meaning, example, who])
         return rows
 

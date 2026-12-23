@@ -50,6 +50,7 @@ SYSLOG1:/# grep TEST /var/log/lab/all.log
 
 The table is sorted by severity. The command is the first one to type on the device that sent the message. Replace the words in angle brackets.
 
+<!-- widths 26 28 34 12 -->
 {{ table(heads.message, w.message_rows()) }}
 
 ## Rules for reading a log
@@ -57,6 +58,6 @@ The table is sorted by severity. The command is the first one to type on the dev
 - **Start with the first message of the event, not with the last.** One lost link can produce ten messages. The oldest one is closest to the cause.
 - **Severity is not importance.** `%LINK-3-UPDOWN` on a user port is normal every morning. `%OSPF-5-ADJCHG` with a neighbour that goes down can be the outage.
 - **Compare the times.** The mail says "since this morning", and the log says when. Check the clock of the device with `show clock` before you trust it.
-- **Filter.** `show logging | include OSPF` shows one subject on a device. `grep` on SYSLOG1 shows it for all devices.
-- **Look for changes.** `%SYS-5-CONFIG_I` names the user, the address and the minute of every configuration change. In a ticket it can also show which device the inject play changed. Use it as you would at work.
+- **Filter.** `show logging | include OSPF` shows one subject. `grep` on SYSLOG1 shows it for all devices.
+- **Look for changes.** `%SYS-5-CONFIG_I` names the user, the address and the minute of every configuration change. In a ticket it also shows which device the inject play changed. Use it, as you would at work.
 - **Silence proves nothing until you test it.** A device that logs nothing can be healthy, or its messages do not arrive.
