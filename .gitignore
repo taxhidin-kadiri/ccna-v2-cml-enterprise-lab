@@ -46,3 +46,6 @@ ansible/backup/
 # sanitize.py results of the AI-Ops exercise (the map holds real addresses)
 ai-ops/*.map
 ai-ops/x01-*
+
+# npm packages of the Word renderer (make docs-tools)
+node_modules/
