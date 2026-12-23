@@ -90,7 +90,20 @@ PASS lldpd: running
 
 3. If `FAIL packages` appears, check that the CML server reaches the Internet through EXT-NAT1, then run the bootstrap again: `sudo bash {{ c.bootstrap }}`. ANSIBLE1 also downloads Python {{ c.python }} and Ansible; its status file must show `PASS ansible: verify_golden.yml syntax-check`.
 
-### 5.3 AP1: bind the policy tag to its MAC address (wireless, beta)
+### 5.3 WLC1 certificate, then the AP1 policy tag (wireless, beta)
+
+An access point joins a virtual controller only when the controller has a wireless management certificate. The
+9800-CL creates its self-signed certificate with a privileged EXEC command, so it is not part of the day-0
+configuration (D-311). On the WLC1 console, once WLC1 has booted:
+
+```text
+WLC1# show wireless management trustpoint
+WLC1# wireless config vwlc-ssc key-size 2048 signature-algo sha256 password 0 {{ c.creds.wlc_ssc_password }}
+WLC1# show wireless management trustpoint
+```
+
+Run the second line only when the first `show` reports no certificate. Afterwards the trustpoint must show
+"Certificate Info : Available" and "Private key Info : Available" (SAMPLE, the key lines of the deployment guide).
 
 WLC1 has the policy tag `PT-HQ` (WLANs {% for w in c.wireless.wlans %}{{ w.ssid }}{% if not loop.last %}, {% endif %}{% endfor %}), but a tag is bound to an AP by its Ethernet MAC address, which exists only after AP1 has booted (D-144). On the WLC1 console:
 
@@ -179,7 +192,8 @@ Reading the result:
 | OSPF DR on VLAN 900 is not CORE1 | DR election is not pre-emptive: the router that was up first keeps the role. EDGE1 and EDGE2 have priority 0 and never become DR or BDR. If CORE2 is DR, run `clear ip ospf process` on CORE2 only (answer `yes`): CORE1, the BDR, takes over as DR and CORE2 comes back as BDR. |
 | HSRP/VRRP state differs | Check the peer is up and the SVI is up/up; HSRP and VRRPv3 pre-empt by priority. |
 | An Nginx container stops (CML 2.11 known issue) | Restart the node; its site is rebuilt from its configuration at every start. |
-| WLC1 lost its management address after a wipe | Re-enter the `wireless config vwlc-ssc ...` line from `configs/golden/WLC1.cfg` (D-145). |
+| AP1 does not join WLC1 | `show wireless management trustpoint` on WLC1: without a certificate, run the EXEC command of section 5.3 (D-311). After a wipe of WLC1 (CML 2.11 known issue) do the same and check the Vlan99 address (D-145). |
+| Clients of an access switch lose their gateway after the switch reloaded | The reload emptied the DHCP snooping binding table and DAI drops the ARP of the DHCP clients until they renew (up to 12 hours): renew them at their consoles, `sudo udhcpc -i eth0 -n -q` (`labs/LAB-STATES.md`, section 5). |
 
 ## 9. What to send back after the test
 

@@ -2025,6 +2025,9 @@ COMMAND_FEATURES = [
     (r"^show logging$", r"^logging host "),
     (r"^send log 5 .+$", r"^logging host "),
     (r"^show ap (summary|tag summary)$", r"^wireless "),
+    # S7-1 (D-311): the 9800-CL certificate is made in privileged EXEC mode after the first boot (boot guide 5.3)
+    (r"^show wireless management trustpoint$", r"^wireless management interface "),
+    (r"^wireless config vwlc-ssc key-size \d+ signature-algo sha256 password 0 \S+$", r"^wireless management interface "),
     (r"^show wlan summary$", r"^wlan "),
     (r"^configure terminal$", None),
     (r"^end$", None),

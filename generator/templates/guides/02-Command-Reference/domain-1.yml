@@ -221,13 +221,14 @@ sections:
     cmds:
     - [config, "wireless country <name>", "Regulatory domain of all access points: it limits the channels and the transmit power"]
     - [config, "wireless management interface <interface>", "The address the access points build their CAPWAP tunnels to"]
-    - [config, "wireless config vwlc-ssc key-size <number> signature-algo sha256 password 0 <password>", "Self-signed certificate that a virtual controller needs before access points can join"]
+    - [exec, "wireless config vwlc-ssc key-size <number> signature-algo sha256 password 0 <password>", "Self-signed certificate that a virtual controller needs before access points can join; privileged EXEC, once after the first boot (9800-CL deployment guide)"]
     - [config, "platform console serial", "Console output on the serial port that CML shows"]
     order: >-
       Set the country, the management interface and the certificate before the first access point joins.
     conf:
     - {dev: WLC1}
     verify:
+    - {s: "show wireless management trustpoint", shows: "Trustpoint of the wireless management interface and whether its certificate and private key exist", run: "WLC1# show wireless management trustpoint", look: "Certificate Info and Private key Info both Available; otherwise run the vwlc-ssc command in privileged EXEC mode"}
     - {s: "show ap summary", shows: "Joined access points with model, MAC address, mode, address and state", run: "WLC1# show ap summary", look: "one access point, AP1, with an address from the pool HQ-AP-MGMT"}
     - {s: "ip -4 address show [dev] <dev>", host: true, shows: "IPv4 address of a wireless or wired Linux client", run: "WCL1:~$ ip -4 address show wlan0", look: "an address of VLAN 60, 10.10.60.0/24"}
     trouble:

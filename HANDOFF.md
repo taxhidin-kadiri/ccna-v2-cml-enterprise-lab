@@ -2,9 +2,56 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S7-1 Independent QA audit — 2026-12-23
+
+**Status**: pull request open; release 1.0.0 after the owner's merge. Gates 57 PASS / 0 FAIL / 1 PENDING / 0 N/A
+(`reports/validation-stage7.md`; PENDING is G58, the exam date), self-test 180/180, yamllint clean, determinism
+3 PASS, 299 relative links with 0 broken. Findings: 0 critical, 2 major, 5 minor (`reports/qa-audit.md`).
+
+**Done**
+- All brief items: gates re-run and the build compared with the committed files; blueprint against the official PDF;
+  configurations (syntax, cross-device consistency, feature-support claims); 10 modules and 10 tickets drawn with a
+  seed (D-315); documents; repository hygiene, licences, README and CI.
+- QA-01 (major): M22 renews the DHCP clients of the DAI VLANs right after the switch configuration; LAB-STATES and the
+  boot guide name the step for the way back to golden and for a switch reload (D-312).
+- QA-02 (major): the WLC1 certificate command left the day-0 configuration and became boot-guide step 5.3 in EXEC
+  mode, checked with `show wireless management trustpoint`; capstone, Command Reference, R13, F60, F92 and the
+  inventory notes corrected (D-311, D-314).
+- QA-03 and QA-07 (minor): README node table; licence field of the Word renderer's npm files.
+- Version 1.0.0: inventory, every generated header, both CML files, CHANGELOG `[1.0.0]`, README status (D-313).
+
+**Decisions**: D-311 to D-316.
+
+**Open issues**
+- No CML test has been run, so nothing is proven on real devices (R43); CHANGELOG and README say so.
+- G58 PENDING until the owner gives the exam date (steps in the S5-5 entry below).
+- Author name, GitHub owner and licences are the unconfirmed defaults of D-307; a licence change also touches
+  `generator/word/package.json` and `package-lock.json`.
+- QA-04 to QA-06 stay open as roadmap items (D-316): a host-route ticket, a PortFast ticket and a DNS record fault in
+  M19; the T36 ACL sequence numbers, vty lines and day-0 key generation to watch in the first CML test; no gate for
+  commands in the wrong CLI mode.
+
+**Exact next steps**
+1. Owner merges the pull request.
+2. After the merge: tag `v1.0.0` on the merge commit (not before; brief Stage 7) and, if wanted, make the repository
+   public (GitHub settings list in the S6-1 entry).
+3. Owner's CML tests, then the fix loop (1.0.x).
+
+**How the owner tests it in CML**
+1. Import `cml/ccna-v2-ent60-golden.yaml` again (both CML files changed: WLC1 configuration and the start-state
+   bundle); boot as in `docs/IMPORT-AND-BOOT.md`.
+2. Section 5.3: on the WLC1 console run `show wireless management trustpoint`, then the `wireless config vwlc-ssc ...`
+   line in privileged EXEC mode, then the show command again; both lines should say "Available", and AP1 should join
+   (`show ap summary`).
+3. M22: `ansible-playbook playbooks/module_start.yml -e module=M22`, configure as in `labs/M22-layer2-security/
+   solution.md` tasks 1 to 3, run the renewal of task 4 on the clients, then check
+   `show ip dhcp snooping binding` and that PC1 still pings its gateway; restore with `-e module=golden` and renew again
+   as in `labs/LAB-STATES.md` section 5.
+4. Report PASS/FAIL per step in the project chat; failures go to the fix loop.
+
 ## S6-1 GitHub packaging — 2026-12-23
 
-**Status**: pull request open. Gate results are in `reports/validation-stage6.md`.
+**Status**: merged (PR 23, merge commit 562b936). Gate results are in `reports/validation-stage6.md`.
 
 **Done**: README (all brief items), `docs/ai-build-process.md`, `LICENSE`, `LICENSE-docs`, `CONTRIBUTING.md`, CHANGELOG `1.0.0-rc`, `make links` plus CI step. `.gitignore`, `.editorconfig`, `.yamllint` and the CI workflow existed already and were kept.
 

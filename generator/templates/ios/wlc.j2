@@ -59,7 +59,8 @@ interface {{ i.name }}
 ip route 0.0.0.0 0.0.0.0 {{ w.default_gateway }}
 !
 wireless management interface Vlan99
-wireless config vwlc-ssc key-size 2048 signature-algo sha256 password 0 {{ w.ssc_password }}
+! The self-signed certificate for the AP join is a privileged EXEC command (9800-CL deployment guide):
+! run it once after the first boot, docs/IMPORT-AND-BOOT.md section 5.3 (D-311).
 wireless country {{ w.country }}
 !
 {% for wl in w.wlans %}

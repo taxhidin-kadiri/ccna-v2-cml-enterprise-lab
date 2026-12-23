@@ -21,7 +21,8 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F07 | PAT (`ip nat inside source list ... overload`) | 4.3 | Expected | S-NAT | none needed: static NAT is Verified; PAT uses the same NAT engine |
 | F08 | OSPFv3 (single area, point-to-point and broadcast) | 3.3.a-d | Expected | S-OSPFV3 | concept + SAMPLE for IPv6 adjacencies; IPv4 OSPF stays |
 | F09 | IPv4/IPv6 static, host and floating routes | 3.2.a-d | Expected | S-STATIC (IOS XE routing guide) | - (core IOS function) |
-| F10 | VRRPv3 for IPv4 and IPv6 (`fhrp version vrrp v3`) | 3.4 | Expected | S-VRRPV3 | BR1 moves to HSRP; the HSRP/VRRP comparison moves to the HQ cores |
+| F10 | VRRPv3 for IPv4 and IPv6 (`fhrp version vrrp v3`) | 3.4 | Expected | S-9800CLDG | Cisco Catalyst 9800-CL Wireless Controller for Cloud Deployment Guide, section "Configuring the 9800-CL via the CLI": "In exec mode, issue the following command: C9800# wireless config vwlc-ssc ...", verification `show wireless management trustpoint`, "APs will not be able to join" without it; https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9800-cl-wireless-controller-cloud/nb-06-cat9800-cl-wirel-cloud-dep-guide-cte-en.html (retrieved 2026-12-23) |
+| S-VRRPV3 | BR1 moves to HSRP; the HSRP/VRRP comparison moves to the HQ cores |
 | F11 | IOS DHCP client on a routed interface (`ip address dhcp`) | 1.7 | Expected | S-DHCP | static 192.0.2.10/29 on BR2-R1 plus a SAMPLE DHCP client exercise |
 | F12 | IPv6 SLAAC and modified EUI-64 on a router interface | 1.4 | Expected | S-IPV6 | - |
 | F13 | Standard/extended, numbered/named IPv4 ACLs **inbound** | 4.6 | Expected | S-ACL | - |
@@ -82,11 +83,11 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | --- | --- | --- | --- | --- | --- |
 | F58 | Local-mode AP join (AP1) with 4 vCPU / 8 GB (Small profile) | 2.2.b, 1.5 | Expected | cml-9800 (Ultra-Low 2 vCPU/6 GB has no local mode) | Packet Tracer (WLC+Config.pkt, Day 58 Wireless LANs) or SAMPLE |
 | F59 | WLANs with WPA2-PSK and 802.1X to RADIUS1 | 1.5.c | Expected | cml-9800, S-9800 | PSK only; 802.1X as SAMPLE |
-| F60 | Day-0 EEM applet that re-imports the trustpoint after a wipe | - | Expected, not configured | cml-rn-211 known issue workaround; the release-notes text could not be read on 2026-12-15, so it is not in the WLC1 config (D-145) | re-run the `wireless config vwlc-ssc ...` line of configs/golden/WLC1.cfg after a wipe |
+| F60 | Day-0 EEM applet that re-imports the trustpoint after a wipe | - | Expected, not configured | cml-rn-211 known issue workaround; read again on 2026-12-23: the notes only say to use an EEM applet in the day-0 configuration "as the reference wireless lab does" and publish no applet text, so it is not in the WLC1 config (D-145, D-311) | after a wipe run `wireless config vwlc-ssc ...` in privileged EXEC mode (docs/IMPORT-AND-BOOT.md 5.3) and check the Vlan99 address |
 | F61 | High availability (SSO) | - | Unsupported | cml-9800 | not used |
 | F62 | Controller as an L2 host (no STP participation); PortFast trunk on CORE1 | 2.2.e | Expected | S-9800BP (STP on uplink ports) | remove BPDU guard from pp-appliance-trunk if CORE1 sees BPDUs |
 | F63 | Web GUI from ADMIN1 | 5.3 | Expected | cml-9800 | CLI only |
-| F92 | 9800 bootstrap: `wireless management interface Vlan99`, `wireless config vwlc-ssc` self-signed certificate, `wireless country`, WLAN / policy profile / policy tag | 1.5.c, 2.2.b | Expected | TAC 9800 minimum bootstrap CLI recipe (D-144) | Packet Tracer or SAMPLE (spec §5) |
+| F92 | 9800 bootstrap: `wireless management interface Vlan99`, `wireless country`, WLAN / policy profile / policy tag in the day-0 configuration; the self-signed certificate `wireless config vwlc-ssc` in privileged EXEC mode after the first boot, checked with `show wireless management trustpoint` | 1.5.c, 2.2.b | Expected | TAC 9800 minimum bootstrap CLI recipe (D-144); S-9800CLDG for the EXEC mode of the certificate command (D-311) | Packet Tracer or SAMPLE (spec §5) |
 | F93 | Policy tag PT-HQ assigned to AP1 by MAC (`ap <mac>`, `policy-tag PT-HQ`) after the first boot | 2.2.b | Expected | TAC 9800 recipe (D-144); AP MAC known only at boot | AP1 stays on the default policy tag; the WLAN-to-VLAN mapping is shown as SAMPLE output |
 
 ## Wireless AP and Wireless Client nodes (AP1 vAP, AP2 host AP, WCL1, WCL2), beta

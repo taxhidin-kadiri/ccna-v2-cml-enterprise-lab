@@ -44,6 +44,9 @@ MacAddress          IpAddress        Lease(sec)  Type           VLAN  Interface
 Total number of bindings: 1
 ```
 
+A client without a binding has not renewed its lease since snooping started; until it does, DAI drops its ARP (renewal
+step in `solution.md`, task 4).
+
 On **BR1-SW1**:
 
 ```console

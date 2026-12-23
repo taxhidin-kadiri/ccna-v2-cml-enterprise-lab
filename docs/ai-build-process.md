@@ -37,7 +37,8 @@ Nothing here claims that the lab works on real devices. No CML test has been run
 | 3 Modules | #6-#12 | start states, 24 modules, capstone |
 | 4 Tickets, Ansible, AI-Ops | #13-#17 | 40 tickets, 10 capture exercises, 6 Ansible exercises, AI-Ops |
 | 5 Documentation | #18-#22 | five guides (Word and PDF) |
-| 6 Packaging | this pull request | README, licences, contributing guide, link check |
+| 6 Packaging | #23 | README, licences, contributing guide, link check |
+| 7 Independent QA | the Stage 7 pull request | audit by a new session that did not build the lab: all gates again, blueprint, configurations, a seeded sample of 10 modules and 10 tickets, documents, repository; two major findings fixed, release 1.0.0 ([reports/qa-audit.md](../reports/qa-audit.md)) |
 
 Validation reports for each stage are in [reports/](../reports/).
 
@@ -45,6 +46,7 @@ Validation reports for each stage are in [reports/](../reports/).
 
 - Where the specification and a vendor document disagreed (for example the CML licence counting of access points), the project recorded the conflict and the choice instead of silently picking one (D-105, D-129).
 - Sources that could not be read (some cisco.com pages were blocked in the build environment) were replaced by another copy of the same guide or marked as not verified; they were not filled in from memory.
+- The independent audit found two errors that every gate had passed, because both are about device behaviour rather than consistency: a 9800 command in the wrong mode inside a configuration file, and DAI enabled before the DHCP clients had bindings. Both were fixed in the generator, and the gates learned the new commands (D-311, D-312).
 - Because the build sessions cannot reach a CML server, behaviour on real nodes is open. This is stated in every guide and in the README, and the CML test results come back through a fix loop.
 
 ## Lessons for network operations

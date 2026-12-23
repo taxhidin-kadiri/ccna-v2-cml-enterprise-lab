@@ -118,6 +118,11 @@ Use the device console in CML when module_start cannot reach a device.
 After any console change, run `module_start.yml -e module=golden -e lab_all=true` once the device is
 reachable again, so `~/lab/state/lab-state.yml` matches the lab.
 
+DHCP snooping bindings: an access switch that turns DHCP snooping on again (the way back to golden from M22) or
+reloads starts with an empty binding table, and DAI then drops the ARP of every DHCP client in its DAI VLANs until the
+client renews its lease (lease time 1 day, first renewal after 12 hours). Renew those clients at their consoles
+(`sudo udhcpc -i eth0 -n -q`; the phones also on `eth0.20`); the list per switch is in the M22 solution, task 4.
+
 ## 6. Tickets
 
 Tickets (`tickets/README.md`) are faults injected on the running golden lab; they are not module start states.
