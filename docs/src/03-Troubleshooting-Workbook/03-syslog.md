@@ -81,15 +81,15 @@ The table is sorted by severity. The command is the first one to type on the dev
 | `%CDP-4-NATIVE_VLAN_MISMATCH` | The neighbour on this trunk uses another native VLAN | `show interfaces trunk`<br>`show cdp neighbors <interface> detail` | 2.1.3, 2.3.1 |
 | `%SW_DAI-4-DHCP_SNOOPING_DENY` | ARP inspection dropped a packet: no DHCP binding matches it | `show ip dhcp snooping binding`<br>`show ip arp inspection statistics` | 4.7.2, 4.7.1 |
 | `%IP-4-DUPADDR` | Another device uses the same address; the text gives its MAC | `show ip arp <ip>`<br>`show mac address-table address <mac>` | 1.3.1, 2.4.2 |
-| `%OSPF-4-DUP_RTRID` | Two routers of the area have the same router ID | `show ip ospf`<br>`show ip ospf database` | 3.3.6 |
-| `%LINK-5-CHANGED` | Someone shut an interface down, or enabled it | `show running-config interface <interface>` | 1.1.1 |
+| `%OSPF-4-DUP_RTRID1` | Two routers of the area have the same router ID | `show ip ospf`<br>`show ip ospf database` | 3.3.6 |
+| `%LINK-5-CHANGED` | Someone typed `shutdown` on an interface | `show logging \| include CONFIG_I` | 2.4.3 |
 | `%LINEPROTO-5-UPDOWN` | The line protocol of an interface went up or down | `show interfaces <interface>` | 1.1.1 |
 | `%OSPF-5-ADJCHG` | An adjacency reached FULL or was lost; the text says why | `show ip ospf neighbor`<br>`show ip ospf interface <interface>` | 3.3.1 |
 | `%HSRP-5-STATECHANGE` | This router took over a gateway address or gave it up | `show standby brief` | 3.4.1 |
 | `%SEC_LOGIN-5-LOGIN_SUCCESS` | A login worked; the text gives the user and the source | `show logging \| include SEC_LOGIN` | 2.4.3 |
 | `%SYS-5-CONFIG_I` | Someone changed the configuration; the text says who | `show logging \| include CONFIG_I` | 2.4.3 |
 | `%SEC-6-IPACCESSLOGP` | An extended ACL entry with `log` matched a TCP or UDP packet | `show access-lists` | 4.6.2 |
-| `%SEC-6-IPACCESSLOGS` | A standard ACL entry with `log` matched, often a refused login | `show access-lists` | 4.6.1 |
+| `%SEC-6-IPACCESSLOGS` | A standard ACL entry with `log` matched, often a refused login | `show access-lists <acl>` | 4.6.1 |
 | `%DHCP-6-ADDRESS_ASSIGN` | An interface of this router got its address by DHCP | `show ip interface brief` | 1.7.3 |
 
 ## Rules for reading a log

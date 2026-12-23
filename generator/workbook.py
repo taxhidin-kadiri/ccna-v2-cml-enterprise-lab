@@ -115,7 +115,7 @@ class Ticket:
         out = [f"```console\n{self.run('ticket_inject')}\n```"]
         wait = f"Wait for the line `TICKET-INJECT {self.id} DONE` (the play waits {self.t['settle']} seconds for the protocols)."
         if self.console:
-            wait += " The play pauses once for a manual step: see section [1.4](#tickets-with-a-manual-step)."
+            wait += " The play pauses once for a manual step: see section [1.3](#tickets-with-a-manual-step)."
         return "\n\n".join(out + [wait, self.work])
 
     def run(self, play):

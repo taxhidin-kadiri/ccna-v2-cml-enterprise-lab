@@ -115,11 +115,11 @@
     ]
   },
   "02-Command-Reference": {
-    "docx": "eebcab0da98e4e661b8ac96b90c22c6fe85cc2e292930aaad7bde3e8e2ec6078",
+    "docx": "acfa5fa4312af5634fdccddeb550457898535bb346d7115256ae22e6e1456cb1",
     "figures": {},
     "pages": 114,
-    "pdf": "005ec7abbf0739acefcce5cc394d5d588eaf9916763b76b38af939ac79438116",
-    "source": "2d4b563e007871982fae9be024793316f5e098898d18a47b6104888025b64475",
+    "pdf": "040acfcc9739cb60b62dd5ee35464ae7ac9e05cd0b436dfdb8bd94a390d96f1c",
+    "source": "51f6a1b317b72a4bc1e678265a694e3331c16c70bf88aea4d80d7b2a81b1426a",
     "toc": {
       "802-1q-trunks": 28,
       "aaa-method-lists": 62,
@@ -254,11 +254,11 @@
     ]
   },
   "03-Troubleshooting-Workbook": {
-    "docx": "1f5fc19f7cda5c5fbd1985cf320f5d2264d166107834d7491c5b11bf45341fcf",
+    "docx": "afb35e9a830d1cd359a6c8fd89624879460e97def5dfa0912b19d6ef4252793d",
     "figures": {},
     "pages": 108,
-    "pdf": "ab2918bee91065dc9f1b14de23f030ffe81f74ab45ba6dc8cebbe166ec0a6762",
-    "source": "59bdbdc9e6eb97432cd8dc08e08498f0cd2bd65d8dd5a062e6b0691b0638c798",
+    "pdf": "6a552072de114fa6cdc04aab21a676efb6c9560f3f55c14f22fbf80bda2c358a",
+    "source": "a23627eac23584c9686dd4e8a3800a8354c45ab13da66842cca77f573b5be190",
     "toc": {
       "a-structured-process": 6,
       "before-the-first-ticket": 4,

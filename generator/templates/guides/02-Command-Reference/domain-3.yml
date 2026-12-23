@@ -253,7 +253,7 @@ sections:
     - {s: "show ip protocols", shows: "Router ID and passive interfaces", chk: M15-CORE1-01}
     trouble:
     - ["The new router ID is not used", "CORE1# show ip ospf", "`Reload or use \"clear ip ospf process\" command, for this to take effect`: do that in a quiet moment"]
-    - ["`%OSPF-4-DUP_RTRID` in the log, routes come and go", ["CORE1# show logging | include OSPF", "CORE1# show ip ospf database"], "Two routers have the same ID. Each must use its own loopback address"]
+    - ["`%OSPF-4-DUP_RTRID1` in the log, routes come and go", ["CORE1# show logging | include OSPF", "CORE1# show ip ospf database"], "Two routers have the same ID. Each must use its own loopback address"]
 - id: "3.4"
   title: Gateway redundancy with HSRP and VRRP
   intro: >-

@@ -53,6 +53,8 @@ import refexport  # noqa: E402
 import servicecheck  # noqa: E402
 import services  # noqa: E402
 import startstates  # noqa: E402
+import tickets  # noqa: E402
+import workbook  # noqa: E402
 
 ROOT = model.ROOT
 DOC_V4 = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
@@ -4438,6 +4440,283 @@ def g_cmdref(lab):
         f"{n_link} numbered links"])
 
 
+# ---------------------------------------------------------------------------
+# Troubleshooting Workbook (S5-3)
+WORKBOOK_PARTS = ["Scope", "Start", "Evidence to collect", "Done when", "Your notes", "Check and restore", "Topics and reading"]
+WORKBOOK_HINTS = ("where to look", "narrow it down", "almost the answer")
+IOS_SEVERITIES = ("emergencies", "alerts", "critical", "errors", "warnings", "notifications", "informational", "debugging")
+# What a ticket says and the book replaces: a file of the repository or the solution; and what the book says instead.
+FEATURE_NOTE = re.compile(r" \(`design/feature-support\.md` F\d+(?:, F\d+)*\)")
+REPO_POINTER = re.compile(r"`(?:design|docs|tickets)/|\bsolutions?\b|\bhttp://")
+BOOK_POINTER = re.compile(r"^(?:|.*\b(?:Lab Guide (?:chapter|section) [\d.]+|document 04)\b.*|\(?`http://[^`]+`\)?.?)$")
+LG_SECTIONS = {"`design/ip-plan.csv`": "Addressing", "`design/cabling.csv`": "Cabling", "`docs/IMPORT-AND-BOOT.md`": "Console logins"}
+MNEMONIC = re.compile(r"%[A-Z][A-Za-z0-9_]*-\d-[A-Z][A-Z0-9_]*")
+# Messages that no lab or ticket shows: the page on cisco.com that shows the name.
+CISCO_MESSAGES = {
+    "%OSPF-4-DUP_RTRID1": "https://www.cisco.com/c/en/us/support/docs/ip/open-shortest-path-first-ospf/23862-duplicate-router-id-ospf.html",
+    "%OSPFv3-4-NORTRID": "https://community.cisco.com/t5/ipv6/packet-tracer-ipv6-ospf-routing-incorrect-amount-of-networks/td-p/5233039",
+}
+
+
+def reworded(want, have):
+    """Differences between a text of ticket.md and the same text in the book, apart from the replaced file references."""
+    import difflib
+    a, b, out = FEATURE_NOTE.sub("", want).split(), have.split(), []
+    for op, i, j, k, m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        old, new = " ".join(a[i:j]), " ".join(b[k:m])
+        # a pointer can lose or gain the words beside it ("in", "of"): look at the text around the change
+        if op != "equal" and not (REPO_POINTER.search(" ".join(a[max(0, i - 2):j + 2])) and (BOOK_POINTER.match(" ".join(b[max(0, k - 3):m + 3])) or BOOK_POINTER.match(new))):
+            out.append(f"{old!r} became {new!r}")
+    return out
+
+
+def dotted(text):
+    return re.findall(r"\d+(?:\.\d+)*", text)
+
+
+@gate("G55", "Docs", "Troubleshooting Workbook: 40 tickets with the texts, facts and leaves of the registry; no cause, fault line or solution text; "
+                     "hints apart; severity, sender and path tables match the golden configurations; section numbers of the other guides are right")
+def g_workbook(lab):
+    base = ROOT / workbook.BASE
+    texts = {p.name: p.read_text(encoding="utf-8") for p in sorted(base.glob("*.md"))}
+    if not texts:
+        return result([f"{workbook.BASE}: no sources: run make build"])
+    probs, head = [], lambda cols: "| " + " | ".join(cols) + " |"
+    try:
+        blocks = [b for c in docs.load(ROOT, workbook.GUIDE)["chapters"] for b in c["blocks"]]
+        other = {g: [b for c in docs.load(ROOT, g)["chapters"] for b in c["blocks"] if b["t"] == "h"] for g in ("01-Lab-Guide", cmdref.GUIDE)}
+    except (docs.DocsError, mddoc.GuideError, ValueError) as exc:
+        return result([str(exc)])
+    lg = {b["num"]: b["title"] for b in other["01-Lab-Guide"] if b.get("num")}
+    # --- rules of every generated document, links and section numbers
+    heads, n_link, n_span = {b["id"]: b for b in blocks if b["t"] == "h"}, 0, 0
+    for r in mddoc.all_runs(blocks):
+        if not r.get("href", "").startswith("#"):
+            continue
+        to = heads[r["href"][1:]]
+        n_link += 1
+        if re.match(r"\d", r["s"]) and to["num"] != r["s"] or re.match(r"T\d\d$", r["s"]) and not to["title"].startswith(r["s"] + " "):
+            probs.append(f"the link {r['s']} goes to {to['num']} {to['title']}")
+    denv = {**doc_env(lab, [m["id"] for m in lab.data["modules"]], ticket_ids(lab), CMDREF_LINUX), "reasons": False}
+    n = {"cmd": 0, "lin": 0, "sample": 0, "adhoc": 0, "addr": 0, "ws": 0}
+    for name, text in texts.items():
+        rel = f"{workbook.BASE}/{name}"
+        p2, cnt = doc_problems(lab, rel, text, denv)
+        probs += p2 + playbook_option_problems(rel, text)
+        for k in n:
+            n[k] += cnt[k]
+        p2, k = span_problems(lab, rel, text, denv)
+        probs += p2
+        n_span += k
+        flat = outside_fences(text)
+        probs += [f"{rel}: leftover {m[0]!r}" for m in re.finditer(r"\{\{|\{%|\[\[|\]\]|Placeholder:|TODO|spec §\d+|\bG\d\d\b|\bStage \d|\bdesign/|\bF\d\d\b", flat)]
+        for m in re.finditer(r"(?:Lab Guide\)? ?(?:\(document 01\), )?(?:chapter|section)|\bin section|, section) (\d+(?:\.\d+)*)", flat):
+            if m[1] not in lg:
+                probs.append(f"{rel}: the Lab Guide has no section {m[1]}")
+    # --- the other guides: which section treats which leaf
+    entries = cmdref_entries({p.name: p.read_text(encoding="utf-8") for p in sorted((ROOT / cmdref.BASE).glob("[0-9]-[0-9]*.md"))})
+    nums = {b["title"]: b["num"] for b in other[cmdref.GUIDE] if b["level"] == 3}
+    ref_leaf, ref_syntax = {}, {}
+    for e in entries:
+        m = re.match(r"\*\*Blueprint lea(?:f|ves) ([\d., a-z]+)\.\*\*", e["lead"])
+        for leaf in m[1].split(", ") if m else []:
+            ref_leaf.setdefault(leaf, []).append(nums[e["title"]])
+        shown = [r[0] for r in table_rows(e["parts"].get("Verify", ""), head(cmdref.VERIFY_HEAD)) if r[0]]
+        shown += [r[0] for r in table_rows(e["parts"].get("Commands", ""), head(cmdref.CONFIG_HEAD)) if r[1] in ("privileged EXEC", "Linux shell")]
+        ref_syntax[nums[e["title"]]] = [cmdref.Syntax(x[1:-1].replace("\\|", "|"), host) for x in shown for host in (False, True)]
+    explains = lambda num, cmd: any(x.fits(cmdref.tokens(cmd, x.host)) for x in ref_syntax.get(num, []))      # noqa: E731
+    mods, mod_leaf = {f"{m['module_id']} {m['title']}": m for m in read_csv("modules.csv")}, {}
+    for num, title in lg.items():
+        if title in mods and mods[title]["module_id"] != "CAP":
+            for leaf in split_ids(mods[title]["leaf_ids"]):
+                mod_leaf.setdefault(leaf, []).append(f"{num} ({mods[title]['module_id']})")
+    # --- the tickets
+    reg = [t for t in tickets.registry(lab, ROOT) if t["status"] == "ready"]
+    pages = {m[0]: k for k in texts for m in [re.search(r"T\d\d", k)] if m}
+    order = [b["title"].split(" ")[0] for b in blocks if b["t"] == "h" and re.match(r"T\d\d ", b["title"])]
+    if order != [t["id"] for t in reg] or len(pages) != len(reg):
+        probs.append(f"the book must hold the {len(reg)} tickets in the order of the registry, found {len(order)}")
+    matrix = {r["leaf_id"]: split_ids(r["ticket_themes"]) for r in read_csv("coverage-matrix.csv")}
+    hints_md = texts.get("07-hints.md", "")
+    hint_tabs = [{r[0][1:4]: r[1] for r in table_rows(s, "| Ticket | Hint |")} for s in re.split(r"(?m)^## ", hints_md)[1:]]
+    if len(hint_tabs) != len(WORKBOOK_HINTS) or any(w not in h for w, h in zip(WORKBOOK_HINTS, re.findall(r"(?m)^## (.+)$", hints_md))):
+        probs.append(f"07-hints.md must have one section for each hint: {', '.join(WORKBOOK_HINTS)}")
+    words = lambda s: " ".join(re.sub(r"[`*>|\\]", " ", s).split())      # noqa: E731
+    everything = words("\n".join(texts.values()))
+    pages_text = words("\n".join(v for k, v in texts.items() if k != "07-hints.md"))
+    n_words, n_secret, minutes = 0, 0, {}
+    for t in reg:
+        tid, name = t["id"], pages.get(t["id"])
+        if not name:
+            probs.append(f"{tid} has no page")
+            continue
+        page, at = texts[name], f"{workbook.BASE}/{name}"
+        src = (ROOT / "tickets" / t["dir"] / "ticket.md").read_text(encoding="utf-8")
+        lead = page.split("\n#### ", 1)[0]
+        parts = dict(s.split("\n", 1) for s in page.replace("<!-- pagebreak -->\n", "").split("\n#### ")[1:])
+        if f"\n## {tid} {t['title']}\n" not in page or not name.startswith(f"0{int(t['level'][1]) + 3}-"):
+            probs.append(f"{at}: wrong title or chapter")
+        if list(parts) != WORKBOOK_PARTS:
+            probs.append(f"{at}: parts must be, in order: {', '.join(WORKBOOK_PARTS)}")
+            continue
+        sample, console = t["mode"] == "sample", any(h["via"] == "console" for h in t["hosts"].values())
+        practice = "Reading, no lab needed" if sample else "Hands-on in CML" + (", part SAMPLE" if "SAMPLE" in t["practice"] else "")
+        fact = (table_rows(lead, "| Level | Faults | Time | Practice | Manual step |") or [[""] * 5])[0]
+        minutes[tid] = fact[2].split(" ")[0]
+        if fact[:2] + fact[3:] != [t["level"], str(t["faults"]), practice, "yes" if console else "no"] or t["timebox"] and minutes[tid] != str(t["timebox"]):
+            probs.append(f"{at}: the facts {fact} do not match the registry")
+        # the same words as in ticket.md
+        symptom = re.split(r"\n\| Level \|(?:.*\n)+?\n", lead, maxsplit=1)[-1]
+        done = re.split(r"(?m)^(?:When the users' symptom is gone, run on ANSIBLE1:|This ticket has no automated check:)", md_section(src, "## Done when"))[0]
+        for part, want, have in (("Symptom", md_section(src, "## Symptom"), symptom), ("Scope", md_section(src, "## Scope"), parts["Scope"]),
+                                 ("Evidence to collect", md_section(src, "## Evidence to collect"), parts["Evidence to collect"]),
+                                 ("Done when", done, parts["Done when"])):
+            n_words += len(have.split())
+            probs += [f"{at}: {part}: {x}" for x in reworded(want, have)]
+        for file, title in LG_SECTIONS.items():
+            if file in "".join(md_section(src, f"## {x}") for x in ("Symptom", "Scope", "Start point", "Evidence to collect", "Hints")):
+                num = next((k for k, v in lg.items() if v == title), "?")
+                if not re.search(rf"Lab Guide (?:chapter|section) {re.escape(num)}\b", page + "".join(h.get(tid, "") for h in hint_tabs)):
+                    probs.append(f"{at}: {file} must become Lab Guide {num} {title}")
+        want = [ln for lang, lines, _ in md_blocks(md_section(src, "## Start point")) if lang == "console" for ln in lines]
+        have = [ln for lang, lines, _ in md_blocks(parts["Start"]) if lang == "console" for ln in lines]
+        if want != have:
+            probs.append(f"{at}: Start shows other commands than ticket.md: {sorted(set(want) ^ set(have))}")
+        plays = re.findall(r"playbooks/(\w+)\.yml(?: -e ticket=(T\d\d))?", parts["Start"] + parts["Check and restore"])
+        checked = bool(t["probes"] or any(t["checks"].values()))
+        need = [] if sample else [("ticket_inject", tid)] + ([("ticket_verify", tid)] if checked else []) + [("ticket_restore", tid), ("verify_golden", "")]
+        if plays != need:
+            probs.append(f"{at}: playbooks {plays}, expected {need}")
+        n_cause = sum(1 for r in table_rows(parts["Your notes"], "| Step | Your notes |") if r[0].startswith("Cause"))
+        if n_cause != t["faults"]:
+            probs.append(f"{at}: {n_cause} rows for the cause, {t['faults']} faults")
+        want = [[leaf, lab.leaf[leaf]["title"], ", ".join(mod_leaf.get(leaf, [])), ", ".join(ref_leaf.get(leaf, []))] for leaf in t["leaf_ids"]]
+        if table_rows(parts["Topics and reading"], "| Leaf | Topic of the exam blueprint | Lab Guide | Command Reference |") != want:
+            probs.append(f"{at}: Topics and reading does not match the leaves {', '.join(t['leaf_ids'])} and the sections of the other guides")
+        # hints: complete, in their chapter only
+        want = [" ".join(h.split()) for h in re.findall(r"(?s)<details><summary>Hint \d[^<]*</summary>(.*?)</details>", src)]
+        for k, (w, tab) in enumerate(zip(want, hint_tabs)):
+            if tid not in tab:
+                probs.append(f"{tid}: hint {k + 1} is missing")
+                continue
+            probs += [f"07-hints.md: {tid} hint {k + 1}: {x}" for x in reworded(w, tab[tid])]
+            if words(tab[tid])[:60] in pages_text:
+                probs.append(f"{tid}: hint {k + 1} stands outside the hints chapter")
+        # no answer: no line of the fault or of the host steps, no configuration block, no sentence of the solution
+        mine = page + "\n".join(h.get(tid, "") for h in hint_tabs)
+        secret = [x for d in t["inject"] for x in leaf_lines(tickets.lines_of(t["inject"][d]))]
+        secret += [re.sub(r"^sudo ", "", c) for h in t["hosts"].values() for c in h["inject"]]
+        n_secret += len(set(secret))
+        probs += [f"{at}: shows the fault (`{x}`)" for x in dict.fromkeys(secret) if x and x in mine]
+        if "```ios" in page:
+            probs.append(f"{at}: a configuration block belongs in the solution")
+        sol = (ROOT / "tickets" / "solutions" / f"{tid}.md").read_text(encoding="utf-8")
+        for part in ("Root cause", "Fix", "Exam lesson"):
+            for s in re.split(r"(?<=[.:]) ", words(outside_fences(md_section(sol, f"## {part}")))):
+                if len(s.split()) >= 8 and s in everything:
+                    probs.append(f"the book quotes the solution of {tid}: {s[:80]!r}")
+    # --- level tables, progress log, leaves
+    rows = [r for k in texts for r in table_rows(texts[k], "| Ticket | Title | Minutes | Blueprint leaves |")]
+    if [[r[0][1:4]] + r[1:] for r in rows] != [[t["id"], t["title"], minutes.get(t["id"]), ", ".join(t["leaf_ids"])] for t in reg]:
+        probs.append("the ticket lists of chapters 4 to 6 do not match the ticket pages")
+    prog = texts.get("08-progress.md", "")
+    rows = table_rows(prog, head(workbook.LOG_HEAD))
+    if [[r[0][1:4], r[0].split(") ", 1)[1]] + r[1:3] for r in rows] != [[t["id"], t["title"], t["level"], minutes.get(t["id"])] for t in reg]:
+        probs.append("the progress log needs one row for each ticket, with its title, level and time")
+    rows = table_rows(prog, "| Leaf | Topic of the exam blueprint | Tickets |")
+    if [r[0] for r in rows] != list(lab.leaf):
+        probs.append(f"the leaf table must have the {len(lab.leaf)} leaves in order")
+    for leaf, title, got in rows:
+        want = sorted(matrix.get(leaf, []))
+        if title != lab.leaf[leaf]["title"] or re.findall(r"\[(T\d\d)\]", got) != want or not want and mod_leaf.get(leaf) and f"Lab Guide {', '.join(mod_leaf[leaf])}" not in got:
+            probs.append(f"the leaf table is wrong for {leaf}: {got[:60]}")
+    n_cov = sum(1 for v in matrix.values() if v)
+    title, how = (base / "guide.yml").read_text(encoding="utf-8"), texts.get("01-how-to.md", "")
+    per = [sum(1 for t in reg if t["level"] == x) for x in ("L1", "L2", "L3")]
+    if f'"{len(reg)}: {per[0]} with one fault, {per[1]} with two, {per[2]} with three' not in title or f'"{n_cov} of the {len(matrix)} leaf items' not in title:
+        probs.append(f"the title page must say {len(reg)} tickets, {per[0]}/{per[1]}/{per[2]} with one, two, three faults, and {n_cov} of {len(matrix)} leaves")
+    manual = [t["id"] for t in reg if any(h["via"] == "console" for h in t["hosts"].values())]
+    if f"The tickets {', '.join(manual[:-1])} and {manual[-1]} change" not in how:
+        probs.append(f"section 1.4 must name the tickets with a manual step: {', '.join(manual)}")
+    # --- syslog tables against the golden configurations
+    sysl, sent = texts.get("03-syslog.md", ""), {}
+    for node in lab.nodes:
+        cfg = golden_cfg(node["name"])
+        if re.search(r"(?m)^logging host ", cfg):
+            get = lambda key, default, c=cfg: (re.findall(rf"(?m)^logging {key} (\S+)", c) or [default])[0]     # noqa: E731
+            sent[node["name"]] = [get("facility", "local7"), get("trap", "informational"), get("source-interface", "-")]
+    shown = {d: [r[1], r[2].split(" ")[0], r[3]] for r in table_rows(sysl, head(workbook.SENDER_HEAD)) for d in r[0].split(", ")}
+    for d in sorted(set(sent) | set(shown)):
+        if sent.get(d) != shown.get(d):
+            probs.append(f"the sender table says {shown.get(d)} for {d}, its golden configuration {sent.get(d)}")
+    for r in table_rows(sysl, head(workbook.SENDER_HEAD)):
+        if f"(0 to {IOS_SEVERITIES.index(r[2].split(' ')[0])})" not in r[2]:
+            probs.append(f"the sender table gives a wrong range: {r[2]}")
+    rows = table_rows(sysl, head(workbook.SEVERITY_HEAD))
+    if [r[:3] for r in rows] != [[str(k), w, s] for k, (w, s) in enumerate(zip(IOS_SEVERITIES, ("emerg", "alert", "crit", "err", "warning", "notice", "info", "debug")))]:
+        probs.append("the severity table must have the levels 0 to 7 with their IOS and syslog names")
+    for r in rows:
+        k = sum(1 for v in sent.values() if IOS_SEVERITIES.index(v[1]) >= int(r[0]))
+        want = f"all {len(sent)} devices" if k == len(sent) else f"{k} of {len(sent)} devices" if k else "no device"
+        if not r[5].startswith(want):
+            probs.append(f"severity {r[0]}: {want} send it to SYSLOG1, the table says {r[5]}")
+        probs += [f"severity {r[0]}: the example {x} has another severity" for x in MNEMONIC.findall(r[4]) if x.split("-")[-2] != r[0]]
+    corpus = "\n".join(p.read_text(encoding="utf-8") for d in ("labs", "tickets", "ai-ops", "ansible/playbooks") for p in sorted((ROOT / d).rglob("*"))
+                       if p.suffix in (".md", ".yml", ".txt"))
+    books = list(texts.values()) + [p.read_text(encoding="utf-8") for p in sorted((ROOT / cmdref.BASE).glob("*.md"))]
+    known = set(MNEMONIC.findall(corpus)) | set(CISCO_MESSAGES)
+    probs += [f"the message {x} is in no lab or ticket, and has no source in CISCO_MESSAGES" for x in sorted({x for v in books for x in MNEMONIC.findall(v)} - known)]
+    msgs = table_rows(sysl, head(workbook.MESSAGE_HEAD))
+    if [r[0].split("-")[-2] for r in msgs] != sorted(r[0].split("-")[-2] for r in msgs) or len({r[0] for r in msgs}) != len(msgs):
+        probs.append("the message table must be sorted by severity, without repetition")
+    # first commands: the named section of the Command Reference explains at least one of them, and no section is wrong
+    n_first = 0
+    for cells, refs in [(r[2], r[3]) for r in msgs] + [(r[2], r[3]) for r in table_rows(texts.get("02-method.md", ""), "| Layer | Question | Commands | Command Reference |")]:
+        cmds = [c.replace("\\|", "|") for c in re.findall(r"`([^`]+)`", cells)]
+        n_first += len(cmds)
+        for c in cmds:
+            if not any(explains(x, c) for x in ref_syntax):
+                probs.append(f"`{c}` has no row in the Command Reference")
+        for x in dotted(refs):
+            if x not in ref_syntax:
+                probs.append(f"the Command Reference has no section {x}")
+        if not any(explains(x, c) for x in dotted(refs) for c in cmds):
+            probs.append(f"sections {refs} of the Command Reference explain none of {cmds}")
+    # --- the worked case and the path of the method chapter
+    method = texts.get("02-method.md", "")
+    ios = [(re.findall(r"On \*\*([A-Z0-9-]+)\*\*", before)[-1], [x for x in lines if x not in ("configure terminal", "end")])
+           for lang, lines, before in md_blocks(method) if lang == "ios"]
+    if len(ios) != 2 or ios[0][0] != ios[1][0]:
+        probs.append("the worked case needs one block that builds the fault and one that repairs it")
+    else:
+        dev, (ifline, bad), (_, good) = ios[0][0], ios[0][1], ios[1][1]
+        gold = [x for x, _ in next((k for x, k in startstates.tree(golden_cfg(dev)) if x == ifline), [])]
+        if good.strip() not in gold or bad.strip() in gold:
+            probs.append(f"the worked case: `{good.strip()}` must be golden on {dev} {ifline}, `{bad.strip()}` must not")
+        for t in reg:
+            if bad.strip() in [x.strip() for x in tickets.lines_of(t["inject"].get(dev, []))]:
+                probs.append(f"the worked case is the fault of {t['id']}")
+    cables = {frozenset(((r["a_node"], r["a_interface"]), (r["b_node"], r["b_interface"]))) for r in read_csv("cabling.csv")}
+    members = {}
+    for node in lab.nodes:
+        for m in re.finditer(r"(?m)^interface (\S+)\n((?: .*\n)+)", golden_cfg(node["name"])):
+            for g in re.findall(r"(?m)^ channel-group (\d+) ", m[2]):
+                members.setdefault((node["name"], f"Port-channel{g}"), set()).add(m[1])
+    full = lambda s: re.sub(r"^Et(?=\d)", "Ethernet", s)      # noqa: E731
+    path = table_rows(method, "| Device | In | Out | Command | What the design says |")
+    for x, y in zip(path, path[1:]):
+        ends = [members.get((r[0], p), {p}) for r, p in ((x, full(x[2].split(", ")[-1])), (y, full(y[1].split(", ")[0])))]
+        if not any(frozenset(((x[0], p), (y[0], q))) in cables for p in ends[0] for q in ends[1]):
+            probs.append(f"follow the path: no cable from {x[0]} {x[2]} to {y[0]} {y[1]}")
+    if len(path) < 4:
+        probs.append("follow the path: the table is missing")
+    return result(sorted(set(probs)), info=[
+        f"{len(reg)} tickets ({'/'.join(map(str, per))} with one, two, three faults), {n_cov} of {len(matrix)} leaves; {n_words} words of symptom, scope, evidence and "
+        f"done-when equal to ticket.md, {sum(map(len, hint_tabs))} hints in their own chapter; {n_secret} fault lines and the solution texts are not in the book; "
+        f"{len(sent)} syslog senders, {len(msgs)} messages and {n_first} first commands checked; {n['cmd']} device and {n['lin']} host commands, "
+        f"{n_span} commands in the text, {n['sample']} output blocks labelled SAMPLE, {n_link} links"])
+
+
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
      "G01 G02 G03 G04 G05 G06 G07 G08 G09 G40"),
@@ -4449,7 +4728,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53 G54"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51 G52 G53 G54 G55"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 
