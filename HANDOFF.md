@@ -2,6 +2,36 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## S4-4 Ansible exercises (A01-A06) — 2026-12-23
+
+**Status**: done; pull request open. Gates 50 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G49 and G50), self-test 105/105, yamllint and ansible-lint clean, two builds byte-identical. Nothing ran in CML: the playbooks and every documented command ran with the real Ansible against simulated devices, so device behaviour is Expected (F170-F175).
+
+**Done**
+- `labs/ansible/`: index with the playbook reference (options, evidence sets, folders), `AD-HOC.md` (25 read-only ad-hoc commands sorted by blueprint leaf, all five domains) and 6 exercises with `README.md` and `answers.md`: A01 ad-hoc questions with patterns and conditions, A02 reading failed runs, A03 evidence before and after a change, A04 backups to SFTP1 over SCP and SFTP, A05 drift and rollback from the SFTP1 backup, A06 ticket T08 from inject to restore (D-251, D-255).
+- `ansible/playbooks/collect_show.yml` extended (D-248, D-254): evidence sets `-e collect_set=` (baseline, l2, ospf, fhrp, services, security, wireless, logs), `-e ticket=Txx`, `-e collect_label=`, `INDEX.txt`, verdict `COLLECT-SHOW PASS|FAIL`, show and dir commands only. The old options and defaults still work; module M23 describes the new playbook.
+- `ansible/playbooks/backup_config.yml` new (D-250, D-252): the device sends its configuration to `~/backups/<run>/` on SFTP1 over SCP (default) or SFTP, or ANSIBLE1 uploads it (always for INET, ISP1, ISP2); every file is read back and compared, `SHA256SUMS` and a report are written, verdict `BACKUP-CONFIG PASS|FAIL`.
+- `ticket_inject.yml` and `ticket_restore.yml` (`-e ticket=Txx`) exist since S4-1 and are unchanged; G50 now runs them end to end (inject, evidence, repair, verify, restore) for T08.
+- Registry `automation:` in `inventory/lab.yml` (0.16.0), `generator/automation.py`, templates `generator/templates/labs/ansible/`, generated `ansible/playbooks/vars/netops.yml`. ANSIBLE1 carries the new files (user-data about 504 KB, R24); SFTP1 links `/backups` (D-253).
+- Gate G49 (static: sets, commands, options, documents, coverage) and gate G50 (dynamic, D-249): `generator/iossim.py` simulates the 18 Cisco devices and SFTP1 over SSH; about 95 documented commands run and print their SAMPLE, and four fault cases must end as FAIL or WARN. Self-test +10 faults; it now runs four cases at a time (`--jobs`).
+- `design/coverage-matrix.csv` rows of 10 leaves name the exercises; F170-F175, R39, R40, R24 updated.
+
+**Decisions**: D-248 … D-255 in DECISIONS.md.
+
+**Open issues**
+- Nothing proven in CML: the questions IOS asks during `copy running-config scp://...` (R39), the SFTP client without `ip ssh source-interface` (F171), `configure replace` from a plain backup file (F174), run times on real devices (R40).
+- The ANSIBLE1 user-data grows with every playbook (R24); `gz+b64` encoding would shrink it if CML refuses the import.
+
+**Exact next steps**
+1. Owner: review and merge the S4-4 pull request.
+2. S4-5 AI-Ops, the last package of Stage 4, then the Stage 5 plan.
+3. Owner: the Stage 2 CML test and the Stage 3 gate test are still open; the Stage 4 gate test (5 tickets) needs the golden lab to pass first.
+
+**How the owner tests this in CML** (with the golden lab from this pull request imported and `verify_golden.yml` passing; run everything on ANSIBLE1 in `~/lab`)
+1. `ansible-playbook playbooks/collect_show.yml -e collect_set=ospf` must end with `COLLECT-SHOW PASS: 7 of 7 device(s) complete`.
+2. `ansible-playbook playbooks/backup_config.yml` must end with `BACKUP-CONFIG PASS: 15 of 15 configuration(s) on SFTP1, read back and compared`. Then repeat it with `-e backup_protocol=sftp -e backup_target=CORE1`.
+3. Work through A05 (the rollback) and A06 (the ticket) from `labs/ansible/`.
+4. Send back: the last 25 lines of each run, `reports/backup_config-*.txt`, and for a failed copy the console text of `copy running-config scp:` typed by hand on that device (the questions IOS asks).
+
 ## S4-3 Packet capture exercises (C01-C10) — 2026-12-22
 
 **Status**: done; pull request open. Gates 48 PASS / 0 FAIL / 0 PENDING / 0 N/A (`reports/validation-stage4.md`, new G48), self-test 95/95, yamllint clean, two builds byte-identical. No capture was taken in CML: every decode is SAMPLE (tshark 4.2.2 output for frames built from the design) and CML capture behaviour is Expected (F157-F169).

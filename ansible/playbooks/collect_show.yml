@@ -1,29 +1,71 @@
 ---
-# collect_show.yml - collect show output and back up the running configuration of Cisco devices (S3-5, module M23).
+# collect_show.yml - collect show output and back up the running configuration of Cisco devices (S3-5, S4-4).
 # Run on ANSIBLE1:  cd ~/lab && ansible-playbook playbooks/collect_show.yml
 # Targets: CORE1 and EDGE1, or any host pattern of inventory/hosts.yml with -e collect_target=<pattern>
-# (site_hq, switches, 'site_hq:&switches', CORE1,CORE2). Other commands: -e '{"collect_commands": ["show ip route"]}'.
+# (site_hq, switches, 'site_hq:&switches', CORE1,CORE2). What to collect, one of:
+#   (default)              clock, version, interface addresses and descriptions
+#   -e collect_set=<name>  an evidence set of vars/netops.yml (ospf, l2, ...): each device runs the commands that
+#                          fit its configuration; without collect_target every device of the set is collected
+#   -e ticket=T08          the show commands of the ticket's checks on the ticket's devices
+#   -e '{"collect_commands": ["show ip route"]}'   your own list (show and dir commands only)
+# -e collect_label=T08-before adds a name to the run, so that two runs can be compared with diff.
 # Every run writes, with one UTC run marker <run> for all devices:
 #   ~/lab/evidence/<run>/<device>.txt  each command and its output
+#   ~/lab/evidence/<run>/INDEX.txt     the result per device and the verdict COLLECT-SHOW PASS or FAIL
 #   ~/lab/backup/<run>/<device>.cfg    the running configuration (cisco.ios.ios_config backup)
-# Read-only on the devices: nothing is configured and nothing is saved. Logins: the accounts of inventory/hosts.yml.
-# S4-4 (Ansible exercises) reuses and extends this playbook.
+# Read-only on the devices: nothing is configured and nothing is saved. A device that does not answer, or a command
+# that IOS rejects, is reported and does not stop the other devices. Copies on SFTP1: backup_config.yml.
 
-- name: Collect show output and configuration backups
-  hosts: "{{ collect_target | default('CORE1,EDGE1') }}"
+- name: Collect show output 1/3 - plan
+  hosts: localhost
+  connection: local
   gather_facts: false
+  vars_files:
+    - vars/netops.yml
+    - vars/tickets.yml
   vars:
-    collect_commands:
+    collect_dir: "{{ playbook_dir | dirname }}"
+    collect_label: ""
+    collect_default:
       - show clock
       - show version
       - show ip interface brief
       - show interfaces description
-    collect_dir: "{{ playbook_dir | dirname }}"
   tasks:
-    - name: Set the run marker (UTC, the same for every device)
+    - name: Check the options
+      ansible.builtin.assert:
+        that:
+          - collect_set is not defined or collect_set in netops_sets
+          - ticket is not defined or ticket in lab_tickets
+          - collect_label is match('^[A-Za-z0-9-]*$')
+        fail_msg: >-
+          Use -e collect_set=<{{ netops_sets | list | join(' | ') }}>, -e ticket=<T01 ... T40> and a collect_label of
+          letters, digits and hyphens
+        quiet: true
+
+    - name: Choose the devices and their commands
       ansible.builtin.set_fact:
-        collect_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}"
-      run_once: true
+        collect_run: "{{ now(utc=true, fmt='%Y%m%dT%H%M%SZ') }}{{ '-' ~ collect_label if collect_label else '' }}"
+        collect_what: "{{ (['set ' ~ collect_set] if by_set else []) + (['ticket ' ~ ticket] if by_ticket else []) }}"
+        collect_todo: "{{ query('ansible.builtin.inventory_hostnames', pattern) | collect_plan(commands, set_entry, ticket_entry) }}"
+      vars:
+        by_set: "{{ collect_set is defined }}"
+        by_ticket: "{{ ticket is defined }}"
+        set_entry: "{{ netops_sets[collect_set] if by_set else {} }}"
+        ticket_entry: "{{ lab_tickets[ticket] if by_ticket else {} }}"
+        commands: "{{ collect_commands | default([] if by_set or by_ticket else collect_default) }}"
+        own_devices: "{{ (set_entry.devices | default({}) | list) + (ticket_entry.checks | default({}) | list) }}"
+        pattern: "{{ collect_target | default(own_devices | unique | join(',') if own_devices else 'CORE1,EDGE1') }}"
+
+    - name: Refuse anything that is not a show command
+      ansible.builtin.assert:
+        that:
+          - collect_todo | length > 0
+          - collect_todo | not_read_only | length == 0
+        fail_msg: "{{ 'Not a show or dir command: ' ~ bad | join('; ') if bad else 'No device of the target has a command to run' }}"
+        quiet: true
+      vars:
+        bad: "{{ collect_todo | not_read_only }}"
 
     - name: Create the evidence and backup directories of this run
       ansible.builtin.file:
@@ -33,23 +75,39 @@
       loop:
         - evidence
         - backup
-      delegate_to: localhost
-      run_once: true
+
+    - name: Add the devices to the collection play
+      ansible.builtin.add_host:
+        name: "{{ item }}"
+        groups: collect_hosts
+      loop: "{{ collect_todo | list }}"
+      changed_when: false
+
+- name: Collect show output 2/3 - devices
+  hosts: collect_hosts
+  gather_facts: false
+  ignore_unreachable: true
+  vars_files:
+    - vars/lab_states.yml
+  vars:
+    collect_dir: "{{ playbook_dir | dirname }}"
+    collect_run: "{{ hostvars['localhost']['collect_run'] }}"
+  tasks:
+    - name: Reach the device and log in
+      ansible.builtin.import_tasks: tasks/lab_connect.yml
 
     - name: Run the show commands
       cisco.ios.ios_command:
-        commands: "{{ collect_commands }}"
+        commands:
+          - "{{ item }}"
+      loop: "{{ hostvars['localhost']['collect_todo'][inventory_hostname] }}"
       register: collect_out
+      failed_when: false
+      when: lab_conn == 'ok'
 
     - name: Write the evidence file of the device
       ansible.builtin.copy:
-        content: |
-          # {{ inventory_hostname }} ({{ ansible_host }}), collect_show.yml run {{ collect_run }}
-          {% for cmd in collect_commands %}
-
-          {{ inventory_hostname }}# {{ cmd }}
-          {{ collect_out.stdout[loop.index0] }}
-          {% endfor %}
+        content: "{{ collect_out | evidence_text(inventory_hostname, ansible_host, collect_run, lab_conn) }}"
         dest: "{{ collect_dir }}/evidence/{{ collect_run }}/{{ inventory_hostname }}.txt"
         mode: "0640"
       delegate_to: localhost
@@ -61,9 +119,43 @@
           dir_path: "{{ collect_dir }}/backup/{{ collect_run }}"
           filename: "{{ inventory_hostname }}.cfg"
       register: collect_backup
+      failed_when: false
+      when: lab_conn == 'ok'
 
-    - name: Show where the files are
+    - name: Record the result
+      ansible.builtin.set_fact:
+        collect_done: "{{ inventory_hostname | collect_result(lab_conn, collect_out, collect_backup) }}"
+
+- name: Collect show output 3/3 - index and verdict
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - vars/netops.yml
+  vars:
+    collect_dir: "{{ playbook_dir | dirname }}"
+    lab_fail_on_error: true
+  tasks:
+    - name: Build the index
+      ansible.builtin.set_fact:
+        collect_lines: "{{ collect_todo | collect_report(results, collect_run, what, netops_best_effort) }}"
+      vars:
+        results: "{{ groups['collect_hosts'] | map('extract', hostvars) | map(attribute='collect_done', default=none) | select | list }}"
+        what: "{{ collect_what | join(' and ') if collect_what and collect_commands is not defined else 'command list' }}"
+
+    - name: Write the index of the run
+      ansible.builtin.copy:
+        content: "{{ collect_lines | join('\n') }}\n"
+        dest: "{{ collect_dir }}/evidence/{{ collect_run }}/INDEX.txt"
+        mode: "0640"
+
+    - name: Show the result and where the files are
       ansible.builtin.debug:
-        msg:
-          - "evidence: {{ collect_dir }}/evidence/{{ collect_run }}/{{ inventory_hostname }}.txt"
-          - "backup: {{ collect_backup.backup_path }}"
+        msg: "{{ collect_lines + ['evidence: ' ~ collect_dir ~ '/evidence/' ~ collect_run, 'backup: ' ~ collect_dir ~ '/backup/' ~ collect_run] }}"
+
+    - name: Verdict
+      ansible.builtin.assert:
+        that: collect_lines[-1] is search('^COLLECT-SHOW PASS')
+        success_msg: "{{ collect_lines[-1] }}"
+        fail_msg: "{{ collect_lines[-1] }} - see the FAIL lines above"
+      when: lab_fail_on_error | bool

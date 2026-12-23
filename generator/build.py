@@ -36,6 +36,7 @@ import startstates  # noqa: E402
 import modules  # noqa: E402
 import capstone  # noqa: E402
 import tickets  # noqa: E402
+import automation  # noqa: E402
 import captures  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
@@ -776,7 +777,7 @@ def refexport_digest():
 # --------------------------------------------------------------------- configs and CML files (S2-1)
 STATES = ("golden", "base")
 LAB_DIRS = ("configs/golden", "configs/base", "cml", "services", "ansible/inventory", "ansible/playbooks/vars", "tickets",
-            "labs/captures")
+            "labs/captures", "labs/ansible")
 CML_FILES = {state: f"cml/{'ccna-v2-ent60'}-{state}.yaml" for state in STATES}
 
 
@@ -845,6 +846,8 @@ def render_lab_files(lab):
         files.update(tickets.ticket_docs(lab, env, model.ROOT, files))
     if lab.data.get("captures"):                # S4-3: packet capture exercises (labs/captures/)
         files.update(captures.capture_docs(lab, env, model.ROOT, files))
+    if lab.data.get("automation"):              # S4-4: evidence sets, ad-hoc cookbook and Ansible exercises (labs/ansible/)
+        files.update(automation.automation_docs(lab, env, model.ROOT, files))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)

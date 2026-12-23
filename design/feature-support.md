@@ -243,6 +243,21 @@ details the answer keys explain. Each row turns Verified or changes when the own
 | F168 | DNS (C05): CNAME, A, AAAA, MX and PTR answers with AA from DNS1, a forwarded query with AA clear, the SOA check without recursion and the AXFR of 57 records over TCP after `rndc retransfer` | 4.4 | Expected | S-BIND, F78, F94 | compare with `dig` on the hosts |
 | F169 | NAT on EDGE1 (C10): PAT keeps the source port or ICMP identifier when it is free, the static NAT rewrites the destination of incoming packets, TTL falls by one per routed hop | 4.3 | Expected | S-NAT, F03, F07 | compare with `show ip nat translations` |
 
+## Ansible exercises (labs/ansible, S4-4)
+
+Gate G50 runs every documented command with the real Ansible against simulated devices (`generator/iossim.py`). That
+verifies the control node side (options, prompts, files, verdicts) in the sandbox; what a real device answers stays
+Expected.
+
+| ID | Feature | Blueprint leaves | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F170 | `copy running-config scp://user:password@10.10.50.22/backups/<run>/<device>.cfg` from IOL, IOL-L2 and the 9800 to OpenSSH 9.6 on SFTP1; three questions answered with Enter by `backup_config.yml` | 4.2, 5.5 | Expected | S-SCP, S-SCPOPENSSH, S-IOSCOPY, F106 | `-e backup_via=ansible1`: ANSIBLE1 reads the configuration and uploads the file |
+| F171 | The same copy with `sftp://` (IOS XE is an SFTP client only) | 4.2 | Expected (the guide lists `ip ssh source-interface` as a prerequisite; the lab does not configure it) | S-SFTPCLIENT, F127 | SCP, the default |
+| F172 | A file written by `copy running-config scp:` holds the same configuration lines as `show running-config`; only comment and header lines differ | 5.5 | Expected | S-IOSCOLL (module code), D-252 | the report counts the lines that differ; compare the two files on ANSIBLE1 |
+| F173 | Evidence sets and cookbook: the show commands of `automation:` on the devices that match their `need` line; `ios_facts` with `gather_subset=min` on IOL, IOL-L2 and the 9800 | 5.3, 5.5 | Expected (control node side verified by G50) | S-IOSCOLL, S-NETCOMMON, F131 | `% Invalid input` is reported per command and does not stop the run; remove the command from the set |
+| F174 | Rollback from a backup: `copy scp://... unix:rollback.cfg`, `show archive config differences`, `configure replace unix:rollback.cfg force` with a file that `copy running-config` wrote (A05) | 5.5, 4.2 | Expected | F23, F105, F106, F107 | `module_start.yml -e module=golden` |
+| F175 | A closed TCP port or a VTY access class answers with a reset (`Connection refused`), a stopped node with a time-out (A02) | 2.4, 5.5 | Expected | RFC 9293 (TCP), section 3.5.2 | read the message of the real run and record it |
+
 ## Sources
 
 Ids starting with `cml-` are listed with URL and retrieval date under `sources` in `inventory/lab.yml`. The others:
@@ -322,3 +337,6 @@ Ids starting with `cml-` are listed with URL and retrieval date under `sources` 
 | S-RFC5340 | RFC 5340 "OSPF for IPv6" (DR and BDR fields hold router IDs; link-local sources), https://www.rfc-editor.org/rfc/rfc5340 |
 | S-8021AX | IEEE 802.1AX "Link Aggregation" (Slow Protocols address 01-80-C2-00-00-02, EtherType 88-09, LACPDU actor and partner state bits), IEEE standard (not freely published; the tshark LACP decoder is the check used here) |
 | S-RFC8907 | RFC 8907 "The TACACS+ Protocol" (header, packet types, obfuscation of the body, section 4.5), https://www.rfc-editor.org/rfc/rfc8907 |
+| S-IOSCOPY | Published IOS session of `copy ... scp://` and `copy scp://...` with every question, https://computingforgeeks.com/cisco-scp-sftp-file-transfer/ (secondary source; the Cisco Community thread 984119 describes the same questions) |
+| S-SFTPCLIENT | Security Configuration Guide, Cisco IOS XE 17.10 (Catalyst 9300): Configuring SSH File Transfer Protocol, https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-10/configuration_guide/sec/b_1710_sec_9300_cg/configuring_sftp.html |
+| S-NETCOMMON | ansible.netcommon 8.8.0 `network_cli` connection plugin (bundled by ansible 15.1.0), code read in the sandbox, https://github.com/ansible-collections/ansible.netcommon |

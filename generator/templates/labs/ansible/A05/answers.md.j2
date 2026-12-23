@@ -1,0 +1,123 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{% set sftp = c.addr('SFTP1') %}
+{{ a.header(c, 'answers') }}
+
+## Walkthrough
+
+### Step 1: the known good backup
+
+{% call a.run(c, ["ansible-playbook playbooks/backup_config.yml -e backup_target=ACC1 -e backup_label=good"], 'the last line of the report') %}
+    - 'BACKUP-CONFIG PASS: 1 of 1 configuration(s) on SFTP1, read back and compared'
+{% endcall %}
+
+### Step 2: the drift
+
+{% call a.run(c, ["ansible ACC1 -m cisco.ios.ios_config -a \"parents='interface Ethernet0/2' lines='no switchport port-security'\"", "ansible ACC1 -m cisco.ios.ios_config -a \"lines='logging trap debugging'\""], 'key lines of both results') %}
+ACC1 | CHANGED =>
+    commands:
+    - interface Ethernet0/2
+    - no switchport port-security
+ACC1 | CHANGED =>
+    commands:
+    - logging trap debugging
+{% endcall %}
+
+### Step 3: find it
+
+{% call a.run(c, ["ansible-playbook playbooks/backup_config.yml -e backup_target=ACC1 -e backup_label=check", "diff -u backup/*-good/sftp1/ACC1.cfg backup/*-check/sftp1/ACC1.cfg"], 'the changed lines of the comparison') %}
+- switchport port-security
+-logging trap notifications
++logging trap debugging
+{% endcall %}
+
+### Steps 5 and 6: fetch, compare, replace
+
+On **ACC1**:
+
+```console
+ACC1# copy scp://labadmin@{{ sftp }}/backups/<run>-good/ACC1.cfg unix:rollback.cfg
+```
+
+| IOS asks | Answer |
+| --- | --- |
+| `Destination filename [rollback.cfg]?` | Enter |
+| `Password:` | the password of the lab user on SFTP1 (`docs/IMPORT-AND-BOOT.md`, lab-only credentials) |
+
+```console
+ACC1# show archive config differences unix:rollback.cfg system:running-config
+```
+
+SAMPLE, the differences (plus: only in the running configuration, minus: only in the file):
+
+```text
+!Contextual Config Diffs:
++logging trap debugging
+-logging trap notifications
+interface Ethernet0/2
+ -switchport port-security
+```
+
+```console
+ACC1# configure replace unix:rollback.cfg force
+ACC1# show archive config differences unix:rollback.cfg system:running-config
+ACC1# delete /force unix:rollback.cfg
+```
+
+SAMPLE, the result of the replace and of the second comparison:
+
+```text
+Rollback Done
+!Contextual Config Diffs:
+!No changes were found
+```
+
+### Step 7: prove it
+
+{% call a.run(c, ["ansible-playbook playbooks/backup_config.yml -e backup_target=ACC1 -e backup_label=restored", "diff backup/*-good/sftp1/ACC1.cfg backup/*-restored/sftp1/ACC1.cfg", "echo $?"], 'no difference, exit status 0') %}
+0
+{% endcall %}
+
+In CML the first comment lines can differ (time of the last configuration change); configuration lines must not.
+
+## Answers
+
+### 1. What the drift means
+
+`no switchport port-security` switches the feature off; the lines with the maximum and the violation mode stay in the
+configuration and do nothing. Any device can use the port of PC1 now: a security problem. `logging trap debugging` sends
+every message of severity 0 to 7 instead of 0 to 5: a nuisance that fills the disk of SYSLOG1 and hides the important
+lines.
+
+### 2. Two backups
+
+Nobody knows some 200 lines by heart. A comparison finds the line that is missing, and a missing line is what you do not see
+when you read a configuration: `switchport port-security maximum 2` is still there and looks fine.
+
+### 3. Copy to running-config merges
+
+`copy <file> running-config` adds the lines of the file to the running configuration. It brings back what is missing, but
+it never removes what was added: an extra VLAN, user or access-list entry stays. `configure replace` computes the difference
+and also removes lines.
+
+### 4. Before a configure replace
+
+Read `show archive config differences` first: it lists every line the replace will touch. Check that the management path
+(the address and the VLAN of the SVI, the uplink trunk, AAA, the VTY access class) is the same in the file. For safety add a
+timer (`configure replace <file> time <minutes>` rolls back by itself unless you confirm) or stand at the console.
+
+### 5. Who did it
+
+`show logging` on ACC1 and the log on SYSLOG1: `%SYS-5-CONFIG_I` names the user, the line and the source address of the session.
+AAA accounting on the TACACS+ server records the commands themselves. That works only if people use their own accounts.
+
+### 6. From backup to alarm
+
+Compare the backup of tonight with the last approved one and use the exit status of `diff`: 0 means no drift, 1 means
+report it. A label for the approved state and one line in a scheduled job are enough. Infrastructure as code goes one step
+further: the approved state is the file in Git that built the configuration (module M23, task 7).
+
+## Exam lesson
+
+Backups answer "what changed", logs and accounting answer "who and when", and only a replace (not a merge) takes a
+configuration back to a known state. A configuration that was changed but not saved is lost at the next reload; a wrong one
+that was saved is not.

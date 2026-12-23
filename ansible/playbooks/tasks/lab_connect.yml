@@ -13,7 +13,7 @@
 - name: Check that SSH answers on the device
   ansible.builtin.wait_for:
     host: "{{ ansible_host }}"
-    port: 22
+    port: "{{ ansible_port | default(22) }}"
     timeout: 15
   delegate_to: localhost
   register: lab_ssh_port

@@ -16,9 +16,9 @@ deps:  ## install pinned Python packages; collections come from the ansible pack
 	@ansible-galaxy collection install -r ansible/requirements.yml \
 	  || echo "NOTE: Galaxy unreachable; using collections bundled in ansible==15.1.0"
 
-SERVICE_TOOLS := bind9-utils syslog-ng-core dnsmasq-base nginx-light freeradius openssh-server openssh-client cloud-init netplan.io tshark tcpdump
+SERVICE_TOOLS := bind9-utils syslog-ng-core dnsmasq-base nginx-light freeradius openssh-server openssh-client cloud-init netplan.io tshark tcpdump sshpass
 
-service-tools:  ## Ubuntu/Debian: install the real tools gates G41 (service files) and G48 (captures) run (needs root or sudo)
+service-tools:  ## Ubuntu/Debian: install the real tools gates G41 (service files), G48 (captures) and G50 (Ansible runs) use (needs root or sudo)
 	$(if $(filter 0,$(shell id -u)),,sudo) env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $(SERVICE_TOOLS)
 
 design:  ## render design/ (CSVs, topology.svg, LLD.md, PENDING-REF-EXPORT.md) from inventory/lab.yml

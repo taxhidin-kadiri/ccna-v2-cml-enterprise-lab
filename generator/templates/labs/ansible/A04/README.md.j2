@@ -1,0 +1,50 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{{ a.header(c, '') }}
+
+A backup is worth what its restore test proves. You back up running configurations to SFTP1 in three ways, find out who
+the client is in each of them, and check the copies on the server.
+
+## Blueprint
+
+{{ a.blueprint(c) }}
+
+## Files and targets
+
+- `playbooks/backup_config.yml` ([options](../README.md#options-of-backup_configyml)). It changes no device and does not save
+  to startup-config.
+- Devices: CORE1 and EDGE1 (company routers), ISP1 (a provider router without a route to SFTP1).
+- SFTP1 ({{ c.addr('SFTP1') }}): OpenSSH server, folder `~/backups` = `{{ c.sftp_dir('backups') }}`.
+
+## Before you start
+
+{{ a.before(c) }}
+- Module M18 copies one configuration by hand with `copy running-config scp:` and shows the questions IOS asks.
+
+## Steps
+
+1. **The device sends the file, SCP.** Back up CORE1 and EDGE1 with the defaults and the label `scp`.
+2. **The same with SFTP.** Back up CORE1 with `backup_protocol=sftp` and the label `sftp`.
+3. **ANSIBLE1 sends the file.** Back up CORE1 and ISP1 with `backup_via=ansible1`, over SFTP, with the label `upload`.
+4. **Check on the server.** On SFTP1 list the three folders and check the first one against its `SHA256SUMS`.
+5. **Check the content.** On ANSIBLE1 compare the configuration that ANSIBLE1 read from CORE1 with the file that came back
+   from SFTP1.
+
+## Questions
+
+1. Who opens the SSH session to SFTP1 in step 1, and who in step 3? What does the source address in the log of SFTP1 look
+   like in both cases?
+2. SCP and SFTP both run over SSH port 22. What is different, and which one would you choose today?
+3. Why can ISP1 not send its own file, and why does the playbook not fail for it in step 1 if you add it to the target?
+4. The playbook compares configuration lines, `SHA256SUMS` compares bytes. Which error does each of them find?
+5. What is missing in every backup of `show running-config` or `copy running-config`, and what must therefore be documented elsewhere?
+6. The files hold password hashes and keys. Name two things that protect them here and one you would add in production.
+
+## Restore
+
+Nothing to restore on the devices. Old runs can stay on SFTP1; each one is a folder of its own.
+
+## Success criteria
+
+- Three runs end with `BACKUP-CONFIG PASS`.
+- `sha256sum -c` reports `OK` for every file of the first run.
+- You can draw the direction of the SSH session for `backup_via=device` and `backup_via=ansible1`.

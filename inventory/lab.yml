@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.15.0"
-  stage: S4-3
+  inventory_version: "0.16.0"
+  stage: S4-4
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -4709,6 +4709,213 @@ captures:
       - {node: EDGE1, interface: Ethernet0/3, file: C10-dmz.pcap, bpf: "tcp port 80", max_packets: 50, max_seconds: 120,
          sees: "DMZ: WEB-DMZ behind the static NAT"}
 
+# ---------------------------------------------------------------------------
+# Ansible exercises (S4-4): evidence sets of collect_show.yml, the ad-hoc cookbook and the exercises A01-A06.
+# generator/automation.py explains the fields; documents: labs/ansible/; gates G49 (static) and G50 (every command
+# runs on simulated devices).
+automation:
+  best_effort: [WLC1]        # wireless beta: a device whose failure is a WARN in COLLECT-SHOW and BACKUP-CONFIG
+  # Evidence sets: `need` is the golden configuration line a device must have to get the command.
+  sets:
+    - id: baseline
+      what: "software, interfaces and CDP neighbours of every Cisco device"
+      leaves: ["1.1", "1.3", "2.3"]
+      commands:
+        - {cmd: show version}
+        - {cmd: show ip interface brief}
+        - {cmd: show interfaces description}
+        - {cmd: show cdp neighbors}
+    - id: l2
+      what: "VLANs, trunks, EtherChannel and spanning tree of the switches"
+      leaves: ["2.1.a", "2.1.b", "2.1.c", "2.5.a", "2.5.b"]
+      commands:
+        - {cmd: show vlan brief, need: '^vlan \d+$'}
+        - {cmd: show interfaces trunk, need: '^ switchport mode trunk$'}
+        - {cmd: show etherchannel summary, need: '^ channel-group \d+ mode '}
+        - {cmd: show spanning-tree summary, need: '^spanning-tree mode rapid-pvst$'}
+    - id: ospf
+      what: "OSPFv2 and OSPFv3 neighbours, interfaces and routes"
+      leaves: ["3.1", "3.3.a", "3.3.b", "3.3.c", "3.3.d"]
+      commands:
+        - {cmd: show ip ospf neighbor, need: '^router ospf '}
+        - {cmd: show ip ospf interface brief, need: '^router ospf '}
+        - {cmd: show ip route ospf, need: '^router ospf '}
+        - {cmd: show ipv6 ospf neighbor, need: '^ipv6 router ospf '}
+    - id: fhrp
+      what: "HSRP and VRRP roles, virtual addresses and priorities"
+      leaves: ["3.4"]
+      commands:
+        - {cmd: show standby brief, need: '^ standby \d+ (ip|ipv6) '}
+        - {cmd: show vrrp brief, need: '^ vrrp \d+ address-family '}
+    - id: services
+      what: "DHCP leases, address translations and the SNMP user"
+      leaves: ["1.7", "4.3", "5.4"]
+      commands:
+        - {cmd: show ip dhcp binding, need: '^ip dhcp pool '}
+        - {cmd: show ip nat translations, need: '^ip nat inside source '}
+        - {cmd: show ip nat statistics, need: '^ip nat inside source '}
+        - {cmd: show snmp user, need: '^snmp-server user '}
+    - id: security
+      what: "Layer 2 protection, access lists and the management plane"
+      leaves: ["4.1", "4.2", "4.6", "4.7.a", "4.7.b", "4.7.e"]
+      commands:
+        - {cmd: show port-security, need: '^ switchport port-security$'}
+        - {cmd: show interfaces status err-disabled, need: '^ switchport port-security$'}
+        - {cmd: show ip dhcp snooping binding, need: '^ip dhcp snooping$'}
+        - {cmd: show ip arp inspection statistics, need: '^ip arp inspection vlan '}
+        - {cmd: show access-lists, need: '^(access-list |ip access-list )'}
+        - {cmd: show aaa servers, need: '^aaa new-model$'}
+        - {cmd: show ip ssh, need: '^ip ssh version 2$'}
+    - id: wireless
+      what: "access points and WLANs of WLC1 (beta, best effort)"
+      leaves: ["2.2.b", "2.2.e"]
+      commands:
+        - {cmd: show ap summary, need: '^wireless '}
+        - {cmd: show wlan summary, need: '^wlan '}
+    - id: logs
+      what: "the log buffer: what each device reported, with time stamps"
+      leaves: ["5.6"]
+      commands:
+        - {cmd: show logging, need: '^logging host '}
+  # Ad-hoc cookbook (labs/ansible/AD-HOC.md): read-only commands; the last two use other modules.
+  adhoc:
+    - {id: H01, leaves: ["1.1"], target: "ACC1,EDGE2", commands: ["show interfaces Ethernet0/2"],
+       ask: "Is a port up, and does it count errors?",
+       read: "the first line gives the interface and line protocol state; then the duplex and speed line and the counters `input errors`, `CRC` and `late collision`"}
+    - {id: H02, leaves: ["1.3", "1.6"], target: "cisco:!site_internet", commands: ["show ip interface brief"],
+       ask: "Which addresses and interface states does every company device have?",
+       read: "`administratively down` is a shutdown port, `up/down` a layer 2 problem; compare the addresses with `design/ip-plan.csv`"}
+    - {id: H03, leaves: ["1.4"], target: "CORE1,CORE2", commands: ["show ipv6 interface Vlan10"],
+       ask: "Which IPv6 addresses and router advertisement settings does the user gateway have?",
+       read: "the link-local and global addresses, the all-routers group among the joined groups (the interface acts as a router) and the router advertisement interval"}
+    - {id: H04, leaves: ["1.7"], target: "EDGE1", commands: ["show ip dhcp pool HQ-USERS", "show ip dhcp binding"],
+       ask: "Does the DHCP server still have free leases, and who holds one?",
+       read: "`Leased addresses` against `Total addresses` of the pool, then the client IDs and expiry times of the bindings"}
+    - {id: H05, leaves: ["2.1.a"], target: "switches", commands: ["show vlan brief"],
+       ask: "Which VLANs does each switch have, and which access ports are in them?",
+       read: "a VLAN that is missing on one switch, or a port in VLAN 999 (parking VLAN) that should be in use; trunks do not appear in this table"}
+    - {id: H06, leaves: ["2.1.b"], target: "switches", commands: ["show interfaces trunk"],
+       ask: "Which VLANs may cross each trunk, and which native VLAN does it use?",
+       read: "the allowed list and the native VLAN 999 must be the same on both ends of a link"}
+    - {id: H07, leaves: ["2.1.c"], target: "CORE1,CORE2,DCSW1", commands: ["show etherchannel summary"],
+       ask: "Are the LACP bundles complete?",
+       read: "`(SU)` is a layer 2 and `(RU)` a layer 3 bundle in use; every member must show `(P)`, not `(I)`, `(s)` or `(D)`"}
+    - {id: H08, leaves: ["2.2.b", "2.2.e"], target: "WLC1", commands: ["show ap summary", "show wlan summary"],
+       ask: "Did the access point join, and are the WLANs enabled?",
+       read: "`Number of APs: 1` (AP1; AP2 is standalone) and the status of every WLAN"}
+    - {id: H09, leaves: ["2.3"], target: "DCSW1", commands: ["show cdp neighbors", "show lldp neighbors"],
+       ask: "What is connected to the server switch?",
+       read: "CDP lists the Cisco neighbours, LLDP also the Linux hosts that run lldpd; local and remote port names match `design/cabling.csv`"}
+    - {id: H10, leaves: ["2.4", "3.1"], target: "CORE1", commands: ["ping 10.10.50.80 repeat 5"], wait_for: "result[0] contains 100 percent",
+       ask: "Does CORE1 reach WEB1, seen from the device itself?",
+       read: "`Success rate is 100 percent`; the condition `wait_for` turns a lost echo into a failed task, so nobody has to read the output"}
+    - {id: H11, leaves: ["2.5.a", "2.5.b"], target: "CORE1", commands: ["show spanning-tree vlan 10"], wait_for: "result[0] contains This bridge is the root",
+       ask: "Is CORE1 still the root bridge of VLAN 10?",
+       read: "`This bridge is the root`, the priority and that every port is designated and forwarding"}
+    - {id: H12, leaves: ["3.1"], target: "EDGE1", commands: ["show ip route 10.10.50.80"],
+       ask: "Which route does a packet for WEB1 take, and who announced it?",
+       read: "the matching prefix, the protocol and process, the metric and the next hop"}
+    - {id: H13, leaves: ["3.2.a", "3.2.d"], target: "EDGE2,BR2-R1", commands: ["show ip route static"],
+       ask: "Which static routes are in the routing table?",
+       read: "a floating static route (administrative distance 250) shows only while the better route is gone"}
+    - {id: H14, leaves: ["3.3.a", "3.3.b"], target: "CORE1,CORE2,DCSW1,EDGE1,EDGE2,BR1-R1,BR1-R2", commands: ["show ip ospf neighbor"],
+       wait_for: "result[0] contains FULL", retries: 3,
+       ask: "Does every OSPF router have a FULL neighbour?",
+       read: "`FULL/  -` is a point-to-point neighbour; `2WAY/DROTHER` between two DROTHER routers is normal"}
+    - {id: H15, leaves: ["3.3.c", "3.3.d"], target: "CORE1,CORE2", commands: ["show ip ospf interface Vlan900"],
+       ask: "Who is the designated router of VLAN 900, and with which router ID?",
+       read: "the network type BROADCAST, the state DR or BDR, the priority and the router IDs of the DR and the BDR"}
+    - {id: H16, leaves: ["3.4"], target: "CORE1,CORE2", commands: ["show standby brief", "show vrrp brief"],
+       ask: "Which core switch forwards for each user VLAN?",
+       read: "one Active and one Standby router per HSRP group; for VRRP one Master and one Backup"}
+    - {id: H17, leaves: ["4.1", "4.2"], target: "EDGE1,CORE1", commands: ["show ip ssh", "show users"], wait_for: "result[0] contains version 2.0",
+       ask: "Is SSH version 2 enabled, and who is logged in?",
+       read: "the version line, the time-out and retries, and your own session from ANSIBLE1 on a VTY line"}
+    - {id: H18, leaves: ["4.3"], target: "EDGE1", commands: ["show ip nat translations", "show ip nat statistics"],
+       ask: "What does EDGE1 translate?",
+       read: "the static entry of WEB-DMZ, the PAT entries with their ports, and the hits and misses"}
+    - {id: H19, leaves: ["4.5"], target: "EDGE2", commands: ["show crypto ikev2 sa"], wait_for: "result[0] contains READY",
+       ask: "Is the IPsec tunnel to SOHO1 up?",
+       read: "the local and remote address and `READY`; no output at all means that no peer negotiated"}
+    - {id: H20, leaves: ["4.6"], target: "CORE1", commands: ["show ip access-lists GUEST-IN"],
+       ask: "Which entry of the guest filter matches traffic?",
+       read: "the match counter per entry; an entry without matches never decided anything"}
+    - {id: H21, leaves: ["4.7.a", "4.7.b"], target: "ACC1,ACC2,ACC3,BR1-SW1,BR2-SW1", commands: ["show ip dhcp snooping binding"],
+       ask: "Which hosts did DHCP snooping learn, and on which port?",
+       read: "MAC address, IP address, VLAN and port per lease: dynamic ARP inspection and you use the same table to find a host"}
+    - {id: H22, leaves: ["4.7.e", "5.6"], target: "ACC1,ACC2", commands: ["show port-security", "show interfaces status err-disabled"],
+       ask: "Did a protection feature stop a port?",
+       read: "the violation counter per port, and the reason of every err-disabled port"}
+    - {id: H23, leaves: ["5.6"], target: "cisco:!site_internet", commands: ["show running-config | include ^logging"], wait_for: "result[0] contains 10.10.50.51",
+       ask: "Does every company device send its log to SYSLOG1?",
+       read: "a device without the line ends as `FAILED!` with the condition it did not meet: a compliance check in one command"}
+    - {id: H24, leaves: ["5.3", "5.5"], target: "cisco", module: cisco.ios.ios_facts, args: "gather_subset=min",
+       ask: "Which hostname, software version and model does every device report?",
+       read: "`ansible_net_hostname`, `ansible_net_version` and `ansible_net_model`: data with fixed names instead of text, ready for a condition in a playbook"}
+    - {id: H25, leaves: ["5.5", "4.2"], target: "cisco:!site_internet", module: cisco.ios.ios_config, args: "lines='ip ssh version 2'", check: true,
+       ask: "Which devices would need a change to be compliant?",
+       read: "with `--check` nothing is sent: `changed: false` means that the line is there, `changed: true` lists the missing line under `commands`"}
+  exercises:
+    - id: A01
+      dir: A01-ad-hoc-questions
+      status: ready
+      topic: adhoc
+      title: "Ask one question to many devices"
+      leaves: ["5.5", "5.3", "3.3.a", "5.6"]
+      devices: [CORE1, CORE2, DCSW1, EDGE1, EDGE2, ACC1]
+      hosts: [ANSIBLE1]
+      minutes: 25
+    - id: A02
+      dir: A02-read-failed-runs
+      status: ready
+      topic: failures
+      title: "Read a failed Ansible run"
+      leaves: ["5.5", "5.6", "2.4"]
+      devices: [CORE1]
+      hosts: [ANSIBLE1]
+      minutes: 25
+    - id: A03
+      dir: A03-evidence-before-after
+      status: ready
+      topic: evidence
+      title: "Collect evidence before and after a change"
+      leaves: ["5.5", "2.4", "3.3.a", "3.3.b"]
+      devices: [EDGE1, BR1-R1]
+      hosts: [ANSIBLE1]
+      minutes: 30
+      changed:                 # EDGE1 Ethernet0/2 to BR1-R1 is shut
+        - {device: EDGE1, cmd: show ip ospf neighbor, drop: "^10\\.0\\.0\\.11 "}
+        - {device: EDGE1, cmd: show ipv6 ospf neighbor, drop: "^10\\.0\\.0\\.11 "}
+        - {device: BR1-R1, cmd: show ip ospf neighbor, drop: "^10\\.0\\.0\\.1 "}
+        - {device: BR1-R1, cmd: show ipv6 ospf neighbor, drop: "^10\\.0\\.0\\.1 "}
+    - id: A04
+      dir: A04-backup-to-sftp1
+      status: ready
+      topic: backup
+      title: "Back up configurations to SFTP1 over SCP and SFTP"
+      leaves: ["4.2", "5.5"]
+      devices: [CORE1, EDGE1, ISP1]
+      hosts: [ANSIBLE1, SFTP1]
+      minutes: 30
+    - id: A05
+      dir: A05-drift-and-rollback
+      status: ready
+      topic: rollback
+      title: "Find configuration drift and roll it back from SFTP1"
+      leaves: ["5.5", "4.2", "4.7.e", "5.6"]
+      devices: [ACC1]
+      hosts: [ANSIBLE1, SFTP1]
+      minutes: 35
+    - id: A06
+      dir: A06-ticket-with-ansible
+      status: ready
+      topic: ticket
+      ticket: T08
+      title: "Work a ticket with Ansible from inject to restore"
+      leaves: ["5.5", "5.3", "2.2.b", "1.6"]
+      devices: [ACC3]
+      hosts: [ANSIBLE1]
+      minutes: 35
 
 nodes:
   # ---------------------------------------------------------------- Internet
