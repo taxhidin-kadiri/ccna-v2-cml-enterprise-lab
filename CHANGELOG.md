@@ -21,6 +21,7 @@ missing, so gate G58 stays PENDING; the author name and the licences are default
   notes no longer claim an EEM applet that was never configured (D-311, D-314).
 - QA-03: README node table (seven nodes in the last row, not eight; the IoT device runs on the Server node and the
   mail server on Alpine).
+- QA-07: the npm files of the Word renderer said `UNLICENSED`; they now say MIT like `LICENSE` (D-307 default).
 
 ### Changed (Stage 7, S7-1)
 - Inventory 1.0.0 (D-313): every generated header, both CML files (WLC1 configuration, ANSIBLE1 and SFTP1 user-data

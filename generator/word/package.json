@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Renders the Markdown guides of docs/src/ to Word (called by generator/docs.py)",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "main": "render.js",
   "dependencies": {
     "@resvg/resvg-js": "2.6.2",
