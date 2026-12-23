@@ -1,0 +1,71 @@
+{% set ls = g.states %}
+# Working with the lab
+
+A module does not need its own topology. You keep one running lab and a playbook on ANSIBLE1 changes only the devices of the module, in both directions.
+
+## The states of the lab
+
+| State | What the devices have | How you get there | How you leave it |
+| --- | --- | --- | --- |
+| Golden | Every feature of the design; `verify_golden.yml` passes | Import `cml/ccna-v2-ent60-golden.yaml` | - |
+| Module start state | Golden minus the features of the module | `module_start.yml -e module=M15` | `module_start.yml -e module=golden` |
+| Ticket | Golden plus one fault | `ticket_inject.yml -e ticket=T01` | `ticket_restore.yml -e ticket=T01` |
+| Base | Hostname, local admin, SSH and the management address only | Import `cml/ccna-v2-ent60-base.yaml` (chapter 11) | Import the golden file again |
+
+## Run a module
+
+Log in on the ANSIBLE1 console as `{{ g.lab.data.credentials.linux_user.username }}` and work in `~/lab`.
+
+1. Put the devices in the start state. The playbook ends with `MODULE-START PASS`:
+
+   ```console
+   labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_start.yml -e module=M15
+   ```
+
+2. Do the tasks at the device consoles or over SSH.
+3. Check your work. The report ends with `MODULE-VERIFY M15 PASS` or `FAIL` and is kept in `~/lab/reports/`:
+
+   ```console
+   labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_verify.yml -e module=M15
+   ```
+
+4. Go back to golden before the next module or ticket:
+
+   ```console
+   labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/module_start.yml -e module=golden
+   ```
+
+> **Note.** `module_verify.yml` also compares your configuration with the golden file. That comparison only warns, because a different configuration can be just as right. The checks decide.
+
+## What module_start does
+
+1. It reads which state each device is in from `~/lab/state/lab-state.yml` and plans the changes. Devices that an earlier module left in its start state go back to golden.
+2. Each device copies its start-state file and its golden file from SFTP1 ({{ g.addr('SFTP1') }}) with SCP.
+3. Each device runs `configure replace` with the start-state file. The playbook logs in again and compares the running configuration with the file.
+4. Nothing is saved to the startup configuration, so a reload always brings golden back.
+
+The playbook may change {{ ls.managed | length }} devices: {{ ls.managed | join(', ') }}. The provider routers {{ ls.providers | join(', ') }} stay golden in every module. The keys on the devices are never regenerated.
+
+## When a device cannot be reached
+
+Some modules cut the path between ANSIBLE1 and a device on purpose; the device table of the module then says that SSH may be cut. Use the console in CML:
+
+- Restore golden from the file that module_start left on the device: `configure replace unix:lab-golden.cfg force` (on WLC1 `bootflash:` instead of `unix:`).
+- Or reload the device and answer `no` when it asks to save: the startup configuration is still golden.
+- If SCP fails as well, paste `labs/<module>/start-state/<NODE>.paste.txt` in privileged EXEC mode on the golden device. The file holds the commands that turn golden into the start state.
+
+Afterwards run `module_start.yml -e module=golden -e lab_all=true` once, so that the state file matches the lab again.
+
+## The modules at a glance
+
+| Module | Title | Blueprint | Cisco devices that change or are checked |
+| --- | --- | --- | --- |
+{% for m in g.modules %}
+| {{ m.id }} | [{{ m.title }}](#{{ g.anchor(m) }}) | {{ m.leaf_ids | join(', ') }} | {{ (g.meta.modules[m.id].devices | list | join(', ')) or 'none, host work only' }} |
+{% endfor %}
+
+The order follows the blueprint. If you are new to the lab, start with M01 and M12: they teach the tools the other modules use.
+
+## After an update of the repository
+
+The playbooks and the start states come from the topology file you imported. After you pull a newer version, import the new golden file. Or replace the configuration of ANSIBLE1 and SFTP1 in CML (node, Config tab), wipe both nodes, start them again and wait for `LAB-BOOTSTRAP PASS` on both consoles.

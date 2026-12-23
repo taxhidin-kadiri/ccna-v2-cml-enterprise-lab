@@ -1,0 +1,80 @@
+# About this guide
+
+This guide takes you from an empty CML server to a running company network, and then through {{ g.modules | length }} practice modules that cover the hands-on objectives of the CCNA 200-301 v2.0 exam (first test date 3 February 2027). A timed capstone closes the guide: you rebuild the whole network from a base configuration.
+
+> **Important.** No CML test of this lab has been run yet. The configurations pass the offline checks of the repository, but nothing here is proven on a running device. When a device shows something else than this guide, trust the device and write the difference down (section 4.9 says what to record).
+
+## What you need
+
+- Cisco Modeling Labs {{ g.lab.data.environment.cml_version }} with a licence for at least {{ g.lld.totals.counted }} counted nodes, about {{ '%.0f' | format(g.lld.totals.ram_mib / 1024) }} GiB of free RAM and the node types listed in section 4.1.
+- The repository of the lab. File names such as `cml/ccna-v2-ent60-golden.yaml` are paths in that repository.
+- Basic IOS skills: you can reach a console, enter configuration mode and read a routing table.
+
+## How a module is organised
+
+Every module in chapters 6 to 10 has the same eight sections.
+
+| Section | Use it to |
+| --- | --- |
+| Goal | See what you can do afterwards and which blueprint leaves the module practises |
+| Devices and links | Find the devices, their ports, addresses and port profiles |
+| Start state | Put the devices in the state the tasks expect |
+| Tasks | Work: each task is a small work order, without the commands |
+| Success criteria | Decide by yourself whether you are finished |
+| Configuration walkthrough | Compare: the commands per device, with the reason for each one |
+| Verification | Prove it: show commands with the lines that matter, then the automated check |
+| Common mistakes | Find out why it does not work, starting from what you see |
+
+Do the tasks before you read the walkthrough. Reading a solution feels like learning, but the exam asks you to do it.
+
+## Conventions
+
+Three kinds of blocks look different on purpose. This is configuration to type, ready to copy. Each block is followed by a table that explains the commands the module has not explained before:
+
+On **CORE1**, configuration:
+
+```ios
+configure terminal
+interface Loopback0
+ description Management and OSPF router ID
+end
+```
+
+This is a command you run at a prompt. The prompt shows the device or the host:
+
+```console
+CORE1# show ip interface brief
+PC1:~$ ping -c 2 {{ g.vip('hq-v10') }}
+```
+
+This is what to look for in the output. It is marked SAMPLE because it was not captured from a device:
+
+SAMPLE (not captured from a device):
+
+```text
+2 packets transmitted, 2 packets received, 0% packet loss
+```
+
+Other terms used in every chapter:
+
+| Term | Meaning |
+| --- | --- |
+| Golden | The finished network: every feature configured, `verify_golden.yml` passes |
+| Start state | Golden minus the features the module is about |
+| Expected | Documented by Cisco or the software project, not yet seen in this lab |
+| Best effort | Wireless nodes: they are beta in CML {{ g.lab.data.environment.cml_version }}, so a failed wireless check never fails a module |
+| Beyond v2.0 | Plumbing the lab needs but the exam does not ask for, for example the IPsec commands and NTP |
+| F, D and R numbers | Entries of `design/feature-support.md` (F53), `DECISIONS.md` (D-133) and `design/risks.md` (R20) in the repository |
+
+## More practice in the repository
+
+| Folder | Content |
+| --- | --- |
+| `tickets/` | {{ g.lab.data.tickets | length }} troubleshooting tickets: a fault is injected into the golden lab, you find and fix it |
+| `labs/captures/` | {{ g.lab.data.captures | length }} packet capture exercises |
+| `labs/ansible/` | Ansible exercises on ANSIBLE1 (blueprint 5.5) |
+| `ai-ops/` | Prompt drills and output reviews (blueprint 5.1 and 5.2), with a sanitizer for configurations |
+
+## How this guide is kept current
+
+The guide is generated from `inventory/lab.yml`, version {{ g.v }}. After a change of the lab, `make build` writes the sources in `docs/src/01-Lab-Guide/` and `make docs` renders the Word and PDF files, so do not edit the Word file by hand. If page numbers in the table of contents differ on your computer, right-click the table and choose **Update Field**.

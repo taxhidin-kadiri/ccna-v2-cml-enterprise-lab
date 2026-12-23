@@ -1,0 +1,91 @@
+# Addressing
+
+The plan is regular on purpose, so that you can often name an address without looking it up: VLAN 10 at headquarters is `{{ g.sub('hq-v10').net4 }}`, VLAN 10 in Branch-1 is `{{ g.sub('br1-v10').net4 }}`, and the gateway of a LAN ends in `.1` for IPv4 and is `fe80::1` for IPv6.
+
+## Address blocks
+
+| Site | IPv4 | IPv6 |
+| --- | --- | --- |
+{% for s in g.lld.sites if s.ipv4 %}
+| {{ s.name }} | {{ s.ipv4 | join(', ') }} | {{ (s.ipv6 | join(', ')) or '-' }} |
+{% endfor %}
+
+## VLANs
+
+| VLAN | Name | Purpose | Switches |
+| ---: | --- | --- | --- |
+{% for v in g.lld.vlan_rows %}
+| {{ v.id }} | {{ v.name }} | {{ v.purpose }} | {{ v.switches }} |
+{% endfor %}
+
+## LANs and gateways
+
+| Site | VLAN | IPv4 | IPv4 gateway | IPv6 | IPv6 gateway |
+| --- | ---: | --- | --- | --- | --- |
+{% for s in g.lans() %}
+| {{ s.site }} | {{ s.vlan or '-' }} | {{ s.net4 }} | {{ s.gw4 }} | {{ s.net6 or '-' }} | {{ s.gw6 or '-' }} |
+{% endfor %}
+
+The DMZ ({{ g.sub('hq-dmz').net4 }}) and the teleworker LAN ({{ g.sub('soho-lan').net4 }}) are routed segments without a VLAN.
+
+## Transit and WAN links
+
+| Link | IPv4 | IPv6 | OSPF |
+| --- | --- | --- | --- |
+{% for s in g.transits() %}
+| {{ g.md(s.purpose) }} | {{ s.net4 }} | {{ s.net6 or '-' }} | {{ s.ospf }} |
+{% endfor %}
+
+On a /30 the first device of the link has `.1` and the second `.2`; on the /31 they have `.0` and `.1`. On an IPv6 /127 they have `::a` and `::b`.
+
+## Loopbacks and management addresses
+
+Loopback0 is the management address of the routers and the layer 3 switches, and the OSPF router ID is the same number. The access switches and WLC1 are managed in VLAN 99.
+
+| Device | Interface | IPv4 | IPv6 | OSPF router ID |
+| --- | --- | --- | --- | --- |
+{% for r in g.mgmt() %}
+| {{ r.node }} | {{ r.ifname }} | {{ r.v4 }} | {{ r.v6 }} | {{ r.rid }} |
+{% endfor %}
+
+## Gateway redundancy and STP roots
+
+| Site | VLAN | Protocol and group | Virtual IPv4 | Active or master | Standby or backup | STP root |
+| --- | ---: | --- | --- | --- | --- | --- |
+{% for r in g.lld.fhrp_rows %}
+| {{ r.site }} | {{ r.vlan }} | {{ r.proto }} {{ r.group }} | {{ r.vip }} | {{ r.active }} | {{ r.standby }} | {{ r.root if not r.root.startswith('-') else 'BR1-SW1' }} |
+{% endfor %}
+
+The number in brackets is the priority. The STP root of a VLAN is the switch that is also the active gateway, so traffic to the gateway takes the shortest path.
+
+## DHCP
+
+| Server | Pool | Network | Leased addresses | Gateway | DNS servers |
+| --- | --- | --- | --- | --- | --- |
+{% for p in g.lld.pools %}
+| {{ p.server }} | {{ p.name }} | {{ p.network }} | {{ p.avail.split(' ')[0].replace('-', ' to ') }} | {{ p.router }} | {{ p.dns.replace(' ', ', ') }} |
+{% endfor %}
+
+At headquarters CORE1 and CORE2 relay the requests: VLANs {{ g.relay_vlans(g.addr('EDGE1', 'Loopback0')) }} to EDGE1 ({{ g.addr('EDGE1', 'Loopback0') }}), and the guest VLANs {{ g.relay_vlans(g.addr('DHCP-EXT1')) }} to DHCP-EXT1 ({{ g.addr('DHCP-EXT1') }}). In Branch-1 the two routers share each VLAN with a split scope.
+
+## Servers and hosts with a fixed address
+
+| Node | Address | Gateway | DNS name |
+| --- | --- | --- | --- |
+{% for r in g.static_hosts() %}
+| {{ r.node }} | {{ r.v4 }} | {{ r.gw }} | {{ r.name }} |
+{% endfor %}
+
+## Public addresses and NAT
+
+| Router | Outside interface | PAT | Static NAT |
+| --- | --- | --- | --- |
+{% for r in g.lld.nat %}
+| {{ r.node }} | {{ r.outside }} | {{ r.pat }} | {{ r.static }} |
+{% endfor %}
+
+| Provider network | IPv4 | IPv6 |
+| --- | --- | --- |
+{% for s in g.publics() %}
+| {{ g.md(s.purpose) }} | {{ s.net4 }} | {{ s.net6 or '-' }} |
+{% endfor %}

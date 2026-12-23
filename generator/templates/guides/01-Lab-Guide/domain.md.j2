@@ -1,0 +1,19 @@
+{% set intro = {
+  '1': 'The foundation: links and interfaces, virtual machines and containers, IPv4 and IPv6 addressing, wireless principles, client connectivity and DHCP. The later modules assume that you can read an interface, an address and a lease without help.',
+  '2': 'Switching: the ports of the lab from the access edge to the core, the bundles between switches, the discovery protocols that keep the documentation honest, a troubleshooting toolkit, and spanning tree.',
+  '3': 'Routing: how a router chooses a path, static routes in all four forms, single-area OSPF for IPv4 and IPv6, and the two gateway redundancy protocols.',
+  '4': 'The services and the protection around the network: device access with AAA, secure file copies, NAT and PAT, DNS, IPsec, access lists and layer 2 security.',
+  '5': 'Operating the network: management approaches, Ansible for daily commands, SNMP and syslog.'} %}
+# Domain {{ d }}: {{ name }}
+
+{{ intro[d] }}
+
+| Module | Title | Blueprint leaves |
+| --- | --- | --- |
+{% for m in mods %}
+| {{ m.id }} | [{{ m.title }}](#{{ g.anchor(m) }}) | {{ m.leaf_ids | join(', ') }} |
+{% endfor %}
+{% if d == '5' %}
+
+Leaves 5.1 (agentic AI in network operations) and 5.2 (prompts for generative AI) have no module here: practise them with the drills and the exercise in `ai-ops/`.
+{% endif %}

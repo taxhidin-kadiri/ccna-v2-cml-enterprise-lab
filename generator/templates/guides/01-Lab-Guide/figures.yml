@@ -1,0 +1,66 @@
+# Box positions of the guide figures (generator/figures.py); nodes, links, interfaces and addresses come from the inventory.
+sites-and-wan:
+  size: [1000, 720]
+  areas:
+    - {label: "Internet and providers", site: INTERNET, box: [10, 10, 710, 300]}
+    - {label: "Teleworker", site: SOHO, box: [740, 10, 250, 220]}
+    - {label: "Headquarters edge", site: HQ, box: [10, 335, 710, 115]}
+    - {label: "Branch-1", site: BR1, box: [10, 485, 480, 225]}
+    - {label: "Branch-2", site: BR2, box: [740, 485, 250, 225]}
+  nodes:
+    PUB-DNS: [90, 70]
+    PUB-WEB: [90, 160]
+    INET: [380, 110]
+    ISP1: [230, 260]
+    ISP2: [620, 260]
+    SOHO1: [885, 65]
+    REMOTE1: [885, 190]
+    WEB-DMZ: [80, 405]
+    EDGE1: [290, 405]
+    EDGE2: [620, 405]
+    WAN-EMU1: [610, 540]
+    BR1-R1: [140, 555]
+    BR1-R2: [400, 555]
+    BR1-SW1: [270, 665]
+    BR2-R1: [885, 555]
+    BR2-SW1: [885, 665]
+  tunnels:
+    - [EDGE2, SOHO1, Tunnel0]
+headquarters:
+  size: [1000, 580]
+  areas:
+    - {label: "Edge", site: HQ, box: [10, 5, 660, 105]}
+    - {label: "Core", site: HQ, box: [10, 165, 725, 95]}
+    - {label: "Data centre", site: HQ, box: [745, 5, 247, 370]}
+    - {label: "Access", site: HQ, box: [10, 305, 725, 265]}
+  nodes:
+    WEB-DMZ: [130, 65]
+    EDGE1: [340, 65]
+    EDGE2: [590, 65]
+    WLC1: [130, 218]
+    CORE1: [340, 218]
+    CORE2: [590, 218]
+    DCSW1: [900, 75]
+    ACC1: [131, 360]
+    ACC2: [372, 360]
+    ACC3: [613, 360]
+  mid: {CORE1/DCSW1: 0.35, DCSW1/CORE1: 0.35, DCSW1/CORE2: 0.72}
+  stacks:
+    ACC1: {at: [131, 410], width: 234}
+    ACC2: {at: [372, 410], width: 234}
+    ACC3: {at: [613, 410], width: 234}
+    DCSW1: {at: [869, 140], width: 238}
+branch-lans:
+  size: [1000, 355]
+  areas:
+    - {label: "Branch-1", site: BR1, box: [10, 5, 480, 345]}
+    - {label: "Branch-2", site: BR2, box: [510, 5, 480, 345]}
+  nodes:
+    BR1-R1: [140, 65]
+    BR1-R2: [360, 65]
+    BR1-SW1: [250, 180]
+    BR2-R1: [750, 65]
+    BR2-SW1: [750, 180]
+  stacks:
+    BR1-SW1: {at: [250, 235], width: 270, host: 102}
+    BR2-SW1: {at: [750, 235], width: 270, host: 102}
