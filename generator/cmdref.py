@@ -232,7 +232,7 @@ class Use:
 
 HEADERS = [(k, re.compile(v[3])) for k, v in MODES.items() if v[3]]
 PROMPT_RE = re.compile(r"^(?P<dev>[A-Z][A-Z0-9-]*)(?:\((?P<mode>[\w+-]+)\))?# ?(?P<cmd>\S.*)$")
-SHELL_RE = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*|workstation):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
+SHELL_RE = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*|[a-z][a-z0-9]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 HOST_CONFIG = ("ip", "udhcpc", "ifconfig", "route", "sysctl")
 SECTION_RE = re.compile(r"^! ===== (\S+?)(?::.*)? =====$")
 # Commands that are wrong on purpose: exercises about error handling. They are the only lines without a syntax row.
@@ -240,6 +240,7 @@ DELIBERATE = {"show ip ospf neighbour": "typing error for the error handling tas
 FRAME = {"configure terminal", "end", "exit"}
 CFG_DOCS = re.compile(r"^(labs|tickets)/.*\.(cfg|txt)$")
 MD_DOCS = re.compile(r"^(?:labs/.*|tickets/.*|ai-ops/.*|docs/IMPORT-AND-BOOT)\.md$")
+PLAY_DOCS = re.compile(r"^ansible/playbooks/(?:tasks/)?[^/]+\.yml$")
 VAR_DOCS = re.compile(r"^ansible/playbooks/vars/.*\.yml$")
 
 
@@ -325,7 +326,8 @@ def md_uses(text, tag, home):
             cmd = m["cmd"]
             cmd = cmd[5:] if cmd.startswith("sudo ") else cmd
             if m["host"] == "workstation" or not cmd.startswith("<"):
-                out.append(Use("host", cmd, m["host"], "", tag))
+                host = m["host"] if m["host"] == "workstation" else m["host"].upper()
+                out.append(Use("host", cmd, host, "", tag))
                 out.extend(adhoc_uses(cmd, tag))
             return
         m = PROMPT_RE.match(s)
@@ -350,7 +352,7 @@ def md_uses(text, tag, home):
             continue
         if lang == "ios":
             block.append(line)
-        elif lang == "console":
+        elif lang in ("console", "text"):       # the boot guide prints its commands in text blocks
             one(s)
         elif lang is None:
             for span in re.findall(r"`([^`]+)`", line):
@@ -379,7 +381,7 @@ def var_uses(data, tag):
         if isinstance(o, dict):
             for k, v in o.items():
                 here = k if re.fullmatch(r"[A-Z][A-Z0-9-]+", str(k)) else dev
-                if k in ("cmd", "command") and isinstance(v, str):
+                if k in ("cmd", "command") and isinstance(v, str) and v != "syslog-relay":    # a marker, not a command
                     out.append(Use("exec", v, dev, "", tag))
                 elif k == "commands" and isinstance(v, list):
                     out.extend(Use("exec", c, dev, "", tag) for c in v if isinstance(c, str))
@@ -395,6 +397,25 @@ def var_uses(data, tag):
                 walk(v, dev)
 
     walk(data, None)
+    return out
+
+
+def play_uses(text, tag):
+    """IOS commands the playbooks themselves send (`ios_command` tasks); a Jinja expression counts as a placeholder."""
+    out = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            task = o.get("cisco.ios.ios_command")
+            for c in task.get("commands", []) if isinstance(task, dict) else []:
+                cmd = re.sub(r"\{\{.*?\}\}", "<value>", c["command"] if isinstance(c, dict) else c)
+                if cmd != "<value>":        # the whole command comes from the variables, which var_uses() reads
+                    out.append(Use("exec", cmd, None, "", tag))
+            o = list(o.values())
+        for v in o if isinstance(o, list) else []:
+            walk(v)
+
+    walk(yaml.safe_load(text))
     return out
 
 
@@ -430,6 +451,12 @@ def tag_of(path):
     return m[1] if m else {"capstone": "CAP", "captures": "captures", "ansible": "Ansible"}.get(p[1], "labs")
 
 
+def playbook_files(root):
+    """The playbooks and task files are written by hand, so the generator does not have them in memory."""
+    base = root / "ansible" / "playbooks"
+    return {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for d in (base, base / "tasks") for p in sorted(d.glob("*.yml"))}
+
+
 def corpus(files):
     """[Use] of {repository path: text}; golden first, so that examples come from the finished network."""
     out = []
@@ -439,15 +466,19 @@ def corpus(files):
             golden = parts[1] == "golden"
             if len(parts) == 3 and path.endswith(".cfg"):
                 out += config_uses(text.splitlines(), parts[2][:-4], "golden" if golden else "base", golden)
-            elif len(parts) == 4 and parts[3] in ("node.cfg", "boot.sh", "user-data") and golden:
+            elif len(parts) == 4 and parts[3] in ("node.cfg", "boot.sh", "user-data", "iosxe_config.txt") and golden:
                 out += host_config_uses(text, parts[2], "golden")
         elif CFG_DOCS.match(path):
             dev = parts[-1].split(".")[0]
-            out += paste_uses(text, tag_of(path), dev if re.fullmatch(r"[A-Z][A-Z0-9-]+", dev) else None)
+            dev = dev if re.fullmatch(r"[A-Z][A-Z0-9-]+", dev) else None
+            whole = path.endswith(".cfg") and "\nhostname " in text      # a complete configuration file
+            out += config_uses(text.splitlines(), dev, tag_of(path)) if whole else paste_uses(text, tag_of(path), dev)
         elif MD_DOCS.match(path):
             out += md_uses(text, tag_of(path), None)
         elif VAR_DOCS.match(path):
             out += var_uses(yaml.safe_load(text), "tickets" if path.endswith("tickets.yml") else "playbooks")
+        elif PLAY_DOCS.match(path):
+            out += play_uses(text, "playbooks")
     return [u for u in out if u.cmd not in DELIBERATE]
 
 
@@ -829,6 +860,7 @@ def sources(lab, env, root, files, meta):
     tdir = root / "generator" / "templates" / "guides" / GUIDE
     if not (tdir / "guide.yml.j2").is_file():
         return {}
+    files = {**playbook_files(root), **files}
     ref = Reference(lab, env, root, files, meta)
     mark = f"<!-- GENERATED by generator/build.py from inventory/lab.yml v{ref.v} (generator/cmdref.py) - do not edit. -->\n\n"
     out = {}

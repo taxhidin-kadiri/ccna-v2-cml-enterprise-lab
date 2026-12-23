@@ -128,7 +128,7 @@ sections:
       `snmpget` reads one value, `snmpwalk` reads a whole branch. The file `/root/.snmp/snmp.conf` on NMS1 holds the SNMPv3 user, so
       the plain commands already use authentication and encryption. Use numbers, not names, for the objects.
     cmds:
-    - [host, "snmpget [-v2c -c <community>] <host> <oid>...", "Read single values: 1.3.6.1.2.1.1.5.0 is the device name (sysName). With `-v2c` the request uses the community", "NMS1 snmpget 10"]
+    - [host, "snmpget [-v2c -c <community>] <host> <oid>...", "Read single values: 1.3.6.1.2.1.1.5.0 is the device name (sysName). With `-v2c` the request uses the community", "^NMS1 +snmpget 10"]
     - [host, "snmpwalk [-v2c -c <community>] <host> <oid>", "Read everything below an object, here the system branch"]
     verify:
     - {s: "snmpget [-v2c -c <community>] <host> <oid>...", host: true, shows: "Object, type and value", run: "NMS1:/# snmpget 10.0.0.3 1.3.6.1.2.1.1.5.0", look: "STRING: \"CORE1.corp.example\""}
@@ -174,6 +174,7 @@ sections:
       The playbooks prepare and check the exercises. Each one ends with PASS or FAIL and writes a report in
       `~/lab/reports`.
     cmds:
+    - [host, "cd ~/lab", "Go to the working folder of ANSIBLE1; the commands of this chapter start there"]
     - [host, "ansible-playbook playbooks/module_start.yml -e module=<name>", "Bring all devices into the start state of a module; `golden` restores the finished network", "module=M08"]
     - [host, "ansible-playbook playbooks/module_verify.yml -e module=<name>", "Check your solution", "module=M08"]
     - [host, "ansible-playbook playbooks/ticket_inject.yml -e ticket=<name>", "Put the fault of a ticket into the golden network", "ticket=T08"]
@@ -226,6 +227,7 @@ sections:
     - [host, "timeout <seconds> bash -c <script>", "Open a TCP port to see whether the service listens, for example port 49 of TACACS1", "10.10.50.49"]
     - [host, "bash -c <script>", "Several small commands in one step, here the state of the service software on ANSIBLE1"]
     - [host, "sshpass -p <password> ssh [-o <variable>]... <user>@<host> <script>", "Run one command on a Linux server with the lab-only password"]
+    - [host, "install [-d] -m <mode> -o <user> -g <name> <file>...", "Create a folder or copy a file with the right owner and rights: how the tickets break and repair SFTP1 and DNS1", "SFTP1"]
     - [host, "cat /var/lib/lab-bootstrap.status", "Has the first boot of the server finished?"]
     verify:
     - {s: "ansible-playbook playbooks/verify_golden.yml", host: true, shows: "The result of every test", run: "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/verify_golden.yml", look: "PASS for the areas DNS, web, mail, syslog and TACACS+"}

@@ -85,11 +85,12 @@ def load(root, gid):
         if b["t"] == "h" and b["level"] == 1:
             chapters.append({"num": b["num"], "title": b["title"], "blocks": []})
         chapters[-1]["blocks"].append(b)
+    levels = meta.pop("contents_levels", 2)
     toc = [{"level": b["level"], "num": b["num"], "title": b["title"], "id": b["id"], "page": ""}
-           for b in blocks if b["t"] == "h" and b["level"] <= 2]
+           for b in blocks if b["t"] == "h" and b["level"] <= levels]
     meta["facts"] = [[k, mddoc.runs(str(v))] for k, v in meta["facts"].items()]
     meta["notices"] = [mddoc.runs(n) for n in meta["notices"]]
-    return {"meta": meta, "base": str(base), "chapters": chapters, "toc": toc}
+    return {"meta": meta, "base": str(base), "chapters": chapters, "toc": toc, "toc_levels": levels}
 
 
 # ------------------------------------------------------------------ model -> .docx

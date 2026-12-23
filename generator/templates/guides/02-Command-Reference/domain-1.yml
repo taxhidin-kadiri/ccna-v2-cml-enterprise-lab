@@ -59,7 +59,7 @@ sections:
       or to extend them.
     verify:
     - {s: "ip netns list", host: true, shows: "The virtual machines that exist", run: "labadmin@HV1:~$ ip netns list", look: "vm1 and vm2"}
-    - {s: "ip -n <ns> [-br] [-4] address show", host: true, shows: "Addresses inside one virtual machine", run: "labadmin@HV1:~$ sudo ip -n vm1 -br address show", look: "vm1-eth0 UP with the address of vm1"}
+    - {s: "ip -n <ns> [-br] [-4] [-o] address show [dev <dev>]", host: true, shows: "Addresses inside one virtual machine", run: "labadmin@HV1:~$ sudo ip -n vm1 -br address show", look: "vm1-eth0 UP with the address of vm1"}
     - {s: "uname -r", host: true, shows: "Kernel release: a virtual machine boots its own kernel, a container uses the kernel of its host", run: "TACACS1:/# uname -r", look: "the same release on every container, another one on the HV1 virtual machine"}
     - {s: "ps", host: true, shows: "Processes: a container runs its service and little else", run: "TACACS1:/# ps", look: "the service and the shell, no full operating system"}
     trouble:
@@ -132,7 +132,7 @@ sections:
     cmds:
     - [config, "ipv6 unicast-routing", ""]
     - [if, "ipv6 address <ipv6-prefix>", "", "Vlan10"]
-    - [subif, "ipv6 address <ipv6> link-local", "", "BR2-R1"]
+    - [if, "ipv6 address <ipv6> link-local", "", "BR2-R1"]
     - [subif, "ipv6 address <ipv6-prefix> eui-64", "", "BR2-R1"]
     - [if, "ipv6 nd prefix <ipv6-prefix> <seconds> <seconds> no-autoconfig", "Advertise the prefix with the valid and the preferred lifetime but without the autonomous flag: hosts must not build an address from it. No golden interface has it"]
     order: >-

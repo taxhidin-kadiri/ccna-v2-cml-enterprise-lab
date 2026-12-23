@@ -18,7 +18,6 @@ sections:
     - {s: "show ip route", shows: "All routes, the code letters and the gateway of last resort", run: "CORE1# show ip route", look: "`O*E2 0.0.0.0/0 [110/10]` from EDGE1, C and L lines for the SVIs"}
     - {s: "show ip route <ip>", shows: "The route the router really uses for one address, with source, distance, metric and next hop", chk: M12-EDGE1-01}
     - {s: "show ip route {connected | static | ospf}", shows: "Only the routes of one source", run: "CORE1# show ip route ospf", look: "10.21.0.0 networks of Branch-1 with distance 110"}
-    - {s: "show ipv6 route", shows: "The IPv6 table; next hops are link-local addresses for OSPFv3", run: "CORE1# show ipv6 route", look: "`OE2 ::/0` and the prefixes of Branch-1"}
     - {s: "show ipv6 route <ipv6>", shows: "Lookup of one IPv6 address", chk: T06-BR2-R1-01}
     - {s: "show ip protocols", shows: "Routing processes, router ID, passive interfaces, distance", chk: M15-CORE1-01}
     samples: [T17-BR1-R1-01]
@@ -163,9 +162,7 @@ sections:
     - {s: "show ipv6 ospf neighbor", shows: "Neighbors by router ID; there is no address column", chk: T30-CORE2-01}
     - {s: "show ipv6 ospf neighbor detail", shows: "Link-local address and options of each neighbor", run: "CORE1# show ipv6 ospf neighbor detail", look: "a fe80:: address for each neighbor"}
     - {s: "show ipv6 ospf interface brief", shows: "Interfaces, cost, state and neighbors", chk: M15-DCSW1-01}
-    - {s: "show ipv6 ospf interface <interface>", shows: "Timers, network type and DR of one interface", run: "CORE1# show ipv6 ospf interface Vlan900", look: "state DR, priority 255"}
     - {s: "show ipv6 ospf", shows: "Process, router ID, areas", chk: T30-DCSW1-01}
-    - {s: "show ipv6 route ospf", shows: "Routes learned by OSPFv3", run: "DCSW1# show ipv6 route ospf", look: "the prefixes of the user VLANs and `OE2 ::/0`"}
     samples: [T30-CORE2-01]
     trouble:
     - ["IPv4 routes are there, IPv6 routes are missing", ["DCSW1# show ipv6 ospf neighbor", "DCSW1# show ipv6 ospf interface brief"], "OSPFv3 is not on the interface, or the process has no router ID"]
@@ -299,7 +296,7 @@ sections:
       At Branch-1, BR1-R1 is master for the users and BR1-R2 for the phones.
     cmds:
     - [config, "fhrp version vrrp v3", ""]
-    - [subif, "vrrp <group> address-family {ipv4 | ipv6}", "", "BR1-R1 .*0/1.10 .*ipv4"]
+    - [if, "vrrp <group> address-family {ipv4 | ipv6}", "", "BR1-R1 .*0/1.10 .*ipv4"]
     - [vrrp, "address <ip> primary", "", "BR1-R1 .*10 "]
     - [vrrp, "address <ipv6> primary", "Virtual link-local address: the IPv6 gateway of the hosts"]
     - [vrrp, "priority <number>", "", "BR1-R1 .*0/1.10 .*110"]

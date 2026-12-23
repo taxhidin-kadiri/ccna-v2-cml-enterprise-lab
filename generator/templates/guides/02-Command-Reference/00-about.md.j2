@@ -1,0 +1,61 @@
+# How to use this reference
+
+This book explains every command that the lab uses: {{ n.config }} configuration commands, {{ n.exec }} show and EXEC commands and {{ n.host }} commands on Linux hosts and in Ansible. The chapters follow the exam: chapter 1 is domain 1, section 3.3 is objective 3.3. Use the *Lab Guide* (document 01) to practise, and this book to look a command up.
+
+- You know the exam topic: go to the table [Find a blueprint leaf](#find-a-blueprint-leaf).
+- You know the command: go to chapter [{{ (r.chapters | list | last | int) + 1 }}, the command index](#command-index).
+- You know only the symptom: go to the table [Start from a symptom](#start-from-a-symptom).
+
+## What an entry contains
+
+| Part | Content |
+| --- | --- |
+| First paragraph | The blueprint leaves, and what the feature does in this topology |
+| Commands | Syntax, mode, effect with the values of a real device, and where the finished lab uses the command. If only an exercise uses it, the last column names the exercise (M = module, CAP = capstone, A = Ansible, C = capture, X = AI-Ops) |
+| Configure | The order of the steps, and the lines of one device of the lab, ready to paste |
+| Verify | The show command, what it proves, and the value to look for on a named device |
+| Troubleshoot | A symptom, the command that reveals the cause, and the repair |
+
+> **Important.** The lab was checked offline only. An output is marked SAMPLE when it shows the documented format and was not captured from a device. Expect other counters, timers and MAC addresses on your screen.
+
+## Modes and prompts
+
+IOS accepts a command only in its mode. `exit` goes back one level, `end` goes back to privileged EXEC. Lines typed in one mode take effect at once in the running configuration; the start states and tickets of the lab never save them.
+
+{{ table(["Mode", "Prompt", "How to enter it"], r.mode_rows()) }}
+
+## Placeholders and symbols
+
+Replace a word in angle brackets with your own value and leave the brackets out.
+
+| Symbol | Meaning |
+| --- | --- |
+| `[ ]` | Optional part |
+| `{a \| b}` | Choose exactly one |
+| `...` | The part before it can be repeated |
+
+{{ table(["Placeholder", "What you type"], r.placeholder_rows()) }}
+
+## Start from a symptom
+
+Work from the bottom up: link, VLAN, address, route, service, filter. The first command that shows something unexpected tells you the entry to read.
+
+| Symptom | First commands | Read |
+| --- | --- | --- |
+| One host has no connectivity at all | `show interfaces status`, `show mac address-table interface <interface>` | [[if-state]], [[edge-access]] |
+| Hosts of one VLAN are separated on two switches | `show interfaces trunk`, `show vlan brief` | [[trunks]], [[vlans]] |
+| A port is err-disabled | `show interfaces status err-disabled` | [[errdisable]] |
+| A host has the address 169.254.x.x or none | `show ip dhcp binding`, `show ip dhcp snooping binding` | [[dhcp-relay]], [[snooping]] |
+| The host reaches its own subnet only | `show ip interface brief`, `show standby brief`, `show vrrp brief` | [[client-addr]], [[hsrp]], [[vrrp]] |
+| A remote subnet is unreachable | `show ip route <ip>`, `show ip ospf neighbor` | [[rib]], [[ospf-adj]] |
+| Addresses work, names do not | `nslookup <host> <ip>` | [[dns-query]], [[dns-server]] |
+| The Internet is unreachable from inside | `show ip nat translations`, `show ip route <ip>` | [[pat]], [[static-default]] |
+| One application fails, ping works | `show access-lists` | [[acl-ext]] |
+| Branch-2 or the tunnel is down | `show crypto ikev2 sa`, `show crypto ipsec sa` | [[ikev2]], [[ipsec]] |
+| You cannot log in to a device | `show tacacs`, `show running-config \| include ^aaa` | [[aaa]], [[ssh]] |
+| Wireless clients cannot connect | `show wlan summary`, `show wireless client summary` | [[wlan]], [[client-check]] |
+| The log server or NMS1 stays silent | `show logging`, `show snmp` | [[syslog]], [[snmp]] |
+
+## Find a blueprint leaf
+
+{{ table(["Leaf", "Topic of the exam blueprint", "Entries"], r.leaf_rows()) }}

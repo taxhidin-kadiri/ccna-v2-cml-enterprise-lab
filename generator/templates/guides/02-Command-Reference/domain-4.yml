@@ -153,9 +153,9 @@ sections:
       files in the file system `unix:`.
     cmds:
     - [config, "ip scp server enable", ""]
-    - [exec, "copy running-config {scp: | sftp:}", "Save the running configuration on a server; the device asks for address, user and file name", "scp"]
-    - [exec, "copy <url> unix:<file>", "Fetch a file from the server into the file system of the device"]
-    - [exec, "delete /force unix:<file>", "Delete a file without a question"]
+    - [exec, "copy running-config {scp: | sftp: | <url>}", "Save the running configuration on a server. Without a full address the device asks for server, user and file name", "scp"]
+    - [exec, "copy <url> <file>", "Fetch a file from the server into the file system of the device"]
+    - [exec, "delete /force <file>", "Delete a file without a question"]
     - [host, "scp {-O | -r} <file> <user>@<host>:<file>", "Copy from the host to a device or a server. `-O` selects the SCP protocol IOS speaks, `-r` copies a folder", "-O"]
     - [host, "sftp <user>@<host>", "Interactive session: `ls`, `get`, `put`, `bye`"]
     - [host, "chown <user>:<user> <file>", "Give the backup folder back to the user who writes into it"]
@@ -168,8 +168,8 @@ sections:
       - "labadmin@ANSIBLE1:~/lab$ scp -O ansible.cfg netadmin@10.0.0.3:unix:ansible.cfg"
       lead: "A backup started on the device, and a copy started on ANSIBLE1:"
     verify:
-    - {s: "dir unix:[<file>]", shows: "Files on the device with size and date", run: "CORE1# dir unix:", look: "the file you copied, with a size above 0"}
-    - {s: "show file systems", shows: "File systems of the device; the playbooks read it to find `unix:`, `flash:` or `bootflash:`"}
+    - {s: "dir <file>", shows: "Files on the device with size and date", run: "CORE1# dir unix:", look: "the file you copied, with a size above 0"}
+    - {s: "show file systems", shows: "File systems of the device; the playbooks read it to find `unix:`, `flash:` or `bootflash:`", run: "ACC1# show file systems", look: "`unix:` on an IOL device, with free bytes"}
     - {s: "ls [{-l | -ld}] <file>", host: true, shows: "Files or folder on the server, with owner and size", run: "labadmin@SFTP1:~$ ls -l /srv/lab/backups", look: "one folder or file per backup, owner labadmin"}
     - {s: "sha256sum -c <file>", host: true, shows: "Compares every file with its stored checksum", run: "labadmin@SFTP1:~/backups/<run>$ sha256sum -c SHA256SUMS", look: "OK behind every file name"}
     trouble:
@@ -184,7 +184,7 @@ sections:
       `configure replace` turns the running configuration into the one in a file and changes only the lines that differ. The
       lab uses it to load every module start state and to go back to golden.
     cmds:
-    - [exec, "configure replace unix:<file> force", "Replace the running configuration with the saved one, without a question"]
+    - [exec, "configure replace <file> force", "Replace the running configuration with the saved one, without a question"]
     order: >-
       Look at the differences first. The file must be a complete configuration: lines that are not in the file are removed
       from the device.
@@ -195,7 +195,7 @@ sections:
       - "ACC1# configure replace unix:rollback.cfg force"
       lead: "Back to a saved configuration, as in exercise A05:"
     verify:
-    - {s: "show archive config differences unix:<file> system:running-config", shows: "Lines with `+` exist only in the second file, lines with `-` only in the first", run: "ACC1# show archive config differences unix:rollback.cfg system:running-config", look: "no differences after the replacement"}
+    - {s: "show archive config differences <file> system:running-config", shows: "Lines with `+` exist only in the second file, lines with `-` only in the first", run: "ACC1# show archive config differences unix:rollback.cfg system:running-config", look: "no differences after the replacement"}
     trouble:
     - ["Rollback fails or stops in the middle", ["ACC1# show archive config differences unix:rollback.cfg system:running-config", "ACC1# dir unix:"], "The remaining lines show what IOS refused. Correct them by hand, then run the command again"]
     - ["Your session ends during the replacement", "ACC1# show logging", "The old configuration had another address or login. Use the console for changes to the management path"]
@@ -257,7 +257,7 @@ sections:
       DNS1 and DNS2 answer for corp.example inside, PUB-DNS answers for the Internet. `www.corp.example` has two addresses
       on purpose: the DMZ address inside, the public address outside.
     cmds:
-    - [host, "nslookup [-type=<type>] <host> [<ip>]", "Ask the configured resolver, or the server given at the end", "PC1 .*intranet.corp.example$"]
+    - [host, "nslookup [-type=<type>] <host> [<ip>]", "Ask the configured resolver, or the server given at the end", "intranet.corp.example$"]
     - [host, "dig [<option>...] @<ip> {<host> | -x <destination>} [<type>] [<option>...]", "Full answer with status, flags and TTL. `-x` asks for the name of an address (PTR), `+short` prints the value only", "intranet.corp.example A"]
     order: >-
       Ask for one record type at a time. The types of the exam topic, all in the zone corp.example:
@@ -545,7 +545,7 @@ sections:
     verify:
     - {s: "show storm-control [<interface>]", shows: "Level, current value and state per port", chk: M22-BR2-SW1-01}
     trouble:
-    - ["DHCP or ARP of a host fails now and then", ["ACC1# show storm-control Ethernet0/1", "ACC1# show logging | include STORM"], "The level is too low for normal broadcasts, or something on the port sends too many. The log names the port"]
+    - ["DHCP or ARP of a host fails now and then", ["ACC1# show storm-control Ethernet0/2", "ACC1# show logging | include STORM"], "The level is too low for normal broadcasts, or something on the port sends too many. The log names the port"]
     - ["The port is err-disabled with the cause storm-control", ["ACC1# show interfaces status err-disabled", "ACC1# show running-config interface Ethernet0/2"], "The action is `shutdown`. Find the source of the broadcasts, then open the port ([[errdisable]])"]
   - key: raguard
     title: IPv6 RA guard
