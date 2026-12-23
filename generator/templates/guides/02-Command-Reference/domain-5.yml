@@ -28,7 +28,7 @@ sections:
     verify:
     - {s: "diff [-r] [-u | -ru] [-I <pattern>] [-x <file>] <file> <file>", host: true, shows: "Lines that differ between two files or folders; `-I` ignores the comment lines with the time", run: "labadmin@ANSIBLE1:~/lab$ diff -r -I '^# ' -x INDEX.txt evidence/*-before evidence/*-after", look: "only the lines the change should alter"}
     trouble:
-    - ["The playbook refuses the command", "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml -e collect_target=CORE1 -e '{\"collect_commands\": [\"show clock\"]}'", "Only commands that start with show or dir are accepted. This is the guard rail, not a fault"]
+    - ["The playbook refuses the command", "labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml -e collect_target=CORE1 -e '{\"collect_commands\": [\"show clock\"]}'", "It accepts only commands that start with show or dir, like this one. That is the guard rail, not a fault"]
     - ["The answer of the AI does not fit the network", "EDGE2# show ip route 10.22.0.0", "Check every claim against the device before you act. The device is the truth, the answer is a proposal"]
 - id: "5.2"
   title: Prompts for generative AI
@@ -118,7 +118,7 @@ sections:
     - {s: "show running-config | include <text>", shows: "The SNMP lines (without the user)", chk: M24-CORE1-01}
     samples: [M24-CORE1-02]
     trouble:
-    - ["NMS1 gets no answer from one device", ["CORE1# show access-lists 20", "CORE1# show snmp"], "The access list does not permit NMS1, the community or user differs, or the agent is off"]
+    - ["NMS1 gets no answer from one device", ["EDGE2# show access-lists 20", "EDGE2# show snmp"], "The access list does not permit NMS1, the community or user differs, or the agent is off"]
     - ["Polling works, no traps arrive", ["CORE1# show running-config | include ^snmp-server", "SYSLOG1:/# tail -n 3 /var/log/lab/facility-local7.log"], "The lines `snmp-server host` and `snmp-server enable traps` must both be there"]
   - key: snmp-client
     title: SNMP queries from NMS1
@@ -134,7 +134,7 @@ sections:
     - {s: "snmpget [-v2c -c <community>] <host> <oid>...", host: true, shows: "Object, type and value", run: "NMS1:/# snmpget 10.0.0.3 1.3.6.1.2.1.1.5.0", look: "STRING: \"CORE1.corp.example\""}
     - {s: "snmpwalk [-v2c -c <community>] <host> <oid>", host: true, shows: "Description, uptime, contact, name and location of the device", run: "NMS1:/# snmpwalk 10.0.0.1 1.3.6.1.2.1.1", look: "one line per object"}
     trouble:
-    - ["`Timeout: No Response`", ["NMS1:/# snmpget -v2c -c LabOnly-RO-2027 10.0.0.3 1.3.6.1.2.1.1.5.0", "CORE1# show access-lists 20"], "If SNMPv2c answers and SNMPv3 does not, the user is the fault. If neither answers, look at the access list, the path and the address of NMS1"]
+    - ["`Timeout: No Response`", ["NMS1:/# snmpget -v2c -c LabOnly-RO-2027 10.0.0.2 1.3.6.1.2.1.1.5.0", "EDGE2# show access-lists 20"], "If SNMPv2c answers and SNMPv3 does not, the user is the fault. If neither answers, look at the access list, the path and the address of NMS1"]
     - ["`Unknown Object Identifier`", "NMS1:/# snmpwalk 10.0.0.1 1.3.6.1.2.1.1", "You used a name. NMS1 loads no MIB files, so write the object as numbers"]
 - id: "5.5"
   title: Configuration management with Ansible
@@ -264,7 +264,7 @@ sections:
     - {s: "grep <pattern> /var/log/lab/<file>", host: true, shows: "All messages with a text, across the devices", run: "SYSLOG1:/# grep M24 /var/log/lab/all.log", look: "your test message, with the address of the sender"}
     samples: [T37-CORE1-01]
     trouble:
-    - ["The device logs locally, the server receives nothing", ["CORE1# show logging", "CORE1# ping 10.10.50.53 source Loopback0", "SYSLOG1:/# tail -n 3 /var/log/lab/host-10.0.0.3.log"], "`logging host` is missing or wrong, or the server has no way back to the source address"]
+    - ["The device logs locally, the server receives nothing", ["EDGE2# show logging", "EDGE2# ping 10.10.50.51 source Loopback0", "SYSLOG1:/# tail -n 3 /var/log/lab/host-10.0.0.2.log"], "`logging host` is missing or wrong, or the server has no way back to the source address"]
     - ["Some messages arrive, others do not", ["ACC1# show logging", "ACC1# send log 6 M24 info ACC1"], "`logging trap` is a limit: level notifications (5) sends 0 to 5 and keeps informational messages on the device"]
     - ["The messages arrive under another address or in another file", "EDGE1# show running-config | include ^logging", "The source interface or the facility differs from what the server expects"]
     after: |-

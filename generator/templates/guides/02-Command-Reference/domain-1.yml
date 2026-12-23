@@ -64,7 +64,7 @@ sections:
     - {s: "ps", host: true, shows: "Processes: a container runs its service and little else", run: "TACACS1:/# ps", look: "the service and the shell, no full operating system"}
     trouble:
     - ["The ping from HV1 works, the virtual machine has no connectivity", ["labadmin@HV1:~$ sudo ip -n vm1 -br address show", "labadmin@HV1:~$ sudo ip netns exec vm1 ping -c 3 10.10.50.1"], "The host has its own address and routes. Test inside the namespace and check its address and default route"]
-    - ["Some clients reach WEB1, others reach a wrong server", ["labadmin@HV1:~$ sudo ip -n vm2 -4 address show", "DCSW1# show ip arp 10.10.50.80"], "Two systems own the same address. Compare the MAC address in the ARP table with the interfaces, then remove the extra address"]
+    - ["A server answers now and then, or with the wrong page", ["DCSW1# show ip arp 10.10.50.101", "labadmin@HV1:~$ sudo ip -n vm1 -br address show"], "Two systems own the same address. Compare the MAC address in the ARP table with the interfaces, then remove the extra address"]
   - key: hv-bridge
     title: Virtual switch and LACP bond of HV1
     leaves: ["1.2", "2.2.d"]
@@ -148,9 +148,9 @@ sections:
     - {s: "ip -6 route [show default]", host: true, shows: "IPv6 routes of a Linux host", run: "PC1:~$ ip -6 route show default", look: "default via fe80::1, proto ra"}
     samples: [M04-BR2-R1-01]
     trouble:
-    - ["Hosts have only a link-local address", ["CORE1# show ipv6 interface Vlan10", "CORE1# show ipv6 interface Vlan10 prefix"], "No router advertisement reaches them, or the prefix lacks the autonomous flag. Check `ipv6 unicast-routing`, `ipv6 nd prefix` lines, and RA guard on the access ports ([[raguard]])"]
+    - ["Hosts have only a link-local address", ["BR1-R1# show ipv6 interface Ethernet0/1.10", "BR1-R1# show ipv6 interface Ethernet0/1.10 prefix"], "No router advertisement reaches them, or the prefix lacks the autonomous flag. Check `ipv6 unicast-routing`, `ipv6 nd prefix` lines, and RA guard on the access ports ([[raguard]])"]
     - ["Hosts have an address but no default route", ["PC1:~$ ip -6 route show default", "CORE1# show standby Vlan10"], "The router does not advertise itself as a gateway. On the core switches the HSRP IPv6 group must be active"]
-    - ["The host address is not in the subnet the other sites route to", ["BR2-R1# show ipv6 interface Ethernet0/2.10", "EDGE2# show ipv6 route static"], "The prefix on the interface has a typing error. Correct the address and wait for the next router advertisement"]
+    - ["The host has an address of another subnet than the plan", ["PC1:~$ ip -6 address show dev eth0", "CORE1# show ipv6 interface Vlan10"], "The host copies the prefix from the router advertisement. Compare the prefix of the interface with the plan, group by group"]
 - id: "1.5"
   title: Wireless principles
   intro: >-
@@ -378,7 +378,7 @@ sections:
     - {s: "show running-config interface <interface>", shows: "All lines of one interface, the quickest way to compare two gateways", chk: T25-CORE1-01}
     samples: [M07-CORE1-01]
     trouble:
-    - ["One VLAN gets no addresses, the others do", ["CORE1# show ip interface Vlan10", "CORE2# show ip interface Vlan10"], "`Helper address is not set` on the gateway of that VLAN. Add it on both core switches"]
+    - ["One VLAN gets no addresses, the others do", ["CORE1# show ip interface Vlan60", "CORE2# show ip interface Vlan60"], "`Helper address is not set` on the gateway of that VLAN. Add it on both core switches"]
     - ["The phones get no address, the relay is configured", ["CORE1# show running-config interface Vlan20", "ACC1# show ip dhcp snooping statistics"], "The relay drops requests with option 82. Add `ip dhcp relay information trusted`"]
     - ["The server receives nothing", "CORE1# ping 10.0.0.1 source Loopback0", "No route to the server, or none back to the VLAN. The answer goes to the address of the SVI, so the server needs a route to that subnet"]
   - key: dhcp-client

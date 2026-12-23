@@ -82,7 +82,7 @@ sections:
     - {s: "show running-config | include ip route", shows: "Configured IPv4 routes, also those that are not in the table", run: "EDGE2# show running-config | include ip route", look: "five lines: default, two network routes, two host routes"}
     trouble:
     - ["Requests arrive, answers do not come back", ["EDGE2# show ip route 10.22.0.0", "BR2-R1# show ip route static"], "The route back is missing or points to a wrong next hop. Test from the far side with a chosen source address"]
-    - ["Two routers send the packet to each other", ["EDGE1# traceroute 10.22.10.1", "EDGE1# show ip route 10.22.0.0", "EDGE2# show ip route 10.22.0.0"], "One of the next hops is wrong. EDGE1 must point to EDGE2, EDGE2 to BR2-R1"]
+    - ["Two routers send the packet to each other", ["EDGE1# traceroute 10.23.10.1", "EDGE1# show ip route 10.23.0.0", "EDGE2# show ip route 10.23.0.0"], "One of the next hops is wrong: each router sends the packet back. Follow the prefix hop by hop; the last router before the network must point into it, here EDGE2 into Tunnel0"]
     - ["IPv4 works, IPv6 does not", ["EDGE1# show ipv6 route 2001:db8:22:10::10", "BR2-R1# show ipv6 route static"], "IPv6 needs its own static routes. Compare the prefix length and the next hop"]
   - key: floating
     title: Floating static routes
@@ -105,7 +105,7 @@ sections:
     - {s: "show ip route 0.0.0.0", shows: "Which default route is active now", chk: T10-BR2-R1-02}
     samples: [M14-BR1-R1-01]
     trouble:
-    - ["The backup route is active although the main path works", ["BR1-R1# show ip route 0.0.0.0", "BR1-R1# show running-config | include route"], "Its distance is lower than that of the main route. OSPF has 110, so a floating route needs more"]
+    - ["The backup route is active although the main path works", ["BR1-R2# show ip route 0.0.0.0", "BR1-R2# show running-config | include route"], "Its distance is lower than that of the main route. OSPF has 110, so a floating route needs more"]
     - ["The main link fails and the backup does not take over", ["BR2-R1# show ip route 0.0.0.0", "BR2-R1# show ip interface brief"], "The next hop of the main route is still reachable in the table, or the next hop of the backup is not. A static route sees only its own interface, not a fault further away"]
 - id: "3.3"
   title: Single-area OSPFv2 and OSPFv3
@@ -139,7 +139,7 @@ sections:
     samples: [T01-BR1-R1-02]
     trouble:
     - ["The neighbor is not in the list", ["BR1-R1# show ip ospf interface brief", "BR1-R1# show ip ospf interface Ethernet0/0"], "OSPF is not on that interface, the interface is passive, or the subnet, area or timers differ. Compare both ends"]
-    - ["The state stays in EXSTART or EXCHANGE", ["BR1-R1# show ip interface Ethernet0/0", "EDGE1# show ip interface Ethernet0/2"], "The IP MTU differs: small hello packets pass, large database packets do not. Set the same MTU"]
+    - ["The state stays in EXSTART or EXCHANGE", ["BR1-R2# show ip interface Ethernet0/0", "EDGE2# show ip interface Ethernet0/2"], "The IP MTU differs: small hello packets pass, large database packets do not. Set the same MTU"]
     - ["The state is 2WAY/DROTHER", "EDGE2# show ip ospf neighbor", "Normal between two routers that are neither DR nor BDR on a broadcast segment"]
     - ["The adjacency goes up and down", ["BR1-R2# show logging | include OSPF", "BR1-R2# show interfaces Ethernet0/0"], "`Dead timer expired` in the log: hello packets get lost. Look for errors on the link"]
   - key: ospfv3
@@ -167,7 +167,7 @@ sections:
     trouble:
     - ["IPv4 routes are there, IPv6 routes are missing", ["DCSW1# show ipv6 ospf neighbor", "DCSW1# show ipv6 ospf interface brief"], "OSPFv3 is not on the interface, or the process has no router ID"]
     - ["`%OSPFv3-4-NORTRID` in the log, no process runs", "DCSW1# show ipv6 ospf", "No router ID: the device has no IPv4 address to take it from. Set `router-id`"]
-    - ["The adjacency flaps with a message about a duplicate router ID", ["DCSW1# show ipv6 ospf", "CORE1# show ipv6 ospf"], "Two routers use the same ID. Correct it and restart the process"]
+    - ["The adjacency flaps with a message about a duplicate router ID", ["BR1-R1# show ipv6 ospf", "BR1-R2# show ipv6 ospf"], "Two routers use the same ID. Correct it and restart the process"]
   - key: ospf-default
     title: Default route in OSPF
     leaves: ["3.1", "3.3.a"]
@@ -209,7 +209,7 @@ sections:
     - {s: "show ip ospf interface <interface>", shows: "Network type of the interface", chk: M15-EDGE1-01}
     samples: [M15-EDGE1-01]
     trouble:
-    - ["The neighbor is FULL, but its routes are missing", ["BR1-R1# show ip ospf interface Ethernet0/0", "EDGE1# show ip ospf interface Ethernet0/2", "BR1-R1# show ip route ospf"], "The network types differ: one side announces a transit network the other side does not know. Set both to point-to-point"]
+    - ["The neighbor is FULL, but its routes are missing", ["BR1-R2# show ip ospf interface Ethernet0/0", "EDGE2# show ip ospf interface Ethernet0/2", "BR1-R2# show ip route ospf"], "The network types differ: one side announces a transit network the other side does not know. Set both to point-to-point"]
     - ["The neighbor shows FULL/DR on a two-router link", "BR1-R1# show ip ospf neighbor", "This side runs as broadcast. A point-to-point neighbor shows `FULL/  -`"]
   - key: ospf-dr
     title: Broadcast networks and the DR election
@@ -285,7 +285,7 @@ sections:
     trouble:
     - ["Both routers are Active", ["CORE1# show standby brief", "CORE2# show standby brief", "ACC1# show interfaces trunk"], "They do not hear each other: the VLAN is not carried between them, or group, version or virtual address differ"]
     - ["The state stays Init", ["CORE2# show standby brief", "CORE2# show ip interface brief"], "The SVI is down. HSRP starts when the interface is up"]
-    - ["The wrong router is active after a failure", ["CORE1# show standby Vlan10", "CORE1# show logging | include HSRP"], "Preemption is missing, or the priorities are equal. With equal priorities the higher address wins"]
+    - ["The wrong router is active after a failure", ["CORE2# show standby Vlan60", "CORE2# show logging | include HSRP"], "Preemption is missing, or the priorities are equal. With equal priorities the higher address wins"]
     - ["Hosts lose the gateway for some seconds during a failover", ["CORE1# show standby Vlan10", "PC1:~$ ip neigh"], "Normal: the hold time is 10 seconds. The MAC address in the ARP table of the host does not change"]
   - key: vrrp
     title: VRRP

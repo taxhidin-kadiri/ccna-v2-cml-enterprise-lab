@@ -50,7 +50,7 @@ sections:
     - {s: "show vlan brief", shows: "Every VLAN with its name, state and access ports", chk: T22-CORE2-02}
     trouble:
     - ["A port is in the right VLAN and has no connectivity", ["ACC1# show vlan brief", "ACC1# show interfaces Ethernet0/2 switchport"], "`Access Mode VLAN: 10 (Inactive)`: the VLAN does not exist on this switch. Create it"]
-    - ["An SVI stays down", ["CORE2# show vlan brief", "CORE2# show ip interface brief"], "The VLAN is missing, or no active port or trunk carries it"]
+    - ["An SVI stays down", ["CORE1# show vlan brief", "CORE1# show ip interface brief"], "The VLAN is missing, or no active port or trunk carries it"]
   - key: trunks
     title: 802.1Q trunks
     leaves: ["2.1.b"]
@@ -76,7 +76,7 @@ sections:
     trouble:
     - ["One VLAN fails between two switches, the others work", ["ACC3# show interfaces trunk", "CORE1# show interfaces trunk"], "The VLAN is missing in the second block (allowed) or in the third (it does not exist). Compare both ends and use `allowed vlan add`"]
     - ["The port is not in the list at all", ["ACC1# show interfaces Ethernet0/0 switchport", "CORE1# show interfaces trunk"], "The port runs as an access port. With `switchport nonegotiate` nothing is negotiated, so set trunk mode on both ends"]
-    - ["`%CDP-4-NATIVE_VLAN_MISMATCH` in the log", ["ACC3# show interfaces trunk", "CORE1# show interfaces trunk"], "The native VLAN differs. Untagged frames then change the VLAN on the way. Set VLAN 999 on both ends"]
+    - ["`%CDP-4-NATIVE_VLAN_MISMATCH` in the log", ["ACC1# show interfaces trunk", "CORE2# show interfaces trunk"], "The native VLAN differs. Untagged frames then change the VLAN on the way. Set VLAN 999 on both ends"]
   - key: subif
     title: Trunk to a router with subinterfaces
     leaves: ["2.1.b"]
@@ -117,7 +117,7 @@ sections:
     - {s: "show lacp neighbor", shows: "System ID, mode and port of the LACP partner", run: "CORE1# show lacp neighbor", look: "DCSW1 as partner with flag P (passive) on both ports"}
     samples: [M09-DCSW1-01]
     trouble:
-    - ["The members show (I) or (s) and the bundle shows (SD) or (RD)", ["CORE2# show etherchannel summary", "DCSW1# show lacp neighbor"], "No LACP answer: both ends are passive, or one end has no channel-group. At least one end must be active"]
+    - ["The members show (I) or (s) and the bundle shows (SD) or (RD)", ["CORE1# show etherchannel summary", "DCSW1# show lacp neighbor"], "No LACP answer: both ends are passive, or one end has no channel-group. At least one end must be active"]
     - ["One member shows (s), the other (P)", ["CORE1# show interfaces Ethernet0/3 etherchannel", "CORE1# show running-config interface Ethernet0/3"], "The settings of this member differ from the bundle (layer 2 or 3, allowed VLANs, speed). Make them equal"]
     - ["The bundle is up, but one VLAN does not pass", ["DCSW1# show interfaces trunk", "DCSW1# show running-config interface Port-channel10"], "Change trunk settings on the port-channel, not on a member: the members follow it"]
   - key: svi
@@ -199,7 +199,7 @@ sections:
     verify:
     - {s: "show interfaces <interface> switchport", shows: "The line `Voice VLAN`", chk: T23-ACC2-01}
     trouble:
-    - ["The PC works, the phone has no address", ["ACC2# show interfaces Ethernet1/0 switchport", "ACC2# show mac address-table interface Ethernet1/0"], "The voice VLAN is missing or wrong on the port. The MAC table must show the phone in VLAN 20"]
+    - ["The PC works, the phone has no address", ["ACC1# show interfaces Ethernet1/0 switchport", "ACC1# show mac address-table interface Ethernet1/0"], "The voice VLAN is missing or wrong on the port. The MAC table must show the phone in VLAN 20"]
     - ["The phone works and the PC is blocked", "ACC1# show port-security interface Ethernet1/0", "The maximum is too low: a phone can appear in both VLANs, and the PC needs one more address"]
   - key: edge-appliance
     title: Virtualised hosts and network appliances
@@ -215,7 +215,7 @@ sections:
     - {s: "show interfaces trunk", shows: "VLANs on the trunk to WLC1", chk: M10-CORE1-01}
     - {s: "show etherchannel summary", shows: "State of the bundle to HV1", chk: T24-DCSW1-02}
     trouble:
-    - ["All virtual machines are unreachable, HV1 is up", ["DCSW1# show interfaces trunk", "DCSW1# show mac address-table dynamic vlan 10"], "VLAN 50 is not allowed on Port-channel10. The MAC table shows which VLANs arrive"]
+    - ["All virtual machines are unreachable, HV1 is up", ["DCSW1# show interfaces trunk", "DCSW1# show mac address-table dynamic vlan 50"], "VLAN 50 is not allowed on Port-channel10. The MAC table shows which VLANs arrive"]
     - ["The wireless clients lose the network when CORE1 fails", "CORE1# show interfaces trunk", "Expected: WLC1 has one link, to CORE1 only. The lab accepts this single point of failure"]
 - id: "2.3"
   title: Network documentation with CDP and LLDP
@@ -292,7 +292,7 @@ sections:
     - {s: "show mac address-table interface <interface>", shows: "Addresses on one port", run: "ACC2# show mac address-table interface Ethernet0/2", look: "one address in VLAN 10"}
     trouble:
     - ["The host is not in the table", ["ACC2# show interfaces Ethernet0/2", "ACC2# show mac address-table interface Ethernet0/2"], "It has sent nothing for five minutes, or the port is closed. Send a ping from the host first"]
-    - ["The address moves between two ports", ["DCSW1# show logging | include Ethernet0/3", "DCSW1# show spanning-tree summary"], "Two hosts use the same MAC address, or there is a loop. Look for a port without spanning tree protection"]
+    - ["The address moves between two ports", ["DCSW1# show logging | include MACFLAP", "DCSW1# show spanning-tree summary"], "Two hosts use the same MAC address, or there is a loop. Look for a port without spanning tree protection"]
     - ["The address is in an unexpected VLAN", "DCSW1# show interfaces Ethernet1/3 switchport", "The access VLAN of the port is wrong, or the host tags its frames"]
   - key: log
     title: Read the log of a device
@@ -392,7 +392,7 @@ sections:
     - {s: "show spanning-tree interface <interface> detail", shows: "The line about the portfast edge mode", chk: M13-ACC2-01}
     samples: [M13-ACC2-01]
     trouble:
-    - ["DHCP works only at the second try after the link comes up", ["ACC1# show spanning-tree interface Ethernet0/0 detail", "PC1:~$ sudo udhcpc -i eth0 -n -q"], "PortFast is missing on the host port: compare the type column, it must say `P2p Edge`"]
+    - ["DHCP works only at the second try after the link comes up", ["ACC1# show spanning-tree vlan 10", "PC1:~$ sudo udhcpc -i eth0 -n -q"], "PortFast is missing on the host port: compare the type column, it must say `P2p Edge`"]
     - ["PortFast is configured on a trunk and has no effect", "CORE1# show interfaces Ethernet0/0 switchport", "On a trunk the command needs the keyword `trunk`"]
   - key: stp-guards
     title: Root guard, loop guard and BPDU guard

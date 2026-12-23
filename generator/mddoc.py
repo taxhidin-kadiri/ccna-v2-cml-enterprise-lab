@@ -14,7 +14,7 @@ Subset:
   ![caption](file.png)  figure
   <!-- pagebreak -->    the next heading starts a new page; other comments are ignored
   <!-- unnumbered -->   the chapter that starts at the next # heading carries no numbers (a front chapter, S5-2)
-Inline: **bold**, *italic*, `code`, [text](url or #anchor), <https://...>.
+Inline: **bold**, *italic*, `code`, [text](url or #anchor), <https://...>, <br> (line break inside a table cell).
 """
 import re
 
@@ -34,17 +34,18 @@ INLINE_RE = re.compile(
     r"|(?<![\w*])\*(?P<ital>[^*\s](?:[^*]*[^*\s])?)\*(?![\w*])"
     r"|\[(?P<ltext>[^\]]+)\]\((?P<href>[^)\s]+)\)"
     r"|<(?P<url>https?://[^>\s]+)>"
+    r"|(?P<br><br>)"
     r"|(?P<bare>https?://[^\s)|]*[^\s)|.,;:])")
 
 
 def runs(text, **fmt):
-    """Inline Markdown -> [{s, b?, i?, c?, href?}]."""
+    """Inline Markdown -> [{s, b?, i?, c?, href?, br?}]; a br run is a line break and has no text."""
     out, pos = [], 0
 
     def add(s, **extra):
         if s:
             r = {"s": s, **fmt, **extra}
-            if out and {k: v for k, v in out[-1].items() if k != "s"} == {k: v for k, v in r.items() if k != "s"}:
+            if out and not out[-1].get("br") and {k: v for k, v in out[-1].items() if k != "s"} == {k: v for k, v in r.items() if k != "s"}:
                 out[-1]["s"] += s
             else:
                 out.append(r)
@@ -59,6 +60,8 @@ def runs(text, **fmt):
             out += runs(m["ital"], **{**fmt, "i": 1})
         elif m["ltext"]:
             out += runs(m["ltext"], **{**fmt, "href": m["href"]})
+        elif m["br"]:
+            out.append({"s": "", "br": 1})
         else:
             url = m["url"] or m["bare"]
             add(url, href=url)
@@ -227,9 +230,12 @@ def parse(text, name="guide"):
 
 # ------------------------------------------------------------------ table column widths
 def text_units(rs, mono=1.0):
-    """Approximate width of runs in em units: Calibri average per character class, Consolas 0.55."""
-    total = 0.0
+    """Approximate width of runs in em units: Calibri average per character class, Consolas 0.55. With line breaks,
+    the width of the longest line."""
+    total, best = 0.0, 0.0
     for r in rs:
+        if r.get("br"):
+            total, best = 0.0, max(best, total)
         for ch in r["s"]:
             if r.get("c"):
                 total += 0.55 * mono
@@ -243,7 +249,7 @@ def text_units(rs, mono=1.0):
                 total += 0.50
         if r.get("b"):
             total += 0.02 * len(r["s"])
-    return total
+    return max(best, total)
 
 
 BREAK_RE = re.compile(r"(?<=[ \-])")     # Word breaks a line after a space or a hyphen
@@ -253,6 +259,8 @@ def longest_word(rs):
     """Width of the longest part that Word cannot break (runs of one word stay together)."""
     best = cur = 0.0
     for r in rs:
+        if r.get("br"):
+            best, cur = max(best, cur), 0.0
         parts = BREAK_RE.split(r["s"])
         for k, part in enumerate(parts):
             cur += text_units([{**r, "s": part.rstrip(" ")}])

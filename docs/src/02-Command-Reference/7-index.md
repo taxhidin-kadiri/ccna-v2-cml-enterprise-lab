@@ -2,245 +2,245 @@
 
 # Command index
 
-Every command of this book in alphabetical order; a leading `no` is ignored. The last column names the modules (M), capstone (CAP), Ansible exercises (A), captures (C) and the AI-Ops exercise (X) that use the command.
+Every command of this book in alphabetical order; a leading `no` is ignored. The last column names the modules (M), capstone (CAP), Ansible exercises (A), captures (C) and the AI-Ops exercise (X) in which you type the command. *configurations* means that the line stands in the finished configurations only, *playbooks* that Ansible sends it.
 
 ## Configuration commands
 
 | Command | Mode | Section | Practised in |
 | --- | --- | --- | --- |
-| `aaa accounting commands <number> default start-stop group <name>` | global | [4.1.2](#aaa-method-lists) | M04, M07, M08, M09, M10, M11, 11 more |
-| `aaa accounting exec default start-stop group <name>` | global | [4.1.2](#aaa-method-lists) | M03, M04, M07, M08, M09, M10, 12 more |
-| `aaa authentication dot1x <name> group <name>` | global | [1.5.1](#wlans-and-their-security) | M05, CAP |
-| `aaa authentication login CONSOLE local` | global | [4.1.2](#aaa-method-lists) | M03, M04, M05, M07, M08, M09, 13 more |
-| `aaa authentication login default group <name> local` | global | [4.1.2](#aaa-method-lists) | M03, M04, M07, M08, M09, M10, 12 more |
-| `aaa authentication login default local` | global | [4.1.2](#aaa-method-lists) | M05, M18, M20, CAP |
-| `aaa authorization exec default group <name> local if-authenticated` | global | [4.1.2](#aaa-method-lists) | M03, M04, M07, M08, M09, M10, 12 more |
-| `aaa authorization exec default local` | global | [4.1.2](#aaa-method-lists) | M05, M18, M20, CAP |
-| `aaa group server radius <name>` | global | [4.1.4](#radius-client) | M03, M04, M05, M07, M08, M11, 7 more |
-| `aaa group server tacacs+ <name>` | global | [4.1.3](#tacacs-client) | M04, M07, M08, M09, M10, M11, 11 more |
-| `aaa new-model` | global | [4.1.2](#aaa-method-lists) | M03, M04, M05, M07, M08, M09, 13 more |
-| `access-class <acl> in` | line | [4.6.1](#standard-access-lists) | M03, M04, M05, M07, M08, M09, 13 more |
-| `access-list <number> {permit \| deny} icmp <source> <target> [<name>]` | global | [4.6.2](#extended-access-lists) | M07, M14, M15, M17, M18, M21, 2 more |
-| `access-list <number> {permit \| deny} ip <source> <target> [log]` | global | [4.6.2](#extended-access-lists) | M07, M14, M15, M17, M18, M21, 2 more |
-| `access-list <number> {permit \| deny} {<ip> <wildcard> \| host <ip> \| any} [log]` | global | [4.6.1](#standard-access-lists) | M03, M04, M05, M07, M08, M09, 13 more |
-| `access-list <number> {permit \| deny} {tcp \| udp} <source> [eq <port>] <target> [eq <port>] [established]` | global | [4.6.2](#extended-access-lists) | M07, M14, M15, M17, M18, M21, 2 more |
-| `access-list <number> remark <text>` | global | [4.6.1](#standard-access-lists) | M03, M04, M05, M07, M08, M09, 13 more |
-| `address <ip>` | IKEv2 keyring peer | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `address <ip> primary` | VRRP group | [3.4.2](#vrrp) | M03, M04, M07, M08, M09, M10, 9 more |
-| `address ipv4 <ip>` | TACACS+ server | [4.1.3](#tacacs-client) | M04, M07, M08, M09, M10, M11, 11 more, tickets |
-| `address ipv4 <ip> auth-port <number> acct-port <number>` | RADIUS server | [4.1.4](#radius-client) | M03, M04, M05, M07, M08, M11, 7 more |
-| `address <ipv6> primary` | VRRP group | [3.4.2](#vrrp) | M03, M07, M14, M15, M16, M17, 1 more |
+| `aaa accounting commands <number> default start-stop group <name>` | global | [4.1.2](#aaa-method-lists) | M17, CAP |
+| `aaa accounting exec default start-stop group <name>` | global | [4.1.2](#aaa-method-lists) | M17, CAP |
+| `aaa authentication dot1x <name> group <name>` | global | [1.5.1](#wlans-and-their-security) | CAP |
+| `aaa authentication login CONSOLE local` | global | [4.1.2](#aaa-method-lists) | M17, CAP |
+| `aaa authentication login default group <name> local` | global | [4.1.2](#aaa-method-lists) | M17, CAP |
+| `aaa authentication login default local` | global | [4.1.2](#aaa-method-lists) | CAP |
+| `aaa authorization exec default group <name> local if-authenticated` | global | [4.1.2](#aaa-method-lists) | M17, CAP |
+| `aaa authorization exec default local` | global | [4.1.2](#aaa-method-lists) | CAP |
+| `aaa group server radius <name>` | global | [4.1.4](#radius-client) | M17, CAP |
+| `aaa group server tacacs+ <name>` | global | [4.1.3](#tacacs-client) | M17, CAP |
+| `aaa new-model` | global | [4.1.2](#aaa-method-lists) | M17, CAP |
+| `access-class <acl> in` | line | [4.6.1](#standard-access-lists) | M21, CAP |
+| `access-list <number> {permit \| deny} icmp <source> <target> [<name>]` | global | [4.6.2](#extended-access-lists) | M21, CAP |
+| `access-list <number> {permit \| deny} ip <source> <target> [log]` | global | [4.6.2](#extended-access-lists) | M21, CAP |
+| `access-list <number> {permit \| deny} {<ip> <wildcard> \| host <ip> \| any} [log]` | global | [4.6.1](#standard-access-lists) | M21, M24, CAP |
+| `access-list <number> {permit \| deny} {tcp \| udp} <source> [eq <port>] <target> [eq <port>] [established]` | global | [4.6.2](#extended-access-lists) | M21, CAP |
+| `access-list <number> remark <text>` | global | [4.6.1](#standard-access-lists) | M21, M24, CAP |
+| `address <ip>` | IKEv2 keyring peer | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `address <ip> primary` | VRRP group | [3.4.2](#vrrp) | M16, CAP |
+| `address ipv4 <ip>` | TACACS+ server | [4.1.3](#tacacs-client) | M17, CAP, tickets |
+| `address ipv4 <ip> auth-port <number> acct-port <number>` | RADIUS server | [4.1.4](#radius-client) | M17, CAP |
+| `address <ipv6> primary` | VRRP group | [3.4.2](#vrrp) | M16, CAP |
 | `ap <mac>` | global | [1.5.2](#policy-profiles-and-tags) | boot guide |
-| `authentication {local \| remote} pre-share` | IKEv2 profile | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `banner motd <text>` | global | [6.1.1](#name-banner-and-console) | M03, M04, M05, M07, M08, M09, 12 more |
-| `no cdp enable` | interface | [2.3.1](#neighbour-discovery-and-port-des) | M03, M04, M07, M14, M15, M17, 5 more |
-| `channel-group <group> mode active` | interface | [2.1.5](#lacp-port-channels) | M04, M07, M08, M09, M10, M11, 7 more, tickets |
-| `channel-group <group> mode passive` | interface | [2.1.5](#lacp-port-channels) | M09, M11, M15, CAP, tickets |
-| `clock timezone UTC 0 0` | global | [6.1.2](#clock-time-stamps-and-ntp) | M03, M04, M05, M07, M08, M09, 12 more |
-| `crypto ikev2 keyring <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `crypto ikev2 policy <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `crypto ikev2 profile <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `crypto ikev2 proposal <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `crypto ipsec profile <name>` | global | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `crypto ipsec transform-set <name> esp-aes 256 esp-sha256-hmac` | global | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
+| `authentication {local \| remote} pre-share` | IKEv2 profile | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `banner motd <text>` | global | [6.1.1](#name-banner-and-console) | configurations |
+| `no cdp enable` | interface | [2.3.1](#neighbour-discovery-and-port-des) | CAP |
+| `channel-group <group> mode active` | interface | [2.1.5](#lacp-port-channels) | M09, CAP, tickets |
+| `channel-group <group> mode passive` | interface | [2.1.5](#lacp-port-channels) | M09, CAP, tickets |
+| `clock timezone UTC 0 0` | global | [6.1.2](#clock-time-stamps-and-ntp) | configurations |
+| `crypto ikev2 keyring <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `crypto ikev2 policy <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `crypto ikev2 profile <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `crypto ikev2 proposal <name>` | global | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `crypto ipsec profile <name>` | global | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `crypto ipsec transform-set <name> esp-aes 256 esp-sha256-hmac` | global | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
 | `crypto key generate rsa general-keys modulus <number>` | global | [4.1.5](#ssh-and-the-vty-lines) | configurations |
-| `default-information originate` | OSPFv3 process | [3.3.3](#default-route-in-ospf) | M07, M14, M15, M17, M18, M21, 2 more |
-| `default-information originate metric <number> metric-type 2` | OSPFv2 process | [3.3.3](#default-route-in-ospf) | M07, M14, M15, M17, M18, M20, 3 more |
-| `default-router <ip>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M03, M04, M07, M14, M15, M16, 6 more, tickets |
-| `description <text>` | interface | [2.3.1](#neighbour-discovery-and-port-des) | M03, M04, M05, M07, M08, M09, 14 more, tickets |
-| `description <text>` | subinterface | [2.3.1](#neighbour-discovery-and-port-des) | M03, M04, M07, M14, M15, M16, 3 more |
+| `default-information originate` | OSPFv3 process | [3.3.3](#default-route-in-ospf) | M15, CAP |
+| `default-information originate metric <number> metric-type 2` | OSPFv2 process | [3.3.3](#default-route-in-ospf) | M15, CAP |
+| `default-router <ip>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M07, CAP, tickets |
+| `description <text>` | interface | [2.3.1](#neighbour-discovery-and-port-des) | M08, M09, M11, M20, M23, CAP, tickets |
+| `description <text>` | subinterface | [2.3.1](#neighbour-discovery-and-port-des) | CAP |
 | `description <text>` | wireless policy profile | [1.5.2](#policy-profiles-and-tags) | M05, CAP |
-| `description <text>` | policy tag | [1.5.2](#policy-profiles-and-tags) | M05, CAP |
-| `device-role host` | RA guard policy | [4.7.4](#ipv6-ra-guard) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `device-role router` | RA guard policy | [4.7.4](#ipv6-ra-guard) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `dns-server <ip> [<ip>]` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M03, M04, M07, M14, M15, M16, 6 more |
-| `domain-name <domain>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M03, M04, M07, M14, M15, M16, 6 more |
-| `enable secret <password>` | global | [4.1.1](#local-users-and-passwords) | M03, M04, M05, M07, M08, M09, 12 more |
-| `encapsulation dot1Q <vlan>` | subinterface | [2.1.4](#trunk-to-a-router-with-subinterf) | M03, M04, M07, M14, M15, M16, 3 more |
-| `encryption aes-cbc-256` | IKEv2 proposal | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `errdisable recovery cause {bpduguard \| psecure-violation}` | global | [2.5.5](#error-disabled-ports-and-their-r) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `errdisable recovery interval <seconds>` | global | [2.5.5](#error-disabled-ports-and-their-r) | M08, M10, M11, M13, M22, M24, 1 more |
-| `exec-timeout <minutes> <seconds>` | line | [4.1.5](#ssh-and-the-vty-lines) | M03, M04, M05, M07, M08, M09, 12 more |
-| `exit-vrrp` | VRRP group | [3.4.2](#vrrp) | M03, M04, M07, M08, M09, M10, 9 more |
-| `fhrp version vrrp v3` | global | [3.4.2](#vrrp) | M03, M04, M07, M08, M09, M10, 9 more |
-| `group <group>` | IKEv2 proposal | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `hostname <name>` | global | [6.1.1](#name-banner-and-console) | M03, M04, M05, M07, M08, M09, 12 more |
-| `integrity sha256` | IKEv2 proposal | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `interface <interface>` | global | [2.1.1](#switch-ports-and-routed-ports) | M01, M03, M04, M05, M07, M08, 22 more, tickets |
-| `ip access-group <acl> in` | interface | [4.6.2](#extended-access-lists) | M04, M07, M08, M09, M10, M11, 9 more |
-| `ip access-list extended <acl>` | global | [4.6.2](#extended-access-lists) | M04, M07, M08, M09, M10, M11, 9 more, tickets |
-| `ip access-list standard <acl>` | global | [4.6.1](#standard-access-lists) | M03, M04, M07, M14, M15, M17, 5 more, tickets |
-| `no ip address` | interface | [1.3.1](#ipv4-addresses-on-ios-interfaces) | M03, M04, M07, M08, M09, M10, 10 more |
-| `ip address dhcp` | interface | [1.7.3](#dhcp-client-on-a-router) | M03, M04, M07, M14, M18, CAP |
-| `ip address <ip> <mask>` | interface | [1.3.1](#ipv4-addresses-on-ios-interfaces) | M03, M04, M05, M07, M08, M09, 13 more, tickets |
-| `ip address <ip> <mask>` | subinterface | [1.3.1](#ipv4-addresses-on-ios-interfaces) | M03, M04, M07, M14, M15, M16, 3 more |
-| `ip arp inspection trust` | interface | [4.7.2](#dynamic-arp-inspection) | M08, M10, M11, M13, M22, M24, 2 more, tickets |
-| `ip arp inspection vlan <vlan-list>` | global | [4.7.2](#dynamic-arp-inspection) | M08, M10, M11, M13, M22, M24, 1 more |
-| `ip default-gateway <ip>` | global | [1.3.1](#ipv4-addresses-on-ios-interfaces) | M08, M10, M11, M13, M22, M24 |
-| `ip dhcp excluded-address <ip> [<ip>]` | global | [1.7.1](#dhcp-server-and-pools) | M03, M04, M07, M14, M15, M16, 6 more, tickets |
-| `ip dhcp pool <name>` | global | [1.7.1](#dhcp-server-and-pools) | M03, M04, M07, M14, M15, M16, 6 more, tickets |
-| `ip dhcp relay information trusted` | interface | [1.7.2](#dhcp-relay) | M04, M07, M08, M09, M10, M11, 7 more, tickets |
-| `ip dhcp snooping` | global | [4.7.1](#dhcp-snooping) | M08, M10, M11, M13, M22, M24, 1 more |
-| `no ip dhcp snooping information option` | global | [4.7.1](#dhcp-snooping) | M08, M11, M22, CAP |
-| `ip dhcp snooping limit rate <number>` | interface | [4.7.1](#dhcp-snooping) | M08, M10, M11, M13, M22, M24, 1 more |
-| `ip dhcp snooping trust` | interface | [4.7.1](#dhcp-snooping) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `ip dhcp snooping vlan <vlan-list>` | global | [4.7.1](#dhcp-snooping) | M08, M10, M11, M13, M22, M24, 1 more |
+| `description <text>` | policy tag | [1.5.2](#policy-profiles-and-tags) | CAP |
+| `device-role host` | RA guard policy | [4.7.4](#ipv6-ra-guard) | M22, CAP, tickets |
+| `device-role router` | RA guard policy | [4.7.4](#ipv6-ra-guard) | M22, CAP, tickets |
+| `dns-server <ip> [<ip>]` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M07, CAP |
+| `domain-name <domain>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M07, CAP |
+| `enable secret <password>` | global | [4.1.1](#local-users-and-passwords) | configurations |
+| `encapsulation dot1Q <vlan>` | subinterface | [2.1.4](#trunk-to-a-router-with-subinterf) | CAP |
+| `encryption aes-cbc-256` | IKEv2 proposal | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `errdisable recovery cause {bpduguard \| psecure-violation}` | global | [2.5.5](#error-disabled-ports-and-their-r) | M22, CAP, tickets |
+| `errdisable recovery interval <seconds>` | global | [2.5.5](#error-disabled-ports-and-their-r) | M22, CAP |
+| `exec-timeout <minutes> <seconds>` | line | [4.1.5](#ssh-and-the-vty-lines) | configurations |
+| `exit-vrrp` | VRRP group | [3.4.2](#vrrp) | M16, CAP |
+| `fhrp version vrrp v3` | global | [3.4.2](#vrrp) | M16, CAP |
+| `group <group>` | IKEv2 proposal | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `hostname <name>` | global | [6.1.1](#name-banner-and-console) | configurations |
+| `integrity sha256` | IKEv2 proposal | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `interface <interface>` | global | [2.1.1](#switch-ports-and-routed-ports) | M01, M03, M04, M07, M08, M09, 19 more, tickets |
+| `ip access-group <acl> in` | interface | [4.6.2](#extended-access-lists) | M21, CAP |
+| `ip access-list extended <acl>` | global | [4.6.2](#extended-access-lists) | M21, CAP, tickets |
+| `ip access-list standard <acl>` | global | [4.6.1](#standard-access-lists) | M18, CAP, tickets |
+| `no ip address` | interface | [1.3.1](#ipv4-addresses-on-ios-interfaces) | CAP |
+| `ip address dhcp` | interface | [1.7.3](#dhcp-client-on-a-router) | M07, CAP |
+| `ip address <ip> <mask>` | interface | [1.3.1](#ipv4-addresses-on-ios-interfaces) | M03, M08, M09, M20, CAP, tickets |
+| `ip address <ip> <mask>` | subinterface | [1.3.1](#ipv4-addresses-on-ios-interfaces) | M03, CAP |
+| `ip arp inspection trust` | interface | [4.7.2](#dynamic-arp-inspection) | M08, M22, CAP, X01, tickets |
+| `ip arp inspection vlan <vlan-list>` | global | [4.7.2](#dynamic-arp-inspection) | M22, CAP |
+| `ip default-gateway <ip>` | global | [1.3.1](#ipv4-addresses-on-ios-interfaces) | configurations |
+| `ip dhcp excluded-address <ip> [<ip>]` | global | [1.7.1](#dhcp-server-and-pools) | M07, CAP, tickets |
+| `ip dhcp pool <name>` | global | [1.7.1](#dhcp-server-and-pools) | M07, CAP, tickets |
+| `ip dhcp relay information trusted` | interface | [1.7.2](#dhcp-relay) | M07, M08, CAP, tickets |
+| `ip dhcp snooping` | global | [4.7.1](#dhcp-snooping) | M22, CAP |
+| `no ip dhcp snooping information option` | global | [4.7.1](#dhcp-snooping) | M22, CAP |
+| `ip dhcp snooping limit rate <number>` | interface | [4.7.1](#dhcp-snooping) | M10, M22, CAP |
+| `ip dhcp snooping trust` | interface | [4.7.1](#dhcp-snooping) | M08, M22, CAP, tickets |
+| `ip dhcp snooping vlan <vlan-list>` | global | [4.7.1](#dhcp-snooping) | M22, CAP |
 | `no ip domain lookup` | global | [4.4.3](#dns-client-on-ios) | CAP |
-| `ip domain name <domain>` | global | [4.1.5](#ssh-and-the-vty-lines) | M03, M04, M05, M07, M08, M09, 12 more |
-| `ip helper-address <ip>` | interface | [1.7.2](#dhcp-relay) | M04, M07, M08, M09, M10, M11, 7 more, tickets |
-| `ip http secure-server` | global | [6.1.1](#name-banner-and-console) | M05, CAP |
-| `no ip http secure-server` | global | [6.1.1](#name-banner-and-console) | M03, M04, M07, M08, M09, M10, 11 more |
-| `no ip http server` | global | [6.1.1](#name-banner-and-console) | M03, M04, M05, M07, M08, M09, 12 more |
+| `ip domain name <domain>` | global | [4.1.5](#ssh-and-the-vty-lines) | configurations |
+| `ip helper-address <ip>` | interface | [1.7.2](#dhcp-relay) | M07, M08, CAP, tickets |
+| `ip http secure-server` | global | [6.1.1](#name-banner-and-console) | CAP |
+| `no ip http secure-server` | global | [6.1.1](#name-banner-and-console) | configurations |
+| `no ip http server` | global | [6.1.1](#name-banner-and-console) | configurations |
 | `ip mtu <number>` | interface | [2.1.1](#switch-ports-and-routed-ports) | X01, tickets |
-| `ip name-server <ip> [<ip>]` | global | [4.4.3](#dns-client-on-ios) | M03, M04, M05, M07, M08, M09, 13 more |
-| `ip nat inside` | interface | [4.3.1](#pat-for-the-users) | M03, M04, M07, M14, M15, M17, 5 more, tickets |
-| `ip nat inside source list <acl> interface <interface> overload` | global | [4.3.1](#pat-for-the-users) | M03, M04, M07, M14, M15, M17, 5 more |
-| `ip nat inside source static <ip> <ip>` | global | [4.3.2](#static-nat-for-a-published-serve) | M07, M14, M15, M17, M18, M21, 2 more |
-| `ip nat outside` | interface | [4.3.1](#pat-for-the-users) | M03, M04, M07, M14, M15, M17, 5 more |
+| `ip name-server <ip> [<ip>]` | global | [4.4.3](#dns-client-on-ios) | CAP |
+| `ip nat inside` | interface | [4.3.1](#pat-for-the-users) | M18, CAP, tickets |
+| `ip nat inside source list <acl> interface <interface> overload` | global | [4.3.1](#pat-for-the-users) | M18, CAP |
+| `ip nat inside source static <ip> <ip>` | global | [4.3.2](#static-nat-for-a-published-serve) | M18, CAP |
+| `ip nat outside` | interface | [4.3.1](#pat-for-the-users) | M18, CAP |
 | `ip ospf hello-interval <seconds>` | interface | [3.3.1](#neighbor-adjacencies) | tickets |
 | `ip ospf network broadcast` | interface | [3.3.4](#point-to-point-networks) | tickets |
-| `ip ospf network point-to-point` | interface | [3.3.4](#point-to-point-networks) | M03, M04, M07, M08, M09, M10, 11 more, tickets |
-| `ip ospf priority <number>` | interface | [3.3.5](#broadcast-networks-and-the-dr-el) | M04, M07, M08, M09, M10, M11, 10 more, tickets |
-| `ip ospf <process> area <area>` | interface | [3.3.1](#neighbor-adjacencies) | M03, M04, M07, M08, M09, M10, 11 more |
-| `ip radius source-interface <interface>` | RADIUS server group | [4.1.4](#radius-client) | M03, M04, M05, M07, M08, M11, 7 more |
-| `ip route 0.0.0.0 0.0.0.0 <ip>` | global | [3.2.1](#default-routes) | M03, M04, M05, M07, M14, M15, 6 more, tickets |
-| `ip route <ip> 255.255.255.255 {<ip> \| <interface>}` | global | [3.2.2](#network-routes-and-host-routes) | M07, M14, M15, M17, M18, M20, 3 more |
-| `ip route <ip> <mask> <interface>` | global | [3.2.2](#network-routes-and-host-routes) | M14, M15, M18, M20, CAP |
-| `ip route <ip> <mask> <ip>` | global | [3.2.2](#network-routes-and-host-routes) | M03, M04, M05, M07, M14, M15, 7 more, tickets |
-| `ip route <ip> <mask> <ip> <ad>` | global | [3.2.3](#floating-static-routes) | M03, M04, M07, M14, M15, M16, 4 more, tickets |
-| `ip routing` | global | [2.1.6](#switch-virtual-interfaces-and-ip) | M04, M07, M08, M09, M10, M11, 7 more |
-| `no ip routing` | global | [2.1.6](#switch-virtual-interfaces-and-ip) | M08, M10, M11, M13, M22, M24 |
-| `ip scp server enable` | global | [4.2.1](#copy-files-with-scp-and-sftp) | M03, M04, M07, M08, M09, M10, 12 more, tickets |
-| `ip ssh authentication-retries <number>` | global | [4.1.5](#ssh-and-the-vty-lines) | M03, M04, M05, M07, M08, M09, 13 more |
-| `ip ssh time-out <seconds>` | global | [4.1.5](#ssh-and-the-vty-lines) | M03, M04, M05, M07, M08, M09, 13 more |
-| `ip ssh version 2` | global | [4.1.5](#ssh-and-the-vty-lines) | M03, M04, M05, M07, M08, M09, 12 more |
-| `ip tacacs source-interface <interface>` | TACACS+ server group | [4.1.3](#tacacs-client) | M04, M07, M08, M09, M10, M11, 11 more |
-| `ipv6 address <ipv6> link-local` | interface | [1.4.1](#ipv6-addresses-and-router-advert) | M03, M04, M07, M09, M11, M14, 6 more |
-| `ipv6 address <ipv6-prefix>` | interface | [1.4.1](#ipv6-addresses-and-router-advert) | M03, M04, M07, M08, M09, M10, 11 more |
-| `ipv6 address <ipv6-prefix> eui-64` | subinterface | [1.4.1](#ipv6-addresses-and-router-advert) | M03, M04, M07, M14, M18, CAP, tickets |
+| `ip ospf network point-to-point` | interface | [3.3.4](#point-to-point-networks) | M09, M15, CAP, tickets |
+| `ip ospf priority <number>` | interface | [3.3.5](#broadcast-networks-and-the-dr-el) | M15, CAP, tickets |
+| `ip ospf <process> area <area>` | interface | [3.3.1](#neighbor-adjacencies) | M08, M09, M15, CAP |
+| `ip radius source-interface <interface>` | RADIUS server group | [4.1.4](#radius-client) | M17, CAP |
+| `ip route 0.0.0.0 0.0.0.0 <ip>` | global | [3.2.1](#default-routes) | M14, CAP, tickets |
+| `ip route <ip> 255.255.255.255 {<ip> \| <interface>}` | global | [3.2.2](#network-routes-and-host-routes) | M14, M20, CAP |
+| `ip route <ip> <mask> <interface>` | global | [3.2.2](#network-routes-and-host-routes) | M14, M20, CAP |
+| `ip route <ip> <mask> <ip>` | global | [3.2.2](#network-routes-and-host-routes) | M14, CAP, X01, tickets |
+| `ip route <ip> <mask> <ip> <ad>` | global | [3.2.3](#floating-static-routes) | M14, CAP, X01, tickets |
+| `ip routing` | global | [2.1.6](#switch-virtual-interfaces-and-ip) | CAP |
+| `no ip routing` | global | [2.1.6](#switch-virtual-interfaces-and-ip) | configurations |
+| `ip scp server enable` | global | [4.2.1](#copy-files-with-scp-and-sftp) | M17, CAP, tickets |
+| `ip ssh authentication-retries <number>` | global | [4.1.5](#ssh-and-the-vty-lines) | CAP |
+| `ip ssh time-out <seconds>` | global | [4.1.5](#ssh-and-the-vty-lines) | CAP |
+| `ip ssh version 2` | global | [4.1.5](#ssh-and-the-vty-lines) | configurations |
+| `ip tacacs source-interface <interface>` | TACACS+ server group | [4.1.3](#tacacs-client) | M17, CAP |
+| `ipv6 address <ipv6> link-local` | interface | [1.4.1](#ipv6-addresses-and-router-advert) | M04, CAP |
+| `ipv6 address <ipv6-prefix>` | interface | [1.4.1](#ipv6-addresses-and-router-advert) | M04, M09, CAP |
+| `ipv6 address <ipv6-prefix> eui-64` | subinterface | [1.4.1](#ipv6-addresses-and-router-advert) | M04, CAP, tickets |
 | `ipv6 nd prefix <ipv6-prefix> <seconds> <seconds> no-autoconfig` | interface | [1.4.1](#ipv6-addresses-and-router-advert) | tickets |
-| `ipv6 nd raguard attach-policy <name>` | interface | [4.7.4](#ipv6-ra-guard) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `ipv6 nd raguard policy <name>` | global | [4.7.4](#ipv6-ra-guard) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `ipv6 ospf network point-to-point` | interface | [3.3.4](#point-to-point-networks) | M03, M04, M07, M08, M09, M10, 11 more |
-| `ipv6 ospf priority <number>` | interface | [3.3.5](#broadcast-networks-and-the-dr-el) | M04, M07, M08, M09, M10, M11, 10 more |
-| `ipv6 ospf <process> area <area>` | interface | [3.3.2](#ospfv3-for-ipv6) | M03, M04, M07, M08, M09, M10, 11 more, tickets |
-| `ipv6 route ::/0 <ipv6>` | global | [3.2.1](#default-routes) | M03, M04, M07, M14, M15, M17, 4 more |
-| `ipv6 route <ipv6-prefix> <ipv6>` | global | [3.2.2](#network-routes-and-host-routes) | M03, M04, M07, M14, M15, M17, 5 more |
-| `ipv6 route <ipv6-prefix> <ipv6> <ad>` | global | [3.2.3](#floating-static-routes) | M03, M07, M14, M15, M16, M17, 1 more |
-| `ipv6 router ospf <process>` | global | [3.3.2](#ospfv3-for-ipv6) | M03, M04, M07, M08, M09, M10, 11 more, tickets |
-| `ipv6 unicast-routing` | global | [1.4.1](#ipv6-addresses-and-router-advert) | M03, M04, M07, M08, M09, M10, 11 more |
-| `key <password>` | RADIUS server | [4.1.4](#radius-client) | M03, M04, M05, M07, M08, M11, 7 more |
-| `key <password>` | TACACS+ server | [4.1.3](#tacacs-client) | M04, M07, M08, M09, M10, M11, 11 more, tickets |
-| `keyring local <name>` | IKEv2 profile | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `lease <number>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M03, M04, M07, M14, M15, M16, 6 more |
-| `line {con 0 \| vty 0 4}` | global | [4.1.5](#ssh-and-the-vty-lines) | M03, M04, M05, M07, M08, M09, 13 more |
-| `no lldp receive` | interface | [2.3.1](#neighbour-discovery-and-port-des) | M03, M04, M07, M14, M15, M17, 5 more |
-| `lldp run` | global | [2.3.1](#neighbour-discovery-and-port-des) | M03, M04, M07, M08, M09, M10, 12 more, tickets |
-| `no lldp transmit` | interface | [2.3.1](#neighbour-discovery-and-port-des) | M03, M04, M07, M14, M15, M17, 5 more |
-| `logging buffered <number> <severity>` | global | [2.4.3](#read-the-log-of-a-device) | M03, M04, M05, M07, M08, M09, 13 more |
-| `logging console <severity>` | global | [2.4.3](#read-the-log-of-a-device) | M03, M04, M05, M07, M08, M09, 13 more |
-| `logging facility <name>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M03, M04, M05, M07, M08, M09, 13 more, tickets |
-| `logging host <ip>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M03, M04, M05, M07, M08, M09, 13 more, tickets |
-| `logging source-interface <interface>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M03, M04, M05, M07, M08, M09, 13 more |
-| `logging synchronous` | line | [6.1.1](#name-banner-and-console) | M03, M04, M05, M07, M08, M09, 13 more |
-| `logging trap <severity>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M03, M04, M05, M07, M08, M09, 14 more, tickets |
-| `login authentication <name>` | line | [4.1.2](#aaa-method-lists) | M03, M04, M05, M07, M08, M09, 13 more |
-| `login local` | line | [4.1.1](#local-users-and-passwords) | M17, CAP |
-| `login on-failure log` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M03, M04, M05, M07, M08, M09, 13 more |
-| `login on-success log` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M03, M04, M05, M07, M08, M09, 13 more |
-| `match identity remote address <ip> <mask>` | IKEv2 profile | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `mode tunnel` | transform set | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `name <name>` | VLAN | [2.1.2](#vlans) | M04, M05, M07, M08, M09, M10, 9 more, tickets |
-| `network <ip> <mask>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M03, M04, M07, M14, M15, M16, 6 more |
-| `ntp master <number>` | global | [6.1.2](#clock-time-stamps-and-ntp) | M07, M14, M15, M17, M18, M21, 2 more |
-| `ntp server <ip>` | global | [6.1.2](#clock-time-stamps-and-ntp) | M03, M04, M05, M07, M08, M09, 13 more |
-| `option 43 hex <hex>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M07, M14, M15, M17, M18, M21, 2 more, tickets |
-| `passive-interface <interface>` | OSPFv2 process | [3.3.1](#neighbor-adjacencies) | M03, M04, M07, M08, M09, M10, 10 more |
-| `passive-interface <interface>` | OSPFv3 process | [3.3.2](#ospfv3-for-ipv6) | M03, M04, M07, M08, M09, M10, 10 more |
-| `peer <name>` | IKEv2 keyring | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `platform console serial` | global | [1.5.3](#controller-country-and-radio) | M05 |
+| `ipv6 nd raguard attach-policy <name>` | interface | [4.7.4](#ipv6-ra-guard) | M08, M10, M22, CAP, tickets |
+| `ipv6 nd raguard policy <name>` | global | [4.7.4](#ipv6-ra-guard) | M22, CAP, tickets |
+| `ipv6 ospf network point-to-point` | interface | [3.3.4](#point-to-point-networks) | M09, M15, CAP |
+| `ipv6 ospf priority <number>` | interface | [3.3.5](#broadcast-networks-and-the-dr-el) | M15, CAP |
+| `ipv6 ospf <process> area <area>` | interface | [3.3.2](#ospfv3-for-ipv6) | M04, M09, M15, CAP, tickets |
+| `ipv6 route ::/0 <ipv6>` | global | [3.2.1](#default-routes) | M14, CAP |
+| `ipv6 route <ipv6-prefix> <ipv6>` | global | [3.2.2](#network-routes-and-host-routes) | M14, CAP |
+| `ipv6 route <ipv6-prefix> <ipv6> <ad>` | global | [3.2.3](#floating-static-routes) | M14, CAP |
+| `ipv6 router ospf <process>` | global | [3.3.2](#ospfv3-for-ipv6) | M04, M15, CAP, tickets |
+| `ipv6 unicast-routing` | global | [1.4.1](#ipv6-addresses-and-router-advert) | CAP |
+| `key <password>` | RADIUS server | [4.1.4](#radius-client) | M17, CAP |
+| `key <password>` | TACACS+ server | [4.1.3](#tacacs-client) | M17, CAP, tickets |
+| `keyring local <name>` | IKEv2 profile | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `lease <number>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M07, CAP |
+| `line {con 0 \| vty 0 4}` | global | [4.1.5](#ssh-and-the-vty-lines) | M17, M21, CAP |
+| `no lldp receive` | interface | [2.3.1](#neighbour-discovery-and-port-des) | CAP |
+| `lldp run` | global | [2.3.1](#neighbour-discovery-and-port-des) | CAP, tickets |
+| `no lldp transmit` | interface | [2.3.1](#neighbour-discovery-and-port-des) | CAP |
+| `logging buffered <number> <severity>` | global | [2.4.3](#read-the-log-of-a-device) | CAP |
+| `logging console <severity>` | global | [2.4.3](#read-the-log-of-a-device) | CAP |
+| `logging facility <name>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M24, CAP, tickets |
+| `logging host <ip>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M24, CAP, tickets |
+| `logging source-interface <interface>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M24, CAP |
+| `logging synchronous` | line | [6.1.1](#name-banner-and-console) | CAP |
+| `logging trap <severity>` | global | [5.6.1](#send-messages-to-the-syslog-serv) | M24, CAP, A05, tickets |
+| `login authentication <name>` | line | [4.1.2](#aaa-method-lists) | M17, CAP |
+| `login local` | line | [4.1.1](#local-users-and-passwords) | CAP |
+| `login on-failure log` | global | [5.6.1](#send-messages-to-the-syslog-serv) | CAP |
+| `login on-success log` | global | [5.6.1](#send-messages-to-the-syslog-serv) | CAP |
+| `match identity remote address <ip> <mask>` | IKEv2 profile | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `mode tunnel` | transform set | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `name <name>` | VLAN | [2.1.2](#vlans) | CAP, tickets |
+| `network <ip> <mask>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M07, CAP |
+| `ntp master <number>` | global | [6.1.2](#clock-time-stamps-and-ntp) | CAP |
+| `ntp server <ip>` | global | [6.1.2](#clock-time-stamps-and-ntp) | CAP |
+| `option 43 hex <hex>` | DHCP pool | [1.7.1](#dhcp-server-and-pools) | M07, CAP, tickets |
+| `passive-interface <interface>` | OSPFv2 process | [3.3.1](#neighbor-adjacencies) | M08, M15, CAP |
+| `passive-interface <interface>` | OSPFv3 process | [3.3.2](#ospfv3-for-ipv6) | M04, M15, CAP |
+| `peer <name>` | IKEv2 keyring | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `platform console serial` | global | [1.5.3](#controller-country-and-radio) | configurations |
 | `policy-tag <name>` | AP tag | [1.5.2](#policy-profiles-and-tags) | boot guide |
-| `pre-shared-key <password>` | IKEv2 keyring peer | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `priority <number>` | VRRP group | [3.4.2](#vrrp) | M03, M04, M07, M08, M09, M10, 9 more |
-| `proposal <name>` | IKEv2 policy | [4.5.1](#ikev2-between-soho1-and-edge2) | M14, M15, M18, M20, CAP |
-| `radius server <name>` | global | [4.1.4](#radius-client) | M03, M04, M05, M07, M08, M11, 7 more |
-| `remark <text>` | extended ACL | [4.6.2](#extended-access-lists) | M04, M07, M08, M09, M10, M11, 9 more |
-| `remark <text>` | standard ACL | [4.6.1](#standard-access-lists) | M03, M04, M07, M14, M15, M17, 5 more |
-| `router ospf <process>` | global | [3.3.1](#neighbor-adjacencies) | M03, M04, M07, M08, M09, M10, 11 more |
-| `router-id <ip>` | OSPFv2 process | [3.3.6](#router-id) | M03, M04, M07, M08, M09, M10, 11 more |
-| `router-id <ip>` | OSPFv3 process | [3.3.6](#router-id) | M03, M04, M07, M08, M09, M10, 11 more, tickets |
+| `pre-shared-key <password>` | IKEv2 keyring peer | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `priority <number>` | VRRP group | [3.4.2](#vrrp) | M16, CAP |
+| `proposal <name>` | IKEv2 policy | [4.5.1](#ikev2-between-soho1-and-edge2) | M20, CAP |
+| `radius server <name>` | global | [4.1.4](#radius-client) | M17, CAP |
+| `remark <text>` | extended ACL | [4.6.2](#extended-access-lists) | M21, CAP |
+| `remark <text>` | standard ACL | [4.6.1](#standard-access-lists) | M18, CAP |
+| `router ospf <process>` | global | [3.3.1](#neighbor-adjacencies) | M08, M15, CAP |
+| `router-id <ip>` | OSPFv2 process | [3.3.6](#router-id) | M15, CAP |
+| `router-id <ip>` | OSPFv3 process | [3.3.6](#router-id) | M15, CAP, tickets |
 | `security dot1x authentication-list <name>` | WLAN | [1.5.1](#wlans-and-their-security) | M05, CAP |
 | `no security wpa akm dot1x` | WLAN | [1.5.1](#wlans-and-their-security) | M05, CAP |
 | `security wpa akm psk` | WLAN | [1.5.1](#wlans-and-their-security) | M05, CAP |
 | `security wpa psk set-key ascii 0 <password>` | WLAN | [1.5.1](#wlans-and-their-security) | M05, CAP |
 | `no <sequence>` | extended ACL | [4.6.3](#change-one-line-of-a-list) | tickets |
 | `no <sequence>` | standard ACL | [4.6.3](#change-one-line-of-a-list) | tickets |
-| `[<sequence>] {permit \| deny} icmp <source> <target> [<name>]` | extended ACL | [4.6.2](#extended-access-lists) | M04, M07, M08, M09, M10, M11, 9 more |
-| `[<sequence>] {permit \| deny} ip <source> <target> [log]` | extended ACL | [4.6.2](#extended-access-lists) | M04, M07, M08, M09, M10, M11, 9 more |
-| `[<sequence>] {permit \| deny} {<ip> <wildcard> \| host <ip>}` | standard ACL | [4.6.1](#standard-access-lists) | M03, M04, M07, M14, M15, M17, 5 more, tickets |
-| `[<sequence>] {permit \| deny} {tcp \| udp} <source> [eq <port>] <target> [eq <port>] [established]` | extended ACL | [4.6.2](#extended-access-lists) | M04, M07, M08, M09, M10, M11, 9 more, tickets |
-| `server name <name>` | RADIUS server group | [4.1.4](#radius-client) | M03, M04, M05, M07, M08, M11, 7 more |
-| `server name <name>` | TACACS+ server group | [4.1.3](#tacacs-client) | M04, M07, M08, M09, M10, M11, 11 more |
-| `service password-encryption` | global | [4.1.1](#local-users-and-passwords) | M03, M04, M05, M07, M08, M09, 12 more |
-| `service timestamps {log \| debug} datetime msec localtime show-timezone` | global | [6.1.2](#clock-time-stamps-and-ntp) | M03, M04, M05, M07, M08, M09, 12 more |
-| `set ikev2-profile <name>` | IPsec profile | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `set transform-set <name>` | IPsec profile | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `no shutdown` | interface | [1.1.1](#interface-state-and-error-counte) | M01, M03, M04, M05, M07, M08, 19 more, tickets |
+| `[<sequence>] {permit \| deny} icmp <source> <target> [<name>]` | extended ACL | [4.6.2](#extended-access-lists) | M21, CAP |
+| `[<sequence>] {permit \| deny} ip <source> <target> [log]` | extended ACL | [4.6.2](#extended-access-lists) | M21, CAP |
+| `[<sequence>] {permit \| deny} {<ip> <wildcard> \| host <ip>}` | standard ACL | [4.6.1](#standard-access-lists) | M18, CAP, tickets |
+| `[<sequence>] {permit \| deny} {tcp \| udp} <source> [eq <port>] <target> [eq <port>] [established]` | extended ACL | [4.6.2](#extended-access-lists) | M21, CAP, tickets |
+| `server name <name>` | RADIUS server group | [4.1.4](#radius-client) | M17, CAP |
+| `server name <name>` | TACACS+ server group | [4.1.3](#tacacs-client) | M17, CAP |
+| `service password-encryption` | global | [4.1.1](#local-users-and-passwords) | configurations |
+| `service timestamps {log \| debug} datetime msec localtime show-timezone` | global | [6.1.2](#clock-time-stamps-and-ntp) | configurations |
+| `set ikev2-profile <name>` | IPsec profile | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `set transform-set <name>` | IPsec profile | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `no shutdown` | interface | [1.1.1](#interface-state-and-error-counte) | M01, M08, M09, M12, M13, M14, 7 more, tickets |
 | `no shutdown` | WLAN | [1.5.1](#wlans-and-their-security) | M05, CAP |
 | `no shutdown` | wireless policy profile | [1.5.2](#policy-profiles-and-tags) | M05, CAP |
-| `shutdown` | interface | [1.1.1](#interface-state-and-error-counte) | M01, M03, M04, M05, M07, M08, 19 more, tickets |
-| `snmp-server community <community> RO <acl>` | global | [5.4.1](#snmp-agent-on-the-devices) | M03, M04, M07, M08, M09, M10, 12 more |
-| `snmp-server contact <text>` | global | [5.4.1](#snmp-agent-on-the-devices) | M03, M04, M07, M08, M09, M10, 12 more |
-| `snmp-server enable traps {snmp \| config}` | global | [5.4.1](#snmp-agent-on-the-devices) | M03, M04, M07, M08, M09, M10, 12 more |
-| `snmp-server group <name> v3 priv access <acl>` | global | [5.4.1](#snmp-agent-on-the-devices) | M03, M04, M07, M08, M09, M10, 12 more |
-| `snmp-server host <ip> version 2c <community>` | global | [5.4.1](#snmp-agent-on-the-devices) | M03, M04, M07, M08, M09, M10, 12 more |
-| `snmp-server location <text>` | global | [5.4.1](#snmp-agent-on-the-devices) | M03, M04, M07, M08, M09, M10, 12 more |
-| `snmp-server user <user> <name> v3 auth sha <password> priv aes 128 <password>` | global | [5.4.1](#snmp-agent-on-the-devices) | M03, M04, M07, M08, M09, M10, 12 more, tickets |
-| `spanning-tree bpduguard enable` | interface | [2.5.4](#root-guard-loop-guard-and-bpdu-g) | M04, M07, M08, M09, M10, M11, 8 more |
-| `spanning-tree extend system-id` | global | [2.5.1](#root-bridge-and-priority) | M04, M07, M08, M09, M10, M11, 8 more |
-| `spanning-tree guard loop` | interface | [2.5.4](#root-guard-loop-guard-and-bpdu-g) | M04, M07, M08, M09, M10, M11, 8 more |
-| `spanning-tree guard root` | interface | [2.5.4](#root-guard-loop-guard-and-bpdu-g) | M04, M07, M08, M09, M10, M11, 7 more |
-| `spanning-tree mode rapid-pvst` | global | [2.5.1](#root-bridge-and-priority) | M04, M07, M08, M09, M10, M11, 8 more |
-| `spanning-tree portfast` | interface | [2.5.3](#portfast) | M04, M07, M08, M09, M10, M11, 8 more |
-| `spanning-tree portfast trunk` | interface | [2.5.3](#portfast) | M04, M07, M08, M09, M10, M11, 8 more |
-| `spanning-tree vlan <vlan-list> priority <number>` | global | [2.5.1](#root-bridge-and-priority) | M04, M07, M08, M09, M10, M11, 8 more |
-| `standby <group> ip <ip>` | interface | [3.4.1](#hsrp) | M04, M07, M08, M09, M10, M11, 7 more |
-| `standby <group> ipv6 <ipv6>` | interface | [3.4.1](#hsrp) | M04, M07, M08, M09, M10, M11, 7 more |
-| `standby <group> preempt` | interface | [3.4.1](#hsrp) | M04, M07, M08, M09, M10, M11, 8 more, tickets |
-| `standby <group> priority <number>` | interface | [3.4.1](#hsrp) | M04, M07, M08, M09, M10, M11, 7 more |
-| `standby version 2` | interface | [3.4.1](#hsrp) | M04, M07, M08, M09, M10, M11, 7 more |
+| `shutdown` | interface | [1.1.1](#interface-state-and-error-counte) | M01, M12, M13, M14, M16, M22, 5 more, tickets |
+| `snmp-server community <community> RO <acl>` | global | [5.4.1](#snmp-agent-on-the-devices) | M24, CAP |
+| `snmp-server contact <text>` | global | [5.4.1](#snmp-agent-on-the-devices) | M24, CAP |
+| `snmp-server enable traps {snmp \| config}` | global | [5.4.1](#snmp-agent-on-the-devices) | M24, CAP |
+| `snmp-server group <name> v3 priv access <acl>` | global | [5.4.1](#snmp-agent-on-the-devices) | M24, CAP |
+| `snmp-server host <ip> version 2c <community>` | global | [5.4.1](#snmp-agent-on-the-devices) | M24, CAP |
+| `snmp-server location <text>` | global | [5.4.1](#snmp-agent-on-the-devices) | M24, CAP |
+| `snmp-server user <user> <name> v3 auth sha <password> priv aes 128 <password>` | global | [5.4.1](#snmp-agent-on-the-devices) | M24, CAP, tickets |
+| `spanning-tree bpduguard enable` | interface | [2.5.4](#root-guard-loop-guard-and-bpdu-g) | M09, M10, M13, CAP |
+| `spanning-tree extend system-id` | global | [2.5.1](#root-bridge-and-priority) | CAP |
+| `spanning-tree guard loop` | interface | [2.5.4](#root-guard-loop-guard-and-bpdu-g) | M08, M09, M13, CAP |
+| `spanning-tree guard root` | interface | [2.5.4](#root-guard-loop-guard-and-bpdu-g) | M08, M13, CAP |
+| `spanning-tree mode rapid-pvst` | global | [2.5.1](#root-bridge-and-priority) | CAP |
+| `spanning-tree portfast` | interface | [2.5.3](#portfast) | M10, M13, CAP |
+| `spanning-tree portfast trunk` | interface | [2.5.3](#portfast) | M09, M10, M13, CAP |
+| `spanning-tree vlan <vlan-list> priority <number>` | global | [2.5.1](#root-bridge-and-priority) | M13, CAP |
+| `standby <group> ip <ip>` | interface | [3.4.1](#hsrp) | M08, M16, CAP |
+| `standby <group> ipv6 <ipv6>` | interface | [3.4.1](#hsrp) | M04, M16, CAP |
+| `standby <group> preempt` | interface | [3.4.1](#hsrp) | M04, M08, M16, CAP, X01, tickets |
+| `standby <group> priority <number>` | interface | [3.4.1](#hsrp) | M04, M08, M16, CAP |
+| `standby version 2` | interface | [3.4.1](#hsrp) | M08, M16, CAP |
 | `storm-control action shutdown` | interface | [4.7.3](#storm-control) | tickets |
-| `storm-control action trap` | interface | [4.7.3](#storm-control) | M08, M10, M11, M13, M22, M24, 1 more |
-| `storm-control broadcast level <percent>` | interface | [4.7.3](#storm-control) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `no switchport` | interface | [2.1.1](#switch-ports-and-routed-ports) | M04, M07, M08, M09, M10, M11, 7 more |
-| `switchport access vlan <vlan>` | interface | [2.2.1](#desktops-printers-and-iot-applia) | M04, M07, M08, M09, M10, M11, 8 more, tickets |
-| `switchport mode access` | interface | [2.2.1](#desktops-printers-and-iot-applia) | M04, M07, M08, M09, M10, M11, 8 more |
-| `switchport mode trunk` | interface | [2.1.3](#802-1q-trunks) | M04, M05, M07, M08, M09, M10, 9 more |
-| `switchport nonegotiate` | interface | [2.1.3](#802-1q-trunks) | M04, M07, M08, M09, M10, M11, 8 more |
-| `switchport port-security` | interface | [4.7.5](#port-security) | M08, M10, M11, M13, M22, M24, 2 more |
-| `switchport port-security mac-address sticky [<mac>]` | interface | [4.7.5](#port-security) | M08, M10, M11, M13, M22, M24, 3 more, tickets |
-| `switchport port-security maximum <number>` | interface | [4.7.5](#port-security) | M08, M10, M11, M13, M22, M24, 2 more, tickets |
-| `switchport port-security violation {restrict \| shutdown}` | interface | [4.7.5](#port-security) | M08, M10, M11, M13, M22, M24, 2 more |
-| `switchport trunk allowed vlan {add \| remove} <vlan-list>` | interface | [2.1.3](#802-1q-trunks) | M08, M10, CAP, A06, tickets |
-| `switchport trunk allowed vlan <vlan-list>` | interface | [2.1.3](#802-1q-trunks) | M04, M05, M07, M08, M09, M10, 10 more, tickets |
-| `switchport trunk encapsulation dot1q` | interface | [2.1.3](#802-1q-trunks) | M04, M07, M08, M09, M10, M11, 8 more |
-| `switchport trunk native vlan <vlan>` | interface | [2.1.3](#802-1q-trunks) | M04, M05, M07, M08, M09, M10, 9 more, tickets |
-| `switchport voice vlan <vlan>` | interface | [2.2.3](#ip-phones) | M08, M10, M11, M13, M22, M24, 1 more, tickets |
-| `tacacs server <name>` | global | [4.1.3](#tacacs-client) | M04, M07, M08, M09, M10, M11, 11 more, tickets |
-| `transport input ssh` | line | [4.1.5](#ssh-and-the-vty-lines) | M03, M04, M05, M07, M08, M09, 12 more |
-| `transport preferred none` | line | [6.1.1](#name-banner-and-console) | M03, M04, M07, M08, M09, M10, 12 more |
-| `tunnel destination <ip>` | interface | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `tunnel mode ipsec ipv4` | interface | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `tunnel protection ipsec profile <name>` | interface | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `tunnel source <interface>` | interface | [4.5.2](#ipsec-tunnel-interface) | M14, M15, M18, M20, CAP |
-| `username <user> privilege <number> secret <password>` | global | [4.1.1](#local-users-and-passwords) | M03, M04, M05, M07, M08, M09, 12 more |
-| `vlan <vlan>` | global | [2.1.2](#vlans) | M04, M05, M07, M08, M09, M10, 9 more, tickets |
+| `storm-control action trap` | interface | [4.7.3](#storm-control) | M10, M22, CAP |
+| `storm-control broadcast level <percent>` | interface | [4.7.3](#storm-control) | M10, M22, CAP, tickets |
+| `no switchport` | interface | [2.1.1](#switch-ports-and-routed-ports) | M09, CAP |
+| `switchport access vlan <vlan>` | interface | [2.2.1](#desktops-printers-and-iot-applia) | M10, CAP, tickets |
+| `switchport mode access` | interface | [2.2.1](#desktops-printers-and-iot-applia) | M10, CAP |
+| `switchport mode trunk` | interface | [2.1.3](#802-1q-trunks) | M08, M09, M10, CAP |
+| `switchport nonegotiate` | interface | [2.1.3](#802-1q-trunks) | M08, M09, M10, CAP |
+| `switchport port-security` | interface | [4.7.5](#port-security) | M10, M22, CAP, A05 |
+| `switchport port-security mac-address sticky [<mac>]` | interface | [4.7.5](#port-security) | M10, M22, CAP, A05, X01, tickets |
+| `switchport port-security maximum <number>` | interface | [4.7.5](#port-security) | M10, M22, CAP, A05, tickets |
+| `switchport port-security violation {restrict \| shutdown}` | interface | [4.7.5](#port-security) | M10, M22, CAP, A05 |
+| `switchport trunk allowed vlan {add \| remove} <vlan-list>` | interface | [2.1.3](#802-1q-trunks) | CAP, A06, tickets |
+| `switchport trunk allowed vlan <vlan-list>` | interface | [2.1.3](#802-1q-trunks) | M08, M09, M10, CAP, X01, tickets |
+| `switchport trunk encapsulation dot1q` | interface | [2.1.3](#802-1q-trunks) | M08, M09, M10, CAP |
+| `switchport trunk native vlan <vlan>` | interface | [2.1.3](#802-1q-trunks) | M08, M09, M10, CAP, tickets |
+| `switchport voice vlan <vlan>` | interface | [2.2.3](#ip-phones) | M10, CAP, tickets |
+| `tacacs server <name>` | global | [4.1.3](#tacacs-client) | M17, CAP, tickets |
+| `transport input ssh` | line | [4.1.5](#ssh-and-the-vty-lines) | configurations |
+| `transport preferred none` | line | [6.1.1](#name-banner-and-console) | CAP |
+| `tunnel destination <ip>` | interface | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `tunnel mode ipsec ipv4` | interface | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `tunnel protection ipsec profile <name>` | interface | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `tunnel source <interface>` | interface | [4.5.2](#ipsec-tunnel-interface) | M20, CAP |
+| `username <user> privilege <number> secret <password>` | global | [4.1.1](#local-users-and-passwords) | configurations |
+| `vlan <vlan>` | global | [2.1.2](#vlans) | CAP, tickets |
 | `vlan <vlan>` | wireless policy profile | [1.5.2](#policy-profiles-and-tags) | M05, CAP |
-| `vrrp <group> address-family {ipv4 \| ipv6}` | interface | [3.4.2](#vrrp) | M03, M04, M07, M08, M09, M10, 9 more |
-| `vtp mode transparent` | global | [2.1.2](#vlans) | M04, M07, M08, M09, M10, M11, 8 more |
+| `vrrp <group> address-family {ipv4 \| ipv6}` | interface | [3.4.2](#vrrp) | M16, CAP |
+| `vtp mode transparent` | global | [2.1.2](#vlans) | CAP |
 | `wireless config vwlc-ssc key-size <number> signature-algo sha256 password 0 <password>` | global | [1.5.3](#controller-country-and-radio) | CAP |
-| `wireless country <name>` | global | [1.5.3](#controller-country-and-radio) | M05, CAP |
-| `wireless management interface <interface>` | global | [1.5.3](#controller-country-and-radio) | M05, CAP |
+| `wireless country <name>` | global | [1.5.3](#controller-country-and-radio) | CAP |
+| `wireless management interface <interface>` | global | [1.5.3](#controller-country-and-radio) | CAP |
 | `wireless profile policy <name>` | global | [1.5.2](#policy-profiles-and-tags) | M05, CAP |
 | `wireless tag policy <name>` | global | [1.5.2](#policy-profiles-and-tags) | M05, CAP |
 | `wlan <name> <number> <ssid>` | global | [1.5.1](#wlans-and-their-security) | M05, CAP |

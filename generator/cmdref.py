@@ -472,7 +472,8 @@ def corpus(files):
             dev = parts[-1].split(".")[0]
             dev = dev if re.fullmatch(r"[A-Z][A-Z0-9-]+", dev) else None
             whole = path.endswith(".cfg") and "\nhostname " in text      # a complete configuration file
-            out += config_uses(text.splitlines(), dev, tag_of(path)) if whole else paste_uses(text, tag_of(path), dev)
+            tag = "start states" if "/start-state/" in path else tag_of(path)      # the playbook loads them, nobody types them
+            out += config_uses(text.splitlines(), dev, tag) if whole else paste_uses(text, tag, dev)
         elif MD_DOCS.match(path):
             out += md_uses(text, tag_of(path), None)
         elif VAR_DOCS.match(path):
@@ -656,7 +657,7 @@ class Reference:
             if not uses:
                 raise CmdRefError(f"{row.entry.num} {row.syntax.text}: no use matches ex: {row.ex}")
         order = {d: i for i, d in enumerate(row.entry.dev)}
-        return min(uses, key=lambda u: (WILD in "".join(u.toks), not u.golden, order.get(u.dev, 99)))
+        return min(uses, key=lambda u: (WILD in "".join(u.toks), not u.golden, u.tag == "tickets", order.get(u.dev, 99)))
 
     @staticmethod
     def place(use):
@@ -683,7 +684,7 @@ class Reference:
         named = sorted((t for t in tags if self.PRACTICE.match(t)), key=lambda t: (rank["CAP" if t == "CAP" else t[0]], t))
         out = named if len(named) <= limit else named[:limit] + [f"{len(named) - limit} more"]
         for t, name in (("tickets", "tickets"), ("boot guide", "boot guide"), ("playbooks", "playbooks"), ("golden", "configurations"),
-                        ("base", "base configurations")):
+                        ("base", "base configurations"), ("start states", "module start states")):
             if t in tags and (not named or t == "tickets"):
                 out.append(name)
         return ", ".join(out)
@@ -701,7 +702,8 @@ class Reference:
             use = self.example(r)
             does = self.text(r.does, e) if r.does else self.why(use)
             shown = use.cmd
-            if shown != r.syntax.text and WILD not in "".join(use.toks):
+            # a line that only a ticket uses is its fault or its repair: the row explains the command without the example
+            if shown != r.syntax.text and WILD not in "".join(use.toks) and use.tag != "tickets":
                 does = f"{code(shown)}: {does[0].lower() + does[1:] if re.match(r'[A-Z][a-z]', does) and not re.match(self.KEEP, does) else does}"
             out.append([code(r.syntax.text), MODES[r.mode][0], cell(does), cell(self.used_on(r, use))])
         return table(CONFIG_HEAD, out)
@@ -795,7 +797,7 @@ class Reference:
                 u = Use("host" if SHELL_RE.match(x) else "exec", re.sub(r"^sudo ", "", m["cmd"]), None, "", "")
                 if not fits(self.rows, u):
                     raise CmdRefError(f"{e.num}: {x!r} has no syntax row")
-            out.append([cell(self.text(see, e)), ", ".join(code(x) for x in runs), cell(self.text(fix, e))])
+            out.append([cell(self.text(see, e)), "<br>".join(code(x) for x in runs), cell(self.text(fix, e))])
         return table(TROUBLE_HEAD, out)
 
     def entry_md(self, e):

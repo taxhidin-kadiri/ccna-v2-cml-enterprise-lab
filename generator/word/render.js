@@ -47,7 +47,8 @@ function textRun(r, { code = "CodeInline", ...extra } = {}) {
 function inline(rs, extra = {}) {
   const out = [];
   for (const r of rs) {
-    if (r.href) {
+    if (r.br) out.push(new D.TextRun({ break: 1 }));
+    else if (r.href) {
       const kid = textRun(r, { ...extra, style: "Hyperlink" });
       out.push(r.href.startsWith("#")
         ? new D.InternalHyperlink({ anchor: r.href.slice(1), children: [kid] })

@@ -86,7 +86,7 @@ sections:
     - {s: "show tacacs", shows: "Address, port, opened sockets, failed connections and packet counters of each server", chk: T35-CORE2-01}
     samples: [T35-CORE2-01]
     trouble:
-    - ["Every login falls back to the local users", ["EDGE1# show tacacs", "EDGE1# ping 10.10.50.80 source Loopback0"], "The server is not reachable: `Failed Connect Attempts` or `Socket Timeouts` grow. Check the route and the source interface"]
+    - ["Every login falls back to the local users", ["EDGE1# show tacacs", "EDGE1# ping 10.10.50.49 source Loopback0"], "The server is not reachable: `Failed Connect Attempts` or `Socket Timeouts` grow. Check the route and the source interface"]
     - ["`test aaa` fails although the user is right", "EDGE1# show tacacs", "If packets are sent and received, the key differs, or the server does not know the source address of this device"]
   - key: radius
     title: RADIUS client
@@ -109,7 +109,7 @@ sections:
     verify:
     - {s: "show aaa servers", shows: "State of each RADIUS server and its counters: accept, reject, timeout", run: "BR1-R1# show aaa servers", look: "State: current UP, accepts grow after a login"}
     trouble:
-    - ["Timeouts grow, no accept and no reject", ["BR1-R1# show aaa servers", "BR1-R1# ping 10.10.50.80 source Loopback0"], "The server does not answer. A wrong key or an unknown client address also looks like this, because the server drops such packets silently"]
+    - ["Timeouts grow, no accept and no reject", ["BR1-R1# show aaa servers", "BR1-R1# ping 10.10.50.18 source Loopback0"], "The server does not answer. A wrong key or an unknown client address also looks like this, because the server drops such packets silently"]
     - ["Rejects grow", ["BR1-R1# show aaa servers", "BR1-R1# test aaa group RADGRP netoper LabOnly-NetOper-2027 legacy"], "The server answers: user name or password is wrong"]
   - key: ssh
     title: SSH and the VTY lines
@@ -224,8 +224,8 @@ sections:
     - {s: "show access-lists <acl>", shows: "The inside sources", chk: T33-EDGE1-02}
     samples: [T33-EDGE1-01]
     trouble:
-    - ["No Internet for one site, the others work", ["EDGE1# show access-lists NAT-INSIDE", "EDGE1# show ip nat translations"], "The network of that site is missing in the access list, so its packets leave with a private source address"]
-    - ["The list of translations stays empty", ["EDGE1# show ip nat statistics", "EDGE1# show ip route 0.0.0.0"], "`ip nat inside` or `ip nat outside` is missing on the interface the traffic really uses"]
+    - ["No Internet for one site, the others work", ["EDGE2# show access-lists NAT-INSIDE", "EDGE2# show ip nat translations"], "The network of that site is missing in the access list, so its packets leave with a private source address"]
+    - ["The list of translations stays empty", ["EDGE2# show ip nat statistics", "EDGE2# show ip route 0.0.0.0"], "`ip nat inside` or `ip nat outside` is missing on the interface the traffic really uses"]
     - ["Translations exist, no answers come back", ["EDGE1# show access-lists 120", "EDGE1# ping 203.0.113.80 source Ethernet0/0"], "The inbound access list drops the replies, or the provider has no route"]
   - key: static-nat
     title: Static NAT for a published server
@@ -289,7 +289,7 @@ sections:
     - [host, "cat /var/lib/bind/<file>", "Print the zone file"]
     - [host, "grep [-n] <pattern> /var/lib/bind/<file>", "Find a record in the zone file, with its line number"]
     - [host, "grep -e <pattern> -e <pattern> -e <pattern> /var/lib/bind/<file>", "Show the CNAME, MX and serial lines together"]
-    - [host, "sed -i <script> <file>", "Replace text in the zone file: here the address, the dot at the end of a name, or the serial number", "serial"]
+    - [host, "sed -i <script> <file>", "Replace text in the zone file with a script such as `'s/old/new/'`: an address, a name, or the serial number", "serial"]
     - [host, "rndc reload <domain>", "BIND reads the changed zone file"]
     - [host, "rndc {refresh | retransfer} <domain>", "DNS2 compares the serial numbers, or copies the zone in any case", "retransfer"]
     order: >-
@@ -422,8 +422,8 @@ sections:
     - {s: "show running-config | include access-class", shows: "The list on the VTY lines", chk: M21-CORE1-02}
     samples: [M21-EDGE1-02]
     trouble:
-    - ["SSH is refused from one host and works from another", ["EDGE2# show access-lists 10", "EDGE2# show logging | include IPACCESSLOGS"], "The log names the denied address. Check the network and the wildcard mask of the permit line"]
-    - ["The permit line matches one address instead of a network", "EDGE2# show access-lists 10", "The wildcard mask is wrong: a /24 needs 0.0.0.255, not 0.0.0.0 and not 255.255.255.0"]
+    - ["SSH is refused from one host and works from another", ["EDGE1# show access-lists 10", "EDGE1# show logging | include IPACCESSLOGS"], "The log names the denied address. Check the network and the wildcard mask of the permit line"]
+    - ["The permit line matches one address instead of a network", "EDGE1# show access-lists 10", "The wildcard mask is wrong: a /24 needs 0.0.0.255, not 0.0.0.0 and not 255.255.255.0"]
   - key: acl-ext
     title: Extended access lists
     leaves: ["4.6"]
@@ -528,7 +528,7 @@ sections:
     - {s: "show ip arp inspection statistics", shows: "Forwarded and dropped ARP packets per VLAN", run: "ACC2# show ip arp inspection statistics", look: "DHCP drops stay at 0 for normal clients"}
     trouble:
     - ["One host has no connectivity, `DHCP_SNOOPING_DENY` in the log", ["ACC2# show logging | include DAI", "ACC2# show ip dhcp snooping binding"], "The host uses a static address and has no binding. Let it use DHCP; an ARP access list is the way for real static hosts"]
-    - ["Nobody behind the switch reaches the gateway", ["ACC2# show ip arp inspection interfaces", "ACC2# show ip arp inspection statistics"], "The uplink is not trusted, so the ARP replies of the gateway are dropped"]
+    - ["Nobody behind the switch reaches the gateway", ["ACC1# show ip arp inspection interfaces", "ACC1# show ip arp inspection statistics"], "The uplink is not trusted, so the ARP replies of the gateway are dropped"]
   - key: storm
     title: Storm control
     leaves: ["4.7.c"]
@@ -545,8 +545,8 @@ sections:
     verify:
     - {s: "show storm-control [<interface>]", shows: "Level, current value and state per port", chk: M22-BR2-SW1-01}
     trouble:
-    - ["DHCP or ARP of a host fails now and then", ["ACC1# show storm-control Ethernet0/2", "ACC1# show logging | include STORM"], "The level is too low for normal broadcasts, or something on the port sends too many. The log names the port"]
-    - ["The port is err-disabled with the cause storm-control", ["ACC1# show interfaces status err-disabled", "ACC1# show running-config interface Ethernet0/2"], "The action is `shutdown`. Find the source of the broadcasts, then open the port ([[errdisable]])"]
+    - ["DHCP or ARP of a host fails now and then", ["ACC2# show storm-control Ethernet0/2", "ACC2# show logging | include STORM"], "The level is too low for normal broadcasts, or something on the port sends too many. The log names the port"]
+    - ["The port is err-disabled with the cause storm-control", ["ACC2# show interfaces status err-disabled", "ACC2# show running-config interface Ethernet0/2"], "The action is `shutdown`. Find the source of the broadcasts, then open the port ([[errdisable]])"]
   - key: raguard
     title: IPv6 RA guard
     leaves: ["4.7.d"]
@@ -567,7 +567,7 @@ sections:
     - {s: "show ipv6 nd raguard policy <name>", shows: "Role and the ports that use the policy", chk: M22-ACC3-01}
     samples: [M22-ACC3-01]
     trouble:
-    - ["All hosts of a switch lost their IPv6 gateway", ["ACC2# show ipv6 nd raguard policy ROUTER-UPLINKS", "ACC2# show ipv6 nd raguard policy HOST-PORTS"], "An uplink has the host policy. Attach ROUTER-UPLINKS there"]
+    - ["All hosts of a switch lost their IPv6 gateway", ["ACC1# show ipv6 nd raguard policy ROUTER-UPLINKS", "ACC1# show ipv6 nd raguard policy HOST-PORTS"], "An uplink has the host policy. Attach ROUTER-UPLINKS there"]
     - ["Hosts use a wrong IPv6 gateway", ["PC3:~$ ip -6 route", "ACC2# show ipv6 nd raguard policy HOST-PORTS"], "A rogue router sends advertisements through a port without the policy"]
   - key: portsec
     title: Port security
@@ -593,6 +593,6 @@ sections:
     - {s: "show port-security address", shows: "The secure addresses and how they were learned", chk: T27-ACC1-03}
     samples: [M22-ACC1-02]
     trouble:
-    - ["The port is Secure-shutdown", ["ACC1# show port-security interface Ethernet1/1", "ACC1# show logging | include PSECURE"], "Another MAC address appeared. Look at the last source address. After a planned replacement clear the sticky address, then open the port"]
+    - ["The port is Secure-shutdown", ["BR2-SW1# show port-security interface Ethernet0/3", "BR2-SW1# show logging | include PSECURE"], "Another MAC address appeared. Look at the last source address. After a planned replacement clear the sticky address, then open the port"]
     - ["The port is up, some hosts behind it do not work", "ACC1# show port-security", "The violation counter grows in restrict mode: more addresses than the maximum"]
     - ["The limits are configured and nothing is enforced", "ACC1# show port-security interface Ethernet0/2", "`Port Security: Disabled`: the plain command `switchport port-security` is missing"]
