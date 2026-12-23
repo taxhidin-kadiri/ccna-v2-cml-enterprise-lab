@@ -72,6 +72,9 @@ RULES = [
     ("COMMUNITY", _rx(r"\bcommunity(?:[ _-](?:name|string|index))?\s*[:=]\s*[\"']?(?P<v>[^\s\"',;]+)")),
     ("SECRET", _rx(r"\bsnmp-server\s+user\s+.*?\bauth\s+(?:md5|sha(?:-?\d+)?(?:\s+(?:224|256|384|512))?)\s+(?P<v>\S+)"
                    r"(?:\s+priv\s+(?:des|3des|aes)(?:\s+(?:128|192|256))?\s+(?P<v2>\S+))?")),
+    # Net-SNMP: snmp.conf and snmpd.conf
+    ("SECRET", _rx(r"START(?:def(?:Auth|Priv)?Passphrase|createUser\s+\S+\s+\S+)\s+(?P<v>\"[^\"]+\"|\S+)(?:\s+(?:DES|AES\S*)\s+(?P<v2>\"[^\"]+\"|\S+))?")),
+    ("COMMUNITY", _rx(r"START(?:defCommunity|r[ow]community6?)\s+(?P<v>\S+)")),
     ("SECRET", _rx(r"\bmessage-digest-key\s+\d+\s+md5\s+TYPE(?P<v>\S+)")),
     ("SECRET", _rx(r"\bauthentication-key\s+(?:\d+\s+(?:md5|hmac\S*|cmac\S*|sha\S*)\s+)?TYPE(?P<v>\S+)")),
     ("SECRET", _rx(r"\bneighbor\s+\S+\s+password\s+TYPE(?P<v>\S.*)$")),
@@ -198,9 +201,9 @@ class Sanitizer:
             if line and not line[0].isspace():
                 block = line
             if not (block.startswith("key chain") and re.match(r"^\s+key\s+\d+\s*$", line)):    # a key number, no key
+                if SNMP_TOOL.search(line):
+                    line = self._apply(SNMP_OPTIONS, line)
                 line = self._apply(RULES, line)
-            if SNMP_TOOL.search(line):
-                line = self._apply(SNMP_OPTIONS, line)
             if self.strict:
                 line = self._apply(STRICT_RULES, line)
             line = IP6_ARPA.sub(self._arpa6, line)

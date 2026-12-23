@@ -88,6 +88,7 @@ class SimDevice:
         self.outputs = {}                   # {command: text} in golden
         self.fault_outputs = {}             # {command: text} while a device of the lab differs from golden
         self.lab_changed = lambda: not self.is_golden()
+        self.on_change = lambda: None       # called after every configuration change
         self.server = files                 # SimFileServer the copy commands reach (None: no route)
         self.fs = fs
         self.disk = {}
@@ -105,6 +106,7 @@ class SimDevice:
     def configure(self, lines):
         with self.lock:
             self.config = startstates.simulate(self.text(), indent(lines), replace=True)
+        self.on_change()
 
     # ---------------------------------------------------------------- EXEC commands
     def execute(self, line, ask=lambda prompt: ""):
@@ -209,6 +211,7 @@ class SimDevice:
             return f"%Error opening {path} (No such file or directory)\n"
         with self.lock:
             self.config = shown(startstates.tree(text))
+        self.on_change()
         return "Total number of passes: 1\nRollback Done\n"
 
     def _differences(self, a, b, ask=None):
@@ -500,7 +503,7 @@ def sample_outputs(lab):
     extra = [(d, c) for m in lab.data.get("modules", []) for d, cs in (m.get("checks") or {}).items() for c in cs]
     for dev, check in extra:
         out.setdefault(dev, {}).setdefault(check["cmd"], check["sample"])
-    for item in (lab.data.get("automation") or {}).get("samples", []):
+    for item in [s for key in ("automation", "aiops") for s in (lab.data.get(key) or {}).get("samples", [])]:
         out.setdefault(item["device"], {})[item["cmd"]] = item["sample"]
     return out
 
@@ -547,7 +550,7 @@ class SimLab:
             self.port = lis.port        # one port for every device: it differs from 22 only in this simulation
             self.listeners.append(lis)
         for dev in self.devices.values():
-            dev.lab_changed = self.is_changed
+            dev.lab_changed, dev.on_change = self.is_changed, self.mark
         for (name, cmd), text in self.changed.items():
             self.devices[name].fault_outputs[cmd] = text
         if self.ticket:
@@ -563,6 +566,13 @@ class SimLab:
         """True while one of the devices differs from golden: a fault shows on its neighbours too."""
         return any(not d.is_golden() for d in self.devices.values())
 
+    def mark(self):
+        """Keep the marker file of the simulated `ping` in step with the devices."""
+        if self.is_changed():
+            self.marker.touch()
+        else:
+            self.marker.unlink(missing_ok=True)
+
     def _load_ticket(self, tid):
         t = next(x for x in self.lab.data["tickets"] if x["id"] == tid)
         for dev, checks in t["checks"].items():
@@ -575,6 +585,10 @@ class SimLab:
     def _write_workdir(self):
         import yaml
         shutil.copytree(self.root / "ansible", self.cwd, ignore=shutil.ignore_patterns("__pycache__", "state", "reports"))
+        tool = (self.lab.data.get("aiops") or {}).get("tool")       # S4-5: ANSIBLE1 carries sanitize.py as ~/lab/ai-ops/
+        if tool:
+            (self.cwd / tool).parent.mkdir()
+            shutil.copy(self.root / tool, self.cwd / tool)
         inv = self.cwd / "inventory" / "hosts.yml"
         data = yaml.safe_load(inv.read_text(encoding="utf-8"))
         for entry in data["all"]["children"]["cisco"]["hosts"].values():
@@ -594,6 +608,14 @@ class SimLab:
             path.write_text(f'#!/bin/sh\n[ -n "$SSHPASS" ] && exec {real}\nexec sshpass -p {self.sftp1.login[1]} {real}\n',
                             encoding="utf-8")
             path.chmod(0o755)
+        # `ping` from ANSIBLE1 (probes of the tickets): hosts answer while the lab is golden, a ticket cuts them off
+        self.marker = self.work / "lab-changed"
+        self.mark()
+        ping = bindir / "ping"
+        ping.write_text(f'#!/bin/sh\nif [ -e {self.marker} ]; then\n'
+                        '  echo "3 packets transmitted, 0 received, 100% packet loss, time 2003ms"; exit 1\nfi\n'
+                        'echo "3 packets transmitted, 3 received, 0% packet loss, time 2003ms"\n', encoding="utf-8")
+        ping.chmod(0o755)
         venv = str(Path(sys.executable).parent)
         self.env = {"PATH": f"{bindir}:{venv}:/usr/bin:/bin:/usr/sbin", "HOME": str(self.home), "LC_ALL": "C.UTF-8",
                     "LANG": "C.UTF-8", "ANSIBLE_NOCOLOR": "1", "ANSIBLE_LOCALHOST_WARNING": "false",

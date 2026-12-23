@@ -350,6 +350,10 @@ def verify_files(lab, wd):
         import build
         out.append(entry("ansible-control", automation.VARS.rsplit("/", 1)[1], automation.vars_text(lab, build.jinja_env()),
                          f"~/{wd}/{automation.VARS.split('ansible/', 1)[1]}", repo_path=automation.VARS))
+    if lab.data.get("aiops"):           # S4-5 (D-258): the sanitizer of the AI-Ops exercise, standard library only
+        tool = lab.data["aiops"]["tool"]
+        out.append(entry("ansible-control", tool.rsplit("/", 1)[1], (ROOT / tool).read_text(encoding="utf-8"),
+                         f"~/{wd}/{tool}", repo_path=tool, source=True, encoding="b64"))
     return out
 
 

@@ -1,0 +1,69 @@
+{% import 'ai-ops/_aiops.j2' as a %}
+{{ a.header(c, 'Select the best prompt: ' ~ reg.prompts ~ ' drills', 'prompt-drills.yml') }}
+
+Leaf 5.2 asks you to **select** a prompt. Each drill gives you a situation and four prompts. More than one can work; pick the one that fits
+the component best, say why, then open the answer. It gives a reason for every option.
+
+{{ a.blueprint(c, ['5.2']) }}
+
+| Component | Drills | The question to ask yourself |
+| --- | --- | --- |
+{% for k in reg.components %}
+| {{ k.title }} | {% for p in prompts if p.component == k.id %}[{{ p.id }}](#{{ (p.id ~ ' ' ~ p.title) | anchor }}){{ ' ' if not loop.last else '' }}{% endfor %} | {{ k.asks }} |
+{% endfor %}
+
+How to read the options: `[excerpt 1]` stands for the output shown above the options, other square brackets describe what else is attached.
+Which data may go to which tool follows the [data policy](README.md#the-data-policy). "The approved assistant" is a tool the company has a
+contract with, and Internal data may go there; a public chatbot may only see Public data. The output is SAMPLE: it follows the documented format and
+was not captured from a device.
+
+Do not choose by length: sometimes the short prompt is the right one, and a long prompt can ask for the wrong thing in detail.
+{% for k in reg.components %}
+
+## {{ k.title }}
+{% for p in prompts if p.component == k.id %}
+
+### {{ p.id }} {{ p.title }}
+
+**Tool:** {{ p.tool }}. **Situation:** {{ p.situation }}
+{% for e in p.excerpts | default([]) %}
+
+On **{{ e.device }}**, SAMPLE, {{ e.label }}:
+
+```text
+{{ e.text }}
+```
+{% endfor %}
+{% for l in ['A', 'B', 'C', 'D'] %}
+
+**{{ l }}**
+
+{{ p.options[l] | quote_md }}
+{% endfor %}
+
+<details><summary>Answer {{ p.id }}</summary>
+
+**{{ p.answer }}** is the best prompt.
+{% for l in ['A', 'B', 'C', 'D'] %}
+{{ '\n' if loop.first else '' }}- **{{ l }}**{{ ' (best)' if l == p.answer else '' }}: {{ p.why[l] }}
+{% endfor %}
+
+**Remember:** {{ p.habit }}
+
+</details>
+{% endfor %}
+{% endfor %}
+
+## Your own prompt in one minute
+
+Before you send a prompt about the network, go through the four components once:
+
+1. **Data:** which class is it, may this tool see it, is it only what the question needs, did `sanitize.py --check` pass?
+2. **Format:** who or what reads the answer, and what does it look like then?
+3. **Persona:** which knowledge, which platform, which reader?
+4. **Instructions:** the task, the limits, what counts as proof, and what to do when the data does not answer the question.
+
+Cisco's own prompt guide uses six parts: role, task, context, timeframe, constraints and output format. They are the same four components in more
+detail ([Cisco Cloud Control, prompts](https://www.cisco.com/c/en/us/td/docs/ai/cisco-cloud-control/articles/cisco-cloud-control-prompts.html)).
+On type 7 strings: Cisco says to treat them like plain text ([Protecting Secrets](https://www.cisco.com/c/en/us/about/trust-center/resilient-infrastructure/protecting-secrets.html)),
+and the NSA advises against them ([Cisco password types](https://media.defense.gov/2022/Feb/17/2002940795/-1/-1/0/CSI_CISCO_PASSWORD_TYPES_BEST_PRACTICES_20220217.PDF)).

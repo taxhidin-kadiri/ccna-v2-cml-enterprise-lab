@@ -1,0 +1,83 @@
+{% import 'ai-ops/_aiops.j2' as a %}
+{{ a.header(c, 'AI-Ops: AI in network operations', 'README.md.j2') }}
+
+This folder covers the two AI objectives of the exam with the data of this lab: what an AI agent does in network
+operations, and how you choose a prompt. It also trains the part that comes after the answer: checking it against the device.
+
+{{ a.blueprint(c, ['5.1', '5.2']) }}
+
+## Contents
+
+| File | What it is | Time |
+| --- | --- | --- |
+| [agentic-ai.md](agentic-ai.md) | agentic AI explained on this lab: the loop, guardrails, human approval, audit log | 40 min |
+| [prompt-drills.md](prompt-drills.md) | {{ reg.prompts }} drills "select the best prompt", {{ reg.prompts // reg.components | length }} for each component, with a reason for every option | 60 min |
+| [output-reviews.md](output-reviews.md) | {{ reg.reviews }} drills: check the answer of an AI assistant against the evidence | 40 min |
+| [assisted-troubleshooting.md](assisted-troubleshooting.md) | exercise {{ c.x.id }}: a routing fault, an AI answer and your check on the devices | {{ c.x.minutes }} min |
+| [assisted-troubleshooting-answers.md](assisted-troubleshooting-answers.md) | its answers, for afterwards | |
+| [sanitize.py](sanitize.py) | removes secrets and public addresses from show output | |
+
+Work in this order. Only the exercise needs the running lab. No page needs an account at an AI provider: every AI
+answer you need is printed, and every prompt can be tried in a tool of your choice.
+
+The answers are written for these pages. An AI tool gives another answer to the same prompt, sometimes a better one,
+and that is the reason to practise the check.
+
+## The data policy
+
+The fictional company of this lab uses four classes. The drills and the exercise follow this table.
+
+| Class | Examples | Rule |
+| --- | --- | --- |
+{% for p in reg.policy %}
+| {{ p.class }} | {{ p.data }} | {{ p.rule }} |
+{% endfor %}
+
+Everything in this lab is made up, so nothing here is really secret. Treat it as if it were: the documentation ranges
+(198.51.100.0/24, 203.0.113.0/24, 192.0.2.0/24 and 2001:db8::/32) play the public Internet and count as public addresses.
+
+## Using sanitize.py
+
+ANSIBLE1 has the script in `~/lab/ai-ops/`; on your own computer it runs from the repository folder. It needs Python 3 and
+nothing else, reads files or standard input, and sends nothing anywhere.
+
+| Command | What it does |
+| --- | --- |
+| `python3 ai-ops/sanitize.py FILE` | prints the text without secrets and public addresses, and a report on the error output |
+| `python3 ai-ops/sanitize.py --strict FILE` | also replaces private addresses, MAC addresses and user names |
+| `python3 ai-ops/sanitize.py --map MAP FILE FILE` | several files with one numbering; MAP keeps which placeholder is which address |
+| `python3 ai-ops/sanitize.py --check FILE` | prints only the report; exit status 1 if something must be replaced |
+| `python3 ai-ops/sanitize.py --restore MAP ANSWER` | puts the addresses back into an AI answer |
+
+The SNMP lines of CORE1 before and after:
+
+On **CORE1**, SAMPLE, lines of its configuration:
+
+```text
+{{ c.conf('CORE1', '^snmp-server (community|contact|host|user)') }}
+```
+
+On **CORE1**, SAMPLE, the same lines after `sanitize.py`:
+
+```text
+{{ c.clean(c.conf('CORE1', '^snmp-server (community|contact|host|user)')) }}
+```
+
+| Placeholder | Stands for |
+| --- | --- |
+| `<SECRET-n>` | a password or shared key: clear text, type 7 and type 6, SNMPv3, IKE, TACACS+, RADIUS, WLAN, in URLs and command options |
+| `<HASH-n>`, `<KEY-n>` | a password hash; an SSH key, a fingerprint, a certificate |
+| `<COMMUNITY-n>` | an SNMP community |
+| `<PUBLIC-IPV4-n>`, `<PUBLIC-IPV6-n>` | a public address; masks, private, multicast and link-local addresses stay |
+| `<SERIAL-n>`, `<EMAIL-n>` | a serial number, an e-mail address |
+| `<PRIVATE-IPV4-n>`, `<PRIVATE-IPV6-n>`, `<MAC-n>`, `<USER-n>` | only with `--strict` |
+
+The same value has the same number in all files of one call, so an answer can still say "both routers use the same key".
+
+**What it cannot do.** It does not understand free text: a description, a banner, a host name or a VLAN name can give away a site
+or a customer. It reads text, not capture files. It knows the formats of IOS XE and of the tools in this lab, not every
+format in the world. So read the result before you send it, every time. The MAP file holds the real addresses: never send it, and
+delete it when the case is closed.
+
+Gate G51 runs the script over every configuration of the lab and over a table of {{ n_cases }} further formats, and fails if a secret
+or a public address is left or if a private address is lost.

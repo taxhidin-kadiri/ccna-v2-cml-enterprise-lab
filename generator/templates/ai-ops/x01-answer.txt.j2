@@ -1,0 +1,15 @@
+**Cause**
+
+1. The packets for 10.22.0.0/16 go in a circle: EDGE1 sends them to 10.255.90.2, which is EDGE2, and EDGE2 sends them to 10.255.90.1, which is EDGE1.
+2. The next hop on EDGE2 is wrong. It must be 10.255.5.1, the router of Branch-2.
+3. The default route of EDGE2 through `{{ c.name('192.0.2.1') }}` is not involved, because 10.22.0.0/16 is the longer match.
+
+**Another problem I found**
+
+4. Ethernet0/3 of EDGE2 has the address 10.255.5.0. This is a network address and not valid for an interface, so the link to Branch-2 cannot work.
+   Give it another address.
+
+**Solution**
+
+5. Configure `ip route 10.22.0.0 255.255.0.0 10.255.5.1` on EDGE2. The loop is gone at once.
+6. To prevent this in the future, run OSPF with Branch-2 and remove the static routes on both edge routers.
