@@ -61,7 +61,7 @@ function inline(rs, extra = {}) {
 // ---------------------------------------------------------------- blocks
 const PROMPT = /^((?:[a-z][\w-]*@)?[A-Za-z][\w-]*(?::[~/][^#$]*)?(?:\([\w-]+\))?[#$>]) (.*)$/;
 
-function codeBlock(b) {
+function codeBlock(b, withNext) {
   const st = CODE[b.kind];
   const edge = b.kind === "text" ? { style: D.BorderStyle.DASHED, size: 4, color: "D8B26A" } : none;
   const small = b.lines.length <= 16;
@@ -76,7 +76,7 @@ function codeBlock(b) {
     const end = i === b.lines.length - 1;
     return new D.Paragraph({
       style: "CodeBlock",
-      keepNext: !end && (small || i < 3 || i >= b.lines.length - 4),
+      keepNext: end ? withNext : small || i < 3 || i >= b.lines.length - 4,
       keepLines: true,
       spacing: { before: i === 0 ? 40 : 0, after: end ? 160 : 0, line: st.size === 17 ? 226 : 214, lineRule: "exact" },
       shading: { type: D.ShadingType.CLEAR, fill: st.fill, color: "auto" },
@@ -183,7 +183,10 @@ function render(blocks) {
       }));
     } else if (b.t === "lic") {
       out.push(new D.Paragraph({ style: "ListItem", indent: { left: 425 * (b.level + 1) }, spacing: { after: 130 }, children: inline(b.runs) }));
-    } else if (b.t === "code") out.push(...codeBlock(b));
+    } else if (b.t === "code") {
+      const after = blocks[i + 2] || {};              // a command stays on the page of its SAMPLE output
+      out.push(...codeBlock(b, b.kind === "console" && next.t === "p" && after.t === "code" && after.kind === "text"));
+    }
     else if (b.t === "table") out.push(...table(b, !next.page));   // a spacer before a page break can fall on a page of its own
     else if (b.t === "note") out.push(...note(b, next.t === "h" && !next.page));
     else if (b.t === "img") out.push(...image(b));
