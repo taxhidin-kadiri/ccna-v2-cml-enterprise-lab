@@ -4,7 +4,7 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 
 ## S5-5 Exam Map and Study Plan — 2026-12-23
 
-**Status**: complete except for the exam date; pull request open, **not to be merged before the date is in**. Gates 57 PASS / 0 FAIL / 1 PENDING / 0 N/A (`reports/validation-stage5.md`, new G57 and G58; PENDING is G58, because the exam date is missing), self-test 180/180, yamllint and ansible-lint clean, two builds byte-identical.
+**Status**: complete except for the calendar, which needs the exam date of the owner; pull request open. It is merged without the date, because the plans for 6, 8 and 12 weeks make the book usable now; the calendar follows as a small pull request. Gates 57 PASS / 0 FAIL / 1 PENDING / 0 N/A (`reports/validation-stage5.md`, new G57 and G58; PENDING is G58, because the exam date is missing), self-test 180/180, yamllint and ansible-lint clean, two builds byte-identical.
 
 **Done**
 - `docs/dist/05-Exam-Map-and-Study-Plan.docx` (277 KiB) and `.pdf` (573 KiB): 65 pages.
@@ -19,13 +19,13 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 **Decisions**: D-298 … D-306 in DECISIONS.md.
 
 **Open issues**
-- The exam date of the owner is missing (D-298).
+- The exam date of the owner is missing (D-298). Until it is in, G58 stays PENDING and section 3.5 has week plans. Never fill in a guessed date.
 - The minutes of the plan are estimates (R49). Facts of the exam can change (R48).
 - Nothing of Stages 2 to 5 is proven in CML yet (R43). Checked with the schema validator and in LibreOffice, not in Microsoft Word (R44).
 
 **Exact next steps**
-1. Owner: name the exam date.
-2. Write it into `exam_date:` of `generator/templates/guides/05-Exam-Map-and-Study-Plan/plan.yml`, and set `edition:` to the day of the new edition. Run `make build docs`, look at section 3.5, run `make selftest` and `make validate` (expected 58 PASS / 0 FAIL / 0 PENDING), change this entry, push, merge.
+1. Owner: name the exam date. Stage 6 does not wait for it.
+2. When the date is in, on a new branch from main: write it into `exam_date:` of `generator/templates/guides/05-Exam-Map-and-Study-Plan/plan.yml`, and set `edition:` to the day of the new edition. Run `make build docs`, look at section 3.5, run `make selftest` and `make validate` (expected 58 PASS / 0 FAIL / 0 PENDING), add an entry here, open a pull request.
 3. Stage 6 Packaging. It needs the author name for the README and the choice of licence from the owner.
 4. Owner: the CML tests of Stage 2, Stage 3 and Stage 4 are still open, in this order.
 
