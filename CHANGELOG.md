@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+## [1.0.0-rc] - 2026-12-23
+
+Release candidate: everything of Stages 0 to 6. No CML test has been run yet; the version becomes 1.0.0 after the independent QA audit (Stage 7).
+
+### Added (Stage 6, S6-1)
+- README with pitch, topology, coverage by domain, node and image table, quick start, lab-only credentials, index, automation, skills, "AI-assisted, human-validated" section with the true testing status, roadmap, disclaimer and licence.
+- `docs/ai-build-process.md`, `LICENSE` (MIT), `LICENSE-docs` (CC BY 4.0), `CONTRIBUTING.md` (D-307, D-308).
+- `generator/linkcheck.py` and `make links`: relative links of all tracked Markdown files must resolve; CI step added (D-309).
+
 ### Added (Stage 5, S5-5)
 - Exam Map and Study Plan `docs/dist/05-Exam-Map-and-Study-Plan.docx` and `.pdf` (65 pages): each of the 52 leaf items with its sections in documents 01 and 02 and its exercises; a plan of 86 steps and about 91 hours with a pace table, week plans, a list of what to leave out and the exam day; a readiness checklist with a proof for each leaf item; client commands for Windows, macOS and Linux with six cases; wireless principles; IPsec VPNs; the 20 prompt drills and five reviews of `ai-ops/`; all answers in one chapter; sources in `docs/src/05-Exam-Map-and-Study-Plan/` (D-299 to D-304).
 - One input for the exam date: `exam_date` in `plan.yml`. With a date the book has a calendar, without one it has week plans (D-298).

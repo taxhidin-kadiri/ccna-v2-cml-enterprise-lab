@@ -39,6 +39,8 @@ jobs:
           test -z "$(git status --porcelain -- design/ configs/ cml/ services/ ansible/ docs/ labs/ tickets/ ai-ops/)"
       - name: Determinism
         run: make determinism
+      - name: Link check
+        run: make links
       - name: Gate self-test (injected faults must FAIL)
         run: make selftest
       - name: Spec §9 gates
