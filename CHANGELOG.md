@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 5, S5-1)
+- Lab Guide `docs/dist/01-Lab-Guide.docx` and `.pdf` (252 pages): topology, addressing, import and boot, 24 modules with goal, tasks, configuration walkthrough, verification and common mistakes, capstone, blueprint coverage; sources in `docs/src/01-Lab-Guide/` (D-264 to D-267).
+- `make docs` and `make docs-tools`: shared Word renderer for the five guides (`generator/mddoc.py`, `generator/word/`, `generator/docs.py`) with page numbers in the table of contents (D-268, D-269).
+- Gates G52 and G53 and nine self-test faults (126 cases); CI installs the Node packages of the renderer (D-270).
+
+### Fixed (Stage 5, S5-1)
+- Module M15 solution: wording of the OSPF introduction; module M19 solution: double dot after the mail server name.
+
 ### Added (Stage 4, S4-5)
 - AI-Ops `ai-ops/`: agentic AI in network operations (loop, guardrails, approval, audit log), 20 "select the best prompt" drills, 5 reviews of AI answers, exercise X01 with answer key (D-256, D-261, D-262).
 - `ai-ops/sanitize.py`: removes secrets, hashes, keys, SNMP communities and public addresses from show output, with consistent placeholders, `--strict`, `--map`, `--check` and `--restore`; ANSIBLE1 carries it (D-257, D-258).
