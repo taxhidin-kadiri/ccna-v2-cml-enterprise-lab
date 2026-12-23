@@ -104,6 +104,9 @@ def _adhoc(d, hid): return next(h for h in d["automation"]["adhoc"] if h["id"] =
 def m_autotopic(d): d["automation"]["exercises"] = [x for x in d["automation"]["exercises"] if x["topic"] != "backup"]
 def m_autotarget(d): _adhoc(d, "H16")["target"] = "CORE1,ACC1"
 def m_autowait(d): _adhoc(d, "H14")["wait_for"] = "result[0] contains LOADING"
+# AI-Ops faults (S4-5, G51): a drill count the drill file does not have, an exercise on a ticket that does not exist.
+def m_aicount(d): d["aiops"]["prompts"] = 24
+def m_aiticket(d): d["aiops"]["exercise"]["ticket"] = "T99"
 
 
 # Generated-file faults (S2-1): fn(dst) edits a file in the scratch copy.
@@ -221,6 +224,25 @@ def f_autoverdict(dst): _edit(dst / "ansible/playbooks/filter_plugins/netops.py"
 def f_autorollback(dst): _edit(dst / "labs/ansible/A05-drift-and-rollback/answers.md", "ACC1# configure replace unix:rollback.cfg force\n", "")
 
 
+# AI-Ops faults (S4-5). G51: sanitize.py misses a key, takes the public documentation ranges for private or replaces private
+# addresses; a best prompt that sends a community, a proof that is not in the evidence, a repair that is not golden, a
+# placeholder GitHub does not show, a statement without a verdict, a coverage row. G50: the right route without removing the wrong one.
+TOOL, AI_TPL = "ai-ops/sanitize.py", "generator/templates/ai-ops"
+def f_aikey(dst): _edit(dst / TOOL, r'("SECRET", _rx(r"\bpre-share\s+key\s+TYPE(?P<v>\S+)")),', "")
+def f_aipublic(dst): _edit(dst / TOOL, '"224.0.0.0/4", ', '"224.0.0.0/4", "203.0.113.0/24", ')
+def f_aiprivate(dst): _edit(dst / TOOL, '"0.0.0.0/8", "10.0.0.0/8", ', '"0.0.0.0/8", ')
+def f_aibest(dst): _edit(dst / AI_TPL / "prompt-drills.yml", "  answer: C\n  why:\n    A: The sentence is a wish.",
+                         "  answer: A\n  why:\n    A: The sentence is a wish.")
+def f_aiproof(dst): _edit(dst / AI_TPL / "output-reviews.yml", 'proof: "Standby 10.10.10.3"', 'proof: "Standby 10.10.10.4"')
+def f_aifix(dst): _edit(dst / AI_TPL / "output-reviews.yml", "vlan 60,70,99,999\"\n    check", "vlan 60,70,999\"\n    check")
+def f_aihtml(dst): _edit(dst / "ai-ops/assisted-troubleshooting.md", "`<PUBLIC-IPV4-3>`", "<PUBLIC-IPV4-3>")
+def f_aijudge(dst): _edit(dst / "ai-ops/assisted-troubleshooting-answers.md", "| 4 the address 10.255.5.0 is not valid | **contradicted**",
+                          "| the address 10.255.5.0 is not valid | **contradicted**")
+def f_aicover(dst): _edit(dst / "design/coverage-matrix.csv", "X01 check the statements of an AI answer with show commands and a ping", "")
+def f_airoute(dst): _edit(dst / "ai-ops/assisted-troubleshooting-answers.md",
+                          "10.255.90.1,ip route 10.22.0.0 255.255.0.0 10.255.5.1'\"\n```", "10.255.90.2,ip route 10.22.0.0 255.255.0.0 10.255.5.1'\"\n```")
+
+
 def _edit(path, old, new):
     text = path.read_text(encoding="utf-8")
     if old not in text:
@@ -249,6 +271,9 @@ FILE_CASES = [
     ("autovars", f_autovars, "G49"), ("autoopt", f_autoopt, "G49"), ("autoshut", f_autoshut, "G49"),
     ("autocover", f_autocover, "G49"), ("autosample", f_autosample, "G50:A02"), ("autoverdict", f_autoverdict, "G50:faults"),
     ("autorollback", f_autorollback, "G50:A05"),
+    ("aikey", f_aikey, "G51"), ("aipublic", f_aipublic, "G51"), ("aiprivate", f_aiprivate, "G51"), ("aibest", f_aibest, "G51"),
+    ("aiproof", f_aiproof, "G51"), ("aifix", f_aifix, "G51"), ("aihtml", f_aihtml, "G51"), ("aijudge", f_aijudge, "G51"),
+    ("aicover", f_aicover, "G51"), ("airoute", f_airoute, "G50:X01"),
 ]
 
 CASES = [
@@ -267,6 +292,7 @@ CASES = [
     ("tkbox", m_tkbox, "G47"), ("tkseq", m_tkseq, "G47"), ("tkpre", m_tkpre, "G47"),
     ("capbpf", m_capbpf, "G48"), ("capif", m_capif, "G48"), ("captopic", m_captopic, "G48"),
     ("autotopic", m_autotopic, "G49"), ("autotarget", m_autotarget, "G49"), ("autowait", m_autowait, "G50:cookbook 2"),
+    ("aicount", m_aicount, "G51"), ("aiticket", m_aiticket, "G51"),
 ]
 
 

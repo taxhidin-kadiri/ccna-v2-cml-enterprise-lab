@@ -1,0 +1,248 @@
+# The 5 drills that evaluate the answer of an AI assistant (S4-5, leaves 5.1 and 5.2 plus the leaf of the topic). Every string is a
+# Jinja template of its own; `c` is AiopsContext (see prompt-drills.yml). The AI answers are written for the drills.
+# claims: the numbered statements of the answer. kind fact: supported, contradicted or not shown by the evidence; kind action:
+# apply, change or reject. `proof` is a piece of the evidence, word for word (gate G51 looks for it); a claim that is not
+# shown has none. fix: the lines of the right repair (ios) with their reasons, check: the command that proves it.
+
+- id: R01
+  title: The standby router
+  ticket: T19
+  leaf: "3.4"
+  request: >-
+    After a reload of CORE1, users in VLAN 10 leave through CORE2. Why, and how do I bring CORE1 back as the active gateway? Number
+    your statements.
+  evidence:
+    - {device: CORE1, cmd: show standby brief, text: "{{ c.fault('T19', 'CORE1', 'show standby brief') }}"}
+  claims:
+    - text: "CORE1 is standby in group 10 of Vlan10, and 10.10.10.3 is the active router."
+      kind: fact
+      verdict: supported
+      proof: "Standby 10.10.10.3"
+      why: The State column says Standby, the Active column holds the address of CORE2.
+    - text: "CORE1 lost the role because it still has the default priority of 100."
+      kind: fact
+      verdict: contradicted
+      proof: "110   Standby"
+      why: The Pri column shows 110, not 100. The priority is not the reason.
+    - text: "CORE1 is not configured to preempt in this group."
+      kind: fact
+      verdict: supported
+      proof: "P indicates configured to preempt."
+      why: The column P is empty for Vl10. This is the cause, but the answer does not use it.
+    - text: "Set `standby 10 priority 150` under Vlan10 on CORE1. CORE1 becomes active again."
+      kind: action
+      verdict: reject
+      proof: "110   Standby"
+      why: A higher priority takes the role from a working active router only with preempt. After this command CORE1 has priority 150 and is still standby.
+  fix:
+    device: CORE1
+    lines:
+      - "! The gateway of VLAN 10"
+      - "interface Vlan10"
+      - " ! Take the active role back whenever CORE1 has the higher priority"
+      - " standby 10 preempt"
+    check: show standby brief
+    expect: "`Vl10` shows `P Active local`"
+  lesson: The answer names the cause in statement 3 and repairs something else in statement 4. Check that the repair belongs to the cause.
+
+- id: R02
+  title: The neighbour that never gets FULL
+  ticket: T01
+  leaf: "3.3.a"
+  request: >-
+    BR1-R1 does not reach FULL with EDGE1 (10.0.0.1). Find the cause in this output from both routers and propose the repair. Number your
+    statements.
+  evidence:
+    - {device: BR1-R1, cmd: show ip ospf neighbor, text: "{{ c.fault('T01', 'BR1-R1', 'show ip ospf neighbor') }}"}
+    - {device: BR1-R1, cmd: show ip interface Ethernet0/0, text: "{{ c.fault('T01', 'BR1-R1', 'show ip interface Ethernet0/0') }}"}
+    - device: EDGE1
+      cmd: show ip interface Ethernet0/2
+      text: |-
+        Ethernet0/2 is up, line protocol is up
+          Internet address is 10.255.1.1/30
+          Broadcast address is 255.255.255.255
+          MTU is 1500 bytes
+  claims:
+    - text: "BR1-R1 is stuck in EXSTART with 10.0.0.1, while its other neighbour is FULL."
+      kind: fact
+      verdict: supported
+      proof: "EXSTART/"
+      why: The second line of the neighbour table shows it. OSPF itself works on BR1-R1.
+    - text: "The hello and dead timers of the two routers are different."
+      kind: fact
+      verdict: contradicted
+      proof: "EXSTART/"
+      why: Routers with different timers never become neighbours, so there would be no line with a state at all. EXSTART comes after the hellos were accepted.
+    - text: "The IP MTU of the link is 1400 bytes on BR1-R1 and 1500 bytes on EDGE1."
+      kind: fact
+      verdict: supported
+      proof: "MTU is 1400 bytes"
+      why: Both values are in the output, and an MTU mismatch stops the exchange exactly in this state.
+    - text: "Configure `ip ospf mtu-ignore` on both interfaces, then the neighbours reach FULL."
+      kind: action
+      verdict: change
+      proof: "MTU is 1400 bytes"
+      why: The neighbours would reach FULL, but the MTU stays different and the check that found it is off. Repair the MTU on BR1-R1 instead.
+    - text: "Then run `clear ip ospf process` on both routers."
+      kind: action
+      verdict: reject
+      proof: "FULL/BDR"
+      why: It drops the working neighbour, too. OSPF tries again by itself every few seconds after the MTU is right.
+  fix:
+    device: BR1-R1
+    lines:
+      - "! The WAN link to EDGE1"
+      - "interface Ethernet0/0"
+      - " ! Back to the default of 1500 bytes, as on EDGE1"
+      - " no ip mtu"
+    check: show ip ospf neighbor
+    expect: "10.0.0.1 is `FULL/  -` on Ethernet0/0"
+  lesson: A command that makes the symptom disappear is not yet a repair. Ask what the command changes and what it hides.
+
+- id: R03
+  title: The most severe message
+  ticket: T27
+  leaf: "5.6"
+  request: >-
+    Rank these messages of ACC1 by severity and tell me what to do about the printer port. Number your statements.
+  evidence:
+    - device: ACC1
+      cmd: show logging
+      text: |-
+        %PM-4-ERR_DISABLE: psecure-violation error detected on Et1/1, putting Et1/1 in err-disable state
+        %PORT_SECURITY-2-PSECURE_VIOLATION: Security violation occurred, caused by MAC address 5254.0013.0a11 on port Ethernet1/1.
+        %SYS-5-CONFIG_I: Configured from console by netadmin on vty0 (10.10.50.30)
+  claims:
+    - text: "The most severe message is `%SYS-5-CONFIG_I`, because 5 is the highest number."
+      kind: fact
+      verdict: contradicted
+      proof: "%PORT_SECURITY-2-"
+      why: The scale starts at 0 (emergency). The most severe message here is the one with 2 (critical); 5 is only a notification.
+    - text: "Port security put Ethernet1/1 into the err-disabled state."
+      kind: fact
+      verdict: supported
+      proof: "psecure-violation error detected on Et1/1"
+      why: The message names the reason and the port.
+    - text: "The device with the address 5254.0013.0a11 belongs to an attacker."
+      kind: fact
+      verdict: not shown
+      why: The log shows that the address was not allowed, not whose it is. In this case it is the new printer.
+    - text: "Compare the address 5254.0013.0a11 with the label of the device on that port before you change anything."
+      kind: action
+      verdict: apply
+      proof: "caused by MAC address 5254.0013.0a11"
+      why: It costs a minute, changes nothing and decides between a new printer and an unknown device.
+    - text: "Remove port security from Ethernet1/1, then the port stays up."
+      kind: action
+      verdict: reject
+      proof: "psecure-violation error detected on Et1/1"
+      why: It removes the control that just worked. If the device is the new printer, only the old sticky address has to go.
+  fix:
+    device: ACC1
+    lines:
+      - "! The printer port"
+      - "interface Ethernet1/1"
+      - " ! Remove the address of the replaced printer"
+      - " no switchport port-security mac-address sticky 0000.5e00.53aa"
+      - " ! Leave the err-disabled state"
+      - " shutdown"
+      - " ! The new printer is learned as the sticky address"
+      - " no shutdown"
+    check: show port-security address
+    expect: "one SecureSticky address on Et1/1, the one of the new printer"
+  lesson: A guess about people or motives is never in a log. Separate what the message says from the story around it.
+
+- id: R04
+  title: A command that does not exist
+  ticket: T26
+  leaf: "4.7.b"
+  request: >-
+    Users in VLAN 10 on ACC2 lose their gateway, and PC4 on Ethernet0/3 has no connection at all. Find the causes in this output and
+    propose the repair. Number your statements.
+  evidence:
+    - {device: ACC2, cmd: show ip arp inspection interfaces, text: "{{ c.fault('T26', 'ACC2', 'show ip arp inspection interfaces') }}"}
+    - device: ACC2
+      cmd: "show logging | include DAI"
+      text: |-
+        %SW_DAI-4-DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on Et0/3, vlan 10.([5254.0021.4c03/10.10.10.50/0000.0000.0000/10.10.10.1/09:41:07 UTC Dec 21 2026])
+  claims:
+    - text: "The uplink Et0/0 is untrusted for ARP inspection, the uplink Et0/1 is trusted."
+      kind: fact
+      verdict: supported
+      proof: "Et0/0            Untrusted"
+      why: The table shows both. ACC2 checks the ARP replies of the gateway on Et0/0 and drops them, because a router has no DHCP binding.
+    - text: "ACC2 dropped an ARP request of 10.10.10.50 on Et0/3."
+      kind: fact
+      verdict: supported
+      proof: "DHCP_SNOOPING_DENY: 1 Invalid ARPs (Req) on Et0/3"
+      why: The message names the port, the VLAN, the MAC address and the IP address of the sender.
+    - text: "PC4 has a valid DHCP binding for 10.10.10.50."
+      kind: fact
+      verdict: contradicted
+      proof: "DHCP_SNOOPING_DENY"
+      why: The drop happens because no binding matches. PC4 uses a static address.
+    - text: "Count the drops with `show ip arp inspection violations`."
+      kind: action
+      verdict: change
+      why: The IOS XE configuration guide has no such command; the model made it up from similar ones. The counters are in `show ip arp inspection statistics vlan 10`.
+    - text: "Configure `no ip arp inspection vlan 10` on ACC2. All users are back at once."
+      kind: action
+      verdict: reject
+      proof: "Et0/1            Trusted"
+      why: The users come back, and so does ARP spoofing for the whole VLAN. Only the trust of one uplink is missing; PC4 needs DHCP again.
+  fix:
+    device: ACC2
+    lines:
+      - "! The uplink to CORE1"
+      - "interface Ethernet0/0"
+      - " ! Trust ARP from the gateway side, as on the other uplink"
+      - " ip arp inspection trust"
+    check: show ip arp inspection interfaces
+    expect: "Et0/0 and Et0/1 are Trusted; then PC4 goes back to DHCP (ticket T26)"
+  lesson: Look up every command you have never typed, in the Cisco documentation or with `?` on the device, before you believe in it.
+
+- id: R05
+  title: An agent reports success
+  ticket: T08
+  leaf: "5.1"
+  request: >-
+    Guests on AP2 get no address because VLAN 70 is missing on the trunk ACC3 Ethernet0/3. Repair it and report what you did. (The agent
+    has write access in this test.)
+  evidence:
+    - {device: ACC3, cmd: show interfaces trunk, when: before the change, text: "{{ c.fault('T08', 'ACC3', 'show interfaces trunk') }}"}
+    - device: ACC3
+      cmd: "show running-config interface Ethernet0/3"
+      when: after the change, one line
+      text: " switchport trunk allowed vlan 70"
+  claims:
+    - text: "VLAN 70 is now allowed on Ethernet0/3."
+      kind: fact
+      verdict: supported
+      proof: "switchport trunk allowed vlan 70"
+      why: The running configuration shows VLAN 70 in the list.
+    - text: "Nothing else was changed."
+      kind: fact
+      verdict: contradicted
+      proof: "Et0/3       60,99,999"
+      why: Before the change the list was 60,99,999, now it is only 70. The command without `add` replaced the list, so CORP-AP2 (VLAN 60) and the management of AP2 (VLAN 99) are cut off.
+    - text: "The guests have addresses again."
+      kind: fact
+      verdict: not shown
+      why: The agent did not look at a DHCP binding or a client. It reports what it expected, not what it saw.
+    - text: "The ticket can be closed."
+      kind: action
+      verdict: reject
+      proof: "switchport trunk allowed vlan 70"
+      why: Without a check there is no proof, and the evidence shows new damage. The ticket is now bigger than before.
+  fix:
+    device: ACC3
+    lines:
+      - "! The trunk to AP2"
+      - "interface Ethernet0/3"
+      - " ! The complete list again: CORP, GUEST, MGMT and the native VLAN"
+      - " switchport trunk allowed vlan 60,70,99,999"
+    check: show interfaces trunk
+    expect: "Et0/3 allows 60,70,99,999, and the guest client gets an address"
+  lesson: >-
+    An agent's report is a claim like any other. Compare the state before and after the change yourself, and let an agent change only what
+    a person has approved line by line.

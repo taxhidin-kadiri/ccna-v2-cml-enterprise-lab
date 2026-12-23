@@ -258,6 +258,18 @@ Expected.
 | F174 | Rollback from a backup: `copy scp://... unix:rollback.cfg`, `show archive config differences`, `configure replace unix:rollback.cfg force` with a file that `copy running-config` wrote (A05) | 5.5, 4.2 | Expected | F23, F105, F106, F107 | `module_start.yml -e module=golden` |
 | F175 | A closed TCP port or a VTY access class answers with a reset (`Connection refused`), a stopped node with a time-out (A02) | 2.4, 5.5 | Expected | RFC 9293 (TCP), section 3.5.2 | read the message of the real run and record it |
 
+## AI-Ops (ai-ops, S4-5)
+
+Gate G51 runs `sanitize.py` over the configurations of the lab, and gate G50 plays exercise X01 on simulated devices.
+No AI tool runs in the lab or in the gates: the AI answers in the documents are written for the exercises (SAMPLE).
+
+| ID | Feature | Blueprint leaves | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F176 | `ai-ops/sanitize.py` with the Python 3.12 of Ubuntu 24.04 on ANSIBLE1 (standard library only); also run with Python 3.11 and 3.13 | 5.2 | Verified in the sandbox (3.11.18, 3.12.3, 3.13.18); on the CML node Expected | G51 | run it on another computer with Python 3, or clean the text by hand |
+| F177 | The formats `sanitize.py` knows: password types 0, 5, 6, 7, 8 and 9, SNMP, TACACS+, RADIUS, IKE, WLAN, HSRP/VRRP, NTP, OSPF and BGP keys as the IOS XE guides show them; real output can hold other formats | 5.2 | Expected (tested on the generated configurations and a table of formats, not on captured output) | S-PWTYPES, S-SECRETS | the report names lines that still speak of a password; read the result before it is sent |
+| F178 | EDGE2 with the faulted and with the repaired static route: `show ip route 10.22.0.0`, `ping 10.255.5.1` over the /31 link, `ios_config` with a `no ip route` and an `ip route` line in one call (X01) | 2.4, 3.2.b | Expected | S-STATIC, S-RFC3021, S-IOSCOLL | type the two lines on the EDGE2 console; `ticket_restore.yml -e ticket=T14` |
+| F179 | `show ip arp inspection violations` (review R04) does not exist; the counters are in `show ip arp inspection statistics` | 4.7.b | Unsupported (used on purpose as an invented command) | S-DAI1712 | `show ip arp inspection statistics vlan 10` |
+
 ## Sources
 
 Ids starting with `cml-` are listed with URL and retrieval date under `sources` in `inventory/lab.yml`. The others:
@@ -340,3 +352,7 @@ Ids starting with `cml-` are listed with URL and retrieval date under `sources` 
 | S-IOSCOPY | Published IOS session of `copy ... scp://` and `copy scp://...` with every question, https://computingforgeeks.com/cisco-scp-sftp-file-transfer/ (secondary source; the Cisco Community thread 984119 describes the same questions) |
 | S-SFTPCLIENT | Security Configuration Guide, Cisco IOS XE 17.10 (Catalyst 9300): Configuring SSH File Transfer Protocol, https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-10/configuration_guide/sec/b_1710_sec_9300_cg/configuring_sftp.html |
 | S-NETCOMMON | ansible.netcommon 8.8.0 `network_cli` connection plugin (bundled by ansible 15.1.0), code read in the sandbox, https://github.com/ansible-collections/ansible.netcommon |
+| S-PWTYPES | NSA, "Cisco Password Types: Best Practices" (types 0, 4 and 7 must not be used, 8 recommended, 6 for VPN keys), https://media.defense.gov/2022/Feb/17/2002940795/-1/-1/0/CSI_CISCO_PASSWORD_TYPES_BEST_PRACTICES_20220217.PDF |
+| S-SECRETS | Cisco Trust Center, "Protecting Secrets" (type 7 is to be treated like plain text), https://www.cisco.com/c/en/us/about/trust-center/resilient-infrastructure/protecting-secrets.html |
+| S-RFC3021 | RFC 3021 "Using 31-Bit Prefixes on IPv4 Point-to-Point Links" (section 2.1: both addresses are host addresses), https://www.rfc-editor.org/rfc/rfc3021 |
+| S-DAI1712 | Security Configuration Guide, IOS XE 17.12 (Catalyst 9300): Configuring Dynamic ARP Inspection (monitoring commands), https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-12/configuration_guide/sec/b_1712_sec_9300_cg/configuring_dynamic_arp_inspection.html |

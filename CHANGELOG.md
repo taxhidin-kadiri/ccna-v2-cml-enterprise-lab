@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 4, S4-5)
+- AI-Ops `ai-ops/`: agentic AI in network operations (loop, guardrails, approval, audit log), 20 "select the best prompt" drills, 5 reviews of AI answers, exercise X01 with answer key (D-256, D-261, D-262).
+- `ai-ops/sanitize.py`: removes secrets, hashes, keys, SNMP communities and public addresses from show output, with consistent placeholders, `--strict`, `--map`, `--check` and `--restore`; ANSIBLE1 carries it (D-257, D-258).
+- `generator/aiops.py`, gate G51 and twelve self-test faults (117 cases) (D-259, D-260).
+
+### Changed (Stage 4, S4-5)
+- Gate G50 plays X01 on the simulated devices and simulates the ping probe of the tickets; CI also checks `tickets/` and `ai-ops/` for differences after a build (D-263).
+- Inventory 0.17.0; coverage rows 2.4, 3.2.b, 5.1 and 5.2; feature support F176-F179; risks R41, R42, R24 updated.
+
 ### Added (Stage 4, S4-4)
 - Ansible exercises `labs/ansible/`: index and playbook reference, ad-hoc cookbook with 25 commands, exercises A01-A06 with answer keys (D-251, D-255).
 - `ansible/playbooks/backup_config.yml`: configuration backups to SFTP1 over SCP or SFTP, read back and compared (D-250, D-252); filter plugin `netops.py`; generated `vars/netops.yml`.

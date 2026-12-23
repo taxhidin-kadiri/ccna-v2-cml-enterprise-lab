@@ -14,8 +14,8 @@
 meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
-  inventory_version: "0.16.0"
-  stage: S4-4
+  inventory_version: "0.17.0"
+  stage: S4-5
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
@@ -4916,6 +4916,61 @@ automation:
       devices: [ACC3]
       hosts: [ANSIBLE1]
       minutes: 35
+
+# AI-Ops (S4-5, leaves 5.1 and 5.2): generator/aiops.py renders ai-ops/*.md. The texts of the drills are in
+# generator/templates/ai-ops/prompt-drills.yml and output-reviews.yml; ai-ops/sanitize.py is hand-written and ANSIBLE1 carries it.
+aiops:
+  tool: ai-ops/sanitize.py
+  prompts: 20            # drills P01-P20, the same number for each component
+  reviews: 5             # drills R01-R05
+  components:            # the four prompt components objective 5.2 names
+    - {id: classification, title: "Data classification", asks: "May this data go to this tool, and is it only what the question needs?"}
+    - {id: format, title: "Output format", asks: "Who or what reads the answer, and in which form does it need it?"}
+    - {id: persona, title: "Persona", asks: "Whose knowledge and which reader does the answer need?"}
+    - {id: instructions, title: "Instructions", asks: "What is the task, what are its limits, and what must the answer prove?"}
+  policy:                # the data policy of the fictional company; sanitize.py implements the last two rows
+    - {class: Public, data: "Cisco documentation, RFCs, a general question, the text of a standard message without its time, device and addresses",
+       rule: "any AI tool"}
+    - {class: Internal, data: "device names, private addresses, VLANs, topology, user names, show output without the items below",
+       rule: "an AI tool the company approved for it, and only the lines the question needs; any other tool gets single lines after `sanitize.py --strict`, with the names removed by hand"}
+    - {class: Confidential, data: "public addresses, serial numbers, e-mail addresses",
+       rule: "only as placeholders (`sanitize.py`), and only to an approved tool"}
+    - {class: Restricted, data: "passwords, password hashes, shared keys, SNMP communities, private keys, packet captures with payload",
+       rule: "never, also not encrypted, not in part and not with the request to forget it"}
+  exercise:
+    id: X01
+    title: "Check an AI answer on a routing loop"
+    ticket: T14
+    leaves: ["5.1", "5.2", "2.4", "3.2.b"]
+    devices: [EDGE1, EDGE2]
+    hosts: [ANSIBLE1]
+    minutes: 45
+    label: ai
+    commands: [show ip route 10.22.0.0, show ip route static, show ip interface brief]
+  samples:               # SAMPLE outputs no golden check has (generator/iossim.py returns them in gate G50)
+    - device: EDGE1
+      cmd: show ip route 10.22.0.0
+      sample: |
+        Routing entry for 10.22.0.0/16
+          Known via "static", distance 1, metric 0
+          Routing Descriptor Blocks:
+          * 10.255.90.2
+              Route metric is 0, traffic share count is 1
+    - device: EDGE1
+      cmd: show ip route static
+      sample: |
+        S*    0.0.0.0/0 [1/0] via 198.51.100.1
+        S        10.22.0.0/16 [1/0] via 10.255.90.2
+        S        10.23.0.0/16 [1/0] via 10.255.90.2
+    - device: EDGE2
+      cmd: ping 10.255.5.1
+      sample: |
+        Type escape sequence to abort.
+        Sending 5, 100-byte ICMP Echos to 10.255.5.1, timeout is 2 seconds:
+        !!!!!
+        Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms
+  changed:               # golden SAMPLE lines that differ while the ticket of the exercise is in place
+    - {device: EDGE2, cmd: show ip route static, old: "10.22.0.0/16 [1/0] via 10.255.5.1", new: "10.22.0.0/16 [1/0] via 10.255.90.1"}
 
 nodes:
   # ---------------------------------------------------------------- Internet

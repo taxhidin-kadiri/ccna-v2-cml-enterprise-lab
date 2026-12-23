@@ -1857,6 +1857,16 @@ def g_secrets(lab):
     return result(probs, info=[f"{n} credential values, all LabOnly-; {len(repo_files())} files scanned for keys and tokens"])
 
 
+def special_block(m):
+    """True for a whole block in CIDR form that is not global address space (IANA special-purpose registry). Only sanitize.py
+    may name such blocks (S4-5): it must recognise them in output that is not from this lab."""
+    try:
+        net = ipaddress.ip_network(f"{m.group(1)}/{m.group(2)}") if m.group(2) else None
+    except ValueError:
+        return False
+    return net is not None and net.prefixlen <= 16 and not net.is_global
+
+
 @gate("G37", "Hygiene", "No public addresses outside the documentation ranges (whole repository)")
 def g_public(lab):
     probs = []
@@ -1876,6 +1886,8 @@ def g_public(lab):
             except ValueError:
                 continue
             if VERSION_CTX.search(t[max(0, m.start() - 24):m.start()]):
+                continue
+            if f == ROOT / "ai-ops" / "sanitize.py" and special_block(m):
                 continue
             n += 1
             if ip.is_private and ip in TEN:
@@ -3716,6 +3728,13 @@ def g_automation_runs(lab):
             blocks = list(md_blocks(path.read_text(encoding="utf-8")))
             jobs[x["id"]] = (lambda sim, b=blocks: sim.play(b),
                              {"ticket": x.get("ticket"), "changed": automation.changed_sample(lab, samples, x)})
+    import aiops
+    ai = aiops.registry(lab)
+    path = ROOT / aiops.OUT_DIR / "assisted-troubleshooting-answers.md"
+    if ai and path.is_file():               # S4-5: the AI-assisted troubleshooting exercise, from inject to restore
+        changed = {(c["device"], c["cmd"]): outputs[c["device"]][c["cmd"]].replace(c["old"], c["new"]) for c in ai["changed"]}
+        jobs[ai["exercise"]["id"]] = (lambda sim, b=list(md_blocks(path.read_text(encoding="utf-8"))): sim.play(b),
+                                      {"ticket": ai["exercise"]["ticket"], "changed": changed})
     m23 = next((m for m in lab.data["modules"] if m["id"] == "M23"), None)
     path = ROOT / "labs" / m23["dir"] / "verify.md" if m23 else None
     if path and path.is_file():             # module M23 documents collect_show.yml too
@@ -3742,8 +3761,8 @@ def g_automation_runs(lab):
         tmp = Path(tmpdir)
         for name in jobs:
             (tmp / name.replace(" ", "-")).mkdir()
-        # the longest run (the ticket, A06) starts first
-        order = sorted(jobs, key=lambda k: (not k.startswith("A"), -int(k[1:]) if k.startswith("A") else 0))
+        # the longest runs (the tickets, X01 and A06) start first
+        order = sorted(jobs, key=lambda k: (k[0] not in "AX" or not k[1:].isdigit(), k[0] != "X", -int(k[1:]) if k[1:].isdigit() else 0))
         with concurrent.futures.ThreadPoolExecutor(max_workers=min(max(os.cpu_count() or 2, 2), 6)) as pool:
             for name, out in zip(order, pool.map(play, order)):
                 p2, a, b = out
@@ -3751,6 +3770,201 @@ def g_automation_runs(lab):
                 n_cmd, n_lines = n_cmd + a, n_lines + b
     return result(probs, info=[f"{'only ' + only + ': ' if only else ''}{len(jobs)} runs on simulated devices: {n_cmd} commands, "
                                f"{n_lines} SAMPLE lines found in their output; ansible-core {versions()[4][1]}"])
+
+
+# ------------------------------------------------------------------ S4-5: AI-Ops
+NEUTRAL_SECRET = "LabOnly-"
+
+
+def _strings(value):
+    """Every string in nested lists and dictionaries."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [s for v in value for s in _strings(v)]
+    return [value] if isinstance(value, str) else []
+
+
+# Host commands of the ai-ops documents besides LINUX_COMMANDS.
+AIOPS_LINUX = {"python3", "echo", "rm", "diff"}
+AIOPS_SECTIONS = {
+    "README.md": ["## Contents", "## The data policy", "## Using sanitize.py"],
+    "agentic-ai.md": ["## 2. The loop: observe, reason, act", "## 4. One case, played by hand", "## 5. Guardrails",
+                      "## 6. Human approval", "## 7. The audit log", "## 8. Risks and what helps", "## Check yourself", "## Sources"],
+    "prompt-drills.md": ["## Data classification", "## Output format", "## Persona", "## Instructions"],
+    "output-reviews.md": ["## A short form for every AI answer"],
+    "assisted-troubleshooting.md": ["## Files and targets", "## Before you start", "## Steps", "## Questions", "## Success criteria"],
+    "assisted-troubleshooting-answers.md": ["## Walkthrough", "## Answers", "## Exam lesson"],
+}
+AIOPS_STEPS = ("### 2. Observe", "### 3. Clean the evidence and write the prompt", "### 5. Check every statement on the devices",
+               "### 6. Decide, approve, apply")
+
+
+def html_problems(rel, text):
+    """`<NAME>` outside code: GitHub reads it as an HTML element and shows nothing."""
+    text = re.sub(r"(?ms)^```.*?^```|<!--.*?-->", "", text)
+    text = re.sub(r"`[^`\n]*`", "", text)
+    return [f"{rel}: {m[0]} outside a code span disappears on GitHub" for m in re.finditer(r"<(?!/?(?:details|summary)>)/?[A-Za-z][^>\n]*>", text)]
+
+
+def drill_problems(drills, reg, tool):
+    """Problems of the prompt drills: number, components, options, reasons, letters, length, data in the options."""
+    import aiops
+    probs, per = [], len(aiops.LETTERS)
+    if [d["id"] for d in drills] != [f"P{i:02d}" for i in range(1, reg["prompts"] + 1)]:
+        probs.append(f"prompt drills must be P01-P{reg['prompts']:02d} in order")
+    ids = [c["id"] for c in reg["components"]]
+    count = {i: sum(d["component"] == i for d in drills) for i in ids}
+    if set(count.values()) != {reg["prompts"] // len(ids)} or any(d["component"] not in ids for d in drills):
+        probs.append(f"prompt drills per component: {count}")
+    for d in drills:
+        if set(d["options"]) != set(aiops.LETTERS) or set(d["why"]) != set(aiops.LETTERS) or d["answer"] not in aiops.LETTERS:
+            probs.append(f"{d['id']}: options A-D, one reason for each and one answer")
+            continue
+        if len({" ".join(o.split()) for o in d["options"].values()}) != per:
+            probs.append(f"{d['id']}: two options are the same")
+        probs += [f"{d['id']}: no real reason for option {k}" for k, v in d["why"].items() if len(v) < 40]
+        probs += [f"{d['id']}: {k} is empty" for k in ("title", "tool", "situation", "habit") if not d.get(k)]
+        cited = {int(n) for o in d["options"].values() for n in re.findall(r"\[excerpt (\d)", o)}
+        have = set(range(1, len(d.get("excerpts", [])) + 1))
+        if d["component"] != "classification" and cited != have or not cited <= have:
+            probs.append(f"{d['id']}: the options cite excerpts {sorted(cited)}, the drill shows {sorted(have)}")
+        # the best prompt must be one the data policy allows: neither its text nor its excerpts lose anything in sanitize.py
+        best = d["options"][d["answer"]]
+        sent = [best] + [d["excerpts"][int(n) - 1]["text"] for n in re.findall(r"\[excerpt (\d)", best)]
+        strict = d["tool"].startswith("a public")
+        if tool.Sanitizer(strict).clean(*sent) != sent:
+            probs.append(f"{d['id']}: the best prompt sends data that sanitize.py{' --strict' if strict else ''} would replace")
+    letters = {k: sum(d["answer"] == k for d in drills) for k in aiops.LETTERS}
+    if min(letters.values()) < len(drills) // per - 1 or max(letters.values()) > len(drills) // per + 1:
+        probs.append(f"the best answers are not spread over the letters: {letters}")
+    longest = sum(max(d["options"], key=lambda k, d=d: len(d["options"][k])) == d["answer"] for d in drills if d["answer"] in d["options"])
+    if longest > len(drills) * 2 // 5:
+        probs.append(f"in {longest} of {len(drills)} drills the best prompt is the longest one: length must not give the answer away")
+    # the class drills must show what the policy forbids: at least three offer a raw excerpt the tool changes
+    raw = [d["id"] for d in drills if d["component"] == "classification"
+           and any(tool.Sanitizer().clean(e["text"])[0] != e["text"] for e in d.get("excerpts", []))]
+    if len(raw) < 3:
+        probs.append(f"only {len(raw)} classification drills show data that sanitize.py must replace")
+    return probs
+
+
+def review_problems(lab, reviews, reg):
+    """Problems of the output reviews: number, verdicts, the proving lines, the repair against the ticket."""
+    import aiops
+    probs = []
+    if [r["id"] for r in reviews] != [f"R{i:02d}" for i in range(1, reg["reviews"] + 1)]:
+        probs.append(f"output reviews must be R01-R{reg['reviews']:02d} in order")
+    tickets_ = {t["id"]: t for t in lab.data["tickets"]}
+    for r in reviews:
+        text = "\n".join(e["text"] for e in r["evidence"])
+        kinds = {k: [c["verdict"] for c in r["claims"] if c["kind"] == k] for k in ("fact", "action")}
+        if set(kinds["fact"]) - set(aiops.FACT_VERDICTS) or set(kinds["action"]) - set(aiops.ACTION_VERDICTS):
+            probs.append(f"{r['id']}: unknown verdict in {kinds}")
+        if "supported" not in kinds["fact"] or not {"contradicted", "not shown"} & set(kinds["fact"]) or not kinds["action"]:
+            probs.append(f"{r['id']}: needs a supported fact, a wrong or unproven one and a recommendation")
+        for i, c in enumerate(r["claims"], 1):
+            if c["verdict"] in ("supported", "contradicted") and not c.get("proof"):
+                probs.append(f"{r['id']} statement {i}: {c['verdict']} without a proving line")
+            if c.get("proof") and c["proof"] not in text:
+                probs.append(f"{r['id']} statement {i}: the proof {c['proof']!r} is not in the evidence")
+            if c["verdict"] == "not shown" and c.get("proof"):
+                probs.append(f"{r['id']} statement {i}: 'not shown' cannot have a proof")
+        t = tickets_.get(r["ticket"])
+        if not t:
+            probs.append(f"{r['id']}: unknown ticket {r['ticket']}")
+            continue
+        if r["leaf"] not in lab.leaf:
+            probs.append(f"{r['id']}: unknown leaf {r['leaf']}")
+        # the repair must reach golden: every line of it is in the golden configuration of the device or removes one that is not
+        body = [ln for ln in r["fix"]["lines"] if not ln.strip().startswith("!")]
+        good = {" ".join(x.split()) for x in golden_cfg(r["fix"]["device"]).splitlines()}
+        for ln in body:
+            s = " ".join(ln.split())
+            if s not in good and not s.startswith("no ") and s != "shutdown":
+                probs.append(f"{r['id']}: the repair line `{s}` is not in the golden configuration of {r['fix']['device']}")
+            elif s.startswith("no ") and s != "no shutdown" and s[3:] in good:
+                probs.append(f"{r['id']}: the repair removes the golden line `{s[3:]}` of {r['fix']['device']}")
+    seen = {c["verdict"] for r in reviews for c in r["claims"]}
+    probs += [f"no review uses the verdict {v!r}" for v in aiops.FACT_VERDICTS + aiops.ACTION_VERDICTS if v not in seen]
+    return probs
+
+
+@gate("G51", "Docs", "AI-Ops: sanitize.py leaves no secret or public address in any lab configuration; 20 prompt drills and 5 output "
+                     "reviews complete and balanced, proofs in the evidence; documents, commands and coverage rows")
+def g_aiops(lab):
+    import aiops
+    import build
+    try:
+        reg = aiops.registry(lab)
+    except aiops.AiopsError as exc:
+        return result([f"inventory aiops: {exc}"])
+    if not reg:
+        return result([], na=True, info=["no AI-Ops section in the inventory yet"])
+    tool = aiops.load_tool(ROOT)
+    probs = aiops.tool_problems(tool)
+    # --- sanitize.py on every text of the lab that an engineer could paste
+    creds = lab.data["credentials"]
+    secrets = sorted({v.removeprefix("LabOnly-") for v in _strings(creds) if v.startswith("LabOnly-")})
+    texts = [p for d in ("configs", "labs/golden", "services/tacacs", "services/radius", "services/bind", "ansible/inventory")
+             for p in sorted((ROOT / d).rglob("*")) if p.is_file() and p.name not in ("user-data", "lab-bootstrap.sh")]
+    texts += sorted((ROOT / "labs").glob("*/start-state/*.paste.txt"))
+    for path in texts:
+        probs += aiops.corpus_problems(tool, str(path.relative_to(ROOT)), path.read_text(encoding="utf-8"), secrets)
+    if not any(NEUTRAL_SECRET in path.read_text(encoding="utf-8") for path in texts):
+        probs.append("the configurations hold no lab-only secret: the check of sanitize.py proves nothing")
+    # --- type 7 string of drill P01
+    if aiops.type7_decode(aiops.type7(creds["tacacs_key"])) != creds["tacacs_key"]:
+        probs.append("aiops.type7(): the string does not decode to the lab key")
+    # --- drills and reviews
+    files = {f"configs/golden/{p.name}": p.read_text(encoding="utf-8") for p in (ROOT / "configs" / "golden").glob("*.cfg")}
+    env = build.jinja_env()
+    ctx = aiops.AiopsContext(lab, env, files, ROOT, reg)
+    drills, reviews = aiops.drills(env, ROOT, "prompt-drills", ctx), aiops.drills(env, ROOT, "output-reviews", ctx)
+    probs += drill_problems(drills, reg, tool) + review_problems(lab, reviews, reg)
+    # --- documents
+    denv = doc_env(lab, [m["id"] for m in startstates.registry(lab, ROOT)], ticket_ids(lab), LINUX_COMMANDS | AIOPS_LINUX)
+    text = {}
+    for doc, heads in AIOPS_SECTIONS.items():
+        rel = f"{aiops.OUT_DIR}/{doc}"
+        if not (ROOT / rel).is_file():
+            probs.append(f"{rel} missing: run make build")
+            continue
+        text[doc] = body = (ROOT / rel).read_text(encoding="utf-8")
+        probs += doc_problems(lab, rel, body, denv)[0] + link_problems(rel, body) + playbook_option_problems(rel, body) + html_problems(rel, body)
+        pos = [body.find(h + "\n") for h in heads]
+        if -1 in pos or pos != sorted(pos):
+            probs.append(f"{rel}: sections must be, in order: {', '.join(heads)}")
+    index = text.get("README.md", "")
+    probs += [f"ai-ops/README.md: no link to {n}" for n in [*list(AIOPS_SECTIONS)[1:], "sanitize.py"] if index and f"]({n})" not in index]
+    for word in ("observe", "reason", "act", "guardrail", "approval", "audit log"):         # the S4-5 brief
+        if word not in text.get("agentic-ai.md", word).lower():
+            probs.append(f"ai-ops/agentic-ai.md: nothing on {word!r} (S4-5 brief)")
+    # --- exercise X01
+    x, page, answers = reg["exercise"], text.get("assisted-troubleshooting.md", ""), text.get("assisted-troubleshooting-answers.md", "")
+    probs += [f"ai-ops/assisted-troubleshooting.md: step {s!r} missing" for s in AIOPS_STEPS if page and s + "\n" not in page]
+    questions = re.findall(r"(?m)^(\d+)\. ", md_section(page, "## Questions"))
+    answered = re.findall(r"(?m)^### (\d+)\. ", md_section(answers, "## Answers"))
+    if not questions or questions != answered:
+        probs.append(f"{x['id']}: questions {', '.join(questions) or 'none'} but answers {', '.join(answered) or 'none'}")
+    said = re.findall(r"(?m)^(\d+)\. ", ctx.x_answer)
+    judged = re.findall(r"(?m)^\| (\d+) [^|]*\| \*\*([a-z ]+)\*\* \| [^|]{20,}\|$", answers)
+    if [n for n, _ in judged] != said or {v for _, v in judged} - set(aiops.FACT_VERDICTS + aiops.ACTION_VERDICTS):
+        probs.append(f"{x['id']}: the AI answer has statements {', '.join(said)}, the answers judge {', '.join(n for n, _ in judged) or 'none'}")
+    if tool.Sanitizer().clean(ctx.x_answer)[0] != ctx.x_answer or page and ctx.name("192.0.2.1") not in page:
+        probs.append(f"{x['id']}: the AI answer must use the placeholders of the cleaned evidence")
+    for need in ("sanitize.py --map", "sanitize.py --check", "sanitize.py --restore", "ticket_verify.yml", "ticket_restore.yml",
+                 "-m cisco.ios.ios_command", "--check\n"):
+        if answers and need not in answers:
+            probs.append(f"{x['id']}: the walkthrough does not use `{need.strip()}`")
+    # --- coverage matrix
+    matrix = {m["leaf_id"]: m for m in read_csv("coverage-matrix.csv") or []}
+    for leaf in x["leaves"]:
+        if f"{x['id']} " not in matrix.get(leaf, {}).get("hands_on_task", ""):
+            probs.append(f"coverage-matrix.csv row {leaf} must name {x['id']} in hands_on_task")
+    n_claims = sum(len(r["claims"]) for r in reviews)
+    return result(probs, info=[f"sanitize.py: {len(texts)} lab files, {len(aiops.CASES)} replaced and {len(aiops.KEPT)} kept formats; "
+                               f"{len(drills)} prompt drills, {len(reviews)} output reviews ({n_claims} statements), exercise {x['id']} on {x['ticket']}"])
 
 
 SPEC9 = [
@@ -3764,7 +3978,7 @@ SPEC9 = [
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),
     ("Hygiene: no real secrets; no public addresses outside documentation ranges; no third-party files", "G36 G37 G38"),
-    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50"),
+    ("Docs: every device, interface, address and command shown exists in the generated configs", "G39 G42 G45 G46 G47 G48 G49 G50 G51"),
     ("Report with PASS/FAIL per check and tool versions", "this file"),
 ]
 

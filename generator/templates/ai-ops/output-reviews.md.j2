@@ -1,0 +1,83 @@
+{% import 'ai-ops/_aiops.j2' as a %}
+{{ a.header(c, 'Check the answer: ' ~ reg.reviews ~ ' reviews', 'output-reviews.yml') }}
+
+An AI answer mixes facts, guesses and advice in the same confident tone. Your task is to separate them. For each numbered statement, look for the
+line of the evidence that proves it or proves the opposite.
+
+{{ a.blueprint(c, ['5.1', '5.2'] + reviews | map(attribute='leaf') | reject('in', ['5.1', '5.2']) | list) }}
+
+| A fact is | A recommendation you |
+| --- | --- |
+| **supported**: a line shows it | **apply**: it follows from the evidence and does no harm |
+| **contradicted**: a line shows the opposite | **change**: the direction is right, the command or the scope is not |
+| **not shown**: no line says anything about it | **reject**: it does not repair the cause, or it does damage |
+
+"Not shown" is the verdict people forget. It does not mean wrong; it means you need one more command.
+
+The cases come from the tickets of this lab, so a review gives away the solution of its ticket. The evidence is SAMPLE and was not captured from
+a device. The AI answers are written for these drills.
+{% for r in reviews %}
+
+## {{ r.id }} {{ r.title }}
+
+Ticket {{ r.ticket }}, leaf {{ r.leaf }}.
+
+### The request
+
+{{ r.request | quote_md }}
+
+### The evidence
+{% for e in r.evidence %}
+
+```console
+{{ e.device }}# {{ e.cmd }}
+```
+
+On **{{ e.device }}**, SAMPLE{{ ', ' ~ e.when if e.get('when') else '' }}:
+
+```text
+{{ e.text }}
+```
+{% endfor %}
+
+### The answer of the assistant
+{% for cl in r.claims %}
+{{ '\n' if loop.first else '' }}> {{ loop.index }}. {{ cl.text }}
+{% endfor %}
+
+### Your review
+
+Write a verdict and the proving line for each of the {{ r.claims | length }} statements, then the repair you would approve.
+
+<details><summary>Review {{ r.id }}</summary>
+
+| Statement | Verdict | Why |
+| --- | --- | --- |
+{% for cl in r.claims %}
+| {{ loop.index }} | **{{ cl.verdict }}** | {{ cl.why }}{% if cl.get('proof') %} Proof: `{{ cl.proof }}`{% endif %} |
+{% endfor %}
+
+The repair you can approve. On **{{ r.fix.device }}**, configuration:
+
+```ios
+configure terminal
+{% for ln in r.fix.lines %}
+{{ ln }}
+{% endfor %}
+end
+```
+
+Check it with `{{ r.fix.check }}`: {{ r.fix.expect }}.
+
+**Remember:** {{ r.lesson }}
+
+</details>
+{% endfor %}
+
+## A short form for every AI answer
+
+1. Number the statements.
+2. For each fact, find the line in your own output. No line: ask for one more show command, do not discuss with the assistant.
+3. For each command, check that it exists on your platform, that it belongs to the cause, and what else it changes.
+4. Compare with the design of the network, which the assistant does not know.
+5. Only then decide, and check the result on the device.

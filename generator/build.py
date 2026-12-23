@@ -36,6 +36,7 @@ import startstates  # noqa: E402
 import modules  # noqa: E402
 import capstone  # noqa: E402
 import tickets  # noqa: E402
+import aiops  # noqa: E402
 import automation  # noqa: E402
 import captures  # noqa: E402
 
@@ -848,6 +849,8 @@ def render_lab_files(lab):
         files.update(captures.capture_docs(lab, env, model.ROOT, files))
     if lab.data.get("automation"):              # S4-4: evidence sets, ad-hoc cookbook and Ansible exercises (labs/ansible/)
         files.update(automation.automation_docs(lab, env, model.ROOT, files))
+    if lab.data.get("aiops"):                   # S4-5: AI-Ops drills and exercise (ai-ops/*.md; sanitize.py is hand-written)
+        files.update(aiops.aiops_docs(lab, env, model.ROOT, files))
     for n in lab.nodes:
         if n["platform"] == "ubuntu" and n.get("services"):
             ctx = hosts.context(lab, n)
