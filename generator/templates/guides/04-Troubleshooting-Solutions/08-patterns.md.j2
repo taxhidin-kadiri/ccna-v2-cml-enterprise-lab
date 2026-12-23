@@ -1,0 +1,28 @@
+# What the faults have in common
+
+Read this chapter after your last ticket. It sorts the {{ b.faults }} faults in three ways: by kind, by symptom and by the command that proved them.
+
+## By kind of fault
+
+{% set rows = b.family_rows() %}
+{{ table(heads.family, rows) }}
+
+Nobody broke a protocol in these tickets. Every fault is one setting that somebody changed, forgot or typed wrongly. This is also true for most faults in real networks. A small change log and a comparison with the design find them faster than deep protocol knowledge. You need the protocol knowledge to understand what the comparison shows.
+
+## By symptom
+
+The same symptom can have many causes. This is the reason why the symptom is never the answer.
+
+{{ table(heads.symptom, b.symptom_rows()) }}
+
+## By the command that proved the cause
+
+These commands proved a cause in more than one ticket. The last column is the section of the *Command Reference* (document 02) that explains the command.
+
+{{ table(heads.proof, b.proof_rows()) }}
+
+Learn to read these outputs without help. The other faults needed a command of their own feature. When you do not remember it, look up the feature in the *Command Reference*: each section names the commands that show its state.
+
+## Your own list
+
+Look at your progress log and mark the tickets with less than six points. If most of them stand in one row of the first table, practise this habit. If most of them stand in one row of the second table, study the feature behind that symptom.

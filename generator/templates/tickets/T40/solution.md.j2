@@ -5,11 +5,12 @@
 
 Three changes break two different kinds of names.
 
-1. In the corp.example zone on DNS1, the CNAME target of `portal` and the MX target lost their trailing dot. A name
-   without a final dot is relative, and BIND appends the zone name: the answers become
-   `intranet.corp.example.corp.example.` and `10 mail.corp.example.corp.example.`. Neither name exists, so the
-   portal shortcut fails and mail for corp.example cannot be delivered.
-2. The change raised the serial to 2026121402, so DNS2 transferred the broken zone and gives the same answers.
+1. In the corp.example zone on DNS1, the CNAME target of `portal` lost its trailing dot. A name without a final dot
+   is relative, and BIND appends the zone name: the answer becomes `intranet.corp.example.corp.example.`. This name
+   does not exist, so the portal shortcut fails.
+2. The MX target lost its trailing dot too, and the answer becomes `10 mail.corp.example.corp.example.`: mail for
+   corp.example cannot be delivered. The change raised the serial to 2026121402, so DNS2 transferred the broken zone
+   and gives the same answers.
 3. EDGE1 access list 120 lost entry 20, `permit udp any eq domain any`. DNS1 forwards Internet names to PUB-DNS;
    the queries leave through PAT, but the replies (UDP from port 53) arrive on Ethernet0/0 and hit
    `deny ip any any log`. Internet names time out, while connections by address still work: TCP replies match

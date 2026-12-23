@@ -1,0 +1,283 @@
+# Troubleshooting Solutions (S5-4): the short answer of every ticket. The long texts come from tickets/solutions/.
+# generator/solutions.py stops the build when a proof line is not in the evidence of the solution.
+#
+# causes: one entry for each fault, in the order of the root cause section of the solution
+#   cause   one or two sentences: **device** place, the wrong value, the value of the design
+#   cmd     the command of the evidence list that proves it, with its prompt
+#   line    a part of the output line (or of the evidence table) that proves it; the line is marked in the evidence
+#   gone    instead of line, when something is missing: [the text that the output does not have, the words for the reader]
+#   family  key of `families` below
+# mark: parts of further output lines that belong to the proof (the other end, the symptom)
+# plain: commands whose sample has no marked line, because something missing is the point
+# hosts: changes on a host, which no device configuration shows: [host, what, golden value, value with the fault]
+answers:
+  T01:
+    causes:
+    - {cause: "**BR1-R1** Ethernet0/0 has an IP MTU of 1400 bytes. EDGE1, the other end of the link, uses 1500.", cmd: "BR1-R1# show ip interface Ethernet0/0", line: "MTU is 1400 bytes", family: ends}
+    mark: ["EXSTART/", "EXCHANGE/", "MTU is 1500 bytes"]
+  T02:
+    causes:
+    - {cause: "**CORE1** Ethernet1/0 has a fixed speed and full duplex. ACC1 negotiates, gets no answer and falls back to half duplex.", cmd: "ACC1# show interfaces status", line: "a-half", family: ends}
+    mark: ["Half-duplex", "2716 output errors", "2716 late collision", "Full-duplex", "6193 runts", "2714 CRC"]
+  T03:
+    causes:
+    - {cause: "**IOT1** has the default gateway 10.10.30.254, an address that no device owns. The gateway of VLAN 30 is the HSRP address 10.10.30.1.", cmd: "IOT1:~$ route -n", line: "0.0.0.0         10.10.30.254", family: host}
+    mark: ["Success rate is 0 percent", "100% packet loss", "10.10.30.254     0x1         0x0"]
+    hosts: [[IOT1, "default gateway", "10.10.30.1", "10.10.30.254"]]
+  T04:
+    causes:
+    - {cause: "**DCSW1** Vlan50 has a /26 mask. The design says /24, so the servers above 10.10.50.63 are outside the connected network.", cmd: "DCSW1# show ip interface Vlan50", line: "10.10.50.1/26", family: value}
+    mark: ["Success rate is 0 percent", "10.10.50.0/26 is directly connected", "% Subnet not in table"]
+  T05:
+    causes:
+    - {cause: "**CORE1** and **CORE2** advertise the prefix of Vlan10 with `no-autoconfig`, without the A flag. The hosts may not build an address from it.", cmd: "CORE1# show running-config interface Vlan10", line: "no-autoconfig", family: server}
+    mark: ["[L] Valid lifetime", "inet6 fe80::"]
+  T06:
+    causes:
+    - {cause: "**BR2-R1** Ethernet0/2.10 has the prefix 2001:db8:22:1::/64. The prefix of the design is 2001:db8:22:10::/64.", cmd: "BR2-R1# show ipv6 interface Ethernet0/2.10", line: "subnet is 2001:DB8:22:1::/64", family: value}
+    mark: ["Routing entry for ::/0", "  1 2001:DB8:255:5::B", "  3 2001:DB8:255:5::B"]
+  T07:
+    causes:
+    - {cause: "**PC3** asks 10.10.50.80 for names. That is WEB1, a web server. The name servers of the design are 10.10.50.53 and 10.10.50.54.", cmd: "PC3:~$ cat /etc/resolv.conf", line: "nameserver 10.10.50.80", family: host}
+    mark: ["connection timed out"]
+    hosts: [[PC3, "name servers in `/etc/resolv.conf`", "10.10.50.53, 10.10.50.54", "10.10.50.80"]]
+  T08:
+    causes:
+    - {cause: "**ACC3** Ethernet0/3, the trunk to AP2, does not allow VLAN 70, the VLAN of the guest WLAN.", cmd: "ACC3# show interfaces trunk", line: "Et0/3       60,99,999", family: list}
+    mark: ["wpa_state=COMPLETED", "70    aabb.cc00.0100"]
+  T09:
+    causes:
+    - {cause: "**CORE1** and **CORE2** have no DHCP relay on Vlan10. The design relays to EDGE1 with `ip helper-address 10.0.0.1`.", cmd: "CORE1# show ip interface Vlan10", line: "Helper address is not set", family: missing}
+    mark: ["no lease, failing"]
+  T10:
+    causes:
+    - {cause: "**ISP2** excludes all six addresses of the pool BR2-WAN. The design excludes only the gateway 192.0.2.9.", cmd: "ISP2# show ip dhcp pool BR2-WAN", line: "Excluded addresses             : 6", family: server}
+    mark: ["distance 200", "unassigned"]
+    plain: ["ISP2# show ip dhcp binding"]
+  T11:
+    causes:
+    - {cause: "**ACC2** has swapped descriptions on its uplinks. CDP shows CORE1 on Ethernet0/0 and CORE2 on Ethernet0/1.", cmd: "ACC2# show interfaces description", line: "Uplink to CORE2", family: value}
+    mark: ["Uplink to CORE1", "CORE1.corp.example", "Eth 0/0", "CORE2.corp.example", "Eth 0/1"]
+  T12:
+    causes:
+    - {cause: "**DCSW1** has LLDP switched off for the whole switch (`no lldp run`). CDP still runs, but the servers do not speak CDP.", cmd: "DCSW1# show lldp", line: "% LLDP is not enabled", family: "off"}
+    mark: ["no lldp run"]
+  T13:
+    causes:
+    - {cause: "**HV1** gives its namespace vm2 the address 10.10.50.80 as well. This address belongs to WEB1.", cmd: "labadmin@HV1:~$ sudo ip -n vm2 -4 address show", line: "10.10.50.80", family: host}
+    mark: ["inet 10.10.50.80/24", "5254.0012.0b80", "5254.0047.c102"]
+    hosts: [[HV1, "addresses of the namespace vm2", "10.10.50.102", "10.10.50.102 and 10.10.50.80"]]
+  T14:
+    causes:
+    - {cause: "**EDGE2** sends 10.22.0.0/16 to EDGE1 (10.255.90.1). The next hop of the design is BR2-R1, 10.255.5.1.", cmd: "EDGE2# show ip route 10.22.0.0", line: "* 10.255.90.1", family: value}
+    mark: ["100% packet loss", "  1 10.255.90.1", "  3 10.255.90.1"]
+  T15:
+    causes:
+    - {cause: "**ROGUE1** has its port eth0 in a Linux bridge with spanning tree. The bridge sends BPDUs, and BPDU guard on ACC2 disables the port, as designed.", cmd: "ROGUE1:~# bridge link", line: "master br0", family: host}
+    mark: ["err-disabled", "BLOCK_BPDUGUARD", "ERR_DISABLE"]
+    hosts: [[ROGUE1, "eth0", "a plain interface", "a port of the bridge br0, with spanning tree"]]
+  T16:
+    causes:
+    - {cause: "**ACC3** Ethernet0/0 uses the native VLAN 1. CORE1, the other end of the trunk, uses 999.", cmd: "ACC3# show interfaces trunk", line: "Et0/0       on               802.1q         trunking      1", family: ends}
+    mark: ["NATIVE_VLAN_MISMATCH", "BLOCK_PVID_PEER"]
+  T17:
+    causes:
+    - {cause: "**BR1-R1** has its static default route without a distance, so with 1. The design says 250, a floating route behind OSPF (110).", cmd: "BR1-R1# show ip route 0.0.0.0", line: "distance 1,", family: value}
+    mark: ["ip route 0.0.0.0 0.0.0.0 10.255.1.1"]
+  T18:
+    causes:
+    - {cause: "**BR1-R2** Ethernet0/1.99 sends hellos every 5 seconds, with a dead time of 20. BR1-R1, on the same VLAN, uses 10 and 40.", cmd: "BR1-R2# show ip ospf interface Ethernet0/1.99", line: "Hello 5, Dead 20", family: ends}
+    mark: ["FULL to DOWN"]
+    plain: ["BR1-R1# show ip ospf neighbor"]
+  T19:
+    causes:
+    - {cause: "**CORE1** Vlan10 has no `standby 10 preempt`. With priority 110 it stays standby after a reload, because CORE2 is active already.", cmd: "CORE1# show standby brief", line: "Vl10        10   110   Standby", family: missing}
+  T20:
+    causes:
+    - {cause: "**DNS1** has the A record sftp with 10.10.50.23, an address that no server uses. The design says 10.10.50.22. DNS2 copied the record.", cmd: "labadmin@DNS1:~$ sudo grep -n sftp /var/lib/bind/db.corp.example", line: "sftp IN A 10.10.50.23", family: server}
+    mark: ["10.10.50.23"]
+    hosts: [[DNS1, "A record of sftp.corp.example", "10.10.50.22", "10.10.50.23"]]
+  T21:
+    causes:
+    - {cause: "**CORE2** Ethernet0/2 runs LACP in passive mode. DCSW1 is passive too, so nobody starts. CORE2 is the active end of the design.", cmd: "CORE2# show running-config interface Ethernet0/2", line: "channel-group 2 mode passive", family: ends}
+    - {cause: "**CORE2** Ethernet0/3 is in no channel group. It is the second member of Port-channel2.", cmd: "CORE2# show interfaces Ethernet0/3 etherchannel", line: "no channel group", family: missing}
+    mark: ["2      Po2(RD)", "interface Ethernet0/3"]
+  T22:
+    causes:
+    - {cause: "**CORE2** has no VLAN 60 in its VLAN database.", cmd: "CORE2# show vlan brief", gone: ["WLAN-CORP", "VLAN 60 is not in the list"], family: missing}
+    - {cause: "**CORE2** Vlan60 is shut down. The VLAN alone does not bring the SVI up.", cmd: "CORE2# show ip interface brief", line: "administratively down", family: "off"}
+    mark: ["Vl60        60   110 P Init", "Vl60        60   100 P Active"]
+  T23:
+    causes:
+    - {cause: "**ACC2** Ethernet1/0 has no voice VLAN. The design has VLAN 20.", cmd: "ACC2# show interfaces Ethernet1/0 switchport", line: "Voice VLAN: none", family: missing}
+    - {cause: "**ACC2** Ethernet1/0 allows one MAC address. The design allows three: the phone in two VLANs and the PC behind it.", cmd: "ACC2# show port-security interface Ethernet1/0", line: "Maximum MAC Addresses      : 1", family: value}
+    mark: ["Security Violation Count   : 14", "PSECURE_VIOLATION"]
+  T24:
+    causes:
+    - {cause: "**DCSW1** Port-channel10, the trunk to HV1, does not allow VLAN 50, the VLAN of the virtual machines.", cmd: "DCSW1# show interfaces trunk", line: "Po10        999", family: list}
+    - {cause: "**DCSW1** Ethernet1/1, the second member of the bundle, is shut down. The bundle has no spare link.", cmd: "DCSW1# show etherchannel summary", line: "Et1/1(D)", family: "off"}
+    mark: ["100% packet loss"]
+  T25:
+    causes:
+    - {cause: "**CORE1** and **CORE2** have no `ip dhcp relay information trusted` on Vlan20. They drop the requests that carry option 82 from ACC1.", cmd: "CORE1# show running-config interface Vlan20", gone: ["relay information trusted", "The line `ip dhcp relay information trusted` is missing"], family: trust}
+    - {cause: "**ACC1** Ethernet0/1, the uplink to CORE2, is not trusted for DHCP snooping. ACC1 drops the offers that arrive there.", cmd: "ACC1# show ip dhcp snooping", gone: ["Ethernet0/1 ", "Ethernet0/1 is not in the list, so it is not trusted"], family: trust}
+    mark: ["Packets Dropped From untrusted ports"]
+    plain: ["CORE2# show running-config interface Vlan20"]
+  T26:
+    causes:
+    - {cause: "**ACC2** Ethernet0/0, the uplink to CORE1, is not trusted for ARP inspection. ACC2 drops the ARP packets of the gateway.", cmd: "ACC2# show ip arp inspection interfaces", line: "Et0/0            Untrusted", family: trust}
+    - {cause: "**PC4** has the static address 10.10.10.50. It has no lease and so no binding, and ACC2 drops its ARP packets too.", cmd: "PC4:~$ ip address show dev eth0", line: "inet 10.10.10.50/24", family: host}
+    mark: ["DHCP_SNOOPING_DENY"]
+    plain: ["ACC2# show ip dhcp snooping binding"]
+    hosts: [[PC4, "IPv4 address", "from DHCP", "10.10.10.50, static"]]
+  T27:
+    causes:
+    - {cause: "**ACC1** Ethernet1/1 still has the sticky address 0000.5e00.53aa of the old printer. The maximum is 1, so the new printer is a violation.", cmd: "ACC1# show port-security address", line: "0000.5e00.53aa    SecureSticky", family: value}
+    - {cause: "**ACC1** does not recover ports from `psecure-violation`. The design turns this recovery on.", cmd: "ACC1# show errdisable recovery", line: "psecure-violation            Disabled", family: missing}
+    mark: ["(err-disabled)", "5254.0013.0a11", "ERR_DISABLE"]
+  T28:
+    causes:
+    - {cause: "**ACC2** has the role host in the RA guard policy ROUTER-UPLINKS. The uplinks need the role router.", cmd: "ACC2# show ipv6 nd raguard policy ROUTER-UPLINKS", line: "device-role host", family: trust}
+    - {cause: "**ACC2** Ethernet0/0, the uplink to CORE1, uses the policy HOST-PORTS. It belongs to ROUTER-UPLINKS.", cmd: "ACC2# show ipv6 nd raguard policy HOST-PORTS", line: "Et0/0                PORT  HOST-PORTS", family: trust}
+    mark: ["inet6 fe80::"]
+  T29:
+    causes:
+    - {cause: "**ACC1** Ethernet0/2 and Ethernet0/3 allow 0.01 % broadcast. The design allows 1.00 %.", cmd: "ACC1# show running-config interface Ethernet0/2", line: "storm-control broadcast level 0.01", family: value}
+    - {cause: "**ACC1** shuts both ports down when the level is passed (`storm-control action shutdown`). The design only sends a trap.", cmd: "ACC1# show running-config interface Ethernet0/2", line: "storm-control action shutdown", family: value}
+    mark: ["Et0/2      Link Down", "STORM_CONTROL-3-SHUTDOWN"]
+  T30:
+    causes:
+    - {cause: "**DCSW1** has the OSPFv3 router ID 10.0.0.4, which belongs to CORE2. Its own is 10.0.0.5.", cmd: "DCSW1# show ipv6 ospf", line: "with ID 10.0.0.4", family: value}
+    - {cause: "**DCSW1** Loopback0 is not in OSPFv3, so nobody learns 2001:db8:0:1::5/128.", cmd: "DCSW1# show ipv6 ospf interface brief", gone: ["Lo0", "Loopback0 is not in the list"], family: missing}
+    mark: ["OSPFv3 Router with ID (10.0.0.4)", "Po2          1     0               14         10    P2P   0/0"]
+  T31:
+    causes:
+    - {cause: "**CORE1** Vlan900 has the OSPF priority 0, so it can never be DR. The design says 255.", cmd: "CORE1# show ip ospf interface Vlan900", line: "State DROTHER, Priority 0", family: value}
+    - {cause: "**EDGE2** Ethernet0/1 has the OSPF priority 255 and became DR. The design says 0 for the edge routers.", cmd: "EDGE2# show ip ospf interface Ethernet0/1", line: "State DR, Priority 255", family: value}
+    mark: ["10.0.0.2        255   FULL/DR"]
+  T32:
+    causes:
+    - {cause: "**EDGE2** access list 10 permits only the address 10.10.99.0 (wildcard 0.0.0.0). The design permits the network with 0.0.0.255.", cmd: "EDGE2# show access-lists 10", line: "10 permit 10.10.99.0", family: list}
+    - {cause: "**EDGE2** uses an old key for TACACS1, so the server cannot read its requests. EDGE1 has the right key.", cmd: "EDGE2# test aaa group TACGRP netoper LabOnly-NetOper-2027 legacy", line: "No authoritative response", family: ends}
+    mark: ["deny   any log", "denied 10.10.99.10"]
+  T33:
+    causes:
+    - {cause: "**EDGE1** Ethernet0/1, the link to headquarters, is not a NAT inside interface.", cmd: "EDGE1# show ip nat statistics", gone: ["Ethernet0/1", "Ethernet0/1 is not in the list of inside interfaces"], family: missing}
+    - {cause: "**EDGE1** access list NAT-INSIDE has no entry for 10.10.0.0/16, the networks of headquarters.", cmd: "EDGE1# show access-lists NAT-INSIDE", gone: ["10.10.0.0", "There is no entry for 10.10.0.0"], family: list}
+    mark: ["Inside interfaces:", "Ethernet0/2, Ethernet0/3", "icmp 198.51.100.2:3", "100% packet loss"]
+  T34:
+    causes:
+    - {cause: "**EDGE1** access list 120 permits the web ports to 10.10.100.80, the inside address. Inbound packets still carry 198.51.100.80, the public address.", cmd: "EDGE1# show access-lists 120", line: "permit tcp any host 10.10.100.80 eq www", family: list}
+    - {cause: "**EDGE1** access list DMZ-IN permits port 80 as the destination, and only after the deny. The replies of the server come from port 80.", cmd: "EDGE1# show access-lists DMZ-IN", line: "50 permit tcp host 10.10.100.80 any eq www established", family: list}
+    mark: ["permit tcp any host 10.10.100.80 eq 443", "40 deny ip any any log", "list 120 denied tcp", "list DMZ-IN denied tcp", "rc=28"]
+  T35:
+    causes:
+    - {cause: "**CORE2** asks 10.10.50.48 for TACACS+. The address of TACACS1 is 10.10.50.49.", cmd: "CORE2# show tacacs", line: "10.10.50.48", family: value}
+    - {cause: "**CORE2** has the SCP server switched off. CORE1 has the line `ip scp server enable`.", cmd: "CORE2# show running-config | include scp", line: "Nothing", family: "off"}
+    - {cause: "**SFTP1** has the backup directory in the hands of root. The lab user, labadmin, may not write there.", cmd: "labadmin@SFTP1:~$ ls -ld /srv/lab/backups", line: "Owner and group are root", family: host}
+    mark: ["Failed Connect Attempts:          9", "No authoritative response", "root root"]
+    hosts: [[SFTP1, "owner and group of `/srv/lab/backups`", "labadmin", "root"]]
+  T36:
+    causes:
+    - {cause: "**NMS1** has the address 10.10.99.162. The design, and every access list, says 10.10.99.161.", cmd: "NMS1:/# ip -4 address show eth0", line: "inet 10.10.99.162/24", family: host}
+    - {cause: "**CORE1** access list 20 permits 10.10.99.116. Two digits of 10.10.99.161 are swapped.", cmd: "CORE1# show access-lists 20", line: "permit 10.10.99.116", family: list}
+    - {cause: "**ACC3** has no SNMPv3 user nmsadmin.", cmd: "ACC3# show snmp user", line: "Nothing", family: missing}
+    mark: ["Timeout: No Response", "Unknown user name", "100% packet loss"]
+    hosts: [[NMS1, "address of eth0", "10.10.99.161", "10.10.99.162"]]
+  T37:
+    causes:
+    - {cause: "**CORE1** sends only the severities 0 to 4 (`logging trap warnings`). The design sends 0 to 6.", cmd: "CORE1# show logging", line: "Trap logging: level warnings", family: value}
+    - {cause: "**CORE1** uses the facility local5, the one of the branches. SYSLOG1 files its messages in the wrong file. The design says local7.", cmd: "CORE1# show running-config | include logging", line: "logging facility local5", family: value}
+    - {cause: "**ACC1** sends its messages to 10.10.50.52. The address of SYSLOG1 is 10.10.50.51.", cmd: "ACC1# show logging", line: "Logging to 10.10.50.52", family: value}
+    mark: ["logging trap warnings", "10.0.0.3 local5.warning"]
+  T38:
+    causes:
+    - {cause: "**ACC3** Ethernet0/2, the port of AP1, is in VLAN 60. The design says VLAN 99, where the pool sends option 43.", cmd: "ACC3# show interfaces Ethernet0/2 switchport", line: "Access Mode VLAN: 60", family: value}
+    - {cause: "**EDGE1** sends `0a0a.6350` in option 43, which is 10.10.99.80. WLC1 is 10.10.99.5, so `0a0a.6305`.", cmd: "EDGE1# show running-config | include option 43", line: "f104.0a0a.6350", family: server}
+    - {cause: "**CORE1** Ethernet2/0, the trunk to WLC1, does not allow VLAN 99, the VLAN of the controller.", cmd: "CORE1# show interfaces trunk", line: "Et2/0       60,70,999", family: list}
+    mark: ["Number of APs: 0"]
+  T39:
+    causes:
+    - {cause: "**BR1-SW1** Ethernet0/0, the trunk to BR1-R1, is not trusted for DHCP snooping. The PCs get leases from BR1-R2 only.", cmd: "BR1-SW1# show ip dhcp snooping", gone: ["Ethernet0/0", "Ethernet0/0 is not in the list, so it is not trusted"], family: trust}
+    - {cause: "**BR1-R2** gives the gateway 10.21.10.10 to its clients. The VRRP address of the design is 10.21.10.1.", cmd: "BR1-R2# show running-config | include default-router", line: "default-router 10.21.10.10", family: server}
+    - {cause: "**BR1-R1** Ethernet0/0 has the OSPF network type broadcast. EDGE1, the other end, has point-to-point, so no router uses the link.", cmd: "BR1-R1# show ip ospf interface Ethernet0/0", line: "Network Type BROADCAST", family: ends}
+    mark: ["default via 10.21.10.10", "* 10.21.99.3", "State DR"]
+  T40:
+    causes:
+    - {cause: "**DNS1** has the alias portal without the final dot of its target. BIND adds the zone name once more.", cmd: "labadmin@DNS1:~$ grep -e \"IN CNAME\" -e \"IN MX\" -e serial /var/lib/bind/db.corp.example", line: "portal IN CNAME intranet.corp.example", family: server}
+    - {cause: "**DNS1** has the MX record without the final dot too. Partners look for a mail server that does not exist.", cmd: "labadmin@DNS1:~$ grep -e \"IN CNAME\" -e \"IN MX\" -e serial /var/lib/bind/db.corp.example", line: "@ IN MX 10 mail.corp.example", family: server}
+    - {cause: "**EDGE1** access list 120 has no entry for the answers of DNS servers (`permit udp any eq domain any`).", cmd: "EDGE1# show access-lists 120", gone: ["eq domain", "Entry 20 is missing, the deny counter grows"], family: list}
+    mark: ["corp.example.corp.example.", "connection timed out", "100 deny ip any any log"]
+    hosts: [[DNS1, "target of the alias portal", "intranet.corp.example. (with the final dot)", "intranet.corp.example"], [DNS1, "target of the MX record", "mail.corp.example. (with the final dot)", "mail.corp.example"]]
+
+levels:
+  L1:
+    title: "Level 1 answers: one fault"
+    intro: >-
+      Each ticket of this chapter has one fault. Compare your sentence with the part *Answer* first, then read why it happens. The
+      titles below are the ones of the workbook. They name no cause.
+  L2:
+    title: "Level 2 answers: two related faults"
+    intro: >-
+      Each ticket of this chapter has two faults that work together. If you found one of them, stop after its row in the part
+      *Answer*, cover the other row and go back to your evidence for five minutes. The second fault is easier to see now.
+  L3:
+    title: "Level 3 answers: three faults and a time box"
+    intro: >-
+      Each ticket of this chapter has three faults. Score each fault for itself. If you ran out of time, note which test cost you the
+      most minutes. That is the thing to practise, not the ticket.
+
+# Chapter 3: [kind of proof, question, commands on the healthy network, entries of the Command Reference]
+proofs:
+- ["Two ends disagree", "Do both ends of the link have the same setting?", ["show interfaces trunk", "show ip ospf interface <interface>"], [trunks, ospf-adj]]
+- ["A value differs from the design", "Is every digit of this value the one in the address plan?", ["show ip interface brief", "show ip route static"], [ipv4-addr, static-net]]
+- ["The twin has a line more", "What does the device with the same role have that this one has not?", ["show running-config interface <interface>"], [base]]
+- ["Something is not in the list", "Is my port, VLAN or neighbour here?", ["show vlan brief", "show ip ospf neighbor"], [vlans, ospf-adj]]
+- ["The state is wrong", "Which state does the protocol report, and which state is normal?", ["show standby brief", "show etherchannel summary"], [hsrp, etherchannel]]
+- ["A counter grows", "Does the number change while I repeat the test?", ["show interfaces <interface>", "show access-lists"], [if-state, acl-ext]]
+- ["Two tests, two results", "What is the only difference between the test that works and the one that fails?", ["ping <ip> source <interface>", "traceroute <ip>"], [ping]]
+- ["A message names it", "What did the device report at the time when it started?", ["show logging"], [log]]
+
+# Chapter 3: both ends of one link. [device, port-channel, first member]
+ends:
+  a: [CORE1, Port-channel2, Ethernet0/2]
+  b: [DCSW1, Port-channel1, Ethernet0/0]
+
+# Chapter 8: the faults by kind. title, and the habit that finds this kind of fault.
+families:
+  missing:
+    title: "A line is missing"
+    habit: "Compare with the twin: the second core switch, the port next to it, the other VLAN. A missing line never shows itself. You see it only when you know where it should be."
+  value:
+    title: "One value is wrong"
+    habit: "Read the whole value against the design, digit by digit. A line that looks familiar is not a line that is right."
+  list:
+    title: "A list is incomplete or in the wrong order"
+    habit: "Read VLAN lists and access lists from the first entry to the last. Check the order, the direction and the side of the port number. To change a list, add or remove one entry. Do not type it again."
+  ends:
+    title: "The two ends do not agree"
+    habit: "Show the same setting on both ends, side by side, before you change one of them. The end that differs from the design is the wrong one."
+  server:
+    title: "A server gives a wrong answer"
+    habit: "Ask the server itself and compare its answer with the design. When every client gets the same wrong answer, the client is not the fault."
+  host:
+    title: "The host is wrong, not the network"
+    habit: "Check the address, the gateway and the name server of the host before you log in to a network device."
+  trust:
+    title: "A port has the wrong security role"
+    habit: "For each security feature, ask which ports face the network and which face the users. Uplinks are trusted, access ports are not. Check every uplink, not only the first."
+  "off":
+    title: "Something is switched off"
+    habit: "Look at the state first: `administratively down` and `not enabled` are the fastest faults to find. A twin device shows what should run."
+
+# Chapter 8: one symptom, several causes. [symptom, tickets, how to tell the causes apart]
+symptoms:
+- ["A host gets no address, or a wrong one, from DHCP", [T08, T09, T10, T23, T25, T39], "Follow the request. Does the frame of the host arrive in the right VLAN? Does the relay send it on? Does the server have a free address? Does the offer come back through trusted ports? The lease tells which server answered"]
+- ["The name fails, the address works", [T07, T20, T40], "Ask each server with `dig`. One client only: look at its resolver. A wrong answer for everybody: look at the zone. No answer for outside names: look at the path to the forwarder"]
+- ["A port goes down by itself", [T15, T27, T29], "`show interfaces status err-disabled` names the reason. Remove the reason first, then restart the port"]
+- ["IPv4 works, IPv6 does not", [T05, T06, T28, T30], "Look at the host first. No default router: the advertisement does not arrive. A default router but no global address: the content of the advertisement is wrong. Both are right: look at routing"]
+- ["An OSPF neighbour is missing or behaves in a strange way", [T01, T18, T30, T31, T39], "Read the state. EXSTART or EXCHANGE: MTU. No neighbour, but the ping works: timers, area or router ID. FULL, but no route: network type. FULL with another DR: priority"]
+- ["Some destinations or users fail, others work", [T03, T04, T14, T24, T33, T34], "Write down what works. The border between the two groups points to the cause: a mask, one route, one VLAN, one entry of a list"]
+- ["It works, but slowly or only sometimes", [T01, T02, T10, T13, T23, T39], "Slow: compare the path with the design, then read the error counters. Sometimes: ask twice and compare the answers, for example the MAC address of the target"]
+- ["A login or a management tool is refused", [T32, T35, T36], "A timeout points to an address or an access list. A refusal at once points to the user or the password. Only the local account works: the AAA server gives no usable answer"]
+- ["Nobody complains, but the network differs from the design", [T11, T12, T16, T17, T18, T19, T31, T37], "Only a comparison finds these faults: roles, neighbours, paths and logs against the design. They hurt on the day when the backup is needed"]

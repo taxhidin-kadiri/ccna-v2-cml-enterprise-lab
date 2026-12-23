@@ -16,6 +16,7 @@ import figures
 import golden
 import mddoc
 import modules
+import solutions
 import startstates
 import workbook
 from mddoc import sections
@@ -23,7 +24,7 @@ from mddoc import sections
 SRC = "docs/src"
 LAB_GUIDE = "01-Lab-Guide"
 TEMPLATE_DIR = "guides"
-SRC_DIRS = (f"{SRC}/{LAB_GUIDE}", cmdref.BASE, workbook.BASE)          # stale generated files here are deleted by make build (the .png figures stay)
+SRC_DIRS = (f"{SRC}/{LAB_GUIDE}", cmdref.BASE, workbook.BASE, solutions.BASE)          # stale generated files here are deleted by make build (the .png figures stay)
 MODULE_SECTIONS = ("Goal", "Devices and links", "Start state", "Tasks", "Success criteria", "Configuration walkthrough",
                    "Verification", "Common mistakes")
 
@@ -457,10 +458,11 @@ def lab_guide(lab, env, root, files, meta, lld):
 
 
 def guide_docs(lab, env, root, files, meta, lld):
-    """{repo path: text} of every guide source; the S5-4 and S5-5 guides join here."""
+    """{repo path: text} of every guide source; the S5-5 guides join here."""
     out = lab_guide(lab, env, root, files, meta, lld)
     ref = cmdref.reference(lab, env, root, files, meta)
     if ref:
         out.update(cmdref.sources(ref))
         out.update(workbook.sources(ref, out))
+        out.update(solutions.sources(ref, out))
     return out

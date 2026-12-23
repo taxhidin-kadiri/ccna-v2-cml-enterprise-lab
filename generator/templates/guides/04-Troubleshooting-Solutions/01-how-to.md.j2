@@ -1,0 +1,68 @@
+# How to use this book
+
+This book has the answers to the {{ b.pages | length }} tickets of the *Troubleshooting Workbook* (document 03). They hold {{ b.faults }} faults. For each fault you get the cause, the output line that proves it, the repair, and the proof that it is gone.
+
+The tickets have the same section numbers in both books: T08 is section {{ b.by_id['T08'].ticket.chapter }}.8 here and there.
+
+{{ table(["Level", "Tickets", "Number", "Faults in each", "Chapter"], b.level_rows()) }}
+
+Solve first, write down, then compare. An answer that you only read teaches you one fault. An answer that you compare with your own notes shows you how you think, and that helps with every other fault.
+
+## Before you open an answer
+
+Open the answer of a ticket when one of these is true:
+
+- The check ended with `TICKET-VERIFY` ... `PASS`.
+- The time is over.
+- You have used all three hints and have no new idea.
+
+Then do two things first:
+
+1. Write down one line for each fault: the cause and the output line that proves it. Do this also when you are not sure. A wrong guess on paper is worth more than a right one that you only remember.
+2. Keep the fault in place if you missed it. Read the answer, then run its evidence commands yourself and find the marked lines. Restore the lab after that.
+
+> **Important.** Every answer starts on a new page, so you do not see the next one by accident. Chapters [7](#all-answers-in-one-table) and [8](#what-the-faults-have-in-common) name the causes of all tickets. Read them after your last ticket.
+
+## What an answer contains
+
+| Part | What it gives you | What you do with it |
+| --- | --- | --- |
+| Answer | One or two sentences for each fault, the command that proves it, and the line to look for | Compare it with your notes, fault by fault |
+| Why it happens | The chain from the wrong setting to the symptom | Explain the chain in your own words before you read it |
+| Evidence | The output of the evidence list of the workbook. The other commands stand in a table with their result and its meaning | Look for the marked lines in your own output |
+| Repair | The difference from the golden configuration, then the smallest change, with a reason for each line | Compare it with your repair (section [2.3](#when-your-repair-is-different)) |
+| Proof that it is gone | The commands of the check and the lines that must appear | Use them when the check play still ends with `FAIL` |
+| Exam lesson | The rule behind the ticket, and the sections to study again | Read it also when you solved the ticket |
+
+The device in bold is the device that has the fault. In an output, a line on a yellow ground belongs to the proof. In an output without such a line, the proof is that something is missing, or the whole output counts. The text says which. A *probe* is a test that the check play runs by itself, from ANSIBLE1.
+
+## Compare your output with a SAMPLE
+
+> **Important.** The lab and the tickets were checked offline only. Every output in this book is a SAMPLE in the documented format. If a marked line looks different on your CML server, write down the ticket, the command and the output. That is a finding about the lab, not a mistake of yours.
+
+| In the output | Can differ in your lab | Must agree |
+| --- | --- | --- |
+| Addresses | The address of a DHCP client inside its pool, the MAC address of a virtual host | Every address of the design, and the network of a DHCP client |
+| Counters | The number itself | Whether the counter grows while you repeat the test |
+| Times | Age, uptime, dead time, the time in a log message | Nothing |
+| States and roles | Nothing | Up or down, FULL, Active, trusted, the VLAN, the port |
+| Order | The order of neighbours, leases and MAC addresses | The order of the entries in an access list |
+
+## Score yourself
+
+Give yourself up to ten points for each ticket. With two or three faults, score each fault and take the average.
+
+| Question | Points | Full points when |
+| --- | --- | --- |
+| Did you name the cause? | 4 | Device, place and wrong value are right. Half for the right device and feature only |
+| Did you have the proof? | 3 | You wrote down an output line before you changed anything |
+| Was your repair right? | 2 | It changes only the wrong values, and the check passed |
+| Were you in time? | 1 | Inside the time of the ticket, without the third hint |
+
+| Your points | What to do next |
+| --- | --- |
+| 9 or 10 | Go to the next ticket |
+| 6 to 8 | Read the exam lesson and repeat the ticket in a week |
+| 5 or less | Study the sections under *Study again*, do the module in the lab, and repeat the ticket after two or three days |
+
+Write the points and the date for the second try in the progress log of the workbook (chapter {{ b.wb('Progress log') }}).

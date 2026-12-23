@@ -2975,6 +2975,21 @@ def section(text, head):
     return text.split(head + "\n", 1)[-1].split("\n## ", 1)[0] if head + "\n" in text else ""
 
 
+EVIDENCE_HEAD = "| Command | With the fault in place | What it tells you |"
+
+
+def evidence_commands(text):
+    """The commands, with their prompts, of the console blocks of a text."""
+    return list(dict.fromkeys(ln.strip() for lang, lines, _ in md_blocks(text) if lang == "console" for ln in lines if ln.strip()))
+
+
+def unanswered(ask, answer):
+    """Commands of the evidence list that the answer neither runs in a console block nor explains in its table."""
+    told = set(evidence_commands(answer))
+    told |= {r[0].strip("`") for r in table_rows(answer, EVIDENCE_HEAD) if len(r) == 3 and r[1] and r[2]}
+    return [x for x in evidence_commands(ask) if x not in told]
+
+
 @gate("G47", "Docs", "Tickets: registry valid; ticket.md (3 graded hints, no spoiler) and solution complete; the fault changes "
                      "golden and the fix returns to it; ticket checks PASS on SAMPLE and FAIL on the fault; commands exist")
 def g_tickets(lab):
@@ -2992,7 +3007,7 @@ def g_tickets(lab):
     except startstates.StateError:
         mods = []
     denv = doc_env(lab, mods, [t["id"] for t in reg])
-    n_checks = n_replay = n_docs = n_host = 0
+    n_checks = n_replay = n_docs = n_host = n_evid = 0
     cnt = {"addr": 0, "sample": 0, "cmd": 0, "lin": 0, "adhoc": 0}
 
     def eval1(k, text, dev):
@@ -3152,6 +3167,10 @@ def g_tickets(lab):
         for cid in sorted(i for i in ids if i):
             if cid not in sol:
                 probs.append(f"{rels['solution']}: check {cid} not shown in the Verification")
+        # S5-4: every command of the evidence list has its answer in the Evidence section, as output or in the table
+        n_evid += len(evidence_commands(section(tk, "## Evidence to collect")))
+        probs += [f"{rels['solution']}: Evidence does not say what `{x}` shows" for x in unanswered(section(tk, "## Evidence to collect"),
+                                                                                                section(sol, "## Evidence"))]
         for kdoc, rel in (("ticket", rels["ticket"]), ("solution", rels["solution"])):
             replay = {} if kdoc == "solution" else None
             p2, c2 = doc_problems(lab, rel, docs[kdoc], denv, replay)
@@ -3198,7 +3217,8 @@ def g_tickets(lab):
     return result(sorted(set(probs)), info=[
         f"{len(reg)} tickets ({len(ready)} ready: {', '.join(t['id'] for t in ready)}); {n_checks} ticket checks and probes "
         f"PASS on their SAMPLE and FAIL on the fault SAMPLE and on empty output; {n_replay} fix replays (registry and "
-        f"solution ios blocks) turn the faulted configuration into golden; {n_host} host steps; {n_docs} documents: "
+        f"solution ios blocks) turn the faulted configuration into golden; {n_host} host steps; the solutions answer all "
+        f"{n_evid} commands of the evidence lists; {n_docs} documents: "
         f"{cnt['cmd']} device and {cnt['lin']} host commands, {cnt['addr']} address references, {cnt['sample']} output "
         f"blocks labelled SAMPLE; no inject line in any ticket.md"])
 
