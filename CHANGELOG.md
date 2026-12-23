@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 5, S5-2)
+- Command Reference `docs/dist/02-Command-Reference.docx` and `.pdf` (114 pages): 79 entries by blueprint leaf with 458 commands (mode, syntax, effect in this topology, configuration block, verification, troubleshooting), symptom table, leaf table and command index; sources in `docs/src/02-Command-Reference/` (D-272 to D-277).
+- `generator/cmdref.py` with a registry of five domains and the supporting commands; `generator/README.md` describes its format.
+- Gate G54 and ten self-test faults (136 cases): every command of the lab is in the book, and every example matches its printed syntax (D-273, D-274).
+
+### Changed (Stage 5, S5-2)
+- Word renderer: unnumbered front chapter, contents with three levels, line breaks in table cells; a PDF is only written again when its .docx changed (D-276, D-278). The Lab Guide files are unchanged.
+
 ### Added (Stage 5, S5-1)
 - Lab Guide `docs/dist/01-Lab-Guide.docx` and `.pdf` (252 pages): topology, addressing, import and boot, 24 modules with goal, tasks, configuration walkthrough, verification and common mistakes, capstone, blueprint coverage; sources in `docs/src/01-Lab-Guide/` (D-264 to D-267).
 - `make docs` and `make docs-tools`: shared Word renderer for the five guides (`generator/mddoc.py`, `generator/word/`, `generator/docs.py`) with page numbers in the table of contents (D-268, D-269).

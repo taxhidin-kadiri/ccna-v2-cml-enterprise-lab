@@ -3,7 +3,7 @@
 <!-- unnumbered -->
 # How to use this reference
 
-This book explains every command that the lab uses: 237 configuration commands, 114 show and EXEC commands and 107 commands on Linux hosts and in Ansible. The chapters follow the exam: chapter 1 is domain 1, section 3.3 is objective 3.3. Use the *Lab Guide* (document 01) to practise, and this book to look a command up.
+This book explains every command that the lab uses: 237 configuration commands, 114 show and EXEC commands and 107 commands on Linux hosts and in Ansible. The chapters follow the exam: chapter 1 is domain 1, section 3.3 is objective 3.3. Use the *Lab Guide* (document 01) to practise, and this book to look a command up. The syntax lines show the forms that this lab uses, not every option of IOS XE. Type `?` on the device to see the others.
 
 - You know the exam topic: go to the table [Find a blueprint leaf](#find-a-blueprint-leaf).
 - You know the command: go to chapter [7, the command index](#command-index).
@@ -14,7 +14,7 @@ This book explains every command that the lab uses: 237 configuration commands, 
 | Part | Content |
 | --- | --- |
 | First paragraph | The blueprint leaves, and what the feature does in this topology |
-| Commands | Syntax, mode, effect with the values of a real device, and where the finished lab uses the command. If only an exercise uses it, the last column names the exercise (M = module, CAP = capstone, A = Ansible, C = capture, X = AI-Ops). A command that only tickets use has no example, because the example would be the answer |
+| Commands | Syntax, mode, effect with the values of a real device, and where the finished lab uses the command. If only an exercise uses it, the last column names the exercise (M = module, CAP = capstone, A = Ansible, C = capture, X = AI-Ops). The word *tickets* without an example means that the command is the answer to a ticket |
 | Configure | The order of the steps, and the lines of one device of the lab, ready to paste |
 | Verify | The show command, what it proves, and the value to look for on a named device |
 | Troubleshoot | A symptom, the command that reveals the cause, and the repair |

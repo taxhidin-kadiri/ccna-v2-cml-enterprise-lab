@@ -115,11 +115,11 @@
     ]
   },
   "02-Command-Reference": {
-    "docx": "7edd22bc32b3fdb2e62619978955b56b61caf2d3c15c13394aa89cac6487c6fc",
+    "docx": "eebcab0da98e4e661b8ac96b90c22c6fe85cc2e292930aaad7bde3e8e2ec6078",
     "figures": {},
     "pages": 114,
-    "pdf": "49adffe7f272720bc760a678e6d70e90b7a903d2e4bfcf91129cad37a255343d",
-    "source": "b38c865c1b4b375a856f5624bf26dc962ccf6da11c94c646080b5d6a751c7f4f",
+    "pdf": "005ec7abbf0739acefcce5cc394d5d588eaf9916763b76b38af939ac79438116",
+    "source": "db6089e072e6562c2be636428432f9148d232b4d7f9d85ca2b693b5547de248c",
     "toc": {
       "802-1q-trunks": 28,
       "aaa-method-lists": 62,
