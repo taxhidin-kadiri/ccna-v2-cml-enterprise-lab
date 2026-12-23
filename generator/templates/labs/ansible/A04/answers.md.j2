@@ -1,0 +1,111 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{% set sftp = c.addr('SFTP1') %}
+{{ a.header(c, 'answers') }}
+
+## Walkthrough
+
+### Step 1: the device sends the file with SCP
+
+{% call a.run(c, ["ansible-playbook playbooks/backup_config.yml -e backup_target=CORE1,EDGE1 -e backup_label=scp", "cat reports/backup_config-<run>-scp.txt"], 'the report of the run') %}
+backup_config run <run>-scp over scp
+files: SFTP1 {{ sftp }}:backups/<run>-scp/
+RESULT DEVICE   SENT BY  LINES  NOTE
+PASS   CORE1    device   <n>  equals the running configuration
+PASS   EDGE1    device   <n>  equals the running configuration
+BACKUP-CONFIG PASS: 2 of 2 configuration(s) on SFTP1, read back and compared
+{% endcall %}
+
+### Step 2: SFTP instead of SCP
+
+{% call a.run(c, ["ansible-playbook playbooks/backup_config.yml -e backup_target=CORE1 -e backup_protocol=sftp -e backup_label=sftp"], 'the last line of the report') %}
+    - 'BACKUP-CONFIG PASS: 1 of 1 configuration(s) on SFTP1, read back and compared'
+{% endcall %}
+
+### Step 3: ANSIBLE1 sends the file
+
+{% call a.run(c, ["ansible-playbook playbooks/backup_config.yml -e backup_target=CORE1,ISP1 -e backup_via=ansible1 -e backup_protocol=sftp -e backup_label=upload", "cat reports/backup_config-<run>-upload.txt"], 'the report of the run') %}
+backup_config run <run>-upload over sftp
+files: SFTP1 {{ sftp }}:backups/<run>-upload/
+RESULT DEVICE   SENT BY  LINES  NOTE
+PASS   ISP1     ansible1 <n>  equals the running configuration
+PASS   CORE1    ansible1 <n>  equals the running configuration
+BACKUP-CONFIG PASS: 2 of 2 configuration(s) on SFTP1, read back and compared
+{% endcall %}
+
+`<n>` is the number of configuration lines.
+
+### Step 4: on the server
+
+On **SFTP1**:
+
+```console
+labadmin@SFTP1:~$ ls backups
+labadmin@SFTP1:~/backups/<run>-scp$ sha256sum -c SHA256SUMS
+```
+
+SAMPLE, both commands:
+
+```text
+<run>-scp
+<run>-sftp
+<run>-upload
+CORE1.cfg: OK
+EDGE1.cfg: OK
+```
+
+### Step 5: the content
+
+{% call a.run(c, ["diff backup/<run>-upload/CORE1.cfg backup/<run>-upload/sftp1/CORE1.cfg", "echo $?"], 'no difference, exit status 0') %}
+0
+{% endcall %}
+
+Do the same for the run `scp` and `diff` shows the first lines: ANSIBLE1 saved the screen output of `show running-config`,
+which starts with `Building configuration...` and `Current configuration : <n> bytes`, while the device wrote the file
+itself. The playbook ignores exactly these lines in its comparison.
+
+## Answers
+
+### 1. Who is the client
+
+Step 1: the device. ANSIBLE1 only types `copy running-config scp://...` into its SSH session with the device, and the
+device opens a second SSH session to SFTP1. The log of SFTP1 shows an address of the device (the interface towards SFTP1,
+unless `ip ssh source-interface` sets another one). Step 3: ANSIBLE1. The device sees only the login that reads its
+configuration, and SFTP1 logs {{ c.addr('ANSIBLE1') }}.
+
+### 2. SCP or SFTP
+
+SCP copies files and knows nothing else; its original protocol is old and OpenSSH replaced it: since version 9.0 the `scp`
+command itself uses the SFTP protocol. SFTP is a file protocol with listing, renaming and resuming. Both encrypt login and
+content with SSH, unlike TFTP and FTP. Choose SFTP where both ends support it. For the SFTP client of IOS XE the Cisco
+configuration guide asks for `ip ssh source-interface`; the lab does not configure it, so SCP is the default here and the
+SFTP copy of a device is Expected until the CML test (`design/feature-support.md`).
+
+### 3. ISP1
+
+ISP1 has no route to {{ sftp }}: the provider does not know the company's private addresses. ANSIBLE1 reaches ISP1 at its public
+address {{ c.ansible_host('ISP1').addr }} through the PAT of EDGE1, so ISP1 answers a public address. The playbook knows which devices are managed and lets ANSIBLE1 send the file for all
+others, whatever `backup_via` says; the column SENT BY shows it.
+
+### 4. Lines and bytes
+
+The comparison of lines finds a file that is complete as a file but holds the wrong or an old configuration, for example of
+another device. The checksum finds any later change of the stored file: a damaged disk, an edit, a copy that was cut off.
+A backup needs both.
+
+### 5. What a backup does not hold
+
+SNMPv3 users (IOS keeps them outside the running configuration), the private keys of SSH and IPsec certificates, licences,
+the IOS image itself, and run-time state such as DHCP bindings. Keep the commands for the SNMPv3 user and the image name
+in the documentation of the lab ([M24](../../M24-snmp-syslog/README.md)).
+
+### 6. Protection
+
+Here: SSH encrypts the transfer, and only the lab user can log in to SFTP1. In production add an account per purpose that
+can write but not read or delete, keys instead of passwords, encrypted storage and an audit log. The backups never go into
+a public repository.
+
+## Exam lesson
+
+Read the direction of a copy from the word order: `copy running-config scp://...` sends, `copy scp://... unix:<file>` fetches,
+and the device is the client in both. SCP and SFTP need SSH, an account on the server and a path; TFTP needs neither
+login nor encryption, which is why it does not belong on a production network.

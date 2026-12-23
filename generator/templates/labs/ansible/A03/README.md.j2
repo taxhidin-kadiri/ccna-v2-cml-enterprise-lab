@@ -1,0 +1,55 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{{ a.header(c, '') }}
+
+Good change work starts and ends with the same evidence. You collect the OSPF state of two routers into files, make one
+change, collect again and let `diff` show exactly what the change did.
+
+## Blueprint
+
+{{ a.blueprint(c) }}
+
+## Files and targets
+
+- `playbooks/collect_show.yml` with the evidence set `ospf`: {% for x in c.sets['ospf'].commands %}`{{ x.cmd }}`{% if not loop.last %}, {% endif %}{% endfor %}.
+- EDGE1 and BR1-R1, neighbours over the WAN link EDGE1 Ethernet0/2 - BR1-R1 Ethernet0/0. The change shuts EDGE1
+  Ethernet0/2. Branch-1 stays reachable through EDGE2 and BR1-R2, and so does BR1-R1 for ANSIBLE1.
+- Results: `~/lab/evidence/<run>-before/` and `~/lab/evidence/<run>-after/`.
+
+## Before you start
+
+{{ a.before(c) }}
+
+## Steps
+
+1. **Collect the state before the change.** Run the evidence set `ospf` for EDGE1 and BR1-R1 with the label `before`.
+   Look at `INDEX.txt` and at the file of EDGE1.
+2. **Make the change.** Shut EDGE1 Ethernet0/2 with one ad-hoc command.
+3. **Wait and collect again.** OSPF drops the neighbour of the shut interface at once; the other side needs up to its dead
+   interval (40 s). Collect the same set with the label `after`.
+4. **Compare.** Compare the two folders with `diff -ru` and find every line that the change explains.
+5. **Undo the change** with one ad-hoc command, collect with the label `restored` and check that the neighbour is back.
+
+## Questions
+
+1. Why do both runs use the same evidence set and the same target?
+2. Which differences does the change explain, and which ones appear in every comparison?
+3. EDGE1 loses one neighbour and keeps three. Which networks does it reach on another path now?
+4. Why is `INDEX.txt` worth keeping, although it holds no device output?
+5. When do you collect the evidence for an incident instead of a planned change?
+6. Which evidence set would you add to the comparison if the change had been on a trunk?
+
+## Restore
+
+Step 5 is the restore. Check on EDGE1:
+
+```console
+EDGE1# show ip ospf neighbor
+```
+
+`ansible-playbook playbooks/module_start.yml -e module=golden` puts both routers back in any case.
+
+## Success criteria
+
+- Three runs end with `COLLECT-SHOW PASS: 2 of 2 device(s) complete`.
+- The comparison shows the lost neighbour on both routers, for OSPFv2 and OSPFv3.
+- After step 5 EDGE1 has its neighbour {{ c.rid('BR1-R1') }} in state `FULL/  -` again.

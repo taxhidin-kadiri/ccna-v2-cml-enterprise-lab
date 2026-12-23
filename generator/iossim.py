@@ -77,7 +77,8 @@ class SimDevice:
         self.config = startstates.tree(config)
         self.logins = logins                # {user: password}
         self.outputs = {}                   # {command: text} in golden
-        self.fault_outputs = {}             # {command: text} while the configuration differs from golden
+        self.fault_outputs = {}             # {command: text} while a device of the lab differs from golden
+        self.lab_changed = lambda: not self.is_golden()
         self.server = files                 # SimFileServer the copy commands reach (None: no route)
         self.fs = fs
         self.disk = {}
@@ -120,7 +121,7 @@ class SimDevice:
             m = re.match(rx, line)
             if m:
                 return fn(ask=ask, **m.groupdict())
-        if line in self.fault_outputs and not self.is_golden():
+        if line in self.fault_outputs and self.lab_changed():
             return self.fault_outputs[line].rstrip("\n") + "\n"
         if line in self.outputs:
             return self.outputs[line].rstrip("\n") + "\n"
@@ -493,9 +494,11 @@ def sample_outputs(lab):
 class SimLab:
     """Simulated devices and SFTP1 plus a working copy of ~/lab below `work`. Use as a context manager."""
 
-    def __init__(self, lab, root, work, outputs, known=None, ticket=None, down=()):
+    def __init__(self, lab, root, work, outputs, known=None, ticket=None, changed=None, down=()):
         self.lab, self.root, self.work = lab, Path(root), Path(work)
         self.outputs, self.known, self.ticket, self.down = outputs, known, ticket, set(down)
+        self.changed = changed or {}        # {(device, command): SAMPLE text while the lab differs from golden}
+        self.status = 0                     # exit status of the last command (echo $?)
         self.devices, self.listeners, self.names = {}, [], {}
         self.home = self.work / "home" / "labadmin"
         self.cwd = self.home / "lab"
@@ -529,6 +532,10 @@ class SimLab:
             lis = _Listener(loopback(h["addr"]), self.port, key, lambda d=dev: make(d.logins), lambda c, s, d=dev: _shell(d, c))
             self.port = lis.port        # one port for every device: it differs from 22 only in this simulation
             self.listeners.append(lis)
+        for dev in self.devices.values():
+            dev.lab_changed = self.is_changed
+        for (name, cmd), text in self.changed.items():
+            self.devices[name].fault_outputs[cmd] = text
         if self.ticket:
             self._load_ticket(self.ticket)
         self._write_workdir()
@@ -538,13 +545,18 @@ class SimLab:
         for lis in self.listeners:
             lis.close()
 
+    def is_changed(self):
+        """True while one of the devices differs from golden: a fault shows on its neighbours too."""
+        return any(not d.is_golden() for d in self.devices.values())
+
     def _load_ticket(self, tid):
         t = next(x for x in self.lab.data["tickets"] if x["id"] == tid)
         for dev, checks in t["checks"].items():
             for c in checks:
                 d = self.devices[dev]
                 d.outputs[c["cmd"]] = merge_lines(d.outputs.get(c["cmd"], ""), c["sample"])
-                d.fault_outputs[c["cmd"]] = c["fault_sample"]
+                d.fault_outputs[c["cmd"]] = swap_lines(d.fault_outputs.get(c["cmd"], d.outputs[c["cmd"]]),
+                                                       c["sample"], c["fault_sample"])
 
     def _write_workdir(self):
         import yaml
@@ -583,11 +595,22 @@ class SimLab:
 
     def run(self, cmd, timeout=240):
         """(exit status, normalised standard output) of a shell command typed in ~/lab on ANSIBLE1."""
-        cp = subprocess.run(["bash", "-c", cmd], cwd=self.cwd, env=self.env, capture_output=True, text=True,
-                            timeout=timeout, stdin=subprocess.DEVNULL)
+        cp = subprocess.run(["bash", "-c", f"(exit {self.status}); {cmd}"], cwd=self.cwd, env=self.env, capture_output=True,
+                            text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        self.status = cp.returncode
         return cp.returncode, self.normal(cp.stdout), self.normal(cp.stderr)
 
 
 def merge_lines(first, second):
     """Lines of both SAMPLE texts without repeats (two checks can read the same command)."""
     return "\n".join(dict.fromkeys(first.splitlines() + second.splitlines()))
+
+
+def swap_lines(text, sample, fault):
+    """The golden output with the lines of a check's SAMPLE replaced by the ones of its fault SAMPLE. A check shows only
+    a part of the output; without the same number of lines the fault SAMPLE stands for the whole output."""
+    old, new = sample.splitlines(), fault.splitlines()
+    if len(old) != len(new):
+        return fault
+    swap = {a: b for a, b in zip(old, new) if a != b}
+    return "\n".join(swap.get(ln, ln) for ln in text.splitlines())

@@ -2320,6 +2320,12 @@ MODULE_COMMANDS = [
     (r"^clear ipv6 ospf process$", r"^ipv6 router ospf "),
     (r"^show ipv6 ospf neighbor detail$", r"^ipv6 router ospf "),
     (r"^show ip dhcp snooping statistics$", r"^ip dhcp snooping$"),
+    # S4-4 Ansible exercises (D-251): evidence sets, copies with a URL and the rollback from a backup
+    (r"^show (version|clock)$", None),
+    (r"^copy scp://[a-z]+@[0-9.]+/\S+ unix:\S+$", None),
+    (r"^show archive config differences unix:\S+ system:running-config$", None),
+    (r"^configure replace unix:\S+ force$", None),
+    (r"^(dir|delete /force) unix:\S+$", None),
 ]
 LINUX_PROMPT = re.compile(r"^(?:(?P<user>[a-z][\w-]*)@)?(?P<host>[A-Z][A-Z0-9-]*):(?P<path>~\S*|/\S*)[#$] (?P<cmd>.+)$")
 LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", "udhcpc", "uname", "ps", "bridge",
@@ -2328,7 +2334,8 @@ LINUX_COMMANDS = {"ip", "ping", "traceroute", "cat", "nslookup", "dig", "wget", 
                   "ansible", "ansible-inventory", "ansible-doc", "tail", "grep", "snmpget", "snmpwalk",
                   "tshark",   # S3-5 (D-205)
                   "route", "sed", "tcpdump",   # S4-1 (D-222)
-                  "chown"}   # S4-2 (D-229): T35 gives the SFTP1 backup directory back to the lab user
+                  "chown",   # S4-2 (D-229): T35 gives the SFTP1 backup directory back to the lab user
+                  "diff", "sha256sum", "echo"}   # S4-4 (D-251): compare evidence and backups, check copies, exit status
 # S4-1 (D-224): host steps of the ticket injections and restores may also run these (never shown as console lines)
 HOST_STEP_COMMANDS = LINUX_COMMANDS | {"sh", "echo", "install"}
 TICKET_SECTIONS = ("## Blueprint", "## Symptom", "## Scope", "## Start point", "## Hints", "## Evidence to collect",

@@ -1,0 +1,101 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{% set t = c.x.ticket %}
+{% set fix = "ansible ACC3 -m cisco.ios.ios_config -a \"parents='interface Ethernet0/3' lines='switchport trunk allowed vlan add 70'\"" %}
+{{ a.header(c, 'answers') }}
+
+This page shows the fault of {{ t }}. Work on the ticket first.
+
+## Walkthrough
+
+### Step 1: inject
+
+{% call a.run(c, ["ansible-playbook playbooks/ticket_inject.yml -e ticket=" ~ t], 'the summary at the end') %}
+    - 'TICKET-INJECT {{ t }} DONE: the fault is in place (1 of 1 ticket checks fail as expected)'
+{% endcall %}
+
+### Step 2: a second ticket is refused
+
+{% call a.run(c, ["ansible-playbook playbooks/ticket_inject.yml -e ticket=T11", "cat state/lab-state.yml"], 'the start of the message, then the recorded state') %}
+    msg: 'Not golden: ACC3 ({{ t }}). Restore first: ticket_restore.yml -e ticket=<that ticket>,
+ACC3: {{ t }}
+{% endcall %}
+
+### Step 3: evidence before the repair
+
+{% call a.run(c, ["ansible-playbook playbooks/collect_show.yml -e ticket=" ~ t ~ " -e collect_label=before", "cat evidence/*-before/ACC3.txt"], 'the allowed VLANs in the evidence file') %}
+ACC3# show interfaces trunk
+Port        Vlans allowed on trunk
+Et0/0       60,70,99,999
+Et0/3       60,99,999
+{% endcall %}
+
+Et0/3 is the trunk to AP2: VLAN 70 (GUEST) is missing in the allowed list, while the trunk to the core (Et0/0) carries it.
+
+### Step 4: repair
+
+{% call a.run(c, [fix ~ " --check", fix], 'the result of the second command') %}
+ACC3 | CHANGED =>
+    banners: {}
+    changed: true
+    commands:
+    - interface Ethernet0/3
+    - switchport trunk allowed vlan add 70
+{% endcall %}
+
+`add` puts VLAN 70 into the list. Without `add` the command replaces the whole list, which is how the fault was made.
+
+### Step 5: evidence after the repair
+
+{% call a.run(c, ["ansible-playbook playbooks/collect_show.yml -e ticket=" ~ t ~ " -e collect_label=after", "diff -r -I '^# ' -x INDEX.txt evidence/*-before evidence/*-after", "ansible-playbook playbooks/ticket_verify.yml -e ticket=" ~ t], 'the changed line, then the verdict of ticket_verify.yml') %}
+< Et0/3       60,99,999
+---
+> Et0/3       60,70,99,999
+    - 'TICKET-VERIFY {{ t }}: 4 of 4 checks pass'
+    msg: 'TICKET-VERIFY {{ t }} PASS: 4 PASS / 0 FAIL / 0 WARN (best effort)'
+{% endcall %}
+
+### Step 6: close the ticket
+
+{% call a.run(c, ["ansible-playbook playbooks/ticket_restore.yml -e ticket=" ~ t, "cat state/lab-state.yml"], 'the two verdicts and the recorded state') %}
+    - 'MODULE-START PASS: golden 1 PASS / 0 FAIL / 0 WARN'
+    msg: 'TICKET-VERIFY {{ t }} PASS: 4 PASS / 0 FAIL / 0 WARN (best effort)'
+ACC3: golden
+{% endcall %}
+
+## Answers
+
+### 1. The proof of the fault
+
+After sending the fault and waiting for the protocol timers, the playbook runs the checks of `ticket_verify.yml` and expects
+them to fail: a check that still passes means that the fault did not take effect, and the verdict is FAIL. The names of the
+changed nodes are hidden because finding them is your task; `-e ticket_show=true` shows every line.
+
+### 2. The recorded state
+
+`~/lab/state/lab-state.yml` records for each node whether it is golden, in a module's start state or in a ticket. A second fault
+on top of the first one would give symptoms no ticket describes, so the playbook stops until the lab is golden.
+
+### 3. Always changed
+
+The running configuration shows the result (`switchport trunk allowed vlan 60,70,99,999`), never the word `add`. The module
+compares text, does not find the line and sends it every time. The full line from `show running-config` would be idempotent, at the
+price of retyping the list. The resource module `cisco.ios.ios_l2_interfaces` avoids both problems because it compares data,
+not text.
+
+### 4. Why restore after a pass
+
+The checks look at the symptom, not at everything you typed on the way. The restore replaces the running configuration with
+the golden file, so it also removes leftovers of the attempts, runs the checks once more and marks the node as golden in
+the state file. The next ticket needs that mark.
+
+### 5. The ticket note
+
+Symptom, cause, repair, proof: "Guests on GUEST-AP2 get no address. VLAN 70 was missing in the allowed list of ACC3
+Ethernet0/3 (trunk to AP2) since a change this morning. Added with `switchport trunk allowed vlan add 70`. Evidence before
+and after attached, `ticket_verify.yml` PASS."
+
+## Exam lesson
+
+`switchport trunk allowed vlan <list>` replaces the list, `add` and `remove` edit it: one of the most common causes of a VLAN that
+fails on one trunk only. Automation does not remove the troubleshooting step; it makes the evidence, the repair and the
+proof repeatable.

@@ -1,0 +1,97 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{% set e = c.rid('EDGE1') %}
+{% set b = c.rid('BR1-R1') %}
+{% set nb = c.line('EDGE1', 'show ip ospf neighbor', b) %}
+{% set nb6 = c.line('EDGE1', 'show ipv6 ospf neighbor', b) %}
+{% set ne = c.line('BR1-R1', 'show ip ospf neighbor', e) %}
+{{ a.header(c, 'answers') }}
+
+## Walkthrough
+
+### Step 1: before the change
+
+{% call a.run(c, ["ansible-playbook playbooks/collect_show.yml -e collect_set=ospf -e collect_target=EDGE1,BR1-R1 -e collect_label=before", "cat evidence/<run>-before/INDEX.txt"], 'the index of the run') %}
+collect_show run <run>-before: set ospf
+RESULT DEVICE   COMMANDS CONFIG NOTE
+PASS   EDGE1    4/4      yes
+PASS   BR1-R1   4/4      yes
+COLLECT-SHOW PASS: 2 of 2 device(s) complete
+{% endcall %}
+
+{% call a.run(c, ["cat evidence/<run>-before/EDGE1.txt"], 'the start of the file') %}
+# EDGE1 ({{ c.ansible_host('EDGE1').addr }}), collect_show.yml run <run>-before
+
+EDGE1# show ip ospf neighbor
+{{ c.sample('EDGE1', 'show ip ospf neighbor') }}
+{% endcall %}
+
+### Step 2: the change
+
+{% call a.run(c, ["ansible EDGE1 -m cisco.ios.ios_config -a \"parents='interface Ethernet0/2' lines='shutdown'\""], '') %}
+EDGE1 | CHANGED =>
+    banners: {}
+    changed: true
+    commands:
+    - interface Ethernet0/2
+    - shutdown
+{% endcall %}
+
+### Steps 3 and 4: after the change
+
+{% call a.run(c, ["ansible-playbook playbooks/collect_show.yml -e collect_set=ospf -e collect_target=EDGE1,BR1-R1 -e collect_label=after", "diff -ru -I '^# ' evidence/*-before evidence/*-after"], 'the lines of the comparison that the change explains') %}
+-{{ ne }}
+-{{ nb }}
+-{{ nb6 }}
+{% endcall %}
+
+A minus sign marks a line that only the first run has. `-I '^# '` hides the first line of every file, which holds the run
+marker. In CML the comparison shows more: read answer 2.
+
+### Step 5: undo and check
+
+{% call a.run(c, ["ansible EDGE1 -m cisco.ios.ios_config -a \"parents='interface Ethernet0/2' lines='no shutdown'\"", "ansible EDGE1 -m cisco.ios.ios_command -a \"commands='show ip ospf neighbor' wait_for='result[0] contains " ~ b ~ "' retries=12 interval=5\""], 'the second result') %}
+{{ c.result('EDGE1', 'show ip ospf neighbor') }}
+{% endcall %}
+
+{% call a.run(c, ["ansible-playbook playbooks/collect_show.yml -e collect_set=ospf -e collect_target=EDGE1,BR1-R1 -e collect_label=restored", "diff -r -I '^# ' -x INDEX.txt evidence/*-before evidence/*-restored", "echo $?"], 'no difference, exit status 0 (in CML: only timers and ages)') %}
+0
+{% endcall %}
+
+## Answers
+
+### 1. The same set and target
+
+A comparison shows only the change when everything else is equal. Another set, another target or another order of commands
+fills the result with lines nobody needs. The set also makes sure that you do not forget a command under time pressure.
+
+### 2. What the change explains
+
+The lines of the neighbours {{ b }} (on EDGE1) and {{ e }} (on BR1-R1) for OSPFv2 and OSPFv3; in CML also the
+state of the interface in `show ip ospf interface brief` and the routes that move to another next hop. Dead time, route ages
+and counters differ in every comparison, even without a change: compare names, states and next hops, not timers.
+
+### 3. The other path
+
+The Branch-1 networks: EDGE1 learns them through EDGE2 over VLAN 900 (EDGE2 - BR1-R2). The routes in
+`show ip route ospf` keep the prefixes and change the next hop and the metric. That is why ANSIBLE1 can still collect from
+BR1-R1.
+
+### 4. INDEX.txt
+
+It proves that the evidence is complete: which devices were asked, how many commands answered, whether the configuration
+was saved, and what was asked (set or ticket). A missing file and a missing neighbour look the same without it.
+
+### 5. Evidence for an incident
+
+Before you change anything: the first repair attempt destroys the state you want to explain. Collect with a label such as
+`incident`, then work. The logs belong to it (`-e collect_set=logs`).
+
+### 6. A change on a trunk
+
+`l2` (trunks, VLANs, bundles, spanning tree), and `fhrp` if the trunk carries a user VLAN of the core switches.
+
+## Exam lesson
+
+A point-to-point OSPF neighbour disappears at once on the router whose interface goes down, and after the dead interval on
+the other side if its own interface stays up. Every troubleshooting method asks for the same discipline: collect facts,
+change one thing, collect again, compare.

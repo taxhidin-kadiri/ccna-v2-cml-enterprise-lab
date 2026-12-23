@@ -311,8 +311,9 @@ VERIFY_SOURCES = ("ansible/playbooks/verify_golden.yml", "ansible/playbooks/filt
                   "ansible/playbooks/module_start.yml", "ansible/playbooks/module_verify.yml",
                   "ansible/playbooks/filter_plugins/labstate.py", "ansible/playbooks/tasks/lab_connect.yml",
                   "ansible/playbooks/tasks/lab_state_apply.yml", "ansible/playbooks/tasks/lab_module_checks.yml",
-                  # S3-5 (D-207): show collection and configuration backups of module M23 (S4-4 extends it)
-                  "ansible/playbooks/collect_show.yml",
+                  # S3-5 (D-207), S4-4 (D-248): evidence collection and configuration backups to SFTP1
+                  "ansible/playbooks/collect_show.yml", "ansible/playbooks/backup_config.yml",
+                  "ansible/playbooks/filter_plugins/netops.py",
                   # S4-1 (D-218): troubleshooting tickets, inject / verify / restore and their task files
                   "ansible/playbooks/ticket_inject.yml", "ansible/playbooks/ticket_verify.yml",
                   "ansible/playbooks/ticket_restore.yml", "ansible/playbooks/tasks/ticket_device.yml",
@@ -344,6 +345,11 @@ def verify_files(lab, wd):
         out.append(entry("ansible-control", TICKETS_VARS.rsplit("/", 1)[1],
                          tickets.vars_text(lab, tickets.registry(lab, ROOT)),
                          f"~/{wd}/{TICKETS_VARS.split('ansible/', 1)[1]}", repo_path=TICKETS_VARS))
+    if lab.data.get("automation"):
+        import automation
+        import build
+        out.append(entry("ansible-control", automation.VARS.rsplit("/", 1)[1], automation.vars_text(lab, build.jinja_env()),
+                         f"~/{wd}/{automation.VARS.split('ansible/', 1)[1]}", repo_path=automation.VARS))
     return out
 
 

@@ -102,6 +102,9 @@ sftp_dirs() {
     install -d -m 0755 -o "$LABUSER" -g "$LABUSER" {{ c.sftp.root }}/{{ d }} &&
     ln -sfn {{ c.sftp.root }}/{{ d }} "$LABHOME/{{ d }}" &&
 {% endfor %}
+{% if 'backups' in c.sftp.dirs %}
+    ln -sfn {{ c.sftp.root }}/backups /backups &&  # IOS may send the path of scp://host/backups/... with its first slash
+{% endif %}
     true
 }
 check "sftp: directories under {{ c.sftp.root }}" sftp_dirs
@@ -127,6 +130,7 @@ check "ansible: cisco.ios collection present" su - "$LABUSER" -c "{{ c.ansible.v
 check "ansible: verify_golden.yml syntax-check" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-playbook --syntax-check playbooks/verify_golden.yml >/dev/null"
 check "ansible: module_start.yml syntax-check" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-playbook --syntax-check playbooks/module_start.yml >/dev/null"
 check "ansible: module_verify.yml syntax-check" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-playbook --syntax-check playbooks/module_verify.yml >/dev/null"
+check "ansible: backup_config.yml syntax-check" su - "$LABUSER" -c "cd {{ c.ansible.workdir }} && {{ c.ansible.venv }}/bin/ansible-playbook --syntax-check playbooks/backup_config.yml >/dev/null"
 {% endif %}
 {% if 'hypervisor' in c.services %}
 

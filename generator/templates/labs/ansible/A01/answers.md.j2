@@ -1,0 +1,107 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{% set g = c.ansible_groups() %}
+{% set hq = g['site_hq'] | reject('in', g['wlc']) | list %}
+{% set brsw = g['switches'] | reject('in', g['site_hq']) | list %}
+{% set log = c.addr('SYSLOG1') %}
+{{ a.header(c, 'answers') }}
+
+## Walkthrough
+
+### Step 1: patterns
+
+{% call a.run(c, ["ansible 'site_hq:!wlc' --list-hosts", "ansible 'switches:!site_hq' --list-hosts"], '') %}
+  hosts ({{ hq | length }}):
+{% for h in hq %}
+    {{ h }}
+{% endfor %}
+  hosts ({{ brsw | length }}):
+{% for h in brsw %}
+    {{ h }}
+{% endfor %}
+{% endcall %}
+
+### Step 2: one question
+
+{% call a.run(c, ["ansible CORE1 -m cisco.ios.ios_command -a \"commands='show ip ospf neighbor'\""], '') %}
+{{ c.result('CORE1', 'show ip ospf neighbor') }}
+{% endcall %}
+
+### Step 3: two commands in one login
+
+{% call a.run(c, ["ansible CORE1 -m cisco.ios.ios_command -a \"commands='show etherchannel summary,show interfaces trunk'\""], '') %}
+{{ c.result('CORE1', 'show etherchannel summary', 'show interfaces trunk') }}
+{% endcall %}
+
+### Step 4: a condition
+
+{% call a.run(c, ["ansible CORE1,CORE2,DCSW1 -m cisco.ios.ios_command -a \"commands='show ip ospf neighbor' wait_for='result[0] contains FULL' retries=3 interval=5\""], 'one of the three results') %}
+{{ c.result('DCSW1', 'show ip ospf neighbor') }}
+{% endcall %}
+
+### Step 5: a rule for every company device
+
+{% call a.run(c, ["ansible 'cisco:!site_internet' -m cisco.ios.ios_command -a \"commands='show running-config | include ^logging host' wait_for='result[0] contains " ~ log ~ "'\""], 'one of the results') %}
+ACC1 | SUCCESS =>
+    changed: false
+    stdout:
+    - logging host {{ log }}
+    stdout_lines: <omitted>
+{% endcall %}
+
+The provider routers are left out: they belong to the providers and have no path to SYSLOG1.
+
+### Step 6: a rule that is not met
+
+{% call a.run(c, ["ansible EDGE1 -m cisco.ios.ios_command -a \"commands='show running-config | include ^logging host' wait_for='result[0] contains 192.0.2.51' retries=1\"", "echo $?"], '') %}
+EDGE1 | FAILED! =>
+    changed: false
+    failed_conditions:
+    - result[0] contains 192.0.2.51
+    msg: One or more conditional statements have not been satisfied
+2
+{% endcall %}
+
+## Answers
+
+### 1. Why --list-hosts always answers
+
+The pattern is resolved on ANSIBLE1 from `inventory/hosts.yml`; no SSH session is opened. Use it before every command that
+changes something: it shows exactly which devices the pattern hits.
+
+### 2. The connection to CORE1
+
+{% set h = c.ansible_host('CORE1') %}
+SSH to {{ h.addr }} ({{ h.src }}) as {{ h.user }}. The address and the login are host variables in
+`inventory/hosts.yml`; the connection type `ansible.netcommon.network_cli` and the network OS `cisco.ios.ios` are variables
+of the group `cisco`. ANSIBLE1 runs the module itself and only types commands into the SSH session: the device needs no
+Python and no agent.
+
+### 3. The second output
+
+`result[1]`: the results are numbered from 0 in the order of `commands`. `wait_for` can be a list with one condition per
+output, and all of them must hold (`match=any` accepts one of them).
+
+### 4. 2WAY neighbours
+
+`contains FULL` looks for the text once in the whole output. EDGE1 and EDGE2 have priority 0 on VLAN 900, so they stay
+DROTHER and form a full adjacency only with the DR and the BDR; `2WAY/DROTHER` between them is normal. The condition
+proves that at least one neighbour is FULL, not that all expected neighbours are there. For that, name the neighbour:
+`wait_for='result[0] contains {{ c.rid('CORE1') }}'`.
+
+### 5. retries and interval
+
+The module repeats the command until the condition holds or the tries are used up. That is right after a change, while a
+protocol converges (OSPF, HSRP, LACP). In a health check it can hide a neighbour that flaps: the third try succeeds and
+nobody sees the first two. Use `retries=1` for "is it right now?".
+
+### 6. Exit status
+
+`ansible` returns 0 only when every contacted host succeeded; a failed task on any host makes it 2. Scripts, scheduled jobs
+and pipelines read the exit status, not the text. A pattern that matches no host is a trap: it only prints a warning
+(exercise A02).
+
+## Exam lesson
+
+Automation does not replace the show command; it repeats it without typing errors on every device and lets a condition
+read the output. Know the difference between a push model without an agent (Ansible over SSH) and a controller, and be able
+to say what an inventory, a module and idempotency are.

@@ -1,0 +1,51 @@
+{% import 'labs/ansible/_ansible.j2' as a %}
+{{ a.header(c, '') }}
+
+Somebody changes a switch at night, forgets it and tells nobody. You keep a known good backup, let the drift happen, find
+it by comparing two backups, and put the switch back with the file from SFTP1.
+
+## Blueprint
+
+{{ a.blueprint(c) }}
+
+## Files and targets
+
+- `playbooks/backup_config.yml`, ad-hoc `cisco.ios.ios_config`, and on the switch `copy scp:`,
+  `show archive config differences` and `configure replace`.
+- Device: ACC1. The drift touches PC1's port Ethernet0/2 and the syslog level.
+- ACC1 is an IOL-L2 node: its file system is `unix:` (check with `show file systems`).
+
+## Before you start
+
+{{ a.before(c) }}
+
+## Steps
+
+1. **Keep a known good backup.** Back up ACC1 with the label `good`.
+2. **Let the drift happen.** With two ad-hoc commands, remove `switchport port-security` from Ethernet0/2 and set the
+   syslog level to `logging trap debugging`.
+3. **Find it.** Back up ACC1 again with the label `check` and compare the two files on ANSIBLE1.
+4. **Judge it.** Decide for each line whether it is a security problem, a nuisance or harmless.
+5. **Fetch the good file.** On the ACC1 console copy the `good` file from SFTP1 to `unix:rollback.cfg` and let IOS compare it
+   with the running configuration.
+6. **Roll back.** Replace the running configuration with the file, compare again and delete the file.
+7. **Prove it.** Back up with the label `restored` and compare with `good`.
+
+## Questions
+
+1. What does the drift of step 2 mean for the port of PC1 and for SYSLOG1?
+2. Why do you compare two backups instead of reading the running configuration?
+3. `copy scp://... running-config` would also load the file. Why is that not a rollback?
+4. `configure replace` removes lines, too. What do you check before you use it on a switch you reach only over the network?
+5. How would you find out who made the change?
+6. The backup job runs every night. How do you turn it into a drift alarm?
+
+## Restore
+
+Steps 6 and 7 are the restore. If anything is left, `module_start.yml -e module=golden` puts ACC1 back.
+
+## Success criteria
+
+- The comparison of step 3 shows exactly the two changed lines.
+- After step 6 IOS reports no difference, and the comparison of step 7 has exit status 0.
+- `rollback.cfg` is deleted again.
