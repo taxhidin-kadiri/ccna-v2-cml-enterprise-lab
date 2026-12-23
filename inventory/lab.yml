@@ -4787,7 +4787,7 @@ automation:
        read: "`administratively down` is a shutdown port, `up/down` a layer 2 problem; compare the addresses with `design/ip-plan.csv`"}
     - {id: H03, leaves: ["1.4"], target: "CORE1,CORE2", commands: ["show ipv6 interface Vlan10"],
        ask: "Which IPv6 addresses and router advertisement settings does the user gateway have?",
-       read: "the link-local and global addresses, and the joined groups `FF02::1` and `FF02::2` (the router group: this interface sends router advertisements)"}
+       read: "the link-local and global addresses, the all-routers group among the joined groups (the interface acts as a router) and the router advertisement interval"}
     - {id: H04, leaves: ["1.7"], target: "EDGE1", commands: ["show ip dhcp pool HQ-USERS", "show ip dhcp binding"],
        ask: "Does the DHCP server still have free leases, and who holds one?",
        read: "`Leased addresses` against `Total addresses` of the pool, then the client IDs and expiry times of the bindings"}

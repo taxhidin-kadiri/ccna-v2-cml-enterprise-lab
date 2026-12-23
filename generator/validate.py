@@ -3790,7 +3790,7 @@ def versions():
     ] + servicecheck.tool_versions()
 
 
-# Gates that mostly wait for their own processes: they run beside the others (S4-4, D-250).
+# Gates that mostly wait for their own processes: they run beside the others (S4-4, D-249).
 BACKGROUND = {"G50"}
 
 

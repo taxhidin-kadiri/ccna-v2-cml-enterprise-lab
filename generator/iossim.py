@@ -48,8 +48,11 @@ NOISE = re.compile(r"CryptographyDeprecationWarning|from cryptography\.")
 
 
 def loopback(addr):
-    """127.x address that stands for a lab address: 10.0.0.3 -> 127.0.0.3; provider addresses get their own block."""
+    """127.x address that stands for a lab address: 10.10.99.11 -> 127.10.99.11, 10.0.0.3 -> 127.100.0.3 (127.0.0.1 is
+    the source address of every client here); provider addresses get their own block."""
     a, b, c, d = addr.split(".")
+    if b == "0":
+        b = "100"
     return f"127.{b}.{c}.{d}" if a == "10" else f"127.{200 + int(a) % 50}.{c}.{d}"
 
 

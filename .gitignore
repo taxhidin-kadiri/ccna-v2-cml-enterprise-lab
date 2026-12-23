@@ -40,3 +40,6 @@ ansible/reports/
 verify_golden-*.txt
 # module_start lab-state record (lab output)
 ansible/state/
+# collect_show and backup_config output (password hashes, lab output)
+ansible/evidence/
+ansible/backup/

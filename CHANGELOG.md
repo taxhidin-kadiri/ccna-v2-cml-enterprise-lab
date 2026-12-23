@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+### Added (Stage 4, S4-4)
+- Ansible exercises `labs/ansible/`: index and playbook reference, ad-hoc cookbook with 25 commands, exercises A01-A06 with answer keys (D-251, D-255).
+- `ansible/playbooks/backup_config.yml`: configuration backups to SFTP1 over SCP or SFTP, read back and compared (D-250, D-252); filter plugin `netops.py`; generated `vars/netops.yml`.
+- `generator/automation.py`, `generator/iossim.py` (simulated devices), gates G49 and G50, ten self-test faults (105 cases); `ansible-pylibssh` and `paramiko` pinned, `sshpass` in `make service-tools` (D-249, D-251).
+
+### Changed (Stage 4, S4-4)
+- `collect_show.yml`: evidence sets, ticket commands, run labels, `INDEX.txt`, verdict, show and dir commands only (D-248, D-254); module M23 updated.
+- SFTP1 links `/backups` in the root directory (D-253); inventory 0.16.0; feature support F170-F175; risks R39, R40, R24 updated; the self-test runs four cases at a time and G50 runs beside the other gates.
+
+### Added (Stage 4, S4-3)
+- Packet capture exercises C01-C10 under `labs/captures/`, `generator/captures.py`, gate G48 and seven self-test faults (D-239 to D-247); inventory 0.15.0.
+
 ### Added (Stage 4, S4-2)
 - Tickets T21-T40 under `tickets/`: 14 level 2 tickets (T21-T34, two related faults each) and 6 level 3 tickets (T35-T40, three faults on several devices or hosts, exam-style with a time box of 25-35 minutes), each with `ticket.md`, `inject.cfg`, `restore.cfg` and `tickets/solutions/Txx.md`; T25 is the option-82 + DHCP snooping case (D-230, D-231).
 - Registry fields `pre_triggers` (steps before the fault) and `timebox` (L3), a fifth play in `ticket_inject.yml` and the time box in its report (D-228); five known commands and `chown` (D-229).

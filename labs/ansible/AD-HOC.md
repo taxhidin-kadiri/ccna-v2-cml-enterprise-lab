@@ -54,7 +54,7 @@ Blueprint: 1.4 (IPv6 addressing, assignment and prefix sizing (unicast, modified
 labadmin@ANSIBLE1:~/lab$ ansible CORE1,CORE2 -m cisco.ios.ios_command -a "commands='show ipv6 interface Vlan10'"
 ```
 
-Read: the link-local and global addresses, and the joined groups `FF02::1` and `FF02::2` (the router group: this interface sends router advertisements).
+Read: the link-local and global addresses, the all-routers group among the joined groups (the interface acts as a router) and the router advertisement interval.
 
 ### H04 Does the DHCP server still have free leases, and who holds one?
 
