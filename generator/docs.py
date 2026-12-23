@@ -250,6 +250,15 @@ def tool_versions():
             "LibreOffice": lo[1] if len(lo) > 1 else "?"}
 
 
+def recorded_tools(root=ROOT):
+    """Tool versions that made the committed files (from the manifest), for the validation report."""
+    out = {}
+    for entry in read_manifest(root).values():
+        for name, v in entry["tools"].items():
+            out.setdefault(name, set()).add(v)
+    return {k: ", ".join(sorted(v)) for k, v in sorted(out.items())}
+
+
 def build(root, gid):
     manifest = read_manifest(root)
     fig = figures(root, gid, manifest.get(gid, {}).get("figures", {}))

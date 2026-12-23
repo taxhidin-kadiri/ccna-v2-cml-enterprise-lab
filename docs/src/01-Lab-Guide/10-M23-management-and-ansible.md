@@ -384,7 +384,7 @@ On **ANSIBLE1**:
 labadmin@ANSIBLE1:~/lab$ ansible-playbook playbooks/collect_show.yml
 ```
 
-SAMPLE (sandbox run against simulated CORE1 and EDGE1; gate G50 repeats it), the end of the run:
+SAMPLE (sandbox run against simulated CORE1 and EDGE1), the end of the run:
 
 ```text
 TASK [Show the result and where the files are] *********************************

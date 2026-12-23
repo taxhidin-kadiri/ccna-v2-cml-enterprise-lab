@@ -52,7 +52,7 @@ must never see a switch).
 | L42 | ACC3 Ethernet1/1 | pp-mgmt-host | NMS1 eth0 | 10.10.99.161/24 | Management host port |
 
 The HQ L2 domain: CORE1 and CORE2 joined by Port-channel1, three access switches with one uplink to each core. The
-plan aligns the STP root with the FHRP active router (G21): CORE1 for VLANs 10, 30, 70, 99, 900, 998, 999, CORE2 for
+plan aligns the STP root with the FHRP active router: CORE1 for VLANs 10, 30, 70, 99, 900, 998, 999, CORE2 for
 VLANs 20, 40, 60.
 
 ### Start state

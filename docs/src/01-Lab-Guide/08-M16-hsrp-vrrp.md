@@ -61,7 +61,7 @@ golden roles):
 | CORE2 | Vlan70 | VRRPv3 | 70 | IPv4 | 10.10.70.1 | 100 | yes | Backup | 0000.5e00.0146 |
 | CORE2 | Vlan99 | HSRPv2 | 99 | IPv4 | 10.10.99.1 | 100 | yes | Standby | 0000.0c9f.f063 |
 
-The HQ active/master router of each VLAN is also its STP root (G21, module M13): CORE1 for VLANs 10, 30, 70, 99,
+The HQ active/master router of each VLAN is also its STP root (module M13): CORE1 for VLANs 10, 30, 70, 99,
 CORE2 for VLANs 20, 40, 60.
 
 ### Start state

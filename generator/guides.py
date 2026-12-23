@@ -71,6 +71,14 @@ REWRITE = [
     (r"match `solution\.md`", "match the configuration walkthrough"),
     (r"`solution\.md`", "the configuration walkthrough"),
     (r"\[[^\]]+\]\(\.\./([^)]+)\)", r"`labs/\1`"),      # links between the lab documents: the repository path
+    # references to the project's own specification, stages and gates: a reader of the guide does not have them
+    (r" \(spec §\d+\)", ""),
+    (r", spec §\d+\)", ")"),
+    (r" \(Stage \d\)", ""),
+    (r" \(G\d\d\)", ""),
+    (r"\(G\d\d, ", "("),
+    (r" \(gate G\d\d checks it\)", ""),
+    (r"; gate G\d\d repeats it\)", ")"),
 ]
 
 
@@ -260,7 +268,7 @@ def boot_chapter(text):
             part = re.sub(r"\bsections? (\d+(?:\.\d+)?)\b", r"section 4.\1", part)
             part = re.sub(r"(?m)^SAMPLE:$", "SAMPLE (not captured from a device), key lines:", part)
         out.append(part)
-    return "".join(out).strip("\n")
+    return rewrite("".join(out).strip("\n"))
 
 
 def coverage(root):

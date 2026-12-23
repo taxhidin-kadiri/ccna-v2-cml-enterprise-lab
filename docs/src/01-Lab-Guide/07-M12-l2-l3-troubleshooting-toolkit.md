@@ -44,7 +44,7 @@ PUB-WEB.
 ### Start state
 
 Golden: everything works. The module trains the toolkit on a healthy network, so that the normal output is known before
-the tickets (Stage 4) break things. Two steps change the running configuration for a moment (a shut/no shut in task 6);
+the tickets break things. Two steps change the running configuration for a moment (a shut/no shut in task 6);
 the configuration walkthrough restores them.
 
 ```console

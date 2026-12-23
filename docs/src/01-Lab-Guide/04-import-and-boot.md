@@ -117,7 +117,7 @@ WLC1(config-ap-tag)# end
 WLC1# show ap tag summary
 ```
 
-Report the AP1 MAC address you used: it closes a CONFIRM-IN-CML item and lets a later build write this step into the WLC1 configuration. If AP1 never joins, keep going: the wireless checks are best effort (spec §5).
+Report the AP1 MAC address you used: it closes a CONFIRM-IN-CML item and lets a later build write this step into the WLC1 configuration. If AP1 never joins, keep going: the wireless checks are best effort.
 
 ## Verify the first ten things by hand
 

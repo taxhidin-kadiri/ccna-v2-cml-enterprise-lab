@@ -3,13 +3,13 @@
 # lands; they never claim a PASS. Replace the stub, keep the target name.
 .DEFAULT_GOAL := help
 PYTHON ?= python3
-STAGE ?= 4
+STAGE ?= 5
 YAMLLINT_PATHS := .github ansible inventory cml configs services design
 
-.PHONY: help deps service-tools design ref-digest build validate selftest lint determinism docs
+.PHONY: help deps service-tools docs-tools design ref-digest build validate selftest lint determinism docs
 
 help:
-	@echo "Targets: deps service-tools design ref-digest build validate selftest lint determinism docs (STAGE=$(STAGE))"
+	@echo "Targets: deps service-tools docs-tools design ref-digest build validate selftest lint determinism docs (STAGE=$(STAGE))"
 
 deps:  ## install pinned Python packages; collections come from the ansible package
 	$(PYTHON) -m pip install -r requirements.txt
@@ -39,8 +39,15 @@ selftest:  ## inject known faults into a scratch copy; every one must make its g
 lint:  ## yamllint is live; ansible-lint joins when playbooks exist (Stage 2)
 	yamllint --strict -c .yamllint $(YAMLLINT_PATHS)
 
-determinism:  ## two builds byte-identical and no diff against committed generated files
-	$(PYTHON) generator/validate.py --only G34,G35
+determinism:  ## two builds byte-identical, no diff against committed generated files, Word files identical to a fresh render
+	$(PYTHON) generator/validate.py --only G34,G35,G53
 
-docs:  ## STUB until Stage 5
-	@echo "STUB: docs not implemented yet (Stage 5)."
+docs-tools:  ## packages of the Word renderer (Node 20+); LibreOffice, fonts and Poppler are only needed for `make docs`
+	cd generator/word && npm ci --no-audit --no-fund
+	@for t in soffice pdftotext; do command -v $$t >/dev/null || echo "NOTE: $$t missing: install $(DOCS_TOOLS) before make docs"; done
+	@$(PYTHON) -c 'import pikepdf' 2>/dev/null || echo "NOTE: pikepdf missing: $(PYTHON) -m pip install -r generator/word/requirements.txt before make docs"
+
+DOCS_TOOLS := libreoffice-writer-nogui fonts-crosextra-carlito fonts-liberation poppler-utils
+
+docs:  ## render docs/src/<guide>/ to docs/dist/<guide>.docx and .pdf (after make build)
+	$(PYTHON) generator/docs.py

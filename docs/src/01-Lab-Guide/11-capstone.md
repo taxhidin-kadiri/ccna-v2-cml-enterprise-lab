@@ -59,7 +59,7 @@ company side is rebuilt.
 | WLC1 | cat9800cl | wlc | `labs/capstone/given/WLC1.paste.txt` | 80 |
 
 Every other node (servers, hosts, phones, access points, wireless clients, the hypervisor and the containers) has the
-same configuration in base and golden: there is nothing to do on them (gate G46 checks it).
+same configuration in base and golden: there is nothing to do on them.
 
 Each link and address of these devices is in chapters 2 and 3.
 

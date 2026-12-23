@@ -38,7 +38,7 @@ management VLAN 99, ANSIBLE1 (10.10.50.30) and SFTP1 (10.10.50.22) in the server
 | GUEST-IN | extended, named | CORE1, CORE2 | inbound on Vlan40 and Vlan70 | the company from guests: DHCP, gateway ping, Internet only |
 | 20 | standard, numbered | every managed device | SNMP community and group (not stripped) | SNMP: NMS1 only (module M24) |
 
-Every ACL of the lab is inbound: the CML 2.11 IOL images do not filter outbound on IOL-to-IOL links (spec §5), and
+Every ACL of the lab is inbound: the CML 2.11 IOL images do not filter outbound on IOL-to-IOL links, and
 inbound filtering drops a packet before the router spends work on it.
 
 ### Start state
@@ -199,7 +199,7 @@ end
 | `deny ip any 10.0.0.0 0.255.255.255 log` | No access to any internal 10.0.0.0/8 network; each hit is logged |
 | `permit ip any any` | Everything else is allowed (the Internet through PAT) |
 | `interface Vlan40` | Create or enter the SVI Vlan40: the routed interface of the VLAN on this switch |
-| `ip access-group GUEST-IN in` | Filter the packets that enter this interface with ACL GUEST-IN (inbound; no outbound ACL on IOL links, spec §5) |
+| `ip access-group GUEST-IN in` | Filter the packets that enter this interface with ACL GUEST-IN (inbound; no outbound ACL on IOL links) |
 | `interface Vlan70` | Create or enter the SVI Vlan70: the routed interface of the VLAN on this switch |
 
 On **CORE2**, configuration:
@@ -279,8 +279,8 @@ end
 | `permit tcp host 10.10.100.80 eq 443 any established` | Replies from the web server 10.10.100.80 port 443 only: the DMZ cannot open a session |
 | `permit icmp host 10.10.100.80 any echo-reply` | Ping replies from 10.10.100.80 |
 | `deny ip any any log` | Deny and log the rest (the implicit deny logs nothing) |
-| `ip access-group 120 in` | Filter the packets that enter this interface with ACL 120 (inbound; no outbound ACL on IOL links, spec §5) |
-| `ip access-group DMZ-IN in` | Filter the packets that enter this interface with ACL DMZ-IN (inbound; no outbound ACL on IOL links, spec §5) |
+| `ip access-group 120 in` | Filter the packets that enter this interface with ACL 120 (inbound; no outbound ACL on IOL links) |
+| `ip access-group DMZ-IN in` | Filter the packets that enter this interface with ACL DMZ-IN (inbound; no outbound ACL on IOL links) |
 
 An inbound ACL on the outside interface is checked before NAT translates the destination (outside to inside), so ACL
 120 names the inside global address 198.51.100.80, not the DMZ address.
