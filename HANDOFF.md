@@ -30,7 +30,7 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 3. Owner: the Stage 2 CML test, the Stage 3 gate test (3 modules) and the Stage 4 gate test (5 tickets, for example T01, T08, T14, T27 and T35) are open, in this order.
 
 **How the owner tests this in CML** (with the golden lab from this pull request imported and `verify_golden.yml` passing; on ANSIBLE1 in `~/lab`)
-1. `python3 ai-ops/sanitize.py --help` prints the help. Then `ansible-playbook playbooks/collect_show.yml` and `python3 ai-ops/sanitize.py --strict backup/*/CORE1.cfg | less`: no `LabOnly-` value and no address may be left.
+1. `python3 ai-ops/sanitize.py --help` prints the help. Then `ansible-playbook playbooks/collect_show.yml` and `python3 ai-ops/sanitize.py --strict backup/*/CORE1.cfg | less`: no `LabOnly-` value and no address may be left (masks stay).
 2. Work through `ai-ops/assisted-troubleshooting.md` (45 minutes); it ends with `TICKET-VERIFY T14 PASS` twice.
 3. Send back: every line of real output that still held a secret after `sanitize.py` (describe the format, not the value), and the output of `show ip route 10.22.0.0` and `ping 10.255.5.1` from EDGE2.
 
