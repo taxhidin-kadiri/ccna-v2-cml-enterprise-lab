@@ -1,0 +1,91 @@
+# Study plan of document 05 (S5-5). generator/examplan.py reads this file; generator/README.md explains it.
+#
+# exam_date is the only value the reader has to give: the day of the exam as YYYY-MM-DD, for example 2027-03-15.
+# null = no date yet: the book then prints the steps, the pace table and the week plans, but no calendar (gate G58 is PENDING).
+# After a change: make build docs
+exam_date: null
+
+edition: 2026-12-23            # the plan starts the day after this date at the earliest
+first_exam_day: 2027-02-03     # first day of the CCNA 200-301 v2.0 (cisco.com/go/ccna)
+longest_weeks: 16              # a date further away starts the plan this many weeks before the exam, not today
+
+# Study days of a week for each number of days (0 = Monday). The calendar takes the smallest number that keeps the average below day_goal.
+week_days:
+  3: [1, 3, 5]
+  4: [0, 2, 3, 5]
+  5: [0, 1, 3, 4, 5]
+  6: [0, 1, 2, 3, 4, 5]
+day_goal: 120                  # minutes of an average study day
+day_limit: 150                 # above this average the book prints a warning
+pace_weeks: [6, 8, 10, 12, 16] # rows of the pace table
+week_plans: [6, 8, 12]         # columns of the week plan without dates
+
+# Minutes. Exercises with their own time in inventory/lab.yml (A01-A06, X01, level 3 tickets, capstone) are not listed here,
+# level 1 and 2 tickets take theirs from the workbook (03-Troubleshooting-Workbook/workbook.yml).
+minutes:
+  setup: 120                   # import, boot in waves, first-boot tasks, verify_golden.yml
+  module: {read: 20, task: 10, check: 10}
+  chapter: 20                  # a chapter of this book read together with its module
+  capture: 30
+  ticket: 10                   # after each ticket: compare with document 04 and restore
+  readiness: 60                # after each domain
+  agentic: 40                  # the times of ai-ops/README.md
+  prompts: 60
+  reviews: 40
+  capstone_start: 30           # import the base lab before phase 1
+  repeat: 90
+  final: 90
+  last_day: 45                 # the day before the exam, outside the plan
+chapters: {M05: 6, M06: 5, M20: 7}   # module: chapter of this book that belongs to it
+tickets_per_step: 2
+
+# Second passes: domain 3 has a fifth of the exam and only three modules, so its two largest ones come twice (D-300).
+# at: the end of the part of this domain, or mixed = part 6.
+second_pass:
+  - {id: AGAIN14, modules: [M14], minutes: 60, at: 3}
+  - {id: AGAIN15, modules: [M15], minutes: 90, at: 3}
+  - {id: AGAINX, modules: [M14, M15], minutes: 90, at: mixed}
+
+# What to leave out when the days do not suffice, in this order. The book adds the minutes that this saves.
+cut:
+  - {what: "Second attempts", drop: [REPEAT1, REPEAT2], how: "Repeat only a ticket that you could not solve at all."}
+  - {what: "Packet captures", drop: [C02, C05, C06, C07, C08, C10], how: "Do C01, C03, C04 and C09. Read the answer keys of the others."}
+  - {what: "Level 3 tickets", drop: [T36, T37, T38], how: "Do T35, T39 and T40. They cover the most leaves."}
+  - {what: "Ansible", drop: [A02, A03, A05, A06], how: "Do A01 and A04. Objective 5.5 asks you to use Ansible, not to write long playbooks."}
+  - {what: "Capstone", drop: [CAP3], how: "Do phases 1 and 2. The tickets have already trained most of phase 3."}
+
+# The verbs of the exam topics: what the exam wants, and how to train it.
+verbs:
+  Configure: ["Write the commands, in the right mode and the right order.", "Type them from memory on a device. Reading a configuration does not train this."]
+  Troubleshoot: ["Find the cause of a fault and repair it.", "Tickets with a clock. Reproduce, collect, name the cause, repair, check."]
+  Describe: ["Explain what something is and what it is for.", "Say it aloud in two or three sentences, without the book."]
+  Interpret: ["Read an output and say what the device will do.", "Predict first, then run the command and compare."]
+  Diagnose: ["Name the cause from symptoms and counters.", "Read the output before the question, and look for the one value that does not fit."]
+  Manage: ["Copy, save and restore files.", "Do it on two devices, one with SCP and one with SFTP."]
+  Validate: ["Compare a document with the network.", "Take one page of cabling and prove every line with CDP or LLDP."]
+  Select: ["Choose the best of several answers that all look possible.", "Give a reason against each answer that you do not take."]
+  Use: ["Run a tool and read its result.", "Ad-hoc commands and one playbook, until the output holds no surprise."]
+
+# One or two sentences for each domain in the exam map.
+domains:
+  1: "The base of everything: cables, addresses, wireless, clients and DHCP. IPv4 and IPv6 addressing must be fast, because it hides inside questions of all other domains."
+  2: "Switching. Build trunks, port-channels and edge ports until you need no notes, and draw a spanning tree by hand."
+  3: "Routing. Read a routing table quickly, then configure static routes and OSPF for both IP versions."
+  4: "Services and security. Many short topics: learn each one with its show command, because the exam gives you the output and asks for the reason."
+  5: "The smallest domain, with the newest topics. Ten percent of the exam is a lot for so few topics, so do not leave it out."
+
+# Section 3.8: facts to know by heart. All are standard values; the command in brackets shows them in the lab.
+facts:
+  - ["Administrative distance", "connected 0, static 1, OSPF 110, unusable 255. The lab uses 200 and 250 for its floating static routes"]
+  - ["OSPF", "hello 10 and dead 40 seconds on broadcast and point-to-point links. Default priority 1, priority 0 never becomes DR. All routers 224.0.0.5, DR and BDR 224.0.0.6"]
+  - ["HSRP and VRRP", "default priority 100. HSRP needs `preempt` to take the role back, VRRP does it by default"]
+  - ["Spanning tree", "default priority 32768 plus the VLAN number, steps of 4096. The lowest bridge ID wins"]
+  - ["Ports to know", "SSH and SCP TCP 22, DNS UDP and TCP 53, DHCP UDP 67 (server) and 68 (client), HTTP 80, HTTPS 443, NTP UDP 123, SNMP UDP 161, traps UDP 162, syslog UDP 514"]
+  - ["AAA ports", "TACACS+ TCP 49, RADIUS UDP 1812 (authentication) and 1813 (accounting)"]
+  - ["VPN", "IKE UDP 500, behind NAT UDP 4500. ESP is IP protocol 50, AH is 51"]
+  - ["Syslog severity", "0 emergency, 1 alert, 2 critical, 3 error, 4 warning, 5 notification, 6 informational, 7 debugging"]
+  - ["IPv4", "/24 has 254 hosts, /25 126, /26 62, /27 30, /28 14, /29 6, /30 2. A /31 is allowed on point-to-point links"]
+  - ["Private IPv4", "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16. A client without DHCP takes 169.254.x.x"]
+  - ["IPv6", "link-local fe80::/10, unique local fc00::/7, multicast ff00::/8, global 2000::/3. EUI-64: put fffe in the middle and flip the seventh bit"]
+  - ["DHCP", "Discover, Offer, Request, Acknowledge. A relay sends the request to the server as unicast"]
+  - ["2.4 GHz", "channels 1, 6 and 11 do not overlap"]

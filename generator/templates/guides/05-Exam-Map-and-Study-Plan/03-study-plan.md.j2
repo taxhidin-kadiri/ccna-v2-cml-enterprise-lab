@@ -1,0 +1,133 @@
+# Study plan
+
+The plan has {{ x.steps | length }} steps and needs about {{ x.hours(x.total) }} hours. The steps have a fixed order, because later steps use earlier ones: no ticket comes before the modules that teach its topics. {% if x.exam %}Section [3.5](#calendar) spreads them over your study days.{% else %}How many steps you do on a day depends on your exam date.{% endif %}
+
+
+## Rules of the plan
+
+1. **Type, do not read.** At least two thirds of a study day belong to the lab.
+2. **Predict first.** Say what a show command will print before you press Enter. A wrong prediction shows you what to study.
+3. **Break and repair.** After each module you solve its tickets, while the topic is fresh. Level 2 and 3 tickets come later and mix the topics.
+4. **Use the clock.** Stop when the time of a ticket is over, and read the answer.
+5. **Repeat on a later day.** Start each study day with five minutes: write down from memory what you did last time.
+6. **Keep one free day a week.** It is the reserve for the day that did not work.
+7. **Leave the lab golden.** Each day ends with the restore of the module or ticket and with `VERIFY-GOLDEN PASS`.
+
+## Minutes of a step
+
+| Step | Minutes | Where the time comes from |
+| --- | --- | --- |
+| Lab setup | {{ x.d.minutes.setup }} | Estimate for the import, the boot in waves and the first check |
+| Module | {{ x.d.minutes.module.read }} + {{ x.d.minutes.module.task }} for each task + {{ x.d.minutes.module.check }} | Reading, tasks, check. {{ x.d.minutes.chapter }} more when a chapter of this book belongs to it |
+| Packet capture | {{ x.d.minutes.capture }} | Estimate |
+| Ticket, level 1 or 2 | {{ w.d.minutes.L1 }} or {{ w.d.minutes.L2 }} + {{ x.d.minutes.ticket }} | Time of the workbook, plus the comparison and the restore |
+| Ticket, level 3 | Its time box + {{ x.d.minutes.ticket }} | The same |
+| Ansible, X01, capstone | Their own times | Each exercise names its time |
+| Readiness checklist | {{ x.d.minutes.readiness }} | Checklist of one domain, and the repeat of the weak topics |
+
+These minutes are estimates for somebody who knows the basics of networking. If your first five modules take longer, multiply the rest by the same factor.
+
+## The steps in order
+
+Tick a step when its check passes. *Leaves* are the topics of the exam map.
+{% for title, steps in x.parts() %}
+
+### {{ title }}
+
+{{ steps | length }} steps, {{ x.hours(steps | sum(attribute='minutes')) }} hours.
+
+<!-- widths 6 58 18 10 8 -->
+{{ table(heads.step, x.step_rows(steps)) }}
+{% endfor %}
+
+> **Note.** T14 is not in the list of single tickets, because exercise X01 (step {{ x.step_no('X01') }}) solves it. Do not open T14 before. Ticket T08 appears twice on purpose: by hand in step {{ x.step_no('T08') }}, and with Ansible in step {{ x.step_no('A06') }}.
+
+## Your exam date
+
+{% if x.exam %}
+Your exam is on **{{ x.weekday(x.exam) }}, {{ x.human(x.exam) }}**. The calendar below starts on {{ x.human(x.calendar.start) }} and has {{ x.calendar.days | length }} study days, {{ x.calendar.per_week }} each week. An average day has {{ x.calendar.average }} minutes, the longest one {{ x.calendar.longest }}. The plan ends two days before the exam.
+{% if x.calendar.average > x.d.day_limit %}
+
+> **Important.** {{ x.calendar.average }} minutes on every study day is a lot next to a job. Shorten the plan with section [3.7](#when-the-time-is-short), or move the exam.
+{% endif %}
+
+If the date changes, write the new one into `generator/templates/guides/{{ x.GUIDE }}/plan.yml` at `exam_date:`, and run `make build docs`. Everything else follows.
+{% else %}
+> **Important.** The exam date is not set yet, so this edition has no calendar. The first possible day is {{ x.human(x.d.first_exam_day) }}.
+
+The date is the only missing input. Write it into `generator/templates/guides/{{ x.GUIDE }}/plan.yml` as `exam_date: YYYY-MM-DD`, and run `make build docs`. The next edition then has a calendar in section 3.5: each study day with its steps and minutes, from the first study day to two days before the exam.
+
+You can start today without a date. The first steps are the same in every plan. Choose the date with the table in section [3.6](#how-many-weeks-you-need), book the exam, and then add it.
+
+My exam date: ______________________
+{% endif %}
+
+## Calendar
+
+{% if x.exam %}
+The numbers in the column *Steps* are the numbers of section [3.3](#the-steps-in-order).
+
+<!-- widths 8 13 13 46 11 9 -->
+{{ table(heads.calendar, x.calendar_rows()) }}
+{% else %}
+Until the date is set, use this week plan. It spreads the {{ x.steps | length }} steps evenly over 6, 8 or 12 weeks. The numbers are the steps of section [3.3](#the-steps-in-order).
+
+{{ table(["Week"] + x.week_heads(), x.week_plan_rows()) }}
+
+Keep the last two days before the exam free of new steps in every plan.
+{% endif %}
+
+## How many weeks you need
+
+The table shows the minutes of an average study day for the whole plan of {{ x.hours(x.total) }} hours. More than {{ x.d.day_limit }} minutes a day is too much for most people who also work.
+
+{{ table(heads.pace, x.pace_rows()) }}
+
+## When the time is short
+
+Leave things out in this order. Never leave out a module, the level 1 tickets or the readiness checklist: they cover the exam topics, and the rest makes you faster.
+
+<!-- widths 8 22 50 20 -->
+{{ table(heads.cut, x.cut_rows()) }}
+
+Everything together saves {{ x.hours(x.cut_total()) }} hours.
+
+## The last week
+
+| Days before | Do | Do not |
+| --- | --- | --- |
+| 7 to 5 | Second column of the [readiness checklist](#readiness-checklist). Repeat every topic below 2 points in the lab | Start a new book or video course |
+| 4 to 3 | One level 1 ticket a day with a clock. Read the *Quick facts* below aloud | Study until late at night |
+| 2 | Online exam: run the system test of OnVUE on the same computer and in the same network. Test centre: check the way there. Look at the name in your Pearson VUE account: it must be the name on your ID | Install updates on the exam computer afterwards |
+| 1 | {{ x.d.minutes.last_day }} minutes: subnet masks, port numbers, administrative distances, severity levels. Then stop | Solve a difficult ticket |
+
+### Quick facts to know by heart
+
+<!-- widths 26 74 -->
+{{ table(["Topic", "Facts"], x.fact_rows()) }}
+
+## The exam day
+
+**Before the start.** Be there early. For an online exam the check-in opens 30 minutes before the time. You show your ID and your room to the camera. The desk is clear, with one screen and without headphones. In a test centre you show two forms of ID, one of them with a photo from the government.
+
+**The first minutes.** There is a tutorial. Use it to see how the questions work, above all the performance-based ones. The exam rules decide whether you can go back to an earlier question. Plan as if there is no way back: give an answer to each question before you go on.
+
+**The clock.** You have 120 minutes. The number of questions is not published in the exam topics, so watch the counter on the screen and not a number from the Internet.
+
+| When | You should have | If not |
+| --- | --- | --- |
+| After 30 minutes | a quarter of the questions behind you | Answer the next question within one minute |
+| After 60 minutes | half | Take less time for each multiple-choice question |
+| After 90 minutes | three quarters | Guess after one minute and go on |
+
+A performance-based question takes longer than a multiple-choice one. Plan about ten minutes for it. Read all tasks of it first, do what you know, check with a show command, and save the configuration if the task asks for it.
+
+**One question at a time.**
+
+1. Read the last sentence first: it says what is asked.
+2. Look at the output with this question in mind.
+3. Say your answer before you read the options.
+4. Cross out the options that a line in the output contradicts.
+5. Answer every question. An empty answer cannot be right.
+
+**Afterwards.** You see the result online within 48 hours. If you did not pass, the report shows the result for each domain. Start again with the weakest domain in chapter [2](#exam-map), and wait at least five calendar days.

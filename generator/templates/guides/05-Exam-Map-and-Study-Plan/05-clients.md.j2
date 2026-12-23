@@ -1,0 +1,75 @@
+# Client troubleshooting
+
+Objective 1.6 asks you to find connection problems of clients on Windows, macOS and Linux, wired and wireless. The network is the same for all three. Only the commands differ. The lab clients run Linux, so use your own computer for the commands of Windows and macOS.
+
+Module M06 (Lab Guide section {{ w.lg('M06 Client connectivity') }}) belongs to this chapter.
+
+## The ladder
+
+Climb from the client outwards and stop at the first step that fails. The addresses are those of PC1 at headquarters.
+
+<!-- widths 7 24 32 37 -->
+{{ table(["Step", "Question", "Test", "If it fails, look at"], x.ladder_rows()) }}
+
+Two rules save time. A name that does not work while the address works is a DNS problem, so test the address first. And one client that fails while its neighbour works points to the client or its port. All clients of a VLAN together point to the gateway, the trunk or the DHCP server.
+
+## Wired commands
+
+The interface names differ: Windows shows names such as *Ethernet*, macOS uses `en0` or `en1`, Linux `eth0` or `enp1s0`. Replace `en0` and `eth0` below with the name on your computer.
+
+<!-- widths 22 26 26 26 -->
+{{ table(["What you want to know", "Windows", "macOS", "Linux"], x.rows('clients', 'wired')) }}
+
+- Commands with `sudo` on macOS and Linux ask for the password of an administrator. On Windows, `ipconfig /release`, `ipconfig /renew` and `netsh` changes may need a prompt that runs as administrator.
+- Windows sends four echo requests by default. macOS and Linux send until you press Ctrl+C, so use `-c 4`.
+- `tracert` sends ICMP. `traceroute` sends UDP by default on macOS and Linux. An access list can block one and allow the other.
+- On macOS, `sudo ipconfig set en0 DHCP` is meant for tests and is temporary. The normal way is *System Settings, Network, Details, TCP/IP, Renew DHCP Lease*.
+- Lab clients with Alpine Linux use `udhcpc`, Ubuntu servers use Netplan with `networkctl` or `dhclient`, depending on the release.
+
+## Wireless commands
+
+<!-- widths 17 24 36 23 -->
+{{ table(["What you want to know", "Windows", "macOS", "Linux"], x.rows('clients', 'wireless')) }}
+
+- `netsh wlan show wlanreport` needs a prompt that runs as administrator. It writes an HTML page with the connections of the last three days.
+- Older texts use the macOS command `airport`. Apple has marked it as deprecated since macOS 14.4 and points to `wdutil`.
+- Hold the Option key and click the Wi-Fi icon in the menu bar of macOS: this shows channel, RSSI, noise and security without a command.
+- `iw` and `nmcli` are not on every Linux system. The wireless clients of the lab have `wpa_cli`.
+
+## Read the output
+
+The value tells you the layer. These are the values worth knowing:
+
+<!-- widths 28 36 36 -->
+{{ table(["What you see", "What it means", "Next step"], x.rows('clients', 'signs')) }}
+
+## Settings a wireless client needs
+
+A wired client needs a cable and a port. A wireless client needs four values that agree with the access point. When one is wrong, the client never gets as far as DHCP.
+
+<!-- widths 20 30 50 -->
+{{ table(["Value", "In the lab, CORP-WIFI", "When it is wrong"], x.rows('clients', 'wlan')) }}
+
+The order of a connection helps you to find the layer: scan, authentication and association, key exchange or 802.1X, DHCP, then traffic. `wpa_cli status` shows how far a Linux client came: `SCANNING` means that it finds no matching network, `4WAY_HANDSHAKE` that the key does not fit, and `COMPLETED` that the wireless part works.
+
+On **WCL1**, SAMPLE (not captured from a device), a client that is connected:
+
+```text
+{{ x.text(x.concepts.clients.wcl) }}
+```
+
+## Six short cases
+
+Each case shows one output. Name the first wrong value, the layer, and the next command. The answers are in section [9.1](#answers-client-cases).
+{% for q in x.cases() %}
+
+### Case {{ loop.index }}: {{ q.title }}
+
+{{ q.story }}
+
+{{ q.system }}, SAMPLE (written for this exercise):
+
+```text
+{{ q.output }}
+```
+{% endfor %}

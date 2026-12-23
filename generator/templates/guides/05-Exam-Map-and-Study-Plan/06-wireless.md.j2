@@ -1,0 +1,105 @@
+# Wireless principles
+
+Objective 1.5 has four parts: bands and channels, RF characteristics, security, and interference. All four start with the verb *describe*. You need clear words and a few numbers, not controller menus.
+
+Module M05 (Lab Guide section {{ w.lg('M05 Wireless principles') }}) belongs to this chapter. There you configure the networks of the lab and read a survey.
+
+## Bands and channels
+
+<!-- widths 10 20 24 24 22 -->
+{{ table(["Band", "20 MHz channels", "Strong side", "Weak side", "Use it for"], x.rows('wireless', 'bands')) }}
+
+The lower the frequency, the farther the signal reaches. The higher the band, the more room there is. This is the whole reason for the design rule: 5 GHz and 6 GHz for speed, 2.4 GHz for reach and for old devices.
+
+### The 2.4 GHz band
+
+The channel numbers are only 5 MHz apart, but a signal is 20 MHz wide. Two channels need a distance of five numbers to stay apart. Only one set fits into the channels 1 to 11: **1, 6 and 11**.
+
+![2.4 GHz channels: 1, 6 and 11 do not overlap, channel 3 disturbs two of them](figures/channels-24ghz.png)
+
+The centre frequency is 2407 MHz + 5 MHz x channel number, for example {{ x.centre24(6) }} MHz for channel 6.
+
+### Channel width
+
+A wider channel carries more data. It also takes the room of several narrow ones and collects more noise: 3 dB for each doubling.
+
+<!-- widths 14 46 40 -->
+{{ table(["Width", "Effect", "Use it for"], x.rows('wireless', 'widths')) }}
+
+### Radar and DFS
+
+Some 5 GHz channels belong to weather and military radar as well (channels 52 to 144 in most countries). An access point that uses them must listen first and must leave the channel when it detects radar. This is called dynamic frequency selection (DFS). The clients lose the connection for a moment.
+
+## RF numbers
+
+### Power in dBm and mW
+
+dBm is a power, compared with 1 mW. dB is a difference between two powers. Two rules are enough for every calculation without a calculator: **3 dB more is twice the power, 10 dB more is ten times the power.**
+
+{{ table(["dBm", "Power"], x.power_rows()) }}
+
+Example: 17 dBm = 10 dBm + 10 dB - 3 dB, so 10 mW x 10 : 2 = 50 mW.
+
+### EIRP
+
+The effective isotropic radiated power (EIRP) is what leaves the antenna in its best direction. Rules of the countries limit this value.
+
+**EIRP = transmit power - cable loss + antenna gain.** Example: 17 dBm - 1 dB + 4 dBi = 20 dBm.
+
+### RSSI, noise and SNR
+
+| Value | Meaning | Good value |
+| --- | --- | --- |
+| RSSI | Strength of the received signal. A number closer to 0 is stronger | -67 dBm or better for voice, -70 dBm for data |
+| Noise floor | Everything else on the channel | -90 dBm or lower |
+| SNR | RSSI minus noise floor, in dB | 25 dB or more for voice, 20 dB for data |
+
+Example: RSSI -67 dBm, noise -92 dBm. SNR = -67 - (-92) = 25 dB. The client decides on its data rate from the SNR. A low SNR gives a slow rate, and a slow client takes air time from all the others.
+
+### Loss over distance
+
+The table shows the loss in free space, without any wall. Twice the distance costs 6 dB.
+
+{{ table(["Distance", "Channel 6 (2.4 GHz)", "Channel 36 (5 GHz)", "Channel 37 (6 GHz)"], x.loss_rows()) }}
+
+### What happens on the way
+
+<!-- widths 15 31 26 28 -->
+{{ table(["Effect", "What happens", "Example", "Result"], x.rows('wireless', 'effects')) }}
+
+## Interference
+
+<!-- widths 14 34 28 24 -->
+{{ table(["Kind", "Cause", "Sign in a survey", "Repair"], x.rows('wireless', 'interference')) }}
+
+Remember the difference between the first two. On the **same** channel the devices hear each other and wait: the network gets slower, but it works. On an **overlapping** channel they hear only noise and talk at the same time: frames are lost. For this reason a shared channel 6 is better than channel 6 beside channel 4.
+
+## Security protocols
+
+<!-- widths 18 20 20 14 28 -->
+{{ table(["Name", "Authentication", "Encryption", "Protected management frames", "Judgement"], x.rows('wireless', 'security')) }}
+
+**Personal** means one key for everybody. **Enterprise** means one login for each user, checked by a RADIUS server with 802.1X. Protected management frames stop an attacker who sends forged disconnect messages.
+
+On 6 GHz only WPA3 and OWE are allowed. A network with WPA2 and WPA3 together (transition mode) helps old clients, but for them the security is still that of WPA2.
+
+### 802.1X in three roles
+
+{{ table(["Role", "Task", "In the lab"], x.rows('wireless', 'roles')) }}
+
+EAP is the language between the client and the RADIUS server. EAP-TLS uses a certificate on both sides. PEAP uses a certificate on the server and a user name with a password inside the protected channel.
+
+### The networks of the lab
+
+<!-- widths 18 26 18 10 12 16 -->
+{{ table(["SSID", "Security", "Authentication", "VLAN", "Access point", "Radio"], x.wlan_rows()) }}
+
+> **Note.** The wireless nodes of CML are beta. If they do not run on your server, the switch ports, VLANs and DHCP pools still work, and you train the rest of the topic with the samples and with your own Wi-Fi at home.
+
+## Wireless questions
+
+Answer in your own words, with the calculation where one is needed. The answers are in section [9.2](#answers-wireless-questions).
+
+{% for q in x.questions('wireless') %}
+{{ loop.index }}. {{ q.q }}
+{% endfor %}

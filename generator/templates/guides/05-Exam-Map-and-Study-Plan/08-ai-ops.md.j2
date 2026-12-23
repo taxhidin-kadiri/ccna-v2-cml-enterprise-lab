@@ -1,0 +1,120 @@
+# AI in network operations
+
+Two leaf items ask for AI. In 5.1 you *describe* the role of agentic AI in network operations. In 5.2 you *select* a prompt for a generative AI system, with a look at data classification, output format, persona and instructions. Cisco adds that you should be able to judge what an AI system writes. The reviews in section [8.4](#reviews-of-ai-answers) train this.
+
+The texts and drills of this chapter are the ones of the folder `ai-ops` in the repository. Exercise X01 is only there, because it needs the lab.
+
+## Agentic AI in short
+
+### Script, assistant, agent
+
+{{ x.agentic(1) }}
+
+### The loop
+
+{{ x.agentic(2) }}
+
+### Guardrails
+
+{{ x.agentic(5) }}
+
+### Human approval
+
+{{ x.agentic(6) }}
+
+### Risks and what helps
+
+{{ x.agentic(8) }}
+
+## Prompts
+
+### Four components
+
+A good prompt answers four questions before the assistant can ask them:
+
+{{ table(["Component", "The question to ask yourself"], x.component_rows()) }}
+
+### Which data may go where
+
+The drills follow the data policy of the company in this lab:
+
+<!-- widths 14 46 40 -->
+{{ table(["Class", "Examples", "Rule"], x.policy_rows()) }}
+
+The script `ai-ops/sanitize.py` replaces secrets and public addresses with placeholders. It cannot judge whether the question needs the data at all. That is your task.
+
+### One minute before you send
+
+1. **Data:** which class is it, may this tool see it, and is it only what the question needs?
+2. **Format:** who or what reads the answer, and what does it look like then?
+3. **Persona:** which knowledge, which platform, which reader?
+4. **Instructions:** the task, the limits, what counts as proof, and what to do when the data does not answer the question.
+
+## Prompt drills
+
+Each drill has a situation and four prompts. More than one can work. Choose the one that fits the component best, and write one word for each of the others that says what is wrong. The answers are in section [9.4](#answers-prompt-drills).
+
+- `[excerpt 1]` stands for the output above the options. Other square brackets say what else is attached.
+- "The approved assistant" is a tool with a contract. Internal data may go there. A public chatbot may see Public data only.
+- Do not choose by length. Sometimes the short prompt is the right one.
+{% for k in x.reg.components %}
+{% for p in x.prompts if p.component == k.id %}
+
+### {{ p.id }} {{ p.title }}
+
+*{{ k.title }}.* **Tool:** {{ p.tool }}. **Situation:** {{ p.situation }}
+{% for e in p.excerpts | default([]) %}
+
+On **{{ e.device }}**, SAMPLE, {{ e.label }}:
+
+```text
+{{ e.text }}
+```
+{% endfor %}
+
+<!-- widths 6 94 -->
+{{ table(["", "Prompt"], x.option_rows(p)) }}
+{% endfor %}
+{% endfor %}
+
+<!-- pagebreak -->
+## Reviews of AI answers
+
+An AI answer mixes facts, guesses and advice in the same confident tone. Your task is to separate them. For each statement look for the line of the evidence that proves it, or that proves the opposite.
+
+| A fact is | A recommendation you |
+| --- | --- |
+| **supported**: a line shows it | **apply**: it follows from the evidence and does no harm |
+| **contradicted**: a line shows the opposite | **change**: the direction is right, the command or the scope is not |
+| **not shown**: no line says anything about it | **reject**: it does not repair the cause, or it does damage |
+
+"Not shown" is the verdict that people forget. It does not mean wrong. It means that you need one more command.
+
+> **Important.** The cases come from tickets. Each review gives away the solution of its ticket: {{ x.review_tickets() }}. Do these tickets first.
+{% for r in x.reviews %}
+
+### {{ r.id }} {{ r.title }}
+
+Ticket {{ r.ticket }}, leaf {{ r.leaf }}. **The request:** {{ x.oneline(r.request) }}
+{% for e in r.evidence %}
+
+```console
+{{ e.device }}# {{ e.cmd }}
+```
+
+On **{{ e.device }}**, SAMPLE{{ ', ' ~ e.when if e.get('when') else '' }}:
+
+```text
+{{ e.text }}
+```
+{% endfor %}
+
+**The answer of the assistant.** Write a verdict and the line that proves it.
+
+<!-- widths 6 58 18 18 -->
+{{ table(["No", "Statement", "Verdict", "Proof"], x.claim_rows(r)) }}
+{% endfor %}
+
+## A short form for every AI answer
+
+{{ x.short_form() }}
