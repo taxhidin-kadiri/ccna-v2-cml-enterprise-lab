@@ -46,6 +46,13 @@ key_mgmt=WPA2-PSK
 wpa_state=COMPLETED
 ```
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `ACC3# show interfaces Ethernet0/3 switchport` | The trunking VLANs are 60,99,999 | The same list as in the trunk table: VLAN 70 is missing |
+| `ACC3# show vlan brief` | VLAN 70 (WLAN-GUEST) exists and is active | The VLAN itself is fine. Only the trunk does not carry it |
+
 ## Fix
 
 {{ tk.fix(c, 'ACC3') }}

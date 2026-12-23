@@ -38,6 +38,15 @@ SAMPLE (not captured from a device), key line:
 Number of APs: 0
 ```
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `ACC3# show ip dhcp snooping binding` | AP1 on Ethernet0/2 with VLAN 60 and an address of 10.10.60.0/24 | AP1 got its address in the wrong VLAN |
+| `EDGE1# show ip dhcp binding` | The lease of AP1 is in 10.10.60.0/24 | The server confirms it: the lease came from the pool of the corporate WLAN |
+| `EDGE1# show ip dhcp pool HQ-AP-MGMT` | Free addresses from 10.10.99.200 | The right pool can serve AP1, but AP1 does not ask in VLAN 99 |
+| `CORE1# ping 10.10.99.5` | No reply | Even the core switch next to WLC1 cannot reach it, so look at their link |
+
 ## Fix
 
 {{ tk.fix(c, 'ACC3') }}

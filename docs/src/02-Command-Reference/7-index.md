@@ -308,7 +308,7 @@ Every command of this book in alphabetical order; a leading `no` is ignored. The
 | `show ip ospf neighbor` | [3.3.1](#neighbor-adjacencies), [3.3.5](#broadcast-networks-and-the-dr-el) | M09, M15, CAP, A01, A02, A03, 2 more, tickets |
 | `show ip protocols` | [3.1.1](#routing-table-and-route-lookup), [3.3.6](#router-id) | M15, CAP |
 | `show ip route` | [3.1.1](#routing-table-and-route-lookup) | M14 |
-| `show ip route 0.0.0.0` | [3.2.3](#floating-static-routes), [3.3.3](#default-route-in-ospf) | M14, M15, CAP, tickets |
+| `show ip route 0.0.0.0` | [3.2.3](#floating-static-routes), [3.3.3](#default-route-in-ospf) | M14, M15, M20, CAP, tickets |
 | `show ip route connected` | [2.1.6](#switch-virtual-interfaces-and-ip) | tickets |
 | `show ip route {connected \| static \| ospf}` | [3.1.1](#routing-table-and-route-lookup) | M07, M14, M15, M20, CAP, X01, tickets |
 | `show ip route <ip>` | [3.1.1](#routing-table-and-route-lookup), [3.2.2](#network-routes-and-host-routes) | M03, M12, M14, M15, M20, CAP, 1 more, tickets |

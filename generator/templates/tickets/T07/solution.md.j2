@@ -32,6 +32,14 @@ Address: 10.10.50.80
 
 The file names a single server that is not a name server; DNS1 answers the same question at once.
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `PC3:~$ ping -c 3 10.10.50.80` | Replies from WEB1 | Address, gateway and path are fine |
+| `PC3:~$ ping -c 3 intranet.corp.example` | It stops before the first packet: the name has no address | Only the name fails, so go up to name resolution |
+| `PC3:~$ ip -4 address show dev eth0` | A lease from 10.10.10.0/24 | DHCP worked. The name servers of the lease were right, somebody changed them later |
+
 ## Fix
 
 On **PC3**, at the console: let the DHCP client renew its lease, which rewrites the resolver file from the DHCP

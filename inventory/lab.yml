@@ -3220,7 +3220,7 @@ tickets:
             Configured MAC Addresses   : 0
             Sticky MAC Addresses       : 0
             Last Source Address:Vlan   : 5254.0004.0400:10
-            Security Violation Count   : 0
+            Security Violation Count   : 14
   - id: T24
     dir: T24-hv1-trunk-vlan50
     status: ready

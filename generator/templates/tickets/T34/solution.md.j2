@@ -30,6 +30,13 @@ reply to PC1 on DMZ-IN, SAMPLE (not captured from a device):
 
 {{ tk.fault_evidence(c, 'WEB-DMZ-health') }}
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `EDGE1# show ip nat translations` | The static entry 198.51.100.80 to 10.10.100.80 is there | The translation is right. The filters are the fault |
+| `EDGE1# show logging \| include IPACCESSLOGP` | One drop on list 120 and one on DMZ-IN (sample above) | Two lists, two directions, two faults |
+
 ## Fix
 
 {{ tk.fix(c, 'EDGE1') }}

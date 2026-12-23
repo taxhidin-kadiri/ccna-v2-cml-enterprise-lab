@@ -30,6 +30,13 @@ Vlan60                 10.10.60.3      YES NVRAM  administratively down down
 
 {{ tk.fault_evidence(c, 'T22-CORE1-01') }}
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `CORE2# show interfaces Vlan60` | Administratively down, line protocol is down | Somebody shut the interface down. A missing VLAN alone would show "down" without "administratively" |
+| `CORE2# show running-config interface Vlan60` | `shutdown`, and the HSRP lines of group 60 are complete | HSRP is configured as planned. It waits for the interface |
+
 ## Fix
 
 {{ tk.fix(c, 'CORE2') }}

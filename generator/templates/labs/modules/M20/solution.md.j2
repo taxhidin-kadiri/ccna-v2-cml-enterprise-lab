@@ -5,8 +5,9 @@
 
 ## Task 1: the symptom
 
-SOHO1 has one static route left, the default to INET, so `show ip route {{ c.addr('WEB1') }}` on SOHO1 shows the
-default via {{ c.routes('SOHO1')[0].nh }}. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
+SOHO1 has one static route left, the default to INET. `show ip route {{ c.addr('WEB1') }}` finds no specific route
+(`% Subnet not in table`: this command never shows the default), and `show ip route 0.0.0.0` shows the default via
+{{ c.routes('SOHO1')[0].nh }}, which the packets follow. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
 source to {{ c.ip4('SOHO1', 'Ethernet0/0') }}, and INET drops the packet because the destination {{ c.addr('WEB1') }}
 is a private address that no Internet router has a route for. PUB-WEB works because its address is public.
 

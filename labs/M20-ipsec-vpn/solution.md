@@ -8,8 +8,9 @@ documented IOS XE or Linux format and are Expected until the CML test (`design/f
 
 ## Task 1: the symptom
 
-SOHO1 has one static route left, the default to INET, so `show ip route 10.10.50.80` on SOHO1 shows the
-default via 203.0.113.97. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
+SOHO1 has one static route left, the default to INET. `show ip route 10.10.50.80` finds no specific route
+(`% Subnet not in table`: this command never shows the default), and `show ip route 0.0.0.0` shows the default via
+203.0.113.97, which the packets follow. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
 source to 203.0.113.98, and INET drops the packet because the destination 10.10.50.80
 is a private address that no Internet router has a route for. PUB-WEB works because its address is public.
 

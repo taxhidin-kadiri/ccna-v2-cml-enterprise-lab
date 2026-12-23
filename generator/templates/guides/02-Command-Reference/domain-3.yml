@@ -22,7 +22,7 @@ sections:
     - {s: "show ip protocols", shows: "Routing processes, router ID, passive interfaces, distance", chk: M15-CORE1-01}
     samples: [T17-BR1-R1-01]
     trouble:
-    - ["`% Network not in table` or `% Subnet not in table`", ["EDGE1# show ip route 10.22.30.10", "EDGE1# show ip route static"], "No route and no default. Find out who should announce the prefix, OSPF or a static route"]
+    - ["`% Network not in table` or `% Subnet not in table`", ["EDGE1# show ip route 10.22.30.10", "EDGE1# show ip route static"], "There is no specific route. A lookup never shows the default route: check it with `show ip route 0.0.0.0`. Find out who should announce the prefix, OSPF or a static route"]
     - ["The route exists, the traffic still goes elsewhere", "BR2-R1# show ip route 0.0.0.0", "You looked at a shorter prefix. The lookup of the address shows the entry that wins"]
     - ["The path is not the one you configured", ["BR1-R1# show ip route 0.0.0.0", "BR1-R1# show running-config | include route"], "Another source with a lower administrative distance wins. Compare the first number in the brackets"]
     after: |-

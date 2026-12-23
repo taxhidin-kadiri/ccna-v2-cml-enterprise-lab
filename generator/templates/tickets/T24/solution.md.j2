@@ -17,6 +17,16 @@ off and the bundle has no spare link.
 
 {{ tk.fault_evidence(c, 'HV1-vm1-ping') }}
 
+The other commands of the evidence list, with the result to expect from the documented behaviour:
+
+| Command | With the fault in place | What it tells you |
+| --- | --- | --- |
+| `DCSW1# show interfaces Ethernet1/1` | Administratively down, line protocol is down | Somebody shut the port down. The cable and HV1 are not the cause |
+| `DCSW1# show running-config interface Port-channel10` | `switchport trunk allowed vlan 999` | The first fault: VLAN 50 is not in the list |
+| `DCSW1# show running-config interface Ethernet1/1` | `shutdown` | The second fault |
+| `labadmin@ANSIBLE1:~/lab$ ping -c 3 10.10.50.101` | No reply from vm1 | The test of the user. ANSIBLE1 is in VLAN 50 too, so no router is involved |
+| `labadmin@HV1:~$ cat /proc/net/bonding/bond0` | One of the two slaves has the MII status down | HV1 sees the port that DCSW1 shut down. Its other link still works |
+
 ## Fix
 
 {{ tk.fix(c, 'DCSW1') }}

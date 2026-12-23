@@ -22,15 +22,17 @@ On **SOHO1** (console):
 
 ```console
 SOHO1# show ip route 10.10.50.80
+SOHO1# show ip route 0.0.0.0
 SOHO1# show interfaces Tunnel0
 ```
 
-`show interfaces Tunnel0` is rejected because the interface does not exist.
+The first command finds no specific route and prints `% Subnet not in table`: a lookup of an address never shows the
+default route. `show interfaces Tunnel0` is rejected because the interface does not exist.
 
-SAMPLE (not captured from a device), key lines of the route:
+SAMPLE (not captured from a device), key lines of the default route:
 
 ```text
-Routing entry for 0.0.0.0 0.0.0.0, supernet
+Routing entry for 0.0.0.0/0, supernet
   Known via "static", distance 1, metric 0, candidate default path
   * 203.0.113.97
 ```
