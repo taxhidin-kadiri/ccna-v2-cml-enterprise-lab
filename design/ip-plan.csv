@@ -258,6 +258,7 @@ INTERNET,p-inet-soho1,,4,203.0.113.96/30,INET,Ethernet1/0,203.0.113.97/30,interf
 INTERNET,p-inet-soho1,,4,203.0.113.96/30,SOHO1,Ethernet0/0,203.0.113.98/30,interface,,WAN to INET (broadband)
 INTERNET,p-inet-lo,,4,203.0.113.254/32,,,203.0.113.254/32,subnet,none,INET Loopback0
 INTERNET,p-inet-lo,,4,203.0.113.254/32,INET,Loopback0,203.0.113.254/32,loopback,,
+OOB,oob,,4,CML NAT network,INET,Ethernet1/1,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
 ,,,4,,REMOTE1,eth0,dhcp,dhcp-client,,to SOHO1
 OOB,oob,,4,CML NAT network,DNS1,ens3,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
 OOB,oob,,4,CML NAT network,DNS2,ens3,dhcp,dhcp-client,none,address from the CML External Connector (NAT); outside the lab plan
@@ -294,3 +295,4 @@ OOB,oob,,4,CML NAT network,HV1,ens4,dhcp,dhcp-client,none,address from the CML E
 ,,,6,,BR2-PC1,eth0,slaac,slaac,,BR2-SW1
 ,,,4,,BR2-PC2,eth0,dhcp,dhcp-client,,BR2-SW1
 ,,,6,,BR2-PC2,eth0,slaac,slaac,,BR2-SW1
+,,,4,,BR2-V6HOST1,eth0,dhcp,dhcp-client,,BR2-SW1

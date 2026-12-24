@@ -26,7 +26,7 @@ ZONE_TITLES = {
     "branch1": "BRANCH-1 - BR1-R1/BR1-R2 (OSPF, VRRP, DHCP), BR1-SW1 and hosts",
     "branch2": "BRANCH-2 - BR2-R1 (static routing only, DHCP client, PAT), BR2-SW1 and hosts",
     "wan": "WAN EMULATION - WAN-EMU1 between EDGE2 and BR1-R2",
-    "oob": "OOB - package egress for Ubuntu servers only (CML NAT), never lab traffic",
+    "oob": "OOB - CML NAT: real Internet through INET, package egress for the Ubuntu servers",
 }
 
 

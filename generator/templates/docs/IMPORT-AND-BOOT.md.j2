@@ -15,7 +15,7 @@ Lab-only credentials are in section 5.1: one documented set for this isolated la
 | CML | 2.11 with the licence for {{ c.limits.counted_limit }} counted nodes; this lab counts {{ c.totals.counted }} |
 | Nodes and links | {{ c.totals.nodes }} nodes, {{ c.links }} links |
 | RAM and vCPU | {{ c.totals.ram_mib }} MiB RAM ({{ '%.1f' | format(c.totals.ram_mib / 1024) }} GiB, budget {{ c.limits.ram_budget_mib }} MiB), {{ c.totals.vcpus }} vCPU on a 32-vCPU host, so the lab starts in {{ c.waves | length }} waves (section 4) |
-| Internet for the CML server | The External Connector EXT-NAT1 (NAT mode) must reach the Internet: the Ubuntu servers {{ c.ubuntu | join(', ') }} download their packages through it at first boot (risk R20). Lab traffic never uses it. |
+| Internet for the CML server | The External Connector EXT-NAT1 (NAT mode) must reach the Internet: the Ubuntu servers {{ c.ubuntu | join(', ') }} download their packages through it at first boot (risk R20), and INET connects the whole lab to the real Internet through it (section 5.4). Traffic between lab nodes never uses it. |
 | File | `cml/ccna-v2-ent60-golden.yaml` (all features configured) or `cml/ccna-v2-ent60-base.yaml` (same nodes and links; Cisco devices with hostname, local admin, console/VTY and management only) |
 
 Node definitions the import needs (from REF-EXPORT.yaml, `design/ref-export-digest.yml`):
@@ -118,6 +118,43 @@ WLC1# show ap tag summary
 
 Report the AP1 MAC address you used: it closes a CONFIRM-IN-CML item and lets a later build write this step into the WLC1 configuration. If AP1 never joins, keep going: the wireless checks are best effort (spec §5).
 
+### 5.4 Real Internet access
+
+Every node with an IPv4 address reaches the real Internet through INET, which is a DHCP client of the CML NAT network
+(EXT-NAT1) and translates the public addresses of the lab. Test it from a PC once wave 5 has booted:
+
+```text
+labadmin@pc1:~$ nslookup example.com
+labadmin@pc1:~$ ping -c 3 example.com
+labadmin@pc1:~$ wget -q -O - http://example.com/
+```
+
+The first command must print an IPv4 address, the second replies, the third a short HTML page. On any Cisco device
+`ping example.com` does the same. If a test fails, look at the exit router first:
+
+```text
+INET# show ip interface brief
+INET# show ip route 0.0.0.0
+INET# ping example.com
+INET# show ip nat translations
+```
+
+| What you see | Meaning and first action |
+| --- | --- |
+| {{ c.inet_uplink }} has no address on INET | No lease from the CML NAT network: check that EXT-NAT1 and OOB-SW1 are started and that EXT-NAT1 is in NAT mode |
+| INET has an address, but `ping example.com` fails on INET | The CML server itself has no Internet or no DNS, or its network blocks ping: try `wget` from PC1 |
+| INET reaches it, PC1 does not | Ping {{ c.pub_dns }} (PUB-DNS) from PC1: a failure is a problem inside the lab (sections 6 and 7) |
+| Addresses work, names do not | `nslookup example.com {{ c.pub_dns }}` from PC1; if this fails too, restart PUB-DNS |
+
+Limits and notes:
+
+- WAN-EMU1, OOB-SW1 and EXT-NAT1 are Layer 2 plumbing without an address of their own, so nothing can be tested from them.
+- IPv4 only: the CML NAT network has no IPv6, so real names get no IPv6 address. The IPv6 exercises stay inside the lab.
+- The base lab has no Internet access until you configure it: INET has no addresses in the base state.
+- WEB-DMZ and the guests reach the Internet but not the internal networks (ACLs DMZ-IN and GUEST-IN).
+- Lab nodes, ROGUE1 included, can reach whatever the CML server can reach, also your home or office network. To isolate
+  the lab again, enter `shutdown` under `interface {{ c.inet_uplink }}` on INET; every exercise works without the real Internet.
+
 ## 6. Verify the first ten things by hand
 
 Run these from the device console (Cisco) or from ANSIBLE1 (`ssh {{ c.creds.linux_user.username }}@{{ c.ctrl_ip }}` from ADMIN1, or the ANSIBLE1 console). Each step names what to look for; the SAMPLE block shows where it appears.
@@ -166,7 +203,7 @@ labadmin@ansible1:~/{{ c.workdir }}$ ansible-playbook playbooks/verify_golden.ym
 
 What it does ({{ c.n_checks }} checks on {{ c.n_devices }} Cisco devices and ANSIBLE1):
 
-1. ANSIBLE1 starts a UDP listener on {{ c.relay.listen }} port {{ c.relay.port }}: SYSLOG1 copies every message it receives there (plumbing for this check only), and an ICMP flow through the HQ edge PAT. It runs the service probes: Ubuntu bootstrap status and units, `dig` against DNS1, DNS2 and PUB-DNS, the `/health` page of every web server, TCP checks of TACACS+, syslog, SMTP and SFTP, ping of every statically addressed node and of the lab Internet.
+1. ANSIBLE1 starts a UDP listener on {{ c.relay.listen }} port {{ c.relay.port }}: SYSLOG1 copies every message it receives there (plumbing for this check only), and an ICMP flow through the HQ edge PAT. It runs the service probes: Ubuntu bootstrap status and units, `dig` against DNS1, DNS2 and PUB-DNS, the `/health` page of every web server, TCP checks of TACACS+, syslog, SMTP and SFTP, ping of every statically addressed node and of the lab Internet, and `dig` of a real name.
 2. Every Cisco device runs its show commands (one SSH session per device as the privilege-15 AAA user, or the local admin where AAA is not used) and sends the syslog marker `send log 5 {{ c.marker }} <run> <device>`.
 3. ANSIBLE1 checks that every device's message arrived through SYSLOG1, prints one line per check and the totals per area, and writes the same report to `~/{{ c.workdir }}/reports/verify_golden-<run>.txt`.
 
@@ -178,7 +215,7 @@ What it does ({{ c.n_checks }} checks on {{ c.n_devices }} Cisco devices and ANS
 
 Reading the result:
 
-- `PASS` / `FAIL` per check, with the missing or unexpected line in brackets; `WARN` = best-effort check (wireless, the rogue host, the AP lease, the `send log` command itself) that never fails the run.
+- `PASS` / `FAIL` per check, with the missing or unexpected line in brackets; `WARN` = best-effort check (wireless, the rogue host, the AP lease, the real Internet, the `send log` command itself) that never fails the run.
 - The last line is `VERIFY-GOLDEN PASS: n PASS / 0 FAIL / n WARN` or `VERIFY-GOLDEN FAIL: ...`; the play fails on any FAIL. `-e golden_fail_on_error=false` prints the report without failing. `--limit 'localhost,CORE1'` checks a subset of devices (localhost must stay in the limit).
 - A FAIL with `no output` means the SSH session to the device failed: check the VTY ACL, the AAA server and the management address first.
 
@@ -189,6 +226,7 @@ Reading the result:
 | Nodes start out of order | Start by tag `wave-1` … `wave-6` by hand (section 4) and report it (D-133). |
 | `% Invalid input` on a console during boot | Copy the line and the device name into the report; IOL-L2 PortFast syntax has a documented fallback (`spanning-tree portfast edge [trunk]`, D-141). |
 | `LAB-BOOTSTRAP FAIL` on an Ubuntu server | Read `{{ c.status }}` and `/var/log/lab-bootstrap.log`; check Internet through EXT-NAT1; rerun `sudo bash {{ c.bootstrap }}`. |
+| The lab works, the real Internet does not | Section 5.4: start at INET. |
 | OSPF DR on VLAN 900 is not CORE1 | DR election is not pre-emptive: the router that was up first keeps the role. EDGE1 and EDGE2 have priority 0 and never become DR or BDR. If CORE2 is DR, run `clear ip ospf process` on CORE2 only (answer `yes`): CORE1, the BDR, takes over as DR and CORE2 comes back as BDR. |
 | HSRP/VRRP state differs | Check the peer is up and the SVI is up/up; HSRP and VRRPv3 pre-empt by priority. |
 | An Nginx container stops (CML 2.11 known issue) | Restart the node; its site is rebuilt from its configuration at every start. |

@@ -9,7 +9,7 @@ The environment lock (D-101) is copied from the owner's `REF-EXPORT.yaml`. The r
 
 | Platform | Nodes | node_definition | Label pattern | REF-EXPORT labels | Labels used | Extension source | Config files | Files status (source) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| iol | 9 | iol-xe | `Ethernet{s4}/{m4}` | Ethernet0/0..Ethernet0/3 | Ethernet0/0..Ethernet1/0 | cml-iol, eve2cml | ios_config.txt | sample (cml-community-s4e2) |
+| iol | 9 | iol-xe | `Ethernet{s4}/{m4}` | Ethernet0/0..Ethernet0/3 | Ethernet0/0..Ethernet1/1 | cml-iol, eve2cml | ios_config.txt | sample (cml-community-s4e2) |
 | iol-l2 | 8 | ioll2-xe | `Ethernet{s4}/{m4}` | Ethernet0/0..Ethernet0/3 | Ethernet0/0..Ethernet3/3 | cml-iol-l2, cml-community-s4e2, eve2cml | ios_config.txt | sample (cml-community-s4e2) |
 | cat9800cl | 1 | cat9800 | `GigabitEthernet{n1}` | GigabitEthernet1..GigabitEthernet4 | GigabitEthernet2 | - | iosxe_config.txt | expected (cml-community-nd-cat9800) |
 | wireless-ap | 2 | wireless-ap | `ens{n2}` | ens2 | ens2 | - | CONFIRM-IN-CML | none (-) |
@@ -21,7 +21,7 @@ The environment lock (D-101) is copied from the owner's `REF-EXPORT.yaml`. The r
 | kali | 0 | not in REF-EXPORT | `-` | - | - | - | - | - (-) |
 | wan-emulator | 1 | wan_emulator | `eth{n0}` | eth0..eth1 | eth0..eth1 | - | CONFIRM-IN-CML | none (-) |
 | ext-connector | 1 | external_connector | `port` | port | port | - | default | expected (cml-community-s1e4) |
-| unmanaged-switch | 1 | unmanaged_switch | `port{n0}` | port0..port7 | port0..port5 | - | none | sample (cml-community-hybrid) |
+| unmanaged-switch | 1 | unmanaged_switch | `port{n0}` | port0..port7 | port0..port6 | - | none | sample (cml-community-hybrid) |
 | ctr-tacplus | 1 | tacplus | `eth{n0}` | eth0..eth3 | eth0 | - | tac_plus.conf, boot.sh | sample (cml-community-s4e4) |
 | ctr-radius | 1 | radius | `eth{n0}` | eth0..eth3 | eth0 | - | boot.sh, radiusd.conf, users | expected (cml-containers) |
 | ctr-syslog | 1 | syslog | `eth{n0}` | eth0..eth3 | eth0 | - | boot.sh, syslog-ng.conf | expected (cml-containers) |

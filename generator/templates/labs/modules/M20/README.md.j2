@@ -22,7 +22,7 @@ blueprint asks you to describe IPsec (4.5); building it in CML shows every part 
 | SOHO1 | Tunnel0 | {{ c.pfx4('SOHO1', 'Tunnel0') }} | {{ c.ip4('SOHO1', 'Ethernet0/0') }} (Ethernet0/0) | {{ c.ip4('EDGE2', 'Ethernet0/0') }} | {% for r in c.routes('SOHO1') if r.nh == 'Tunnel0' %}{{ r.prefix }}{% if not loop.last %}, {% endif %}{% endfor %} |
 | EDGE2 | Tunnel0 | {{ c.pfx4('EDGE2', 'Tunnel0') }} | {{ c.ip4('EDGE2', 'Ethernet0/0') }} (Ethernet0/0) | {{ c.ip4('SOHO1', 'Ethernet0/0') }} | {% for r in c.routes('EDGE2') if r.nh == 'Tunnel0' %}{{ r.prefix }}{% if not loop.last %}, {% endif %}{% endfor %} |
 
-The outer packets cross the simulated Internet (SOHO1, INET, ISP2, EDGE2) with public addresses only; the inner packets
+The outer packets cross the lab Internet (SOHO1, INET, ISP2, EDGE2) with public addresses only; the inner packets
 carry the private addresses of the SOHO LAN and of HQ. IKEv2 with a pre-shared key (lab-only, credentials notice),
 AES-CBC 256, SHA-256 and Diffie-Hellman group 14; ESP with AES 256 and SHA-256 HMAC in tunnel mode. HQ reaches the SOHO
 LAN through EDGE1 (the OSPF default), which sends 10.23.0.0/16 to EDGE2 with a static route of the plan (module M14).

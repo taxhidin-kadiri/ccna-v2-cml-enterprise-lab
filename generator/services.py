@@ -7,7 +7,7 @@ here from the `services:` section, the DNS data and the lab-only credentials:
   forward and reverse zone files with A, AAAA, CNAME, MX, NS and PTR records.
 - tac_plus (TACACS1), FreeRADIUS (RADIUS1), Syslog NG (SYSLOG1).
 - Dnsmasq as external DHCP behind the core relays (DHCP-EXT1) and as the public
-  resolver of the simulated Internet (PUB-DNS).
+  resolver of the lab Internet (PUB-DNS), which forwards real names to INET.
 - Nginx sites (WEB1, WEB-DMZ, PUB-WEB) with a /health location for verify_golden.
 - OpenSSH SFTP/SCP (SFTP1), the Ansible control node (ANSIBLE1), the HV1 network
   namespaces, lldpd on the Ubuntu servers, SNMP manager defaults (NMS1) and a
@@ -202,7 +202,11 @@ def dhcp_ext_files(lab, env, node):
 def public_dns_files(lab, env, node):
     pub = lab.data["dns"]["public"]
     domains = sorted({r["name"].split(".", 1)[1] for r in pub["records"]})
+    # upstream: the address of the forwarding router on the segment of this server
+    seg = ipaddress.ip_interface(next(i["ipv4"] for i in node["interfaces"] if i.get("ipv4"))).network
+    up = next(i for i in lab.l3_interfaces(lab.node[pub["upstream"]]) if i.ipv4 is not None and i.ipv4.ip in seg)
     ctx = {"v": lab.meta["inventory_version"], "node": node["name"], "role": "dns", "records": pub["records"],
+           "upstream": {"node": pub["upstream"], "ip": str(up.ipv4.ip)},
            "cnames": pub.get("cnames", []), "domains": domains, "dev": lab.label(node, 0)}
     return [entry("public-dns", "dnsmasq.conf", env.get_template(T + "dnsmasq/dnsmasq.conf.j2").render(c=ctx),
                   cml_file="dnsmasq.conf")]

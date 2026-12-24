@@ -333,7 +333,7 @@ def topology_svg(lab):
     out.append(f'<rect x="{x0 + 360}" y="{ly2 - 14}" width="22" height="18" fill="#ffffff" stroke="#616161"/>')
     out.append(f'<text x="{x0 + 388}" y="{ly2}">auxiliary node</text>')
     out.append(f'<line x1="{x0 + 560}" y1="{ly2 - 5}" x2="{x0 + 600}" y2="{ly2 - 5}" stroke="#9e9e9e" stroke-dasharray="6 5" stroke-width="1.5"/>')
-    out.append(f'<text x="{x0 + 608}" y="{ly2}">OOB package egress (never lab traffic)</text>')
+    out.append(f'<text x="{x0 + 608}" y="{ly2}">CML NAT: real Internet for INET, packages for the Ubuntu servers</text>')
     out.append(f'<line x1="{x0 + 560}" y1="{ly2 + 23}" x2="{x0 + 600}" y2="{ly2 + 23}" stroke="#1565c0" stroke-dasharray="2 4" stroke-width="2"/>')
     out.append(f'<text x="{x0 + 608}" y="{ly2 + 28}">wireless association (SSID, not a CML link)</text>')
     t = lab.totals()

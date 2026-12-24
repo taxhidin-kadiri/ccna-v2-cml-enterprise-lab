@@ -5,7 +5,7 @@
 ## Task 1: the symptom
 
 PC1 sends its ping with the source address of its DHCP lease in 10.10.10.0/24. EDGE1 forwards it to ISP1 unchanged,
-INET delivers it to PUB-WEB, and PUB-WEB answers to 10.10.10.x: INET has no route for 10.0.0.0/8 (private addresses are
+INET delivers it to PUB-WEB, and PUB-WEB answers to 10.10.10.x: INET sends 10.0.0.0/8 to Null0 (private addresses are
 not routed on the Internet, RFC 1918), so the reply is dropped. `ping {{ c.addr('PUB-WEB') }} source Ethernet0/0` on
 EDGE1 works because its source {{ c.ip4('EDGE1', 'Ethernet0/0') }} is a public address the providers route. REMOTE1 and
 BR2-PC1 fail for the same reason behind SOHO1 and BR2-R1.

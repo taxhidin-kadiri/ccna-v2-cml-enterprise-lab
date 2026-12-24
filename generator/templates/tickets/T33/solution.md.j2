@@ -7,7 +7,7 @@ Two changes on EDGE1 that each stop PAT for headquarters.
 
 1. Ethernet0/1, the VLAN 900 link through which all HQ traffic reaches EDGE1, is no longer an inside interface.
    A packet from HQ does not enter on an inside interface, so the PAT rule does not apply: it leaves Ethernet0/0
-   with its private source address, and no reply comes back (the providers do not route 10.0.0.0/8).
+   with its private source address, and no reply comes back (the Internet does not route 10.0.0.0/8).
 2. The NAT-INSIDE entry for HQ (10.10.0.0/16) was removed. With only the interface fixed, HQ packets would still not
    match the rule.
 

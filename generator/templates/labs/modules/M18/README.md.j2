@@ -10,9 +10,10 @@
 {{ mod.devices_table(c) }}
 
 Hosts: PC1 (HQ VLAN 10, DHCP), BR2-PC1 (Branch-2 VLAN 10, DHCP), REMOTE1 (SOHO LAN, DHCP from SOHO1), WEB-DMZ
-({{ c.addr('WEB-DMZ') }}, the published web server) and, on the simulated Internet, PUB-WEB ({{ c.addr('PUB-WEB') }})
+({{ c.addr('WEB-DMZ') }}, the published web server) and, on the lab Internet, PUB-WEB ({{ c.addr('PUB-WEB') }})
 and PUB-DNS ({{ c.addr('PUB-DNS') }}). The provider routers ISP1, ISP2 and INET route only public (documentation)
-addresses: they have no route to 10.0.0.0/8.
+addresses: INET discards every packet to 10.0.0.0/8. INET is also the exit to the real Internet and translates the
+public addresses once more on the way out; that second PAT stays as it is.
 
 ## Topology excerpt
 
@@ -20,7 +21,7 @@ addresses: they have no route to 10.0.0.0/8.
 
 | Router | Inside interfaces | Outside interface | Inside global address | Rule |
 | --- | --- | --- | --- | --- |
-| EDGE1 | Ethernet0/1, Ethernet0/2, Ethernet0/3 | Ethernet0/0 (ISP1) | {{ c.ip4('EDGE1', 'Ethernet0/0') }} | PAT of NAT-INSIDE (HQ, Branch-1, Branch-2); static {{ c.addr('WEB-DMZ') }} = 198.51.100.80 |
+| EDGE1 | Ethernet0/1, Ethernet0/2, Ethernet0/3 | Ethernet0/0 (ISP1) | {{ c.ip4('EDGE1', 'Ethernet0/0') }} | PAT of NAT-INSIDE (HQ, Branch-1, Branch-2, network devices); static {{ c.addr('WEB-DMZ') }} = 198.51.100.80 |
 | EDGE2 | Ethernet0/1, Ethernet0/2, Ethernet0/3 | Ethernet0/0 (ISP2) | {{ c.ip4('EDGE2', 'Ethernet0/0') }} | PAT of NAT-INSIDE (backup Internet path) |
 | BR2-R1 | Ethernet0/2.10, Ethernet0/2.30, Ethernet0/2.99 | Ethernet0/1 (ISP2, DHCP) | leased from ISP2 | PAT of NAT-INSIDE (Branch-2 local breakout) |
 | SOHO1 | Ethernet0/1 | Ethernet0/0 (INET) | {{ c.ip4('SOHO1', 'Ethernet0/0') }} | PAT of NAT-INSIDE (SOHO LAN) |
@@ -45,8 +46,8 @@ ISP2 link first (module M14).
 2. **Name the addresses.** For a ping from PC1 to PUB-WEB through EDGE1 PAT and for a web request from REMOTE1 to
    198.51.100.80, write down the inside local, inside global, outside local and outside global addresses, and state
    which of static NAT, dynamic NAT (pool) and PAT the lab uses where, and why.
-3. **Configure PAT on EDGE1.** Create the ACL of inside local sources (HQ, Branch-1, Branch-2), mark the inside and
-   outside interfaces and translate the sources to the address of Ethernet0/0 with overload.
+3. **Configure PAT on EDGE1.** Create the ACL of inside local sources (HQ, Branch-1, Branch-2, and the transit links and
+   loopbacks of the network devices), mark the inside and outside interfaces and translate the sources to the address of Ethernet0/0 with overload.
 4. **Publish WEB-DMZ.** Configure PAT on SOHO1 for the SOHO LAN, then the static translation of WEB-DMZ to
    198.51.100.80 on EDGE1. Open `http://198.51.100.80/` from REMOTE1.
 5. **Configure the other edges.** Configure PAT on EDGE2 (backup path) and on BR2-R1 (outside interface with a DHCP
