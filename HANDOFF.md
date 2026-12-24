@@ -4,7 +4,8 @@ Newest entry first. Each entry: done, changed, decisions, open issues, exact nex
 
 ## Fix loop: real Internet access for every node — 2026-12-24
 
-**Status**: pull request open, version 1.1.0. Gate, self-test and lint results are in `reports/validation-fix-internet.md`.
+**Status**: pull request open, version 1.1.0. Gates 58 PASS / 0 FAIL / 1 PENDING (G58, the exam date) in
+`reports/validation-fix-internet.md`, self-test 188/188, yamllint clean, 299 relative links with 0 broken.
 Not tested in CML yet (R50).
 
 **Done**
