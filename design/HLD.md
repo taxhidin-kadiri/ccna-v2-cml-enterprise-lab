@@ -14,7 +14,7 @@ The company is fictional: Example Corp, internal domain `corp.example`, public d
 
 | Site | Nodes | What it teaches |
 | --- | --- | --- |
-| Internet | INET, ISP1, ISP2, PUB-DNS, PUB-WEB | Two providers with static routing, public DNS and web, DHCP from a provider (ISP2 to BR2-R1) |
+| Internet | INET, ISP1, ISP2, PUB-DNS, PUB-WEB | Two providers with static routing, public DNS and web, DHCP from a provider (ISP2 to BR2-R1), the exit to the real Internet (INET) |
 | HQ edge and DMZ | EDGE1, EDGE2, WEB-DMZ | PAT on both edges, static NAT for WEB-DMZ, edge ACLs, IOS DHCP server (EDGE1), OSPF default route from both edges with different metrics |
 | HQ core and access | CORE1, CORE2, ACC1, ACC2, ACC3 | Collapsed core with SVIs, HSRP and VRRP split by VLAN, Rapid PVST+ roots aligned with the FHRP active router, LACP, DHCP relay, Layer 2 security on every access port |
 | HQ data centre | DCSW1, DNS1, DNS2, TACACS1, RADIUS1, SYSLOG1, DHCP-EXT1, WEB1, SFTP1, ANSIBLE1, MAIL1, HV1 | Routed server VLAN with L3 LACP to both cores, LACP trunk to a virtualised host, the network services the blueprint asks for |
@@ -23,7 +23,7 @@ The company is fictional: Example Corp, internal domain `corp.example`, public d
 | Branch-1 | BR1-R1, BR1-R2, BR1-SW1, BR1-PC1, BR1-PC2, BR1-PHONE1 | Dual routers with OSPF point-to-point to HQ, VRRP, split-scope DHCP, floating static backup, one WAN path through WAN-EMU1 |
 | Branch-2 | BR2-R1, BR2-SW1, BR2-PC1, BR2-PC2, BR2-PRN1, BR2-V6HOST1 | Static routing only (default, network, host, floating; IPv4 and IPv6), router-on-a-stick, DHCP client WAN, PAT, local Internet breakout |
 | SOHO (reserved slot) | SOHO1, REMOTE1 | Teleworker router with PAT and DHCP server and an IPsec static VTI to EDGE2 (blueprint 4.5 is "describe") |
-| Infrastructure | WAN-EMU1, EXT-NAT1, OOB-SW1 | Delay and jitter on one WAN link; out-of-band package egress for the Ubuntu servers |
+| Infrastructure | WAN-EMU1, EXT-NAT1, OOB-SW1 | Delay and jitter on one WAN link; the CML NAT connection: real Internet through INET and package egress for the Ubuntu servers |
 
 ## 3. Design principles
 
@@ -64,6 +64,7 @@ The full address list is [ip-plan.csv](ip-plan.csv); gates G13-G18 check overlap
 - **OSPF.** Single-area OSPFv2 and OSPFv3 (area 0) on EDGE1, EDGE2, CORE1, CORE2, DCSW1, BR1-R1 and BR1-R2. WAN links and the L3 port-channels are point-to-point; user-facing SVIs and subinterfaces are passive. VLAN 900 (10.255.90.0/29) is a broadcast segment where CORE1 (priority 255) is the planned DR, CORE2 (priority 200) the BDR, and the edges never take part in the election (priority 0). On Branch-1 VLAN 99 the routers keep equal priority and BR1-R2 wins by router ID and boot order.
 - **Default route.** EDGE1 (metric 10) and EDGE2 (metric 20) originate the IPv4 default, so EDGE1 is primary and EDGE2 takes over when EDGE1 loses its default. Only EDGE1 originates the IPv6 default.
 - **Static routing.** Providers and INET use static routes only. Branch-2 is static only, with no redistribution: EDGE1 and EDGE2 carry static routes to 10.22.0.0/16 and BR2-R1 carries a 10.0.0.0/8 route to HQ, a local default to ISP2 (AD 1, ahead of the DHCP-learned default) and a floating default through HQ (AD 200). BR1-R1 and BR1-R2 keep a floating static default (AD 250) behind the OSPF default.
+- **Real Internet.** INET is a DHCP client of the CML NAT network on Ethernet1/1. The lease installs the only default route of INET (AD 254); 10.0.0.0/8 and the unused part of 203.0.113.0/24 go to Null0, so private and lab addresses never leave the lab (D-317, D-318).
 - **SOHO.** SOHO1 sends 10.0.0.0/8 through the IPsec tunnel to EDGE2 and everything else to the Internet through PAT (split tunnel).
 
 ## 7. Switching
@@ -82,8 +83,8 @@ HQ splits the VLANs between HSRP version 2 (VLANs 10, 30, 60, 99) and VRRPv3 (VL
 | Service | Design |
 | --- | --- |
 | DHCP | EDGE1 is the IOS DHCP server for HQ through relays on both cores (option 82 inserted by the access switches and trusted on the relays); DHCP-EXT1 serves the guest VLANs 40 and 70 through the same relays; BR1-R1 and BR1-R2 split each Branch-1 scope; BR2-R1 serves Branch-2 and is itself a DHCP client of ISP2; SOHO1 serves the SOHO LAN; option 43 points AP1 to WLC1 |
-| DNS | DNS1 (BIND9 primary) and DNS2 (secondary by zone transfer) for `corp.example` with A, AAAA, CNAME, MX, NS and PTR records and IPv4/IPv6 reverse zones; forwarding to PUB-DNS, which also answers for `example.net` and the public view of the DMZ web site |
-| NAT | PAT on EDGE1, EDGE2, BR2-R1 and SOHO1; static NAT for WEB-DMZ on EDGE1 |
+| DNS | DNS1 (BIND9 primary) and DNS2 (secondary by zone transfer) for `corp.example` with A, AAAA, CNAME, MX, NS and PTR records and IPv4/IPv6 reverse zones; forwarding to PUB-DNS, which answers for `example.net` and the public view of the DMZ web site and sends every other name to INET (`ip dns server`), which asks the resolver of its CML NAT lease. Real names get IPv4 addresses only |
+| NAT | PAT on EDGE1, EDGE2, BR2-R1 and SOHO1; static NAT for WEB-DMZ on EDGE1; a second PAT on INET translates the public ranges of the lab to its CML NAT address |
 | AAA | TACACS+ (TACACS1) at HQ, RADIUS (RADIUS1) at the branches, local fallback everywhere and a local console method list, so a lost server never locks out the console |
 | File transfer | SCP server on every IOS device; SFTP1 holds configuration backups, module start states and software files |
 | Monitoring | SNMPv2c (ACL-restricted) and SNMPv3 authPriv to NMS1; syslog to SYSLOG1 with one facility per device role; NTP from EDGE1 (beyond v2.0) |
@@ -92,7 +93,7 @@ HQ splits the VLANs between HSRP version 2 (VLANs 10, 30, 60, 99) and VRRPv3 (VL
 
 ## 10. Security
 
-- ACLs: standard numbered 10 (VTY access) and 20 (SNMP), extended numbered 120 (EDGE1 Internet edge), named standard NAT-INSIDE (PAT match), named extended GUEST-IN (guest VLANs on the cores) and DMZ-IN (EDGE1 DMZ interface). All inbound, per the IOL rule.
+- ACLs: standard numbered 10 (VTY access) and 20 (SNMP), extended numbered 120 (EDGE1 Internet edge), named standard NAT-INSIDE (PAT match), named extended GUEST-IN (guest VLANs on the cores) and DMZ-IN (EDGE1 DMZ interface). Guests and WEB-DMZ reach the Internet but no internal network. All inbound, per the IOL rule.
 - Layer 2 security on every access switch: DHCP snooping, dynamic ARP inspection on the DHCP VLANs, storm control, RA guard and port security, with err-disable recovery. ROGUE1 proves that rogue DHCP, ARP and RA are blocked.
 - Management: SSH version 2 only, VTY limited to the MGMT VLAN, ADMIN1 and ANSIBLE1; one documented lab-only credential set (`LabOnly-` prefix, LLD §18). No real secrets anywhere (G36).
 
@@ -100,9 +101,11 @@ HQ splits the VLANs between HSRP version 2 (VLANs 10, 30, 60, 99) and VRRPv3 (VL
 
 WLC1 (Catalyst 9800-CL, 4 vCPU and 8 GiB so local mode is available) serves CORP-WIFI (802.1X through RADIUS1, VLAN 60) and GUEST-WIFI (PSK, VLAN 70) through AP1 in local mode on an ACC3 access port in VLAN 99. AP2 is a standalone AP on an ACC3 trunk that maps two SSIDs to VLANs 60 and 70. WCL1 and WCL2 are the clients. The WLC uplink to CORE1 is a PortFast trunk because the controller acts as a Layer 2 host. If wireless does not work in CML 2.11, the switch side stays and the WLAN tasks move to Packet Tracer or SAMPLE output (risks.md R01).
 
-## 12. Management and out-of-band egress
+## 12. Management, out-of-band egress and real Internet access
 
-The management VLAN 99 carries the switch SVIs, WLC1, the APs, ADMIN1 and NMS1. Routers, the cores and DCSW1 send syslog from Loopback0; the access switches and WLC1 send it from their VLAN 99 interface (LLD §14). The Ubuntu servers DNS1, DNS2, SFTP1, ANSIBLE1 and HV1 have a second NIC on OOB-SW1 behind EXT-NAT1 (External Connector in NAT mode) for package installs; every lab prefix stays routed through the lab NIC, so OOB never carries lab traffic (LLD §17).
+The management VLAN 99 carries the switch SVIs, WLC1, the APs, ADMIN1 and NMS1. Routers, the cores and DCSW1 send syslog from Loopback0; the access switches and WLC1 send it from their VLAN 99 interface (LLD §14). The Ubuntu servers DNS1, DNS2, SFTP1, ANSIBLE1 and HV1 have a second NIC on OOB-SW1 behind EXT-NAT1 (External Connector in NAT mode) for package installs; every lab prefix stays routed through the lab NIC, so no packet between two lab nodes crosses the OOB segment (LLD §17).
+
+INET is the sixth client of that segment and the exit of the whole lab to the real Internet, as the owner asked on 2026-12-24 (D-317). Every node with an IPv4 address reaches real addresses and names through its own site edge, its provider and INET; gate G59 follows that path for each node. WAN-EMU1, OOB-SW1 and EXT-NAT1 have no address of their own, so they are the only exceptions. IPv6 stays inside the lab, because the CML NAT is IPv4 only. No exercise needs the real Internet: `shutdown` on INET Ethernet1/1 isolates the lab again.
 
 ## 13. Lab states and practice model
 

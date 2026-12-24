@@ -2,9 +2,48 @@
 
 Newest entry first. Each entry: done, changed, decisions, open issues, exact next steps, how the owner tests it in CML.
 
+## Fix loop: real Internet access for every node — 2026-12-24
+
+**Status**: pull request open, version 1.1.0. Gate, self-test and lint results are in `reports/validation-fix-internet.md`.
+Not tested in CML yet (R50).
+
+**Done**
+- The owner reported "It cant ping to internet" and asked for real Internet access on every computer and every other node.
+  Cause: the lab Internet was simulated. INET had no default route and no link to the CML NAT connector, and PUB-DNS had
+  no upstream resolver, so real addresses and names could not work from any lab path.
+- INET Ethernet1/1 is now a DHCP client behind OOB-SW1 and EXT-NAT1, with a PAT for the public ranges of the lab and
+  `ip dns server`; PUB-DNS forwards real names to it (D-317 to D-319).
+- Nodes that would still have failed: routers and switches behind EDGE1 and EDGE2 (D-320), WEB-DMZ (D-321),
+  BR2-V6HOST1 (D-322), ISP1 and ISP2 (no resolver).
+- Checks: verify_golden area "Real Internet" (WARN only), boot guide section 5.4, gate G59 with eight self-test faults.
+- Guides 01 to 05 rendered again.
+
+**Decisions**: D-317 to D-324. D-317 goes beyond spec §5 at the owner's request; the merge approves it.
+
+**Open issues**
+- Not proven on a device: the lease on IOL, `ip dns server` with the resolver of the lease (R50; fallbacks in F180 to F182).
+- WAN-EMU1, OOB-SW1 and EXT-NAT1 have no address of their own. IPv4 only. The base file has no Internet until configured.
+- Lab nodes can now reach the network of the CML server (R51).
+- The NMS1 import error ("Must provide Docker image tag") waits for the container image ISO on the owner's CML server.
+
+**Exact next steps**
+1. Owner merges the pull request and imports the new golden file.
+2. Owner runs the test below; a failure goes to the fix loop with the output of the three INET commands.
+
+**How the owner tests it in CML**
+1. Import `cml/ccna-v2-ent60-golden.yaml` (delete or stop the old lab first: two copies do not fit into the RAM budget) and
+   boot it as in `docs/IMPORT-AND-BOOT.md`. EXT-NAT1 must be in NAT mode.
+2. On INET: `show ip interface brief` (Ethernet1/1 has an address), `show ip route 0.0.0.0` (distance 254),
+   `ping example.com`.
+3. On PC1, BR1-PC1, BR2-PC1 and REMOTE1: `nslookup example.com`, `ping -c 3 example.com`,
+   `wget -q -O - http://example.com/`.
+4. On CORE1, ACC1, BR1-R1 and ISP1: `ping example.com`.
+5. On ANSIBLE1: `ansible-playbook playbooks/verify_golden.yml`; the area "Real Internet" must show PASS lines.
+6. Exercises that touch the change: M18, M21, T33 and T34.
+
 ## S7-1 Independent QA audit — 2026-12-23
 
-**Status**: pull request open; release 1.0.0 after the owner's merge. Gates 57 PASS / 0 FAIL / 1 PENDING / 0 N/A
+**Status**: merged (PR 24, merge commit ef99252), release 1.0.0. Gates 57 PASS / 0 FAIL / 1 PENDING / 0 N/A
 (`reports/validation-stage7.md`; PENDING is G58, the exam date), self-test 180/180, yamllint clean, determinism
 3 PASS, 299 relative links with 0 broken. Findings: 0 critical, 2 major, 5 minor (`reports/qa-audit.md`).
 

@@ -15,7 +15,7 @@ meta:
   name: ccna-v2-ent60
   title: "CCNA 200-301 v2.0 enterprise lab, 60 nodes"
   inventory_version: "1.1.0"
-  stage: S7-1
+  stage: FL-1
   company: "Example Corp (fictional)"
   domain: corp.example
   public_domain: example.net
