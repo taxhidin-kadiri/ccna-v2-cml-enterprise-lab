@@ -287,9 +287,11 @@ Controller {{ wireless.controller }}. Discovery: {{ wireless.ap_discovery | join
 
 Fallback: {{ wireless.fallback }}
 
-## 17. OOB package egress
+## 17. Real Internet access and OOB package egress
 
-{{ oob.switch }} with {{ oob.connector }} ({{ oob.connector_mode }} mode) gives the Ubuntu servers {{ oob.members | join(', ') }} a second NIC for package installs. {{ oob.addressing }}. Routes on those servers: {{ oob.lab_routes_via_lab_nic | join(', ') }} via the lab NIC; default route {{ oob.default_route }}. {{ oob.rule }}
+**Real Internet for the whole lab.** {{ oob.internet_gateway }} is the only lab node that forwards traffic of others to {{ oob.switch }} and {{ oob.connector }}. Its uplink is a DHCP client of the CML NAT network: the lease brings the address, the default route (AD 254) and the resolver. {{ oob.internet_gateway }} translates the public ranges of the lab to the leased address (second PAT, after the PAT of the site edge). Private sources are not translated and 10.0.0.0/8 goes to Null0, so a host without PAT at its own edge has no Internet, as in reality. Real names resolve through DNS1 or DNS2, PUB-DNS and {{ oob.internet_gateway }} (`ip dns server`). IPv4 only: the CML NAT has no IPv6, and PUB-DNS removes the AAAA records of real names. To isolate the lab again, shut down the uplink of {{ oob.internet_gateway }}.
+
+**Package egress.** {{ oob.switch }} with {{ oob.connector }} ({{ oob.connector_mode }} mode) gives the Ubuntu servers {{ oob.members | join(', ') }} a second NIC for package installs. {{ oob.addressing }}. Routes on those servers: {{ oob.lab_routes_via_lab_nic | join(', ') }} via the lab NIC; default route {{ oob.default_route }}. {{ oob.rule }}
 
 ## 18. Lab credential set (lab-only)
 

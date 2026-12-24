@@ -409,6 +409,20 @@ def f_plday(r):
 def f_tkevid(r): _row(r, "T08.md", "| `ACC3# show vlan brief` |", "tickets/solutions")
 
 
+# Real Internet access (G59): transit links missing in the edge PAT ACL, the DMZ or the guests without a permit, private
+# addresses that follow the default route, provider space missing in the PAT ACL of INET, the uplink not on the OOB segment,
+# INET without its DNS forwarder, PUB-DNS without its upstream.
+def _acl_drop(d, key, entry): d["acls"][key]["entries"].remove(entry)
+def m_inetpat(d): _acl_drop(d, "NAT-INSIDE-EDGE", "permit 10.255.0.0 0.0.255.255")
+def m_inetdmz(d): _acl_drop(d, "DMZ-IN", "permit udp host 10.10.100.80 any eq domain")
+def m_inetguest(d): _acl_drop(d, "GUEST-IN", "permit ip any any")
+def m_inetnull(d): node(d, "INET")["static_routes"] = [r for r in node(d, "INET")["static_routes"] if r["prefix"] != "10.0.0.0/8"]
+def m_inetsrc(d): _acl_drop(d, "NAT-INSIDE-INET", "permit 192.0.2.0 0.0.0.255")
+def m_inetoob(d): itf(node(d, "INET"), 5).pop("oob")
+def f_inetdns(dst): _edit(dst / "configs/golden/INET.cfg", "ip dns server\n", "no ip domain lookup\n")
+def f_inetup(dst): _edit(dst / "services/dnsmasq/PUB-DNS/dnsmasq.conf", "server=203.0.113.33\n", "")
+
+
 FILE_CASES = [
     ("leftover", f_leftover, "G29"), ("noend", f_noend, "G29"), ("handedit", f_handedit, "G35"),
     ("cmllabel", f_cmllabel, "G40"), ("cmllink", f_cmllink, "G40"),
@@ -450,6 +464,7 @@ FILE_CASES = [
     ("exletter", f_exletter, "G57"), ("exleak", f_exleak, "G57"), ("exlink", f_exlink, "G57"),
     ("plorder", f_plorder, "G58"), ("plminutes", f_plminutes, "G58"), ("plstep", f_plstep, "G58"), ("plpace", f_plpace, "G58"),
     ("plhours", f_plhours, "G58"), ("pldate", f_pldate, "G58"), ("plday", f_plday, "G58"),
+    ("inetdns", f_inetdns, "G59"), ("inetup", f_inetup, "G59"),
     ("wordstale", f_wordstale, "G53"), ("wordpage", f_wordpage, "G53"), ("wordedit", f_wordedit, "G53"),
 ]
 
@@ -470,6 +485,8 @@ CASES = [
     ("capbpf", m_capbpf, "G48"), ("capif", m_capif, "G48"), ("captopic", m_captopic, "G48"),
     ("autotopic", m_autotopic, "G49"), ("autotarget", m_autotarget, "G49"), ("autowait", m_autowait, "G50:cookbook 2"),
     ("aicount", m_aicount, "G51"), ("aiticket", m_aiticket, "G51"),
+    ("inetpat", m_inetpat, "G59"), ("inetdmz", m_inetdmz, "G59"), ("inetguest", m_inetguest, "G59"), ("inetnull", m_inetnull, "G59"),
+    ("inetsrc", m_inetsrc, "G59"), ("inetoob", m_inetoob, "G59"),
 ]
 
 

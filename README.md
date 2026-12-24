@@ -4,7 +4,7 @@
 
 **One reproducible 60-node Cisco Modeling Labs 2.11 lab for hands-on, troubleshooting-heavy practice of all 52 leaf items of the CCNA 200-301 v2.0 blueprint, generated from a single inventory file.**
 
-Author: Taxhidin Kadiri. Status: release 1.0.0 after an independent QA audit ([reports/qa-audit.md](reports/qa-audit.md), [CHANGELOG.md](CHANGELOG.md)). All checks that run without CML pass in CI. **The lab has not been booted in CML yet** (see [Testing status](#testing-status)).
+Author: Taxhidin Kadiri. Status: version 1.1.0 (release 1.0.0 after an independent QA audit, plus real Internet access for every node) ([reports/qa-audit.md](reports/qa-audit.md), [CHANGELOG.md](CHANGELOG.md)). All checks that run without CML pass in CI. **The lab has not been booted in CML yet** (see [Testing status](#testing-status)).
 
 ![Topology of the Example Corp lab](design/topology.svg)
 
@@ -93,7 +93,7 @@ The workflow [validate.yml](.github/workflows/validate.yml) runs on every pull r
 
 - **NOC and troubleshooting:** 40 graded fault scenarios with evidence, a method, and solutions that name the proving output line.
 - **Network administration:** VLANs, Rapid PVST+, LACP, HSRP/VRRP, OSPFv2/v3, NAT/PAT, ACLs, Layer 2 security, AAA, SNMP, syslog, DHCP, DNS, IPv6, IPsec concepts, wireless.
-- **Automation:** Python and Jinja2 generator, a validator with 58 gates (G01-G58), Ansible playbooks with ansible-lint, determinism checks, CI.
+- **Automation:** Python and Jinja2 generator, a validator with 59 gates (G01-G59), Ansible playbooks with ansible-lint, determinism checks, CI.
 - **AI-assisted operations:** documented prompts, review of model output, data sanitising ([docs/ai-build-process.md](docs/ai-build-process.md)).
 
 ## AI-assisted, human-validated
@@ -108,7 +108,7 @@ This project was built with Claude (Anthropic) working as a team of sessions und
 
 ## Roadmap
 
-1. Owner CML tests of Stages 2 to 4 and fixes (fix loop, versions 1.0.x). Release 1.0.0 is the audited state before these tests.
+1. Owner CML tests of Stages 2 to 4 and fixes (fix loop, versions 1.x). Release 1.0.0 is the audited state before these tests.
 2. Calendar in the study plan once the exam date is known.
 3. Later: verify the wireless beta nodes; tickets for the weak spots of the audit (host route 3.2.c, PortFast 2.5.c, a DNS record fault in M19); more tickets from test feedback.
 

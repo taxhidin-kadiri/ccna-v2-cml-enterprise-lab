@@ -105,6 +105,7 @@ def common(lab, node, state):
         "mgmt": mgmt,
         "mgmt_profile": prof.get("mgmt", "company"),
         "domain": mgmt["domain"],
+        "dns_forwarder": bool(node.get("dns_forwarder")),
         "timezone": lab.meta.get("timezone", "UTC"),
     }
     vty = acl_by_ref(lab, mgmt.get("vty_acl")) if mgmt.get("vty_acl") else None

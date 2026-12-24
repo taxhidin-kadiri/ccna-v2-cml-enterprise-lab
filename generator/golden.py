@@ -43,12 +43,13 @@ AREAS = {
     "stp": "STP root",
     "svc": "Services",
     "reach": "Reachability",
+    "inet": "Real Internet",
     "wlan": "Wireless (beta)",
 }
 AREA_LEAVES = {
     "ospf": "3.3.a 3.3.b 3.3.d", "dr": "3.3.c", "fhrp": "3.4", "lacp": "2.1.c", "trunk": "2.1.b", "dhcp": "1.7 4.7.a",
     "dns": "4.4", "nat": "4.3", "aaa": "4.1", "syslog": "5.6", "if": "2.1.a 2.1.d 2.4", "stp": "2.5.a",
-    "svc": "1.2 4.2 4.4 5.5", "reach": "2.4", "wlan": "1.5.c 2.2.b",
+    "svc": "1.2 4.2 4.4 5.5", "reach": "2.4", "inet": "4.3 4.4 3.2.a", "wlan": "1.5.c 2.2.b",
 }
 RUN = "@RUN@"          # replaced by the playbook with the run marker
 MARK = "VERIFY-GOLDEN"
@@ -455,6 +456,44 @@ def add_wlc(lab, book, node):
                  sample=f"{wl['id']:<4} {wl['ssid']:<32} {wl['ssid']:<32} UP     [WPA2]")
 
 
+REAL_NAME = "example.com"   # reserved (RFC 2606) and served on the real Internet; no lab zone holds it
+
+
+def user_sources(lab):
+    """[(router or core, gateway interface of a user network)]: pings from there follow the path of the hosts."""
+    out = []
+    for i in lab.all_l3():
+        s = lab.subnet_of(i.ipv4.ip) if i.ipv4 is not None and i.kind != "oob" else None
+        if s is not None and lab.is_ios(lab.node[i.node]) and (s.vlan == 10 or s.site == "SOHO") and i.nat != "outside" \
+                and i.kind in ("svi", "subif", "phys"):
+            out.append((i.node, i.name))
+    return out
+
+
+def add_internet(lab, book, devices):
+    """Access to the real Internet through INET. Best effort (WARN): it depends on the CML server and its network.
+    Runs last on every device, so a slow name lookup cannot disturb the other checks."""
+    ok = [want(r"Success rate is (?:[1-9]\d?|100) percent", "at least one reply")]
+    sample = (f'Translating "{REAL_NAME}"...domain server [OK]\nSending 5, 100-byte ICMP Echos to {REAL_NAME}, timeout is 2 seconds:\n'
+              "!!!!!\nSuccess rate is 100 percent (5/5), round-trip min/avg/max = 8/10/14 ms")
+    gw = lab.node[lab.data["oob"]["internet_gateway"]]
+    up = lab.label(gw, gw["nat"]["pat"]["outside_slot"])
+    book.add(gw["name"], "inet", "show ip interface brief", f"{gw['name']} {up} has a lease of the CML NAT network",
+             [want(rf"(?m)^{esc(up)}\s+(?!unassigned)\S+\s+YES\s+DHCP\s+up\s+up\s*$", f"{up} DHCP up/up")], best_effort=True,
+             sample=f"{up:<23}{'<leased>':<16}YES DHCP   up                    up")
+    book.add(gw["name"], "inet", "show ip route 0.0.0.0", f"{gw['name']} default route comes from that lease (AD 254)",
+             [want(r'Known via "static", distance 254', "distance 254")], best_effort=True,
+             sample='Routing entry for 0.0.0.0/0, supernet\n  Known via "static", distance 254, metric 0, candidate default path')
+    users = user_sources(lab)
+    for n in devices:
+        book.add(n["name"], "inet", f"ping {REAL_NAME}", f"{n['name']} resolves and reaches {REAL_NAME} on the real Internet", ok,
+                 best_effort=True, sample=sample)
+        for ifname in [i for d, i in users if d == n["name"]]:
+            book.add(n["name"], "inet", f"ping {REAL_NAME} source {ifname}",
+                     f"The user network behind {n['name']} {ifname} reaches {REAL_NAME} (PAT at its own edge)", ok,
+                     best_effort=True, sample=sample)
+
+
 # --------------------------------------------------------------------------- probes on ANSIBLE1
 def probe(pid, area, text, argv, wants, absent=(), best_effort=False, sample=""):
     """A probe run on ANSIBLE1; `sample` is SAMPLE output in the tool's documented format (self-test, docs)."""
@@ -554,6 +593,12 @@ def build_probes(lab, ctrl):
                      f"{dns['internal']['primary']} forwards {ext['name']} to {pub['name']} (lab Internet)",
                      ["dig", "+short", "+time=3", "+tries=2", f"@{p_ip}", ext["name"], "A"],
                      [want(rf"(?m)^{esc(ext['a'])}$", ext["a"])], sample=ext["a"]))
+    for server, ip, path in ((pub["name"], pub_ip, f"through {dns['public']['upstream']}"),
+                             (dns["internal"]["primary"], p_ip, f"through {pub['name']}")):
+        out.append(probe(f"{server}-real-{REAL_NAME}", "inet", f"{server} resolves the real name {REAL_NAME} {path}",
+                         ["dig", "+time=5", "+tries=2", f"@{ip}", REAL_NAME, "A"],
+                         [want(r"status: NOERROR", "NOERROR"), want(r"ANSWER: [1-9]", "an address")], best_effort=True,
+                         sample=";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4242\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2"))
     # Web sites (/health), by address and by name
     for n in lab.nodes:
         if not n.get("web"):
@@ -664,6 +709,7 @@ def build(lab):
         if a:
             arrivals.append(a)
         add_wlc(lab, book, n)
+    add_internet(lab, book, devices)
     order = [n["name"] for n in devices]
     dev = {k: book.devices[k] for k in order if k in book.devices}
     for d in dev.values():
@@ -775,6 +821,7 @@ def doc_context(lab):
     ubuntu = [n["name"] for n in lab.nodes if n["platform"] == "ubuntu" and n.get("services")]
     wlc = next(n for n in lab.nodes if n["platform"] == "cat9800cl")
     wan = next(n for n in lab.nodes if n["platform"] == "wan-emulator")
+    gw = lab.node[lab.data["oob"]["internet_gateway"]]
     platforms = {}
     for n in lab.nodes:
         p = lab.plat(n)
@@ -791,4 +838,6 @@ def doc_context(lab):
         "n_checks": sum(len(d["checks"]) for d in devs.values()) + len(exp["golden_probes"]) + len(exp["golden_syslog_checks"]),
         "n_devices": len(devs), "syslog_ip": first_v4(next(n for n in lab.nodes if "syslog" in n.get("services", []))),
         "log_dir": lab.data["services"]["syslog"]["log_dir"], "core1_src": mgmt_ip(lab.node["CORE1"]),
+        "inet_uplink": lab.label(gw, gw["nat"]["pat"]["outside_slot"]),
+        "pub_dns": first_v4(lab.node[lab.data["dns"]["public"]["server"]]),
     }

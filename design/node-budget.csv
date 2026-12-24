@@ -1,5 +1,5 @@
 name,role,site,zone,platform,image_family,node_definition,counted,licence_note,ram_mib,vcpus,boot_wave,boot_order,cml_priority,links,leaf_ids,notes
-INET,internet-core,INTERNET,internet,iol,IOL,iol-xe,yes,counted (spec §2),1024,1,1,1,60,5,3.1 3.2.b 2.4,
+INET,internet-core,INTERNET,internet,iol,IOL,iol-xe,yes,counted (spec §2),1024,1,1,1,60,6,3.1 3.2.b 2.4 4.3,
 ISP1,provider-a,INTERNET,internet,iol,IOL,iol-xe,yes,counted (spec §2),1024,1,1,2,60,2,3.2.a 3.2.b 4.3,
 ISP2,provider-b,INTERNET,internet,iol,IOL,iol-xe,yes,counted (spec §2),1024,1,1,3,60,3,1.7 3.2.a,
 PUB-DNS,public-dns,INTERNET,internet,ctr-dnsmasq,CONTAINER,dnsmasq,no,"assumed not counted; undocumented in spec §2, no constraint with the limit (D-104, D-129)",512,1,4,14,30,1,4.4,fallback ubuntu at 1536 MiB if the container image is missing or unstable (spec §5)
@@ -58,8 +58,8 @@ BR2-PRN1,printer,BR2,branch2,alpine,ALPINE,alpine,no,not counted (spec §2),512,
 BR2-V6HOST1,ipv6-host,BR2,branch2,alpine,ALPINE,alpine,no,not counted (spec §2),512,1,5,20,20,1,1.4 3.2.b,
 WAN-EMU1,wan-emulator,INFRA,wan,wan-emulator,WAN-EMULATOR,wan_emulator,no,not counted (spec §2),512,1,1,9,60,2,2.4 1.1,
 EXT-NAT1,external-connector,OOB,oob,ext-connector,EXTERNAL-CONNECTOR,external_connector,no,not counted (spec §2 plumbing),0,0,1,7,60,1,,
-OOB-SW1,oob-switch,OOB,oob,unmanaged-switch,UNMANAGED-SWITCH,unmanaged_switch,no,not counted (spec §2 plumbing),0,0,1,8,60,6,,
-TOTAL,summary,,,,,,20,60 nodes; counted limit 60,59264,61,,,,72,,RAM budget 76800 MiB; host vCPU 32 (boot in waves)
+OOB-SW1,oob-switch,OOB,oob,unmanaged-switch,UNMANAGED-SWITCH,unmanaged_switch,no,not counted (spec §2 plumbing),0,0,1,8,60,7,,
+TOTAL,summary,,,,,,20,60 nodes; counted limit 60,59264,61,,,,73,,RAM budget 76800 MiB; host vCPU 32 (boot in waves)
 WAVE-1,summary,,,,,,,9 nodes,6656,7,1,,60,,,
 WAVE-2,summary,,,,,,,3 nodes,3072,3,2,,50,,,
 WAVE-3,summary,,,,,,,8 nodes,8192,8,3,,40,,,

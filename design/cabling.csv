@@ -58,7 +58,7 @@ L56,BR2-R1,2,Ethernet0/2,ref-export,BR2-SW1,0,Ethernet0/0,ref-export,Router-on-a
 L57,BR2-SW1,1,Ethernet0/1,ref-export,BR2-PC1,0,eth0,ref-export,Desktop port,iol-l2,alpine,no
 L58,BR2-SW1,2,Ethernet0/2,ref-export,BR2-PC2,0,eth0,ref-export,Desktop port,iol-l2,alpine,no
 L59,BR2-SW1,3,Ethernet0/3,ref-export,BR2-PRN1,0,eth0,ref-export,Printer port,iol-l2,alpine,no
-L60,BR2-SW1,4,Ethernet1/0,documented,BR2-V6HOST1,0,eth0,ref-export,Desktop port (IPv6 only),iol-l2,alpine,no
+L60,BR2-SW1,4,Ethernet1/0,documented,BR2-V6HOST1,0,eth0,ref-export,Desktop port (IPv6 host),iol-l2,alpine,no
 L61,INET,0,Ethernet0/0,ref-export,ISP1,1,Ethernet0/1,ref-export,Internet core - Provider A,iol,iol,yes
 L62,INET,1,Ethernet0/1,ref-export,ISP2,2,Ethernet0/2,ref-export,Internet core - Provider B,iol,iol,yes
 L63,INET,2,Ethernet0/2,ref-export,PUB-DNS,0,eth0,ref-export,Public DNS segment,iol,ctr-dnsmasq,no
@@ -71,3 +71,4 @@ L69,OOB-SW1,2,port2,ref-export,DNS2,1,ens3,documented,OOB DNS2,unmanaged-switch,
 L70,OOB-SW1,3,port3,ref-export,SFTP1,1,ens3,documented,OOB SFTP1,unmanaged-switch,ubuntu,no
 L71,OOB-SW1,4,port4,ref-export,ANSIBLE1,1,ens3,documented,OOB ANSIBLE1,unmanaged-switch,ubuntu,no
 L72,OOB-SW1,5,port5,ref-export,HV1,2,ens4,documented,OOB HV1,unmanaged-switch,ubuntu,no
+L73,OOB-SW1,6,port6,ref-export,INET,5,Ethernet1/1,documented,Real Internet for the whole lab (INET PAT),unmanaged-switch,iol,no

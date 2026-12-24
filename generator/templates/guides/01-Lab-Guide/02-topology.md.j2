@@ -27,7 +27,7 @@ Interface names are shortened in the figures: E0/0 is `Ethernet0/0`, Gi2 is `Gig
 - **Branch-1** has two routers with one WAN link each. Both links run OSPF. The link of BR1-R2 passes through WAN-EMU1, which adds delay and jitter.
 - **Branch-2** has one router with static routing only: a private link to EDGE2 for company traffic and its own Internet link to ISP2.
 - **The teleworker** reaches the company through an IPsec tunnel from SOHO1 to EDGE2.
-- **Out-of-band network**: EXT-NAT1 and OOB-SW1 give the Ubuntu servers a way to download packages at first boot. Lab traffic never uses it, so it is not in the figures.
+- **Real Internet**: INET leaves the lab through OOB-SW1 and EXT-NAT1, so every node with an address reaches real sites and names (IPv4 only). The same two nodes let the Ubuntu servers download packages at first boot. Traffic between lab nodes never uses them, so they are not in the figures.
 
 ## Headquarters
 

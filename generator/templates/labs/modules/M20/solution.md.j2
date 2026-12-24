@@ -9,7 +9,7 @@ SOHO1 has one static route left, the default to INET. `show ip route {{ c.addr('
 (`% Subnet not in table`: this command never shows the default), and `show ip route 0.0.0.0` shows the default via
 {{ c.routes('SOHO1')[0].nh }}, which the packets follow. The ping leaves SOHO1 on Ethernet0/0, PAT translates the
 source to {{ c.ip4('SOHO1', 'Ethernet0/0') }}, and INET drops the packet because the destination {{ c.addr('WEB1') }}
-is a private address that no Internet router has a route for. PUB-WEB works because its address is public.
+is a private address that the Internet does not route (INET sends 10.0.0.0/8 to Null0). PUB-WEB works because its address is public.
 
 ## Task 2: VPN types and IPsec parts
 

@@ -106,7 +106,7 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F68 | tac_plus with two users and privilege levels | 4.1 | Expected | cml-containers (Tacacs+ template); S2-2: `tac_plus.conf` in the sample S4E4 format, groups priv15/priv1, users netadmin/netoper (services/tacacs/) | Ubuntu + tacacs+ package |
 | F69 | FreeRADIUS for device login and 802.1X | 4.1, 1.5.c | Expected | cml-containers (FreeRADIUS template); S2-2: radiusd.conf (client 10.0.0.0/8) and users (Cisco-AVPair shell:priv-lvl) pass `freeradius -XC` 3.2.5 in the sandbox; 802.1X uses the image's default EAP certificates | Ubuntu + freeradius |
 | F70 | Syslog NG, one file per facility | 5.6 | Expected | cml-containers (Syslog NG template); S2-2: UDP/TCP 514, files per facility and per sender plus warnings.log, `@version: 4.3`, passes `syslog-ng --syntax-only` 4.3.1 | Ubuntu + syslog-ng |
-| F71 | Dnsmasq as DHCP server behind a relay and as public DNS | 1.7, 4.4 | Expected | cml-containers (Dnsmasq template); S2-2: DHCP-EXT1 `dhcp-range` with netmask per relayed subnet, DNS off; PUB-DNS `host-record`/`cname`, no upstream; both pass `dnsmasq --test` 2.91 | Ubuntu + dnsmasq |
+| F71 | Dnsmasq as DHCP server behind a relay and as public DNS | 1.7, 4.4 | Expected | cml-containers (Dnsmasq template); S2-2: DHCP-EXT1 `dhcp-range` with netmask per relayed subnet, DNS off; PUB-DNS `host-record`/`cname`, other names to INET (F182); both pass `dnsmasq --test` 2.91 | Ubuntu + dnsmasq |
 | F72 | Nginx web sites | 4.3, 4.4 | Expected | cml-containers (Nginx template); S2-2: boot.sh writes conf.d/default.conf and index.html and reloads nginx (sample S3E2 method); `/health` returns `OK <NODE> <name>`; `nginx -t` 1.24 passes | Ubuntu + nginx (known issue: Nginx container may stop) |
 | F73 | Net-Tools SNMP polling (snmpget, snmpwalk) | 5.4 | Expected | cml-containers (Net-Tools Dockerfile); S2-2: /root/.snmp/snmp.conf with SNMPv3 authPriv defaults, /root/lab-devices.txt | Ubuntu + snmp |
 | F74 | SNMP trap receiver | 5.4 | Unsupported | Net-Tools ships no snmptrapd | traps read from a CML link packet capture |
@@ -131,7 +131,7 @@ Node types on the owner's CML come from REF-EXPORT.yaml (2026-12-14): every desi
 | F88 | WAN Emulator delay, jitter and loss as a transparent bridge (WAN-EMU1) | 1.1, 2.4 | Expected | cml-vm-images (WAN Emulator) | direct link EDGE2-BR1-R2, impairment as SAMPLE |
 | F89 | Tiny Core Server node with a static address (IOT1) | 2.2.a, 1.3 | Expected | cml-faq (Server) | Alpine |
 | F91 | Node staging: CML starts nodes by `priority`, highest first (boot waves, D-133) | - | Expected | REF-EXPORT.yaml keys; cml-community S4E4 sample | start the waves by hand (D-123) |
-| F94 | BIND9 `forward only` to PUB-DNS with `dnssec-validation no` (DNS1, DNS2) | 4.4 | Expected | BIND 9.18 ARM; the servers' default route is the OOB NIC, so recursion from the root would leak to the real Internet; the lab Internet is unsigned (D-148) | - |
+| F94 | BIND9 `forward only` to PUB-DNS with `dnssec-validation no` (DNS1, DNS2) | 4.4 | Expected | BIND 9.18 ARM; the servers' default route is the OOB NIC, so recursion from the root would bypass the lab; the lab Internet is unsigned (D-148) | - |
 | F95 | OOB resolver window: the OOB DHCP lease's DNS server (or the OOB gateway) is added to the OOB NIC with `resolvectl` only while apt and pip run | 4.4, 5.5 | Expected | cml-nat (DHCP documented, DNS not documented); systemd-resolved per-link DNS (D-147) | `sudo resolvectl dns ens3 <resolver>` by hand, then re-run the bootstrap |
 | F96 | CPython 3.13 on ANSIBLE1 through uv 0.13.15 (python-build-standalone download over the OOB NIC) | 5.5 | Expected | PyPI: ansible-core 2.22.1 requires Python >= 3.13, Ubuntu 24.04 ships 3.12 (D-150) | deadsnakes PPA python3.13, or run Ansible from the owner's PC |
 | F97 | Container service files as CML configuration files mounted by the node definitions (tac_plus.conf, radiusd.conf, users, syslog-ng.conf, dnsmasq.conf); Nginx and Net-Tools files written by boot.sh | 4.1, 5.6, 1.7, 4.4 | Expected | cml-containers node definitions (mount lists); samples S4E4, S3E1, S3E2 (partial file lists import) (D-149) | Ubuntu + package (spec §5) |
@@ -271,6 +271,19 @@ No AI tool runs in the lab or in the gates: the AI answers in the documents are 
 | F178 | EDGE2 with the faulted and with the repaired static route: `show ip route 10.22.0.0`, `ping 10.255.5.1` over the /31 link, `ios_config` with a `no ip route` and an `ip route` line in one call (X01) | 2.4, 3.2.b | Expected | S-STATIC, S-RFC3021, S-IOSCOLL | type the two lines on the EDGE2 console; `ticket_restore.yml -e ticket=T14` |
 | F179 | `show ip arp inspection violations` (review R04) does not exist; the counters are in `show ip arp inspection statistics` | 4.7.b | Unsupported (used on purpose as an invented command) | S-DAI1712 | `show ip arp inspection statistics vlan 10` |
 
+## Real Internet access (fix loop, 2026-12-24)
+
+Gate G59 follows the path of every node on paper: gateway, access lists, resolver, PAT at the site edge and on INET.
+Nothing in this table has run on a device yet.
+
+| ID | Feature | Blueprint leaves | Status | Source | Fallback |
+| --- | --- | --- | --- | --- | --- |
+| F180 | INET Ethernet1/1 as DHCP client of the CML NAT network; the lease installs the default route with AD 254 | 1.7, 3.2.a | Expected | cml-nat, S-DHCPAD, F11 | on INET: `ip route 0.0.0.0 0.0.0.0 dhcp` |
+| F181 | Second PAT on INET for traffic that EDGE1, EDGE2, BR2-R1 or SOHO1 has already translated; ping, TCP and UDP | 4.3 | Expected | S-NAT, F07 | `ping` may fail where the network of the CML server blocks ICMP: test with `wget` |
+| F182 | INET as DNS forwarder: `ip dns server` with the name server of the DHCP lease; PUB-DNS sends unknown names to it (`server=`, `filter-AAAA`, `bogus-priv`) | 4.4 | Expected; the chain BIND 9.18.39, dnsmasq 2.91 and an upstream resolver is tested in the sandbox: a real name resolves, its AAAA query returns NOERROR without an address, the lab names stay local | S-IOSDNS, S-SPLITDNS | `ip name-server <resolver of the CML server>` on INET by hand |
+| F183 | Null0 routes on INET for 10.0.0.0/8 and 203.0.113.0/24 | 3.2.b | Expected | S-STATIC | an inbound ACL on the lab links of INET |
+| F184 | IPv6 to the real Internet | 1.4 | Unsupported | cml-nat (IPv4 NAT only); 2001:db8::/32 is not routed on the Internet | IPv4; the IPv6 exercises use the lab Internet |
+
 ## Sources
 
 Ids starting with `cml-` are listed with URL and retrieval date under `sources` in `inventory/lab.yml`. The others:
@@ -357,3 +370,6 @@ Ids starting with `cml-` are listed with URL and retrieval date under `sources` 
 | S-SECRETS | Cisco Trust Center, "Protecting Secrets" (type 7 is to be treated like plain text), https://www.cisco.com/c/en/us/about/trust-center/resilient-infrastructure/protecting-secrets.html |
 | S-RFC3021 | RFC 3021 "Using 31-Bit Prefixes on IPv4 Point-to-Point Links" (section 2.1: both addresses are host addresses), https://www.rfc-editor.org/rfc/rfc3021 |
 | S-DAI1712 | Security Configuration Guide, IOS XE 17.12 (Catalyst 9300): Configuring Dynamic ARP Inspection (monitoring commands), https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-12/configuration_guide/sec/b_1712_sec_9300_cg/configuring_dynamic_arp_inspection.html |
+| S-DHCPAD | Cisco document 221891 "Configure Administrative Distance for DHCP" (the default route of a DHCP lease has distance 254), https://www.cisco.com/c/en/us/support/docs/routers/sd-wan/221891-configure-administrative-distance-for-dh.html |
+| S-IOSDNS | IP Addressing: DNS Configuration Guide, Cisco IOS Release 15SY (`ip dns server`), https://www3-realm.cisco.com/en/US/docs/ios-xml/ios/ipaddr_dns/configuration/15-sy/dns-config-dns.html |
+| S-SPLITDNS | Cisco IOS 12.4(11)T, "Split DNS" (without a `dns forwarder` the router forwards to its own name servers; `no ip domain lookup` stops the forwarding), https://www3-realm.cisco.com/en/US/docs/ios/12_4t/12_4t11/htspldns.html |

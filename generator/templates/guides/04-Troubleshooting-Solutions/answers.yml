@@ -168,8 +168,8 @@ answers:
   T34:
     causes:
     - {cause: "**EDGE1** access list 120 permits the web ports to 10.10.100.80, the inside address. Inbound packets still carry 198.51.100.80, the public address.", cmd: "EDGE1# show access-lists 120", line: "permit tcp any host 10.10.100.80 eq www", family: list}
-    - {cause: "**EDGE1** access list DMZ-IN permits port 80 as the destination, and only after the deny. The replies of the server come from port 80.", cmd: "EDGE1# show access-lists DMZ-IN", line: "50 permit tcp host 10.10.100.80 any eq www established", family: list}
-    mark: ["permit tcp any host 10.10.100.80 eq 443", "40 deny ip any any log", "list 120 denied tcp", "list DMZ-IN denied tcp", "rc=28"]
+    - {cause: "**EDGE1** access list DMZ-IN permits port 80 as the destination, and only after the deny. The replies of the server come from port 80.", cmd: "EDGE1# show access-lists DMZ-IN", line: "100 permit tcp host 10.10.100.80 any eq www established", family: list}
+    mark: ["permit tcp any host 10.10.100.80 eq 443", "40 deny ip any 10.0.0.0 0.255.255.255 log", "list 120 denied tcp", "list DMZ-IN denied tcp", "rc=28"]
   T35:
     causes:
     - {cause: "**CORE2** asks 10.10.50.48 for TACACS+. The address of TACACS1 is 10.10.50.49.", cmd: "CORE2# show tacacs", line: "10.10.50.48", family: value}

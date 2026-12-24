@@ -18,9 +18,13 @@ dhcp-option=tag:{{ p.tag }},option:domain-name,{{ p.domain }}
 {% endif %}
 {% endfor %}
 {% else %}
-# {{ c.node }}: public resolver of the simulated Internet. Answers only for the public names below
-# (no upstream: the lab has no real Internet); www.corp.example is the public view (static NAT address).
+# {{ c.node }}: public resolver of the lab. Answers the public names below itself; www.corp.example is the public
+# view (static NAT address). Every other name goes to {{ c.upstream.node }} (`ip dns server`), which asks the resolver
+# of the real Internet (CML NAT). filter-AAAA: the CML NAT is IPv4 only, so real names get no IPv6 address.
 no-resolv
+server={{ c.upstream.ip }}
+filter-AAAA
+bogus-priv
 no-hosts
 interface={{ c.dev }}
 domain-needed

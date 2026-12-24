@@ -11,8 +11,8 @@ Two access list mistakes on EDGE1, one in each direction of the web session.
    `deny ip any any log`. Ping works because entry 80 (echo to 198.51.100.80) was left alone.
 2. DMZ-IN (inbound on Ethernet0/3): the entry for the web replies was replaced by one with port 80 on the
    destination side (`any eq www`), and, typed without a number, it went after `deny ip any any log`. A reply of
-   WEB-DMZ leaves from port 80 towards the client's port, so it never matches that entry and hits the deny. This
-   breaks the replies to every client, which is why the health check from HQ fails too.
+   WEB-DMZ leaves from port 80 towards the client's port, so it matches no permit entry and hits a deny: entry 40
+   for the clients inside, entry 90 for the others. This is why the health check from HQ fails too.
 
 ## Evidence
 
@@ -42,7 +42,7 @@ The other commands of the evidence list, with the result to expect from the docu
 {{ tk.fix(c, 'EDGE1') }}
 
 Numbered extended access lists are edited by sequence number under `ip access-list extended 120`: the new entries
-keep numbers 60 and 70, and the DMZ-IN entry gets number 5, ahead of the deny. Then test again from REMOTE1 and
+keep numbers 60 and 70, and the DMZ-IN entry gets number 5, ahead of both deny entries. Then test again from REMOTE1 and
 PC1.
 
 ## Verification

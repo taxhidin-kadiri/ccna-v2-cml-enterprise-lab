@@ -48,6 +48,7 @@ import docs  # noqa: E402
 import examplan  # noqa: E402
 import golden  # noqa: E402
 import guides  # noqa: E402
+import hosts as hosts_module  # noqa: E402
 import iossim  # noqa: E402
 import mddoc  # noqa: E402
 import model  # noqa: E402
@@ -669,7 +670,7 @@ def g_dhcp(lab):
         elif str(s.net4) not in served:
             probs.append(f"{n['name']} {ifname}: no DHCP server for {s.id} ({how})")
     for i in lab.all_l3():
-        if i.ipv4_mode == "dhcp" and lab.is_cisco(lab.node[i.node]):
+        if i.ipv4_mode == "dhcp" and lab.is_cisco(lab.node[i.node]) and i.kind != "oob":   # OOB: the CML NAT serves it
             nclients += 1
             peer, pslot = lab.peer(i.node, i.slot)
             pi = [x for x in lab.l3_interfaces(lab.node[peer]) if x.slot == pslot and x.ipv4 is not None]
@@ -1064,6 +1065,10 @@ def g_static(lab):
                 if ad <= floor:
                     probs.append(f"{where}: floating AD {ad} does not exceed {floor}")
             nh = str(r["next_hop"])
+            if nh == "Null0":   # discard route: needs no next hop
+                if kind == "default":
+                    probs.append(f"{where}: a default route to Null0 drops everything")
+                continue
             if nh.startswith("Tunnel"):
                 if not any(i.name == nh for i in l3):
                     probs.append(f"{where}: {nh} does not exist")
@@ -1165,7 +1170,7 @@ def g_nat(lab):
         if pat:
             if pat["acl"] not in lab.acls or lab.acls[pat["acl"]]["type"] != "standard":
                 probs.append(f"{n['name']}: PAT ACL {pat['acl']} missing or not standard")
-            out_if = [i for i in outside if i.slot == pat["outside_slot"] and i.kind == "phys"]
+            out_if = [i for i in outside if i.slot == pat["outside_slot"] and i.kind in ("phys", "oob")]
             if not out_if:
                 probs.append(f"{n['name']}: PAT outside slot {pat['outside_slot']} is not a NAT outside interface")
         for st in nat.get("static", []) or []:
@@ -2011,6 +2016,8 @@ def g_docs(lab):
 # A command shown in docs/IMPORT-AND-BOOT.md or run by verify_golden.yml needs this line in the device's golden config.
 COMMAND_FEATURES = [
     (r"^show ip interface brief$", None),
+    (r"^show ip route 0\.0\.0\.0$", None),
+    (r"^ping [a-z.]+( source \S+)?$", None),
     (r"^show ipv6 ospf neighbor$", r"^ipv6 router ospf "),
     (r"^show ip ospf (neighbor|interface \S+)$", r"^router ospf "),
     (r"^show standby$", r"^ standby \d+ (ip|ipv6) "),
@@ -2230,6 +2237,8 @@ def g_verify(lab):
         sp = n.get("profiles", {}).get("syslog")
         if sp and lab.profiles["syslog"].get(sp, {}).get("host") and not covered("syslog", f"from {name} "):
             probs.append(f"{name}: syslog sender without an arrival check")
+        if name in devs and not any(c["id"].startswith(f"{name}-inet-") for c in area["inet"]):
+            probs.append(f"{name}: no check of its real Internet access")
         if n.get("services") and n["name"] not in " ".join(c["id"] + " " + c["text"] for c in area["svc"] + area["dns"] + area["reach"] + area["aaa"]):
             probs.append(f"{name}: service node ({', '.join(n['services'])}) without a health check")
         if not lab.is_cisco(n) and golden.first_v4(n) and name != "ANSIBLE1" and not covered("reach", f"{name} ("):
@@ -5345,6 +5354,181 @@ def g_studyplan(lab):
         probs.append("the last row of the calendar must be the exam")
     return result(probs, info=[f"exam on {exam}: {len(rows)} steps, {total} minutes on {len(days) - 2} study days from {days[0][1] if days else '-'} to {last}; {len(at)} exercises once and after their modules"])
 
+# =========================================================================== real Internet access (fix loop)
+PLUMBING = {"wan-emulator", "external-connector", "oob-switch"}     # nodes without an address of their own
+ACL_PORTS = {"www": 80, "domain": 53, "bootps": 67, "bootpc": 68}
+
+
+def acl_permits(acl, src, dst=None, proto="ip", sport=0, dport=0, flag=""):
+    """First match of a standard or extended ACL (inventory entries) for one packet; the implicit end denies."""
+    def side(tok):
+        if tok[0] == "any":
+            return (lambda ip: True), tok[1:]
+        if tok[0] == "host":
+            return (lambda ip, a=tok[1]: str(ip) == a), tok[2:]
+        base, wild = int(ipaddress.ip_address(tok[0])), int(ipaddress.ip_address(tok[1]))
+        return (lambda ip: int(ip) | wild == base | wild), tok[2:]
+
+    def port(tok, number):
+        if tok[:1] != ["eq"]:
+            return True, tok
+        return number == (int(tok[1]) if tok[1].isdigit() else ACL_PORTS[tok[1]]), tok[2:]
+
+    for e in acl["entries"]:
+        action, *tok = e.split()
+        if action == "remark":
+            continue
+        if acl["type"] == "standard":
+            hit = side(tok)[0](src)
+        else:
+            s_ok, rest = side(tok[1:])
+            sp_ok, rest = port(rest, sport)
+            d_ok, rest = side(rest)
+            dp_ok, rest = port(rest, dport)
+            rest = [w for w in rest if w != "log"]
+            hit = tok[0] in ("ip", proto) and s_ok(src) and sp_ok and d_ok(dst) and dp_ok and (not rest or rest == [flag])
+        if hit:
+            return action == "permit"
+    return False
+
+
+@gate("G59", "L2/L3", "Real Internet: every node with an IPv4 address has a gateway, a resolver, permits in the ACLs on its way and a PAT entry at its site edge and at the Internet gateway")
+def g_internet(lab):
+    probs = []
+    gw = lab.node[lab.data["oob"]["internet_gateway"]]
+    far = ipaddress.ip_address(".".join(("8", "8", "8", "8")))      # any real address; built here because of G37
+    new = [("udp", 40000, 53, ""), ("tcp", 40000, 80, ""), ("tcp", 40000, 443, ""), ("icmp", 0, 0, "echo")]
+    back = [("udp", 53, 40000, ""), ("tcp", 80, 40000, "established"), ("tcp", 443, 40000, "established"), ("icmp", 0, 0, "echo-reply")]
+    l3 = lab.all_l3()
+    # 1. the Internet gateway: uplink, PAT, DNS forwarder, resolver chain
+    pat = (gw.get("nat") or {}).get("pat") or {}
+    up = next((i for i in lab.l3_interfaces(gw) if i.slot == pat.get("outside_slot") and i.kind == "oob"), None)
+    if up is None or up.ipv4_mode != "dhcp" or up.nat != "outside":
+        probs.append(f"{gw['name']}: the PAT outside interface is not a DHCP client on the OOB segment")
+    elif lab.peer(gw["name"], up.slot)[0] != lab.data["oob"]["switch"]:
+        probs.append(f"{gw['name']} {up.name}: not cabled to {lab.data['oob']['switch']}")
+    cfg = golden_cfg(gw["name"]).splitlines()
+    if "ip dns server" not in cfg or "no ip domain lookup" in cfg or any(x.startswith("ip name-server") for x in cfg):
+        probs.append(f"{gw['name']}: must forward DNS with the resolver of its lease (`ip dns server`, no fixed name server, lookups on)")
+    pub = lab.node[lab.data["dns"]["public"]["server"]]
+    conf = (ROOT / "services" / "dnsmasq" / pub["name"] / "dnsmasq.conf").read_text(encoding="utf-8")
+    upstream = re.findall(r"(?m)^server=(\S+)$", conf)
+    if len(upstream) != 1 or gw["name"] not in lab.owner_of(upstream[0]):
+        probs.append(f"{pub['name']}: upstream {upstream} is not {gw['name']}")
+    gw_acl = lab.acls.get(pat.get("acl"))
+    private = [r for r in gw.get("static_routes", []) if r["next_hop"] == "Null0" and ipaddress.ip_network(r["prefix"]) == TEN]
+    if not private:
+        probs.append(f"{gw['name']}: 10.0.0.0/8 must end in Null0, else private packets follow the default route out of the lab")
+
+    def exits(name, seen=()):
+        """Routers with PAT (or provider routers) a packet for the Internet leaves through, over every default route."""
+        n = lab.node[name]
+        if name in seen:
+            return set()
+        if name == gw["name"] or (n.get("nat") or {}).get("pat"):
+            return {name}
+        hops = [r for r in n.get("static_routes", []) if r["prefix"] == "0.0.0.0/0" and (not n.get("ospf") or int(r.get("distance", 1)) < 110)]
+        if hops:
+            return {e for r in hops for o in lab.owner_of(r["next_hop"]) for e in exits(o, (*seen, name))}
+        if n.get("ospf"):
+            return {o["name"] for o in lab.nodes if (o.get("ospf") or {}).get("default_originate")}
+        return {e for o in lab.owner_of(n["default_gateway"]) or gateways(n["default_gateway"]) for e in exits(o, (*seen, name))} \
+            if n.get("default_gateway") else set()
+
+    def gateways(addr):
+        return {i.node for i in l3 if (i.ipv4 is not None and str(i.ipv4.ip) == str(addr)) or (i.fhrp and str(i.fhrp.get("vip")) == str(addr))}
+
+    def translated(where, edge, src):
+        n = lab.node[edge]
+        if edge == gw["name"] or not (n.get("nat") or {}).get("pat"):
+            return
+        if not acl_permits(lab.acls[n["nat"]["pat"]["acl"]], src):
+            probs.append(f"{where}: {src} is not in the PAT ACL of {edge}, so it leaves with a private source")
+
+    # 2. every site edge: replies pass its outside ACL, the gateway translates its public address and has a route back
+    edges = [n for n in lab.nodes if (n.get("nat") or {}).get("pat") and n is not gw]
+    for n in edges:
+        out = next(i for i in lab.l3_interfaces(n) if i.slot == n["nat"]["pat"]["outside_slot"])
+        s = lab.subnet_of(out.ipv4.ip) if out.ipv4 is not None else next(
+            (x for x in lab.subnets for i in lab.l3_interfaces(lab.node[lab.peer(n["name"], out.slot)[0]])
+             if i.slot == lab.peer(n["name"], out.slot)[1] and i.ipv4 is not None and i.ipv4.ip in (x.net4 or ())), None)
+        addr = out.ipv4.ip if out.ipv4 is not None else s.net4[2]
+        if gw_acl is None or not acl_permits(gw_acl, addr):
+            probs.append(f"{n['name']}: its public address {addr} is not in the PAT ACL of {gw['name']}")
+        nets = [(i.ipv4.network, "connected") for i in lab.l3_interfaces(gw) if i.ipv4 is not None]
+        nets += [(ipaddress.ip_network(r["prefix"]), r["next_hop"]) for r in gw.get("static_routes", []) if ":" not in r["prefix"]]
+        best = max((x for x in nets if addr in x[0]), key=lambda x: x[0].prefixlen, default=(None, "Null0"))
+        if best[1] == "Null0":
+            probs.append(f"{gw['name']}: no route back to {n['name']} {addr}")
+        if out.acl_in:
+            probs += [f"{n['name']} {out.name}: ACL {out.acl_in} drops the {p} replies of the Internet" for p, sp, dp, fl in back
+                      if not acl_permits(lab.acls[out.acl_in], far, addr, p, sp, dp, fl)]
+        if exits(lab.peer(n["name"], out.slot)[0]) != {gw["name"]}:
+            probs.append(f"{n['name']}: the default route of its provider does not end at {gw['name']}")
+    # 3. hosts, WLC1 and APs: gateway, inbound ACL of the gateway, resolver, PAT
+    done, nhost = set(), 0
+    pools = {str(net): p for _, p, net, _ in dhcp_pools(lab)}
+    hosts = [(n, name, src, s) for n, name, src, s, _ in client_subnets(lab) if src.get("ipv4")]
+    for i in l3:
+        if lab.node[i.node]["platform"] == "wireless-ap" and (i.ipv4 is not None or i.ipv4_mode == "dhcp"):
+            s = lab.subnet_of(i.ipv4.ip) if i.ipv4 is not None else lab.site_vlan_subnet(lab.node[i.node]["site"], 99)
+            hosts.append((lab.node[i.node], i.name, {"ipv4": "dhcp" if i.ipv4 is None else str(i.ipv4)}, s))
+    for n, name, src, s in hosts:
+        where = f"{n['name']} {name}"
+        if s is None or not s.gw4:
+            probs.append(f"{where}: no subnet with a gateway")
+            continue
+        nhost += 1
+        done.add(n["name"])
+        static = str(src["ipv4"]) != "dhcp"
+        ip = ipaddress.ip_interface(src["ipv4"]).ip if static else s.net4[100 if s.net4.num_addresses > 100 else 2]
+        if lab.is_cisco(n):
+            dns = lab.profiles["mgmt"][(n.get("profiles") or {}).get("mgmt", "company")]["name_servers"]
+        elif static:
+            dns = hosts_module.context(lab, n)["dns"]
+        else:
+            dns = (pools.get(str(s.net4)) or {}).get("dns", [])
+        if not dns:
+            probs.append(f"{where}: no resolver")
+        routers = [i for i in l3 if i.ipv4 is not None and i.ipv4.ip in s.net4 and lab.is_ios(lab.node[i.node])
+                   and (str(i.ipv4.ip) == str(s.gw4) or (i.fhrp and str(i.fhrp.get("vip")) == str(s.gw4)))]
+        if not routers:
+            probs.append(f"{where}: no router owns the gateway {s.gw4}")
+        for r in routers:
+            if r.acl_in:
+                acl = lab.acls[r.acl_in]
+                probs += [f"{where}: {r.node} {r.name} ACL {r.acl_in} drops new {p}{f' port {dp}' if dp else ''} to the Internet"
+                          for p, sp, dp, fl in new if not acl_permits(acl, ip, far, p, sp, dp, fl)]
+                probs += [f"{where}: {r.node} {r.name} ACL {r.acl_in} blocks its resolver {d}" for d in dns
+                          if not acl_permits(acl, ip, ipaddress.ip_address(d), "udp", 40000, 53)]
+            found = exits(r.node)
+            if not found:
+                probs.append(f"{where}: {r.node} has no way to the Internet")
+            for e in sorted(found):
+                translated(where, e, ip)
+    # 4. routers and switches: default route, resolver, PAT for every address they may send from
+    for n in lab.nodes:
+        if not lab.is_cisco(n) or n["name"] in done:
+            continue
+        done.add(n["name"])
+        mg = lab.profiles["mgmt"][n["profiles"]["mgmt"]]
+        if not mg["name_servers"] and not n.get("dns_forwarder"):
+            probs.append(f"{n['name']}: no resolver")
+        found = exits(n["name"])
+        if not found:
+            probs.append(f"{n['name']}: no default route")
+        for e in sorted(found - {n["name"]}):
+            for i in lab.l3_interfaces(n):
+                if i.ipv4 is not None and i.kind != "tunnel" and i.ipv4.ip in TEN:
+                    translated(f"{n['name']} {i.name}", e, i.ipv4.ip)
+    left = sorted(n["name"] for n in lab.nodes if n["name"] not in done)
+    wrong = [x for x in left if lab.node[x]["role"] not in PLUMBING]
+    if wrong:
+        probs.append(f"no IPv4 address, so no Internet: {', '.join(wrong)}")
+    return result(sorted(set(probs)), info=[
+        f"{len(done)} nodes reach {gw['name']} {up.name if up else '-'} ({nhost} host interfaces, {len(edges)} site edges); names through "
+        f"{pub['name']} and {gw['name']}; no address of their own: {', '.join(left)}"])
+
 
 SPEC9 = [
     ("YAML: parses; schema version; node definitions; 60 nodes; counted <= limit; unique IDs/labels; links; interfaces once; labels",
@@ -5352,7 +5536,7 @@ SPEC9 = [
     ("Resources: RAM within RAM_BUDGET; total vCPU recorded", "G10 G11 G12"),
     ("Addressing: no overlaps; gateways, SVIs, VIPs; DHCP pools and exclusions; DNS forward and reverse", "G13 G14 G15 G16 G17 G18"),
     ("L2/L3: VLANs on trunks; native VLAN; STP root = FHRP active; OSPF; ACL/NAT/AAA references; no outbound ACL IOL-IOL",
-     "G19 G20 G21 G22 G23 G24 G25 G26 G27 G28"),
+     "G19 G20 G21 G22 G23 G24 G25 G26 G27 G28 G59"),
     ("Configs: no template leftovers; `end`; Ansible syntax-check, ansible-lint, yamllint", "G29 G30 G41 G43 G44"),
     ("Coverage: 52 leaf IDs with a hands-on task; >= 2 tickets per listed objective", "G31 G32 G33"),
     ("Determinism: two builds byte-identical; no diff after a fresh build", "G34 G35"),

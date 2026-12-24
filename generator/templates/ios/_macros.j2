@@ -18,7 +18,9 @@ service password-encryption
 clock timezone {{ c.timezone }} 0 0
 !
 ip domain name {{ c.domain }}
-{% if lookup and c.mgmt.name_servers %}
+{% if lookup and c.dns_forwarder %}
+ip dns server
+{% elif lookup and c.mgmt.name_servers %}
 ip name-server {{ c.mgmt.name_servers | join(' ') }}
 {% else %}
 no ip domain lookup

@@ -55,6 +55,7 @@ def context(lab, node):
     dns = lab.profiles["mgmt"]["company"]["name_servers"]
     if node["site"] == "INTERNET":
         dns = list(lab.data["dns"]["internal"]["forwarders"])
+    dns = node.get("name_servers", dns)
     nics = [nic(lab, node, i) for i in node.get("interfaces", [])]
     bonds = []
     for b in node.get("bonds", []):

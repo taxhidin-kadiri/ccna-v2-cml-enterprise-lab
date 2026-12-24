@@ -4,6 +4,27 @@ All notable changes to this project are recorded here. Format: Keep a Changelog;
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
+Fix loop after the owner's first CML test: every node with an IPv4 address reaches the real Internet, by address and by
+name. Import the new golden file; the change is not tested on a device yet (R50).
+
+### Added
+- INET is connected to the CML NAT network (new link OOB-SW1 port6 to INET Ethernet1/1, 73 links): DHCP address, default
+  route from the lease, PAT for the public ranges of the lab, DNS forwarding with `ip dns server` (D-317 to D-319).
+- verify_golden area "Real Internet" (best effort), boot guide section 5.4 with tests and a troubleshooting table (D-323).
+- Gate G59 "Real Internet" and eight self-test faults (D-324); Command Reference rows for `ip dns server` and Null0 routes.
+
+### Changed
+- EDGE1 and EDGE2 translate the transit links and loopbacks too, so routers and switches get out (D-320).
+- DMZ-IN lets WEB-DMZ open DNS, web and ping sessions to the Internet and denies 10.0.0.0/8 first; T34 and M21 follow (D-321).
+- BR2-V6HOST1 also takes an IPv4 lease (D-322); ISP1 and ISP2 resolve names through PUB-DNS.
+- INET sends 10.0.0.0/8 to Null0 instead of having no route; the texts of M18 and M20 follow (D-318).
+
+### Not included
+- WAN-EMU1, OOB-SW1 and EXT-NAT1 have no address of their own. The base file has no Internet access until it is configured.
+  IPv6 stays inside the lab.
+
 ## [1.0.0] - 2026-12-23
 
 Release after the independent QA audit of Stage 7 ([reports/qa-audit.md](reports/qa-audit.md)). Still open and not

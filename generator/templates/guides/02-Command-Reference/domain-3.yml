@@ -70,6 +70,7 @@ sections:
     - [config, "ip route <ip> <mask> <ip>", "", "EDGE2 .*10.22"]
     - [config, "ip route <ip> 255.255.255.255 {<ip> | <interface>}", "", "EDGE2 .*0.21"]
     - [config, "ip route <ip> <mask> <interface>", "The tunnel is a point-to-point link, so the interface alone is enough as next hop: 10.23.0.0/16 is the small office", "EDGE2 .*10.23"]
+    - [config, "ip route <ip> <mask> Null0", "Discard route: packets to this network are dropped here. INET uses it so that private addresses never follow its default route", "INET .*10.0.0.0"]
     - [config, "ipv6 route <ipv6-prefix> <ipv6>", "", "EDGE2 .*2001:db8:22::/48"]
     order: >-
       Use an interface as next hop only on point-to-point links. On Ethernet the router would have to resolve every

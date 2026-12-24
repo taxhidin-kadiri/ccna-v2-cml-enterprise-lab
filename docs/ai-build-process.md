@@ -21,7 +21,7 @@ Nothing here claims that the lab works on real devices. No CML test has been run
 
 ## Controls
 
-1. **Gates.** `generator/validate.py` runs 58 gates (G01-G58): the CML YAML against the reference export, node and RAM budget, address and VLAN consistency, STP root against FHRP, OSPF scope, ACL/NAT/AAA references, configuration syntax of the real service daemons, coverage of all 52 blueprint leaf items, determinism, hygiene (secrets, public addresses, third-party files) and the content of each guide.
+1. **Gates.** `generator/validate.py` runs 59 gates (G01-G59): the CML YAML against the reference export, node and RAM budget, address and VLAN consistency, STP root against FHRP, OSPF scope, ACL/NAT/AAA references, configuration syntax of the real service daemons, coverage of all 52 blueprint leaf items, determinism, hygiene (secrets, public addresses, third-party files) and the content of each guide.
 2. **Self-test.** `generator/selftest.py` injects known faults into a scratch copy; each must make its gate fail. A gate that cannot fail proves nothing.
 3. **Determinism.** Two builds must be byte-identical and a fresh build must leave no `git diff`.
 4. **Human review.** One pull request per work package, a filled template with gate results, merged by the owner. The design was reviewed by the owner before the build (stage 1 review, [reports/design-review-stage1.md](../reports/design-review-stage1.md)).

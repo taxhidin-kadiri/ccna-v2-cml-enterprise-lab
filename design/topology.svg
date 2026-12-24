@@ -3,7 +3,7 @@
 <title>CCNA 200-301 v2.0 enterprise lab, 60 nodes</title>
 <rect x="-1510" y="-1050" width="3520" height="1420" fill="#ffffff"/>
 <text x="-1490" y="-1016" font-size="26" font-weight="bold">CCNA 200-301 v2.0 enterprise lab, 60 nodes</text>
-<text x="-1490" y="-990" font-size="15">Generated from inventory/lab.yml v1.0.0 by generator/build.py. Do not edit. Interface labels: design/cabling.csv.</text>
+<text x="-1490" y="-990" font-size="15">Generated from inventory/lab.yml v1.1.0 by generator/build.py. Do not edit. Interface labels: design/cabling.csv.</text>
 <g id="links" stroke-linecap="round">
 <line x1="-240.0" y1="-323.0" x2="240.0" y2="-323.0" stroke="#455a64" stroke-width="2"/>
 <line x1="-240.0" y1="-317.0" x2="240.0" y2="-317.0" stroke="#455a64" stroke-width="2"/>
@@ -77,6 +77,7 @@
 <line x1="-1400.0" y1="-320.0" x2="-1160.0" y2="40.0" stroke="#9e9e9e" stroke-dasharray="6 5" stroke-width="1.5"/>
 <line x1="-1400.0" y1="-320.0" x2="-1040.0" y2="40.0" stroke="#9e9e9e" stroke-dasharray="6 5" stroke-width="1.5"/>
 <line x1="-1400.0" y1="-320.0" x2="-1000.0" y2="-240.0" stroke="#9e9e9e" stroke-dasharray="6 5" stroke-width="1.5"/>
+<path d="M -1400.0 -320.0 Q -719.5 -616.8 0.0 -800.0" fill="none" stroke="#9e9e9e" stroke-dasharray="6 5" stroke-width="1.5"/>
 <line x1="660" y1="160" x2="660" y2="0" stroke="#1565c0" stroke-dasharray="2 4" stroke-width="2"><title>CORP-WIFI (wireless association, not a CML link)</title></line>
 <line x1="780" y1="160" x2="780" y2="0" stroke="#1565c0" stroke-dasharray="2 4" stroke-width="2"><title>GUEST-AP2 (wireless association, not a CML link)</title></line>
 </g>
@@ -282,9 +283,9 @@
 <rect x="-1150" y="298" width="22" height="18" fill="#ffffff" stroke="#616161"/>
 <text x="-1122" y="312">auxiliary node</text>
 <line x1="-950" y1="307" x2="-910" y2="307" stroke="#9e9e9e" stroke-dasharray="6 5" stroke-width="1.5"/>
-<text x="-902" y="312">OOB package egress (never lab traffic)</text>
+<text x="-902" y="312">CML NAT: real Internet for INET, packages for the Ubuntu servers</text>
 <line x1="-950" y1="335" x2="-910" y2="335" stroke="#1565c0" stroke-dasharray="2 4" stroke-width="2"/>
 <text x="-902" y="340">wireless association (SSID, not a CML link)</text>
-<text x="-510" y="312">60 nodes, 20 counted, 59264 MiB RAM, 61 vCPU, 72 links</text>
+<text x="-510" y="312">60 nodes, 20 counted, 59264 MiB RAM, 61 vCPU, 73 links</text>
 </g>
 </svg>
